@@ -441,24 +441,24 @@ export default function BusinessTemplate({
               {/* ACTIONS */}
 
               <div
-                className={`mt-8 grid max-w-xl gap-3 ${canBook ? "grid-cols-2" : "grid-cols-1"}`}
+                className={`mt-8 grid max-w-xl gap-3 ${canBook ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}
               >
                 <Link href={tenantUrl(config.primaryPath)}>
                   <motion.div
                     whileHover={{ y: -3 }}
                     whileTap={{ scale: 0.98 }}
-                    className="flex min-h-[62px] items-center justify-between rounded-2xl px-5 py-4 font-bold text-white shadow-xl"
+                    className="flex min-h-[62px] w-full items-center justify-between rounded-2xl px-5 py-4 font-bold text-white shadow-xl"
                     style={{
                       backgroundColor: t.primaryColor || "#111827",
                       color: getReadableColor(t.primaryColor || "#111827"),
                     }}
                   >
-                    <span className="flex items-center gap-2">
-                      <PrimaryIcon className="h-5 w-5" />
+                    <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                      <PrimaryIcon className="h-5 w-5 shrink-0" />
                       {config.primaryAction}
                     </span>
 
-                    <ChevronRight className="h-5 w-5" />
+                    <ChevronRight className="h-5 w-5 shrink-0" />
                   </motion.div>
                 </Link>
 
@@ -467,14 +467,14 @@ export default function BusinessTemplate({
                     <motion.div
                       whileHover={{ y: -3 }}
                       whileTap={{ scale: 0.98 }}
-                      className="flex min-h-[62px] items-center justify-between rounded-2xl border border-white/30 bg-white/10 px-5 py-4 font-bold text-white shadow-xl backdrop-blur-md"
+                      className="flex min-h-[62px] w-full items-center justify-between rounded-2xl border border-white/30 bg-white/10 px-5 py-4 font-bold text-white shadow-xl backdrop-blur-md"
                     >
-                      <span className="flex items-center gap-2">
-                        <SecondaryIcon className="h-5 w-5" />
+                      <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                        <SecondaryIcon className="h-5 w-5 shrink-0" />
                         {config.secondaryAction}
                       </span>
 
-                      <ChevronRight className="h-5 w-5" />
+                      <ChevronRight className="h-5 w-5 shrink-0" />
                     </motion.div>
                   </Link>
                 )}

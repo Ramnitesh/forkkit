@@ -51,6 +51,34 @@ body,
   background: transparent !important;
 }
 
+.settings-time-input {
+  box-sizing: border-box;
+  width: 9rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.settings-time-input::-webkit-date-and-time-value {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  text-align: left;
+}
+
+.settings-time-input::-webkit-datetime-edit,
+.settings-time-input::-webkit-datetime-edit-fields-wrapper {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+}
+
+.settings-time-input-empty::-webkit-date-and-time-value,
+.settings-time-input-empty::-webkit-datetime-edit {
+  color: transparent;
+}
+
 /* Radix scroll areas set inline rail styles, so hide their custom rails too. */
 [data-radix-scroll-area-scrollbar],
 [data-radix-scroll-area-corner] {

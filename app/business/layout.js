@@ -52,6 +52,50 @@ import ActivityTracker from "@/components/analytics/ActivityTracker";
 import BusinessErrorTracker from "@/components/analytics/BusinessErrorTracker";
 import AppHeader from "@/components/business/app-header";
 
+const BUSINESS_PAGE_NAMES = {
+  activity: "Activity",
+  categories: "Categories",
+  "customer-support": "Customer Support",
+  customers: "Customers",
+  features: "Features",
+  inventory: "Inventory",
+  invoices: "Invoices",
+  marketing: "Marketing",
+  membership: "Membership",
+  outlets: "Outlets",
+  returns: "Returns",
+  resources: "Resources",
+  settings: "Settings",
+  wallet: "Wallet",
+};
+
+function getBusinessPageName(pathname, tenant, user) {
+  const [section, ...nestedSegments] = pathname
+    .split("/")
+    .filter(Boolean)
+    .slice(1);
+
+  if (!section) return "Dashboard";
+  if (section === "products") {
+    return isServiceTemplate(tenant?.template) ? "Services" : "Products";
+  }
+  if (section === "orders") {
+    return isServiceTemplate(tenant?.template) ? "Appointments" : "Orders";
+  }
+  if (section === "team") {
+    return user?.role === "staff" ? "Attendance" : "Team & Staff";
+  }
+  if (section === "coupons") return "Referral Rewards";
+  if (section === "customers" && nestedSegments.length > 0) {
+    return "Customer Details";
+  }
+
+  return (
+    BUSINESS_PAGE_NAMES[section] ||
+    section.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())
+  );
+}
+
 export default function BusinessLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -278,6 +322,18 @@ export default function BusinessLayout({ children }) {
         setReady(true);
       });
   }, [pathname]);
+
+  useEffect(() => {
+    if (!pathname) return;
+    if (pathname === "/business/login") {
+      document.title = "Business Login | Indocia";
+      return;
+    }
+
+    const businessName = toDisplayName(tenant?.name) || "Business";
+    const pageName = getBusinessPageName(pathname, tenant, user);
+    document.title = `${pageName} | ${businessName} | Indocia`;
+  }, [pathname, tenant?.name, tenant?.template, user?.role]);
 
   // Auto-close on route change
   useEffect(() => {
@@ -597,20 +653,6 @@ export default function BusinessLayout({ children }) {
               </NavItem>
             )}
           {/*
-            Activity is deliberately NOT behind hasModule("customers").
-            What the badge counts (logins, failed attempts, storefront
-            traffic) is what a business checks right after onboarding, and
-            navs that only appear once a paid module is switched on leave the
-            page unreachable for the businesses most likely to need it. The
-            page itself renders the unlock prompt when the module is off, so
-            the link is always safe to show.
-          */}
-          {canAccess(permissions, "customers", "read") && (
-            <NavItem href="/business/activity" icon={Activity}>
-              Activity
-            </NavItem>
-          )}
-          {/*
            * The customer-facing modules (Wallet, Membership, Referral Rewards) get
            * sidebar entries of their own. They are also reachable from the
            * Feature page's Manage panel - that is where the activation that
@@ -668,6 +710,20 @@ export default function BusinessLayout({ children }) {
            * too - billing is a destination, not a workflow step, so it
            * lives in the footer as its own banner right above Help.
            */}
+          {/*
+            Activity is deliberately NOT behind hasModule("customers").
+            What the badge counts (logins, failed attempts, storefront
+            traffic) is what a business checks right after onboarding, and
+            navs that only appear once a paid module is switched on leave the
+            page unreachable for the businesses most likely to need it. The
+            page itself renders the unlock prompt when the module is off, so
+            the link is always safe to show.
+          */}
+          {canAccess(permissions, "customers", "read") && (
+            <NavItem href="/business/activity" icon={Activity}>
+              Activity
+            </NavItem>
+          )}
         </nav>
         <div className="border-t p-4 shrink-0">
           {["owner", "manager", "super_admin"].includes(user?.role) && (

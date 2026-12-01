@@ -25,7 +25,6 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PhoneInput } from "@/components/ui/phone-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
@@ -45,11 +44,7 @@ import {
 } from "@/lib/customer-session";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getDayShifts, getDayKey, WEEK_DAYS } from "@/lib/business-hours";
-import {
-  buildWhatsAppUrl,
-  normalizePhone,
-  openExternalUrl,
-} from "@/lib/phone";
+import { buildWhatsAppUrl, normalizePhone, openExternalUrl } from "@/lib/phone";
 
 const DAY_LABELS = Object.fromEntries(
   WEEK_DAYS.map(({ key, label }) => [key, label]),
@@ -453,28 +448,28 @@ function SimpleDateTimePicker({
               </div>
 
               <div
-                className={`mt-0.5 text-sm font-bold ${ date ? "text-neutral-900" : "text-neutral-400" }`}
+                className={`mt-0.5 text-sm font-bold ${date ? "text-neutral-900" : "text-neutral-400"}`}
               >
                 {formatDate(date)}
               </div>
             </div>
 
             <ChevronDown
-              className={`h-4 w-4 text-neutral-400 transition-transform ${ showCalendar ? "rotate-180" : "" }`}
+              className={`h-4 w-4 text-neutral-400 transition-transform ${showCalendar ? "rotate-180" : ""}`}
             />
           </button>
 
           {showCalendar && (
             <div
-              className={`absolute left-0 z-50 w-[calc(100vw-32px)] max-w-[360px] rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xl ${ calendarPosition === "above" ? "bottom-full mb-2" : "top-full mt-2" }`}
+              className={`absolute left-0 z-50 w-[calc(100vw-32px)] max-w-[360px] rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xl ${calendarPosition === "above" ? "bottom-full mb-2" : "top-full mt-2"}`}
             >
               {/* Calendar header */}
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-2 flex items-center justify-between">
                 <button
                   type="button"
                   disabled={!canGoPrevious}
                   onClick={() => changeMonth(-1)}
-                  className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${ canGoPrevious ? "hover:bg-neutral-100" : "cursor-not-allowed text-neutral-300" }`}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${canGoPrevious ? "hover:bg-neutral-100" : "cursor-not-allowed text-neutral-300"}`}
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
@@ -614,20 +609,20 @@ function SimpleDateTimePicker({
               </div>
 
               <div
-                className={`mt-0.5 text-sm font-bold ${ time ? "text-neutral-900" : "text-neutral-400" }`}
+                className={`mt-0.5 text-sm font-bold ${time ? "text-neutral-900" : "text-neutral-400"}`}
               >
                 {formatTime(time)}
               </div>
             </div>
 
             <ChevronDown
-              className={`h-4 w-4 text-neutral-400 transition-transform ${ showTimes ? "rotate-180" : "" }`}
+              className={`h-4 w-4 text-neutral-400 transition-transform ${showTimes ? "rotate-180" : ""}`}
             />
           </button>
 
           {showTimes && (
             <div
-              className={`absolute left-0 z-50 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl ${ timePosition === "above" ? "bottom-full mb-2" : "top-full mt-2" }`}
+              className={`absolute left-0 z-50 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl ${timePosition === "above" ? "bottom-full mb-2" : "top-full mt-2"}`}
             >
               <div className="border-b px-4 py-3">
                 <div className="text-sm font-bold text-neutral-900">
@@ -901,9 +896,11 @@ export default function CartPage() {
       return {
         ...prev,
         notes: hasInstruction
-          ? existing.filter(
-              (part) => part.toLowerCase() !== instruction.toLowerCase(),
-            ).join(", ")
+          ? existing
+              .filter(
+                (part) => part.toLowerCase() !== instruction.toLowerCase(),
+              )
+              .join(", ")
           : [...existing, instruction].join(", "),
       };
     });
@@ -1830,10 +1827,7 @@ export default function CartPage() {
        * payment step. A store can enable both: the chat opens in a new tab
        * while the UPI sheet (or gateway checkout) stays on this one.
        */
-      if (
-        whatsappSettings.afterOrder.redirectToWhatsApp &&
-        data.whatsappUrl
-      ) {
+      if (whatsappSettings.afterOrder.redirectToWhatsApp && data.whatsappUrl) {
         openExternalUrl(data.whatsappUrl);
       }
 
@@ -1869,7 +1863,8 @@ export default function CartPage() {
           } catch (paymentError) {
             console.error(paymentError);
             toast.error(
-              paymentError.message || "Payment could not be opened. Please use Pay Now.",
+              paymentError.message ||
+                "Payment could not be opened. Please use Pay Now.",
             );
           }
         }
@@ -1892,12 +1887,15 @@ export default function CartPage() {
   };
 
   /*
-   * Delivery address now lives inside the delivery option on the fulfillment
-   * card, so this card only shows fields that are genuinely left to fill:
-   * guest identity, a chosen slot, or a table number.
+   * Phone verification happens from the order button, and delivery addresses
+   * live in the fulfillment card. Keep this card only for order-specific
+   * details that still need to be collected here.
    */
   const showDetailsCard =
-    !isLinked || canSchedule || (!isSalon && mode === "dine-in");
+    nameAsked ||
+    canSchedule ||
+    (!isSalon && mode === "dine-in") ||
+    (showStaffPreference && staffList.length > 0);
 
   /*
    * Selecting delivery opens the saved-address picker for a signed-in shopper
@@ -1939,24 +1937,6 @@ export default function CartPage() {
     });
   };
 
-  const changeAddress = () => {
-    if (!storefrontModes.includes("delivery")) return;
-
-    if (mode !== "delivery") setMode("delivery");
-
-    if (isLinked && savedAddresses.length > 0) {
-      setAddressPickerOpen(true);
-      return;
-    }
-
-    requestAnimationFrame(() => {
-      const addressCard = document.getElementById("delivery-address");
-
-      addressCard?.scrollIntoView({ behavior: "smooth", block: "center" });
-      addressCard?.querySelector("textarea")?.focus({ preventScroll: true });
-    });
-  };
-
   const selectedPaymentMethod = cod.enabled ? form.paymentMethod : "whatsapp";
   const primaryMethod =
     selectedPaymentMethod === "cod"
@@ -1986,9 +1966,9 @@ export default function CartPage() {
               {isSalon ? "Back to salon" : "Continue shopping"}
             </Link>
 
-            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            <h3 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900 sm:text-xl">
               {isSalon ? "Book your appointment" : "Checkout & delivery"}
-            </h1>
+            </h3>
           </div>
 
           <nav
@@ -2039,15 +2019,15 @@ export default function CartPage() {
             </Link>
           </section>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            <section className="space-y-6 lg:col-span-8">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+            <section className="space-y-4 lg:col-span-8">
               {/* Order review */}
-              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                  <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                     Order Review
                     <span
-                      className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                       style={brandSoftStyle}
                     >
                       {items.reduce((sum, i) => sum + Number(i.qty || 0), 0)}{" "}
@@ -2058,7 +2038,6 @@ export default function CartPage() {
                         : "s"}
                     </span>
                   </h2>
-
                   <Link
                     href={slug ? getTenantUrl(slug, "/") : "/"}
                     className="text-xs font-semibold hover:underline"
@@ -2074,31 +2053,30 @@ export default function CartPage() {
                       key={i.lineId}
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="flex items-start gap-4 py-4 first:pt-4 last:pb-0"
+                      className="flex items-center gap-2 py-1.5"
                     >
-                      <div className="relative h-24 w-20 shrink-0 rounded-xl border border-slate-200 bg-slate-100 p-1">
+                      <div className="relative h-12 w-12 shrink-0 rounded-md border border-slate-200 bg-slate-100 p-1">
                         {!i.image || imageError ? (
-                          <div className="flex h-full w-full items-center justify-center text-3xl">
+                          <div className="flex h-full w-full items-center justify-center text-xl">
                             {i.catIcon || "🍽️"}
                           </div>
                         ) : (
                           <img
                             src={i.image}
                             alt={i.name}
-                            className="h-full w-full rounded-lg object-contain"
+                            className="h-full w-full rounded-md object-contain"
                             onError={() => setImageError(true)}
                           />
                         )}
-
                         {productLabel.enabled &&
                           i.diet &&
                           i.diet !== "all" &&
                           (productLabel.kind === "gender" ? (
-                            <div className="absolute left-1 top-1 rounded-full bg-white/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
+                            <div className="absolute left-1 top-1 rounded bg-white/90 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
                               {productLabelValueText(tenant, i.diet)}
                             </div>
                           ) : (
-                            <div className="absolute left-1 top-1 inline-flex items-center rounded-lg bg-white/90 p-[0.15rem] font-semibold text-slate-900 shadow-sm">
+                            <div className="absolute left-1 top-1 inline-flex items-center rounded bg-white/90 p-[0.15rem] font-semibold text-slate-900 shadow-sm">
                               <DietSymbol
                                 diet={normalizeProductValue(i.diet, "diet")}
                                 title={productLabelValueText(tenant, i.diet)}
@@ -2108,74 +2086,69 @@ export default function CartPage() {
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-sm font-bold text-slate-900">
+                        <h3 className="text-xs leading-tight font-semibold text-slate-900">
                           {i.name}
                         </h3>
-
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {i.variantLabel && (
-                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                              {i.variantLabel}
-                            </span>
-                          )}
-
-                          {i.addons?.length > 0 && (
-                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                              + {i.addons.map((a) => a.name).join(", ")}
-                            </span>
-                          )}
+                        <div className="mt-0 text-[10px] text-slate-400">
+                          {inr(i.unitPrice)} each
                         </div>
-
+                        {(i.variantLabel || i.addons?.length > 0) && (
+                          <div className="mt-0.5 flex flex-wrap gap-1">
+                            {i.variantLabel && (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                                {i.variantLabel}
+                              </span>
+                            )}
+                            {i.addons?.length > 0 && (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                                + {i.addons.map((a) => a.name).join(", ")}
+                              </span>
+                            )}
+                          </div>
+                        )}
                         {i.cakeMessage && !isSalon && (
-                          <p className="mt-1.5 text-xs italic text-slate-500">
+                          <p className="mt-0.5 text-[10px] italic text-slate-500">
                             “{i.cakeMessage}”
                           </p>
                         )}
+                      </div>
 
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50">
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <div className="text-xs font-bold text-slate-900">
+                          {inr(Number(i.unitPrice || 0) * Number(i.qty || 0))}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <div className="flex items-center rounded-md border border-slate-200 bg-slate-50">
                             <button
                               type="button"
                               aria-label="Decrease quantity"
                               onClick={() => updateQty(i.lineId, i.qty - 1)}
-                              className="flex h-8 w-8 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                              className="flex h-6 w-6 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
                             >
-                              <Minus className="h-3.5 w-3.5" />
+                              <Minus className="h-3 w-3" />
                             </button>
-
-                            <span className="w-8 text-center text-sm font-bold text-slate-900">
+                            <span className="w-5 text-center text-[11px] font-bold text-slate-900">
                               {i.qty}
                             </span>
-
                             <button
                               type="button"
                               aria-label="Increase quantity"
                               onClick={() => updateQty(i.lineId, i.qty + 1)}
-                              className="flex h-8 w-8 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                              className="flex h-6 w-6 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
                             >
-                              <Plus className="h-3.5 w-3.5" />
+                              <Plus className="h-3 w-3" />
                             </button>
                           </div>
-
-                          <div className="text-right">
-                            <div className="text-base font-extrabold text-slate-900">
-                              {inr(Number(i.unitPrice || 0) * Number(i.qty || 0))}
-                            </div>
-                            <div className="text-[11px] text-slate-400">
-                              {inr(i.unitPrice)} each
-                            </div>
-                          </div>
+                          <button
+                            type="button"
+                            aria-label="Remove item"
+                            onClick={() => removeItem(i.lineId)}
+                            className="rounded-md p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-500"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
-
-                      <button
-                        type="button"
-                        aria-label="Remove item"
-                        onClick={() => removeItem(i.lineId)}
-                        className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-500"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
                     </motion.div>
                   ))}
                 </div>
@@ -2201,18 +2174,15 @@ export default function CartPage() {
               ) : (
                 <>
                   {/* Fulfillment */}
-                  <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <div className="mb-4 flex items-center justify-between">
-                      <h2 className="text-base font-bold text-slate-900">
-                        Fulfillment Method
+                  <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+                    <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                      <h2 className="text-sm font-bold text-slate-900">
+                        Choose mode from availability
                       </h2>
-                      <span className="text-xs font-medium text-slate-500">
-                        Select delivery or pickup
-                      </span>
                     </div>
 
                     <div
-                      className="flex gap-2 overflow-x-auto pb-1"
+                      className="flex gap-2 overflow-x-auto pb-0.5"
                       role="radiogroup"
                       aria-label="Fulfillment type"
                     >
@@ -2369,7 +2339,8 @@ export default function CartPage() {
                                   form.address.trim() &&
                                   !savedAddresses.some(
                                     (address) =>
-                                      address.line.trim() === form.address.trim(),
+                                      address.line.trim() ===
+                                      form.address.trim(),
                                   ) && (
                                     <Button
                                       type="button"
@@ -2393,187 +2364,148 @@ export default function CartPage() {
                     )}
                   </article>
 
-                  {/* Contact / address */}
+                  {/* Order-specific details */}
                   {showDetailsCard && (
                     <article
-                      id="contact-details"
-                      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+                      id="order-details"
+                      className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"
                     >
-                      <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <h2 className="text-base font-bold text-slate-900">
-                            {isSalon
-                              ? "Appointment details"
-                              : "Contact & booking details"}
-                          </h2>
-
-                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                            <span className="flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1">
-                              <CircleCheckBig className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                              <span>
-                                Ordering as{" "}
-                                <strong className="font-semibold text-slate-900">
-                                  {isLinked
-                                    ? customerAuth?.customer?.name || "customer"
-                                    : form.name || "guest"}
-                                </strong>{" "}
-                                {form.phone ? `(${form.phone})` : "(add your phone below)"}
-                              </span>
-                            </span>
-
-                            {!isSalon && storefrontModes.includes("delivery") && (
-                              <button
-                                type="button"
-                                onClick={changeAddress}
-                                className="text-xs font-semibold hover:underline"
-                                style={{ color: brandColor }}
-                              >
-                                Change address
-                              </button>
-                            )}
-                          </div>
-                        </div>
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <h2 className="text-sm font-bold text-slate-900">
+                          {isSalon
+                            ? "Appointment details"
+                            : nameAsked
+                              ? "Your details"
+                              : "Order details"}
+                        </h2>
                       </div>
 
                       <div className="grid gap-4 pt-4 sm:grid-cols-2">
-                        {/*
-                          A verified session has already answered both questions
-                          this form could ask, so it asks neither. The number comes
-                          from the token, which is why it cannot be edited here
-                          without breaking the identity the order is filed under.
-                        */}
-                        {!isLinked && (
-                          <>
-                            <div>
-                              <Label>Phone*</Label>
+                        {nameAsked && (
+                          <div className="sm:col-span-2">
+                            <Label>Name*</Label>
 
-                              <PhoneInput
-                                value={form.phone}
-                                onChange={(value) => {
-                                  setForm((prev) => ({ ...prev, phone: value }));
-                                  setNameAsked(false);
-                                }}
-                                autoComplete="tel"
-                              />
-                            </div>
-
-                            {/*
-                              NAME - revealed only by the server.
-                            */}
-                            {nameAsked && (
-                              <div>
-                                <Label>Name*</Label>
-
-                                <Input
-                                  value={form.name}
-                                  onChange={(e) =>
-                                    setForm((prev) => ({
-                                      ...prev,
-                                      name: e.target.value,
-                                    }))
-                                  }
-                                  placeholder="Your name"
-                                  autoComplete="name"
-                                />
-                              </div>
-                            )}
-                          </>
+                            <Input
+                              value={form.name}
+                              onChange={(e) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  name: e.target.value,
+                                }))
+                              }
+                              placeholder="Your name"
+                              autoComplete="name"
+                            />
+                          </div>
                         )}
 
-                      {canSchedule && (
-                        <SimpleDateTimePicker
-                          isSalon={isSalon}
-                          value={form.scheduledAt}
-                          businessHours={tenant.businessHours}
-                          stepMinutes={Math.min(
-                            120,
-                            Math.max(15, Number(tenant.prepTimeMins) || 15),
-                          )}
-                          onChange={(value) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              scheduledAt: value,
-                            }))
-                          }
-                        />
-                      )}
-
-                      {!isSalon && mode === "dine-in" && (
-                        <div className="sm:col-span-2">
-                          <Label>Table number*</Label>
-
-                          <Input
-                            value={form.tableNumber}
-                            onChange={(e) =>
+                        {canSchedule && (
+                          <SimpleDateTimePicker
+                            isSalon={isSalon}
+                            value={form.scheduledAt}
+                            businessHours={tenant.businessHours}
+                            stepMinutes={Math.min(
+                              120,
+                              Math.max(15, Number(tenant.prepTimeMins) || 15),
+                            )}
+                            onChange={(value) =>
                               setForm((prev) => ({
                                 ...prev,
-                                tableNumber: e.target.value.slice(0, 40),
+                                scheduledAt: value,
                               }))
                             }
-                            placeholder="Enter the table number shown at your table"
-                            className="mt-1.5"
                           />
-                        </div>
-                      )}
+                        )}
 
-                      {showStaffPreference && staffList.length > 0 && (
-                        <div className="sm:col-span-2">
-                          <Label>Prefer a team member? (optional)</Label>
+                        {!isSalon && mode === "dine-in" && (
+                          <div className="sm:col-span-2">
+                            <Label>Table number*</Label>
 
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setForm((prev) => ({ ...prev, staffId: "" }))
+                            <Input
+                              value={form.tableNumber}
+                              onChange={(e) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  tableNumber: e.target.value.slice(0, 40),
+                                }))
                               }
-                              className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                                form.staffId === ""
-                                  ? "border-neutral-900 bg-neutral-900 text-white"
-                                  : "border-neutral-200 bg-white text-neutral-600"
-                              }`}
-                            >
-                              Any
-                            </button>
+                              placeholder="Enter the table number shown at your table"
+                              className="mt-1.5"
+                            />
+                          </div>
+                        )}
 
-                            {staffList.map((member) => (
+                        {showStaffPreference && staffList.length > 0 && (
+                          <div className="sm:col-span-2">
+                            <Label>Prefer a team member? (optional)</Label>
+
+                            <div className="mt-2 flex flex-wrap gap-2">
                               <button
-                                key={member.id}
                                 type="button"
                                 onClick={() =>
-                                  setForm((prev) => ({
-                                    ...prev,
-                                    staffId: member.id,
-                                  }))
+                                  setForm((prev) => ({ ...prev, staffId: "" }))
                                 }
                                 className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                                  form.staffId === member.id
+                                  form.staffId === ""
                                     ? "border-neutral-900 bg-neutral-900 text-white"
                                     : "border-neutral-200 bg-white text-neutral-600"
                                 }`}
                               >
-                                {member.name}
+                                Any
                               </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
 
-                    </div>
-                  </article>
+                              {staffList.map((member) => (
+                                <button
+                                  key={member.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      staffId: member.id,
+                                    }))
+                                  }
+                                  className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                                    form.staffId === member.id
+                                      ? "border-neutral-900 bg-neutral-900 text-white"
+                                      : "border-neutral-200 bg-white text-neutral-600"
+                                  }`}
+                                >
+                                  {member.name}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </article>
                   )}
 
                   {/* Special instructions */}
-                  <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <div className="mb-3 flex items-center justify-between">
-                      <h2 className="text-base font-bold text-slate-900">
-                        {isSalon
-                          ? "Additional notes"
-                          : "Special Instructions"}
+                  <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h2 className="text-sm font-bold text-slate-900">
+                        {isSalon ? "Additional notes" : "Special Instructions"}
                       </h2>
                       <span className="text-xs text-slate-400">Optional</span>
                     </div>
 
-                    <div className="mb-3 flex flex-wrap gap-2">
+                    <Textarea
+                      rows={2}
+                      value={form.notes}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          notes: e.target.value,
+                        }))
+                      }
+                      maxLength={100}
+                      placeholder={
+                        isSalon
+                          ? "Any preference or special request..."
+                          : "Write any landmark, directions or customization note here..."
+                      }
+                    />
+                    <div className="mt-3 flex flex-wrap gap-2">
                       {[
                         "Avoid ringing bell",
                         "Leave at door",
@@ -2600,23 +2532,6 @@ export default function CartPage() {
                         );
                       })}
                     </div>
-
-                    <Textarea
-                      rows={2}
-                      value={form.notes}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          notes: e.target.value,
-                        }))
-                      }
-                      maxLength={100}
-                      placeholder={
-                        isSalon
-                          ? "Any preference or special request..."
-                          : "Write any landmark, directions or customization note here..."
-                      }
-                    />
                   </article>
                 </>
               )}
@@ -2624,12 +2539,12 @@ export default function CartPage() {
 
             {/* Sticky summary */}
             <aside className="space-y-4 lg:sticky lg:top-6 lg:col-span-4">
-              <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 className="border-b border-slate-100 pb-3 text-lg font-bold text-slate-900">
+              <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+                <h2 className="border-b border-slate-100 pb-2.5 text-sm font-bold text-slate-900">
                   {isSalon ? "Appointment summary" : "Order Summary"}
                 </h2>
 
-                <div className="space-y-3 border-b border-slate-100 py-4 text-sm">
+                <div className="space-y-2 border-b border-slate-100 py-3 text-xs">
                   <div className="flex justify-between text-slate-600">
                     <span>{isSalon ? "Services" : "Item Subtotal"}</span>
                     <span className="font-medium text-slate-900">
@@ -2655,7 +2570,7 @@ export default function CartPage() {
 
                   <div className="flex justify-between text-slate-600">
                     <span>GST &amp; taxes</span>
-                    <span className="font-medium text-emerald-600">
+                    <span className="font-small text-emerald-600">
                       Included
                     </span>
                   </div>
@@ -2669,8 +2584,8 @@ export default function CartPage() {
                 </div>
 
                 {/* Payment method */}
-                <div className="border-b border-slate-100 py-4">
-                  <div className="mb-2.5 flex items-center justify-between">
+                <div className="border-b border-slate-100 py-3">
+                  <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
                       Payment Method
                     </span>
@@ -2815,9 +2730,7 @@ export default function CartPage() {
                           <input
                             type="checkbox"
                             checked={useMembership}
-                            onChange={(e) =>
-                              setUseMembership(e.target.checked)
-                            }
+                            onChange={(e) => setUseMembership(e.target.checked)}
                             className="h-4 w-4 accent-[var(--storefront-primary)]"
                           />
                           Use membership discount
@@ -2838,8 +2751,7 @@ export default function CartPage() {
 
                 {customerAuth &&
                   wallet &&
-                  (Number(wallet.balance) > 0 ||
-                    Number(wallet.points) > 0) && (
+                  (Number(wallet.balance) > 0 || Number(wallet.points) > 0) && (
                     <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                       {Number(wallet.points) > 0 && (
                         <label className="flex cursor-pointer items-center justify-between gap-2">
@@ -2893,7 +2805,7 @@ export default function CartPage() {
                   )}
 
                 {/* Total and actions */}
-                <div className="py-5">
+                <div className="py-2">
                   <div className="flex items-baseline justify-between gap-4">
                     <div>
                       <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -2943,7 +2855,6 @@ export default function CartPage() {
                       </>
                     )}
                   </Button>
-
                 </div>
 
                 {whatsappSettings.enquiry.enabled && (
@@ -3084,7 +2995,7 @@ export default function CartPage() {
               <div>
                 <h2
                   id="saved-address-title"
-                  className="text-base font-bold text-slate-900"
+                  className="text-sm font-bold text-slate-900"
                 >
                   Select a delivery address
                 </h2>
@@ -3105,8 +3016,7 @@ export default function CartPage() {
 
             <div className="space-y-2">
               {savedAddresses.map((address) => {
-                const active =
-                  address.line.trim() === form.address.trim();
+                const active = address.line.trim() === form.address.trim();
 
                 return (
                   <button
@@ -3114,9 +3024,7 @@ export default function CartPage() {
                     type="button"
                     onClick={() => selectSavedAddress(address)}
                     className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
-                      active
-                        ? ""
-                        : "border-slate-200 hover:bg-slate-50"
+                      active ? "" : "border-slate-200 hover:bg-slate-50"
                     }`}
                     style={active ? brandSoftStyle : undefined}
                   >

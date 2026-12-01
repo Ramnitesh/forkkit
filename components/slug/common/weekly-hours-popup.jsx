@@ -23,7 +23,7 @@ import {
  * a compact, color-coded view:
  *
  *   - green  - open shifts
- *   - amber  - break inside a shift (coffee icon)
+ *   - amber  - break during either shift or in the gap (coffee icon)
  *   - violet - second shift (moon icon)
  *   - red    - closed day
  *

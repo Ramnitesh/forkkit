@@ -28,10 +28,7 @@ import {
   writeStoredOrderSuccess,
 } from "@/lib/customer-session";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import {
-  getReadableColor,
-  getReadableTextColor,
-} from "@/lib/utils";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { openExternalUrl } from "@/lib/phone";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
@@ -524,9 +521,7 @@ export default function BookingPage({ data }) {
     return getLocalDateString(next);
   });
 
-  const [guests, setGuests] = useState(() =>
-    String(requestedGuests || 2),
-  );
+  const [guests, setGuests] = useState(() => String(requestedGuests || 2));
 
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
@@ -1639,9 +1634,7 @@ export default function BookingPage({ data }) {
    */
   function maxResourceUnits(id) {
     const resource = resources.find((item) => item.id === id);
-    const info = config.stay
-      ? roomAvailability[id]
-      : resourceAvailability[id];
+    const info = config.stay ? roomAvailability[id] : resourceAvailability[id];
 
     const stock = Math.max(
       1,
@@ -1674,10 +1667,7 @@ export default function BookingPage({ data }) {
   }
 
   function bumpResourceQuantity(id, direction) {
-    setStayRoomQuantity(
-      id,
-      (selectedResourceQuantities[id] || 1) + direction,
-    );
+    setStayRoomQuantity(id, (selectedResourceQuantities[id] || 1) + direction);
   }
 
   function clearSavedForm() {
@@ -1944,7 +1934,9 @@ export default function BookingPage({ data }) {
                 rooms: selectedResourceUnits,
                 resourceIds: selectedResourceIds,
                 resourceQuantities: selectedResourceQuantities,
-                resourceNames: stayRooms.map((room) => room.name).filter(Boolean),
+                resourceNames: stayRooms
+                  .map((room) => room.name)
+                  .filter(Boolean),
                 checkInTime: stayTimes.checkIn,
                 checkOutTime: stayTimes.checkOut,
               },
@@ -2142,7 +2134,10 @@ export default function BookingPage({ data }) {
         whatsappUrl: whatsapp || null,
 
         serviceName: config.stay
-          ? stayRooms.map((room) => room.name).filter(Boolean).join(", ") || null
+          ? stayRooms
+              .map((room) => room.name)
+              .filter(Boolean)
+              .join(", ") || null
           : selectedService?.name || selectedService?.title || null,
 
         serviceVariant: config.stay
@@ -2757,7 +2752,7 @@ export default function BookingPage({ data }) {
                       key={dateItem}
                       type="button"
                       onClick={() => selectDate(dateItem)}
-                      className={`relative flex min-w-0 flex-col items-center rounded-xl border px-1 py-2.5 transition ${ selected ? "border-transparent text-white shadow-sm" : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50" }`}
+                      className={`relative flex min-w-0 flex-col items-center rounded-xl border px-1 py-2.5 transition ${selected ? "border-transparent text-white shadow-sm" : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"}`}
                       style={
                         selected
                           ? {
@@ -2769,7 +2764,7 @@ export default function BookingPage({ data }) {
                       }
                     >
                       <span
-                        className={`text-[10px] font-medium ${ selected ? "text-white/80" : "text-neutral-400" }`}
+                        className={`text-[10px] font-medium ${selected ? "text-white/80" : "text-neutral-400"}`}
                       >
                         {getDateLabel(dateItem)}
                       </span>
@@ -2779,7 +2774,7 @@ export default function BookingPage({ data }) {
                       </span>
 
                       <span
-                        className={`text-[10px] ${ selected ? "text-white/80" : "text-neutral-400" }`}
+                        className={`text-[10px] ${selected ? "text-white/80" : "text-neutral-400"}`}
                       >
                         {formatDateMonth(dateItem)}
                       </span>
@@ -3019,7 +3014,7 @@ export default function BookingPage({ data }) {
                     (value) => (
                       <option key={value} value={value}>
                         {value} {value === 1 ? "guest" : "guests"}
-                      </option>,
+                      </option>
                     ),
                   )}
                 </select>
@@ -3045,15 +3040,15 @@ export default function BookingPage({ data }) {
                     visibleStayResources.some(
                       (room) => !selectedResourceIds.includes(room.id),
                     ) && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllRooms(true)}
-                      className="text-xs font-semibold underline underline-offset-2 hover:opacity-70"
-                      style={{ color: getReadableTextColor(t.primaryColor) }}
-                    >
-                      Add more rooms
-                    </button>
-                  )}
+                      <button
+                        type="button"
+                        onClick={() => setShowAllRooms(true)}
+                        className="text-xs font-semibold underline underline-offset-2 hover:opacity-70"
+                        style={{ color: getReadableTextColor(t.primaryColor) }}
+                      >
+                        Add more rooms
+                      </button>
+                    )}
                 </div>
 
                 {resources.length === 0 ? (
@@ -3096,7 +3091,8 @@ export default function BookingPage({ data }) {
 
                         const price = Number(room.price || 0);
 
-                        const quantity = selectedResourceQuantities[room.id] || 0;
+                        const quantity =
+                          selectedResourceQuantities[room.id] || 0;
                         const maxUnits = maxResourceUnits(room.id);
 
                         return (
@@ -3245,8 +3241,9 @@ export default function BookingPage({ data }) {
 
                     {selectedResourceUnits > 1 && (
                       <p className="mt-2 text-[11px] text-neutral-500">
-                        {selectedResourceUnits} rooms selected ·{" "}
-                        ₹{stayTotal.toLocaleString("en-IN")} for {Math.max(1, stayNights)}{" "}
+                        {selectedResourceUnits} rooms selected · ₹
+                        {stayTotal.toLocaleString("en-IN")} for{" "}
+                        {Math.max(1, stayNights)}{" "}
                         {stayNights === 1 ? "night" : "nights"}
                       </p>
                     )}
@@ -3364,7 +3361,7 @@ export default function BookingPage({ data }) {
                           className={`rounded-lg px-2 py-2.5 text-center transition ${selected ? "bg-white shadow-sm" : "hover:bg-white/70"} ${disabled ? "cursor-not-allowed opacity-35" : ""}`}
                         >
                           <span
-                            className={`block text-xs font-semibold ${ selected ? "text-neutral-900" : "text-neutral-600" }`}
+                            className={`block text-xs font-semibold ${selected ? "text-neutral-900" : "text-neutral-600"}`}
                           >
                             {period.label}
                           </span>
@@ -3488,7 +3485,7 @@ export default function BookingPage({ data }) {
 
                           <ChevronDown
                             size={14}
-                            className={`transition ${ showMoreTimes ? "rotate-180" : "" }`}
+                            className={`transition ${showMoreTimes ? "rotate-180" : ""}`}
                           />
                         </button>
                       )}
@@ -3623,14 +3620,13 @@ export default function BookingPage({ data }) {
                     <button
                       type="button"
                       onClick={() => applyResourceSelection({})}
-                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${ selectedResourceId === "" ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
+                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${selectedResourceId === "" ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600"}`}
                     >
                       Any
                     </button>
 
                     {resources.map((resource) => {
-                      const selected =
-                        selectedResourceId === resource.id;
+                      const selected = selectedResourceId === resource.id;
 
                       const quantity =
                         selectedResourceQuantities[resource.id] || 0;
@@ -3640,7 +3636,7 @@ export default function BookingPage({ data }) {
                       return (
                         <div
                           key={resource.id}
-                          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${ selected ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${selected ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600"}`}
                         >
                           <button
                             type="button"
@@ -3655,7 +3651,7 @@ export default function BookingPage({ data }) {
 
                             {Number(resource.bookingsToday) > 0 && (
                               <span
-                                className={`ml-1 text-[10px] ${ selected ? "text-white/70" : "text-neutral-400" }`}
+                                className={`ml-1 text-[10px] ${selected ? "text-white/70" : "text-neutral-400"}`}
                               >
                                 {resource.bookingsToday} booked today
                               </span>
@@ -3739,7 +3735,7 @@ export default function BookingPage({ data }) {
                     <button
                       type="button"
                       onClick={() => setSelectedStaffId("")}
-                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${ selectedStaffId === "" ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
+                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${selectedStaffId === "" ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600"}`}
                     >
                       Any
                     </button>
@@ -3749,7 +3745,7 @@ export default function BookingPage({ data }) {
                         key={member.id}
                         type="button"
                         onClick={() => setSelectedStaffId(member.id)}
-                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${ selectedStaffId === member.id ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
+                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${selectedStaffId === member.id ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600"}`}
                       >
                         {member.name}
                       </button>
@@ -3848,8 +3844,7 @@ export default function BookingPage({ data }) {
            * when there is a membership or wallet benefit to explain.
            */}
           {customerAuthResolved &&
-            (config.stay ||
-              (isCustomerLinked && (myMembership || wallet))) && (
+            (config.stay || (isCustomerLinked && (myMembership || wallet))) && (
               <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
                 <h2 className="text-sm font-bold text-neutral-900">
                   Payment summary
@@ -3877,10 +3872,10 @@ export default function BookingPage({ data }) {
                    */}
                   {isCustomerLinked && myMembership && (
                     <div
-                      className={`rounded-xl p-3 ${ membershipBlocker ? "bg-neutral-50 opacity-70" : "bg-neutral-50" }`}
+                      className={`rounded-xl p-3 ${membershipBlocker ? "bg-neutral-50 opacity-70" : "bg-neutral-50"}`}
                     >
                       <label
-                        className={`flex items-center justify-between gap-2 ${ membershipBlocker ? "cursor-not-allowed" : "" }`}
+                        className={`flex items-center justify-between gap-2 ${membershipBlocker ? "cursor-not-allowed" : ""}`}
                       >
                         <span className="flex items-center gap-2">
                           <input
@@ -3981,13 +3976,15 @@ export default function BookingPage({ data }) {
                       </label>
                     )}
 
-                  {isCustomerLinked && wallet && Number(wallet.couponBonus?.amount || 0) > 0 && (
-                    <div className="text-xs text-neutral-500">
-                      {useWallet
-                        ? "Your welcome bonus is covering this booking."
-                        : "Untick to keep your welcome bonus for your next booking."}
-                    </div>
-                  )}
+                  {isCustomerLinked &&
+                    wallet &&
+                    Number(wallet.couponBonus?.amount || 0) > 0 && (
+                      <div className="text-xs text-neutral-500">
+                        {useWallet
+                          ? "Your welcome bonus is covering this booking."
+                          : "Untick to keep your welcome bonus for your next booking."}
+                      </div>
+                    )}
 
                   {/*
                    * Total only means something once there's a price to

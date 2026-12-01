@@ -16,7 +16,9 @@ import {
   cancelInvoiceForOrder,
 } from "@/lib/invoices";
 import {
+  deductProductStockForOrder,
   deductStockForOrder,
+  restoreProductStockForOrder,
   restoreStockForOrder,
 } from "@/lib/inventory";
 import {
@@ -2423,6 +2425,12 @@ export async function PATCH(request, { params }) {
         console.error("Stock deduction failed:", stockError);
       }
 
+      try {
+        await deductProductStockForOrder(user.tenantId, orderId);
+      } catch (stockError) {
+        console.error("Product stock deduction failed:", stockError);
+      }
+
       /*
        * COUPON REWARDS - when this completing order/booking is the
        * redeemer customer's first qualifying one, credit both sides of
@@ -2541,6 +2549,12 @@ export async function PATCH(request, { params }) {
         await restoreStockForOrder(user.tenantId, orderId);
       } catch (stockError) {
         console.error("Stock restore failed:", stockError);
+      }
+
+      try {
+        await restoreProductStockForOrder(user.tenantId, orderId);
+      } catch (stockError) {
+        console.error("Product stock restore failed:", stockError);
       }
     }
 
