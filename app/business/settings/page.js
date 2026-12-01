@@ -591,7 +591,11 @@ export default function BusinessSettings() {
 
     if (url.searchParams.get("tab") !== activeTab) {
       url.searchParams.set("tab", activeTab);
-      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      window.history.replaceState(
+        null,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
     }
   }, [t, activeTab]);
 
@@ -1382,7 +1386,9 @@ export default function BusinessSettings() {
       setPhoneOtpSeconds(60);
       toast.success(`OTP sent to ${clean}`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to send OTP");
+      toast.error(
+        error instanceof Error ? error.message : "Unable to send OTP",
+      );
     } finally {
       setSendingPhoneOtp(false);
     }
@@ -1442,7 +1448,9 @@ export default function BusinessSettings() {
       toast.success("Mobile number updated successfully");
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Unable to update mobile number",
+        error instanceof Error
+          ? error.message
+          : "Unable to update mobile number",
       );
     } finally {
       setVerifyingPhoneOtp(false);
@@ -1555,10 +1563,7 @@ export default function BusinessSettings() {
   const isSaving = savingBusiness || savingProfile;
 
   const isBusy =
-    isSaving ||
-    uploading !== null ||
-    sendingPhoneOtp ||
-    verifyingPhoneOtp;
+    isSaving || uploading !== null || sendingPhoneOtp || verifyingPhoneOtp;
 
   /* Save and Discard only become available once the loaded snapshot differs
    * from the current form state. */
@@ -1783,8 +1788,7 @@ export default function BusinessSettings() {
                 </p>
               </div>
 
-              {canSaveBusiness &&
-                renderBusinessActions()}
+              {canSaveBusiness && renderBusinessActions()}
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -1857,7 +1861,6 @@ export default function BusinessSettings() {
                       setBusinessField("phone", value);
                     }
                   }}
-                  className="mt-1.5"
                 />
 
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -1877,7 +1880,6 @@ export default function BusinessSettings() {
                   disabled={isBusy || samePhoneAndWhatsapp}
                   value={t.phone || ""}
                   onChange={(value) => setBusinessField("phone", value)}
-                  className="mt-1.5"
                 />
 
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -2088,8 +2090,7 @@ export default function BusinessSettings() {
                 </p>
               </div>
 
-              {canSaveBusiness &&
-                renderBusinessActions()}
+              {canSaveBusiness && renderBusinessActions()}
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -2315,8 +2316,8 @@ export default function BusinessSettings() {
                     </h3>
 
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      One time for the whole property, shown on every day of
-                      the week and on the storefront stay pages.
+                      One time for the whole property, shown on every day of the
+                      week and on the storefront stay pages.
                     </p>
                   </div>
 
@@ -2833,8 +2834,7 @@ export default function BusinessSettings() {
                 </p>
               </div>
 
-              {canSaveBusiness &&
-                renderBusinessActions()}
+              {canSaveBusiness && renderBusinessActions()}
             </div>
 
             {/* PAYMENT METHODS */}
@@ -3040,7 +3040,9 @@ export default function BusinessSettings() {
 
                 {paymentsAdvancedOpen && (
                   <div className="mt-3 border-t pt-3">
-                    <Label className="text-xs">Order status after payment</Label>
+                    <Label className="text-xs">
+                      Order status after payment
+                    </Label>
 
                     <Select
                       value={statusOnPayment}
@@ -3287,8 +3289,7 @@ export default function BusinessSettings() {
                 </p>
               </div>
 
-              {canSaveBusiness &&
-                renderBusinessActions()}
+              {canSaveBusiness && renderBusinessActions()}
             </div>
 
             {workflows.map(({ kind, title, note }) => (
@@ -3451,7 +3452,6 @@ export default function BusinessSettings() {
                     disabled
                     value={user.phone || ""}
                     onChange={() => {}}
-                    className="mt-1.5"
                   />
 
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -3492,7 +3492,9 @@ export default function BusinessSettings() {
                           type="button"
                           variant="primary"
                           className="w-full"
-                          disabled={!normalizePhone(phoneDraft) || sendingPhoneOtp}
+                          disabled={
+                            !normalizePhone(phoneDraft) || sendingPhoneOtp
+                          }
                           onClick={sendPhoneOtp}
                         >
                           {sendingPhoneOtp ? (
@@ -3520,7 +3522,9 @@ export default function BusinessSettings() {
                                 value={phoneOtp}
                                 onChange={(e) =>
                                   setPhoneOtp(
-                                    e.target.value.replace(/\D/g, "").slice(0, 6),
+                                    e.target.value
+                                      .replace(/\D/g, "")
+                                      .slice(0, 6),
                                   )
                                 }
                                 placeholder="Enter OTP"
@@ -3587,7 +3591,6 @@ export default function BusinessSettings() {
             )}
           </div>
         )}
-
       </div>
 
       {canSaveBusiness && (

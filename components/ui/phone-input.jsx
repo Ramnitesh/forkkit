@@ -140,7 +140,7 @@ export function PhoneInput({
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-[3fr_7fr] gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(100px,3fr)_minmax(100px,7fr)] gap-2">
       <select
         aria-label="Country calling code"
         autoComplete="tel-country-code"
