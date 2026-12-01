@@ -83,6 +83,7 @@ import OrderStatusStepper from "@/components/business/OrderStatusStepper";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -216,6 +217,28 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   );
 
   const teamsEnabled = modules.includes("teams");
+  const bookingsEnabled = modules.includes("bookings");
+  const canOpenSale = Boolean(
+    posConfig?.caps?.hasOrders ||
+      posConfig?.modes?.some(
+        (configuredMode) => !isResourceMode(configuredMode),
+      ),
+  );
+  const canOpenBooking = bookingsEnabled;
+  const showNewPosChoice = canOpenSale && canOpenBooking;
+  const saleMode =
+    posConfig?.modes?.find(
+      (configuredMode) => !isResourceMode(configuredMode),
+    ) ||
+    "pickup";
+  const bookingMode =
+    posConfig?.modes?.find(isResourceMode) ||
+    (posConfig?.allowAppointments ? "appointment" : "booking");
+  const bookingTypeLabel = posConfig?.allowAppointments
+    ? "Appointment"
+    : posConfig?.allowBookings || posConfig?.requireTable
+      ? `${posConfig.resourceType[0].toUpperCase()}${posConfig.resourceType.slice(1)} Booking`
+      : "Booking";
   const isStaffUser = String(user?.role || "").toLowerCase() === "staff";
   const canAssignStaff =
     teamsEnabled &&
@@ -304,6 +327,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [printerReady, setPrinterReady] = useState(false);
 
   const [customerOpen, setCustomerOpen] = useState(false);
+  const [newPosChoiceOpen, setNewPosChoiceOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [optionProduct, setOptionProduct] = useState(null);
@@ -467,8 +491,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
     const configuredMode = posConfig?.modes?.[0];
 
-    if (configuredMode) setMode(configuredMode);
-  }, [tenant, posConfig, loadOrderId]);
+    if (configuredMode) {
+      setMode(configuredMode);
+      markSavedEditSnapshot(
+        orderEditSnapshot({ taxRate: DEFAULT_TAX_RATE, mode: configuredMode }),
+      );
+    }
+  }, [tenant, posConfig, loadOrderId, markSavedEditSnapshot]);
 
   useEffect(() => {
     cartRef.current = cart;
@@ -823,7 +852,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     (resource) => resource.isActive !== false,
   );
   const isBookingRegister = Boolean(
-    posConfig?.allowBookings || posConfig?.allowAppointments,
+    bookingsEnabled || posConfig?.allowBookings || posConfig?.allowAppointments,
   );
   const bookingRecord = useMemo(() => {
     if (draft) {
@@ -1003,8 +1032,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [busy, charging],
   );
 
-  const clearCart = useCallback(() => {
+  const clearCart = useCallback((nextMode = mode) => {
     customerRequest.current += 1;
+    setMode(nextMode);
     setCart([]);
     setSuccess(null);
     setCustomer(null);
@@ -1027,7 +1057,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     setPendingStatus("");
     setQuote(null);
     markSavedEditSnapshot(
-      orderEditSnapshot({ taxRate: DEFAULT_TAX_RATE, mode }),
+      orderEditSnapshot({ taxRate: DEFAULT_TAX_RATE, mode: nextMode }),
     );
     markSavedCartSnapshot(cartSnapshot([]));
   }, [markSavedCartSnapshot, markSavedEditSnapshot, mode]);
@@ -2501,8 +2531,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [products, addProduct],
   );
 
-  const performNewOrder = useCallback(() => {
-    clearCart();
+  const performNewOrder = useCallback((nextMode = saleMode) => {
+    clearCart(nextMode);
 
     /*
      * While the URL still carries ?orderId=, a reload would resurrect the
@@ -2519,21 +2549,76 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         scroll: false,
       });
     }
-  }, [clearCart, loadOrderId, router, searchParams]);
+  }, [clearCart, loadOrderId, router, saleMode, searchParams]);
+
+  const startNewPos = useCallback(
+    (nextMode) => {
+      setNewPosChoiceOpen(false);
+      performNewOrder(nextMode);
+      setCustomerOpen(true);
+    },
+    [performNewOrder],
+  );
+
+  const beginNewPos = useCallback(() => {
+    if (showNewPosChoice) {
+      setNewPosChoiceOpen(true);
+      return;
+    }
+
+    startNewPos(canOpenBooking ? bookingMode : saleMode);
+  }, [
+    bookingMode,
+    canOpenBooking,
+    saleMode,
+    showNewPosChoice,
+    startNewPos,
+  ]);
+
+  const handleNewOrder = useCallback(() => {
+    if (charging) return;
+
+    if (cart.length || hasUnsavedChanges) {
+      setConfirmAction({
+        title: "Leave without saving?",
+        description:
+          "Any items or order details not already saved will be lost.",
+        confirmLabel: "Leave without saving",
+        onConfirm: () => {
+          setConfirmAction(null);
+          beginNewPos();
+        },
+      });
+
+      return;
+    }
+
+    beginNewPos();
+  }, [
+    beginNewPos,
+    cart.length,
+    charging,
+    hasUnsavedChanges,
+  ]);
 
   /*
-   * Arriving via the header's "New POS" button: the whole point of that
-   * button is to start a bill, so the Add customer dialog opens on
-   * landing. The param is stripped immediately, so a refresh does not
-   * keep popping the dialog back open. A recalled order (?orderId=)
-   * wins instead - its customer is already known.
+   * Arriving via the header's "New POS" link: wait for bootstrap so the
+    * tenant's POS capabilities and bookings entitlement are known before
+    * choosing the initial dialog.
+   * Removing the query prevents a refresh from reopening either dialog.
    */
   const freshEntry = searchParams.get("newOrder") === "1";
+  const freshEntryHandled = useRef(false);
 
   useEffect(() => {
-    if (!freshEntry || loadOrderId) return;
+     if (!freshEntry) {
+       freshEntryHandled.current = false;
+       return;
+     }
 
-    setCustomerOpen(true);
+     if (freshEntryHandled.current || loadOrderId || loading) return;
+     freshEntryHandled.current = true;
+     beginNewPos();
 
     const params = new URLSearchParams(searchParams.toString());
     params.delete("newOrder");
@@ -2543,40 +2628,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     router.replace(query ? `/business/orders?${query}` : "/business/orders", {
       scroll: false,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [freshEntry, loadOrderId]);
-
-  const handleNewOrder = useCallback(() => {
-    if (charging) return;
-
-    /*
-     * The header's New POS button is the only "new bill" entry now, so it
-     * matches the old landing behaviour: clear the ticket, then ask for the
-     * customer. Keep that after a confirmation too.
-     */
-    const startFresh = () => {
-      performNewOrder();
-      setCustomerOpen(true);
-    };
-
-    if (cart.length || hasUnsavedChanges) {
-      setConfirmAction({
-        title: "Open a new sale instead of the current item?",
-        description: cart.length
-          ? "The current sale will be set aside and a new sale will be opened in the register."
-          : "Your unsaved changes will be set aside and a new sale will be opened in the register.",
-        confirmLabel: "Open new sale",
-        onConfirm: () => {
-          setConfirmAction(null);
-          startFresh();
-        },
-      });
-
-      return;
-    }
-
-    startFresh();
-  }, [cart.length, charging, hasUnsavedChanges, performNewOrder]);
+  }, [
+    beginNewPos,
+    freshEntry,
+    loadOrderId,
+    loading,
+    router,
+    searchParams,
+  ]);
 
   const handleClearCart = useCallback(() => {
     if (charging) return;
@@ -3273,6 +3332,32 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             </span>
           </button>
         ) : null)}
+
+      <Dialog open={newPosChoiceOpen} onOpenChange={setNewPosChoiceOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>New Sale or {bookingTypeLabel}?</DialogTitle>
+            <DialogDescription>
+              Choose the type of POS record to open.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => startNewPos(saleMode)}
+            >
+              Open sale
+            </Button>
+            <Button
+              type="button"
+              onClick={() => startNewPos(bookingMode)}
+            >
+              Open {bookingTypeLabel.toLowerCase()}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <CustomerPickerDialog
         open={customerOpen}
