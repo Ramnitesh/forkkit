@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import {
+  Building2,
   Loader2,
   Store,
   Settings,
@@ -34,6 +35,7 @@ import {
   normalizeBusinessHours,
   normalizeStayTime,
   resolveStayTimes,
+  formatTimeShort,
   WEEK_DAYS,
 } from "@/lib/business-hours";
 import { isStayBusiness } from "@/lib/stay-details";
@@ -78,6 +80,41 @@ import {
 
 const Required = () => <span className="ml-1 text-danger">*</span>;
 
+const slugify = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+
+function SettingsTimeInput({
+  value,
+  className = "",
+  inputClassName = "",
+  ...props
+}) {
+  const isEmpty = !value;
+
+  return (
+    <div className={`relative w-full min-w-0 max-w-full ${className}`}>
+      {isEmpty && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-1.5 z-10 flex items-center text-base text-slate-400 sm:left-3 sm:text-sm"
+        >
+          --:-- --
+        </span>
+      )}
+      <Input
+        {...props}
+        type="time"
+        value={value || ""}
+        className={`settings-time-input h-9 min-w-0 max-w-full px-1.5 py-1 text-base sm:h-10 sm:px-3 sm:py-2 sm:text-sm ${isEmpty ? "settings-time-input-empty text-transparent" : ""} ${inputClassName}`}
+      />
+    </div>
+  );
+}
+
 const POS_MODE_OPTIONS = [
   {
     id: "dine-in",
@@ -117,7 +154,12 @@ export default function BusinessSettings() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [slugChecking, setSlugChecking] = useState(false);
   const [slugAvailable, setSlugAvailable] = useState(null);
+  const [slugError, setSlugError] = useState("");
+  const [slugLocked, setSlugLocked] = useState(false);
   const [savedSlug, setSavedSlug] = useState("");
+  const slugCheckSeqRef = useRef(0);
+  const slugInputRef = useRef(null);
+  const checkStorefrontSlugRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState("business");
 
@@ -561,8 +603,6 @@ export default function BusinessSettings() {
               ? "business"
               : "profile",
         );
-
-        setSlugAvailable(true);
       } catch (error) {
         console.error("Load settings error:", error);
 
@@ -591,7 +631,11 @@ export default function BusinessSettings() {
 
     if (url.searchParams.get("tab") !== activeTab) {
       url.searchParams.set("tab", activeTab);
-      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      window.history.replaceState(
+        null,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
     }
   }, [t, activeTab]);
 
@@ -762,11 +806,16 @@ export default function BusinessSettings() {
     }));
   };
 
-  const checkStorefrontSlug = async ({ silent = false } = {}) => {
-    const slug = String(t?.slug || "").trim();
+  const checkStorefrontSlug = async ({
+    silent = false,
+    slug: slugValue = t?.slug,
+  } = {}) => {
+    const slug = String(slugValue || "").trim();
+    const checkId = ++slugCheckSeqRef.current;
 
     if (!slug) {
       setSlugAvailable(false);
+      setSlugError("Storefront name is required");
 
       if (!silent) {
         toast.error("Storefront name is required");
@@ -775,7 +824,19 @@ export default function BusinessSettings() {
       return false;
     }
 
+    if (slug.length < 3) {
+      setSlugAvailable(false);
+      setSlugError("Use at least 3 characters");
+
+      if (!silent) {
+        toast.error("Use at least 3 characters");
+      }
+
+      return false;
+    }
+
     setSlugChecking(true);
+    setSlugError("");
 
     try {
       const params = new URLSearchParams({
@@ -785,9 +846,15 @@ export default function BusinessSettings() {
       const response = await fetch(`/api/check-slug?${params.toString()}`);
       const data = await response.json().catch(() => ({}));
 
-      setSlugAvailable(response.ok && data.available === true);
+      if (checkId !== slugCheckSeqRef.current) return false;
 
-      if (!response.ok || !data.available) {
+      const available = response.ok && data.available === true;
+      setSlugAvailable(available);
+      setSlugError(
+        available ? "" : data.error || "Storefront name is not available",
+      );
+
+      if (!available) {
         if (!silent) {
           toast.error(data.error || "Storefront name is not available");
         }
@@ -801,7 +868,10 @@ export default function BusinessSettings() {
 
       return true;
     } catch (error) {
+      if (checkId !== slugCheckSeqRef.current) return false;
+
       setSlugAvailable(false);
+      setSlugError("Unable to check storefront name");
 
       if (!silent) {
         toast.error("Unable to check storefront name");
@@ -809,9 +879,41 @@ export default function BusinessSettings() {
 
       return false;
     } finally {
-      setSlugChecking(false);
+      if (checkId === slugCheckSeqRef.current) {
+        setSlugChecking(false);
+      }
     }
   };
+  checkStorefrontSlugRef.current = checkStorefrontSlug;
+
+  useEffect(() => {
+    const slug = String(t?.slug || "").trim();
+    slugCheckSeqRef.current += 1;
+
+    setSlugAvailable(null);
+    setSlugError("");
+
+    if (!slug) {
+      setSlugChecking(false);
+      return undefined;
+    }
+
+    if (slug.length < 3) {
+      setSlugAvailable(false);
+      setSlugError("Use at least 3 characters");
+      setSlugChecking(false);
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      checkStorefrontSlugRef.current?.({ silent: true, slug });
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      slugCheckSeqRef.current += 1;
+    };
+  }, [t?.slug]);
 
   // =========================================================
   // IMAGE UPLOAD
@@ -1013,41 +1115,6 @@ export default function BusinessSettings() {
         return false;
       }
 
-      const breakStart = day.break?.start;
-      const breakEnd = day.break?.end;
-
-      // Break is optional; when partially set it must be completed.
-      if ((breakStart && !breakEnd) || (!breakStart && breakEnd)) {
-        toast.error(`${label}: Please set both break start and end time`);
-        setActiveDay(key);
-        setActiveTab("store");
-        return false;
-      }
-
-      if (breakStart && breakEnd) {
-        if (toMinutesOfDay(breakEnd) <= toMinutesOfDay(breakStart)) {
-          toast.error(`${label}: Break end must be after break start`);
-          setActiveDay(key);
-          setActiveTab("store");
-          return false;
-        }
-
-        /*
-         * Break may touch the shift edges (e.g. break ending exactly at
-         * closing time) but must not start before opening or end after
-         * closing.
-         */
-        if (
-          toMinutesOfDay(breakStart) < toMinutesOfDay(day.open) ||
-          toMinutesOfDay(breakEnd) > toMinutesOfDay(day.close)
-        ) {
-          toast.error(`${label}: Break must be within the opening hours`);
-          setActiveDay(key);
-          setActiveTab("store");
-          return false;
-        }
-      }
-
       const secondOpen = day.shift2?.open;
       const secondClose = day.shift2?.close;
 
@@ -1072,6 +1139,43 @@ export default function BusinessSettings() {
         if (toMinutesOfDay(secondOpen) < toMinutesOfDay(day.close)) {
           toast.error(
             `${label}: Second shift must start after the first shift ends`,
+          );
+          setActiveDay(key);
+          setActiveTab("store");
+          return false;
+        }
+      }
+
+      const breakStart = day.break?.start;
+      const breakEnd = day.break?.end;
+
+      // Break is optional; when partially set it must be completed.
+      if ((breakStart && !breakEnd) || (!breakStart && breakEnd)) {
+        toast.error(`${label}: Please set both break start and end time`);
+        setActiveDay(key);
+        setActiveTab("store");
+        return false;
+      }
+
+      if (breakStart && breakEnd) {
+        if (toMinutesOfDay(breakEnd) <= toMinutesOfDay(breakStart)) {
+          toast.error(`${label}: Break end must be after break start`);
+          setActiveDay(key);
+          setActiveTab("store");
+          return false;
+        }
+
+        const latestClose =
+          secondClose && toMinutesOfDay(secondClose) > toMinutesOfDay(day.close)
+            ? secondClose
+            : day.close;
+
+        if (
+          toMinutesOfDay(breakStart) < toMinutesOfDay(day.open) ||
+          toMinutesOfDay(breakEnd) > toMinutesOfDay(latestClose)
+        ) {
+          toast.error(
+            `${label}: Break must be between ${formatTimeShort(day.open)} and ${formatTimeShort(latestClose)} (the final closing time)`,
           );
           setActiveDay(key);
           setActiveTab("store");
@@ -1382,7 +1486,9 @@ export default function BusinessSettings() {
       setPhoneOtpSeconds(60);
       toast.success(`OTP sent to ${clean}`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to send OTP");
+      toast.error(
+        error instanceof Error ? error.message : "Unable to send OTP",
+      );
     } finally {
       setSendingPhoneOtp(false);
     }
@@ -1442,7 +1548,9 @@ export default function BusinessSettings() {
       toast.success("Mobile number updated successfully");
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Unable to update mobile number",
+        error instanceof Error
+          ? error.message
+          : "Unable to update mobile number",
       );
     } finally {
       setVerifyingPhoneOtp(false);
@@ -1555,10 +1663,13 @@ export default function BusinessSettings() {
   const isSaving = savingBusiness || savingProfile;
 
   const isBusy =
-    isSaving ||
-    uploading !== null ||
-    sendingPhoneOtp ||
-    verifyingPhoneOtp;
+    isSaving || uploading !== null || sendingPhoneOtp || verifyingPhoneOtp;
+  const hasSlugStatus = slugChecking || slugAvailable !== null;
+  const slugStatusLabel = slugChecking
+    ? "Checking availability"
+    : slugAvailable === true
+      ? "This subdomain name is available"
+      : slugError || undefined;
 
   /* Save and Discard only become available once the loaded snapshot differs
    * from the current form state. */
@@ -1702,7 +1813,7 @@ export default function BusinessSettings() {
               onClick={() => setActiveTab("business")}
               className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-all sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm ${activeTab === "business" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
-              <Store className="h-4 w-4" />
+              <Building2 className="h-4 w-4" />
               <span>Business</span>
             </button>
 
@@ -1714,7 +1825,7 @@ export default function BusinessSettings() {
               onClick={() => setActiveTab("store")}
               className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-all sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm ${activeTab === "store" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
-              <Settings className="h-4 w-4" />
+              <Store className="h-4 w-4" />
               <span>Store</span>
             </button>
           </>
@@ -1773,7 +1884,7 @@ export default function BusinessSettings() {
         {/* ================================================= */}
 
         {canManageBusiness && activeTab === "business" && (
-          <div className="p-4 sm:p-6">
+          <div>
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold">Business information</h2>
@@ -1783,8 +1894,7 @@ export default function BusinessSettings() {
                 </p>
               </div>
 
-              {canSaveBusiness &&
-                renderBusinessActions()}
+              {canSaveBusiness && renderBusinessActions()}
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -1857,7 +1967,6 @@ export default function BusinessSettings() {
                       setBusinessField("phone", value);
                     }
                   }}
-                  className="mt-1.5"
                 />
 
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -1877,7 +1986,6 @@ export default function BusinessSettings() {
                   disabled={isBusy || samePhoneAndWhatsapp}
                   value={t.phone || ""}
                   onChange={(value) => setBusinessField("phone", value)}
-                  className="mt-1.5"
                 />
 
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -2078,7 +2186,7 @@ export default function BusinessSettings() {
         {/* ================================================= */}
 
         {canManageBusiness && activeTab === "store" && (
-          <div className="p-4 sm:p-6">
+          <div>
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold">Store settings</h2>
@@ -2088,58 +2196,171 @@ export default function BusinessSettings() {
                 </p>
               </div>
 
-              {canSaveBusiness &&
-                renderBusinessActions()}
+              {canSaveBusiness && renderBusinessActions()}
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {/* STOREFRONT SLUG */}
               <div className="md:col-span-2">
-                <Label>
-                  Storefront name
-                  <Required />
+                <Label
+                  htmlFor="settings-storefront-slug"
+                  className="mb-1.5 block"
+                >
+                  Your storefront link <Required />
                 </Label>
 
-                <div className="mt-1.5 flex gap-2">
-                  <Input
-                    value={t.slug || ""}
-                    maxLength={40}
-                    disabled={isBusy}
-                    onChange={(e) => {
-                      const value = e.target.value
-                        .toLowerCase()
-                        .replace(/[^a-z0-9-]/g, "")
-                        .replace(/-+/g, "-")
-                        .replace(/^-|-$/g, "");
-                      setBusinessField("slug", value);
-                      setSlugAvailable(null);
-                    }}
-                    placeholder="your-store-name"
-                    className="flex-1"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={isBusy || slugChecking || !t.slug?.trim()}
-                    onClick={() => checkStorefrontSlug()}
-                  >
-                    {slugChecking ? "Checking..." : "Check availability"}
-                  </Button>
-                </div>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-xs text-muted-foreground">
+                      Update with a unique name, e.g. your-shop.indocia.in
+                    </span>
 
-                {slugAvailable === true && (
-                  <p className="mt-1 text-xs text-success">
-                    Storefront name is available.
-                  </p>
-                )}
-                {slugAvailable === false && (
-                  <p className="mt-1 text-xs text-danger">
-                    Storefront name is not available.
-                  </p>
-                )}
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Lowercase letters, numbers and hyphens only.
-                </p>
+                    {!t.slug && slugify(t.name).length >= 3 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBusinessField("slug", slugify(t.name));
+                          setSlugAvailable(null);
+                          setSlugError("");
+                        }}
+                        className="ml-auto text-[11px] font-medium text-primary hover:underline"
+                      >
+                        Use business name
+                      </button>
+                    )}
+                  </div>
+
+                  {slugLocked ? (
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border bg-muted/40 px-3 py-2 text-sm font-medium">
+                        <span className="truncate">
+                          https://{t.slug}.indocia.in
+                        </span>
+
+                        <span
+                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-600"
+                          role="img"
+                          aria-label={slugStatusLabel}
+                        >
+                          <Check
+                            className="h-2.5 w-2.5 text-white"
+                            strokeWidth={3}
+                          />
+                        </span>
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSlugLocked(false);
+                          requestAnimationFrame(() =>
+                            slugInputRef.current?.focus(),
+                          );
+                        }}
+                        className="shrink-0 text-[11px] font-medium text-primary hover:underline"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <div className="flex min-w-0 flex-1 items-stretch">
+                        <span className="flex h-10 shrink-0 items-center rounded-l-md border border-r-0 bg-muted px-3 text-sm text-muted-foreground">
+                          https://
+                        </span>
+
+                        <Input
+                          ref={slugInputRef}
+                          id="settings-storefront-slug"
+                          className="min-w-0 rounded-none"
+                          placeholder="your-shop"
+                          value={t.slug || ""}
+                          maxLength={40}
+                          disabled={isBusy}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          inputMode="url"
+                          aria-invalid={slugAvailable === false}
+                          aria-describedby={
+                            hasSlugStatus
+                              ? "settings-storefront-slug-help"
+                              : undefined
+                          }
+                          onChange={(e) => {
+                            const value = slugify(e.target.value);
+                            slugCheckSeqRef.current += 1;
+                            setSlugChecking(false);
+                            setBusinessField("slug", value);
+                            setSlugAvailable(null);
+                            setSlugError("");
+                          }}
+                        />
+
+                        <span
+                          className={`flex h-10 shrink-0 items-center border border-l-0 bg-muted px-3 text-sm text-muted-foreground whitespace-nowrap ${
+                            hasSlugStatus ? "" : "rounded-r-md"
+                          }`}
+                        >
+                          .indocia.in
+                        </span>
+
+                        {hasSlugStatus && (
+                          <span
+                            id="settings-storefront-slug-help"
+                            aria-live="polite"
+                            aria-label={slugStatusLabel}
+                            title={slugStatusLabel}
+                            className={`flex h-10 items-center rounded-r-md border border-l-0 text-[11px] ${
+                              slugChecking || slugAvailable === true
+                                ? "w-10 shrink-0 justify-center"
+                                : "min-w-0 max-w-[170px] px-2"
+                            } ${
+                              slugChecking
+                                ? "bg-muted text-muted-foreground"
+                                : slugAvailable === true
+                                  ? "bg-green-50 text-green-700"
+                                  : "bg-red-50 text-red-700"
+                            }`}
+                          >
+                            {slugChecking ? (
+                              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                            ) : slugAvailable === true ? (
+                              <span
+                                className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-green-600"
+                                aria-hidden="true"
+                              >
+                                <Check
+                                  className="h-2.5 w-2.5 text-white"
+                                  strokeWidth={3}
+                                />
+                              </span>
+                            ) : (
+                              <span className="truncate" role="alert">
+                                {slugError}
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+
+                      {!slugLocked && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="shrink-0"
+                          disabled={
+                            isBusy || slugChecking || slugAvailable !== true
+                          }
+                          onClick={() => setSlugLocked(true)}
+                        >
+                          Done
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
               {/* PRIMARY COLOR */}
               <div>
@@ -2315,37 +2536,37 @@ export default function BusinessSettings() {
                     </h3>
 
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      One time for the whole property, shown on every day of
-                      the week and on the storefront stay pages.
+                      One time for the whole property, shown on every day of the
+                      week and on the storefront stay pages.
                     </p>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-2 gap-3">
-                    <div>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="min-w-0">
                       <Label className="text-xs">Check-in time</Label>
-                      <Input
-                        type="time"
+                      <SettingsTimeInput
                         step="60"
                         disabled={isBusy}
                         value={stayTimes.checkIn}
                         onChange={(event) =>
                           updateStayTime("checkIn", event.target.value)
                         }
-                        className="mt-1 bg-card"
+                        className="mt-1"
+                        inputClassName="bg-card"
                       />
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <Label className="text-xs">Check-out time</Label>
-                      <Input
-                        type="time"
+                      <SettingsTimeInput
                         step="60"
                         disabled={isBusy}
                         value={stayTimes.checkOut}
                         onChange={(event) =>
                           updateStayTime("checkOut", event.target.value)
                         }
-                        className="mt-1 bg-card"
+                        className="mt-1"
+                        inputClassName="bg-card"
                       />
                     </div>
                   </div>
@@ -2454,12 +2675,11 @@ export default function BusinessSettings() {
                       ) : (
                         <>
                           {/* SHIFT 1 */}
-                          <div className="grid grid-cols-2 gap-3">
-                            <div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="min-w-0">
                               <Label className="text-xs">Opens at</Label>
 
-                              <Input
-                                type="time"
+                              <SettingsTimeInput
                                 step="60"
                                 value={day.open || ""}
                                 disabled={isBusy}
@@ -2470,11 +2690,10 @@ export default function BusinessSettings() {
                               />
                             </div>
 
-                            <div>
+                            <div className="min-w-0">
                               <Label className="text-xs">Closes at</Label>
 
-                              <Input
-                                type="time"
+                              <SettingsTimeInput
                                 step="60"
                                 value={day.close || ""}
                                 disabled={isBusy}
@@ -2505,9 +2724,8 @@ export default function BusinessSettings() {
                               )}
                             </div>
 
-                            <div className="mt-2 grid grid-cols-2 gap-3">
-                              <Input
-                                type="time"
+                            <div className="mt-2 grid grid-cols-2 gap-2">
+                              <SettingsTimeInput
                                 step="60"
                                 value={day.break?.start || ""}
                                 disabled={isBusy}
@@ -2521,8 +2739,7 @@ export default function BusinessSettings() {
                                 }
                               />
 
-                              <Input
-                                type="time"
+                              <SettingsTimeInput
                                 step="60"
                                 value={day.break?.end || ""}
                                 disabled={isBusy}
@@ -2538,8 +2755,11 @@ export default function BusinessSettings() {
                             </div>
 
                             <p className="mt-1.5 text-[11px] text-muted-foreground">
-                              Optional break inside the shift - customers can't
-                              book during it.
+                              Breaks can be during either shift or in the gap
+                              between them, within the opening-to-final-close
+                              range. Example: 9:00 AM-1:00 PM, break 2:30-4:00
+                              PM, second shift 5:30-8:30 PM. A break in the gap
+                              does not change booking availability.
                             </p>
                           </div>
 
@@ -2576,9 +2796,8 @@ export default function BusinessSettings() {
                             </div>
 
                             {day.shift2 && (
-                              <div className="mt-2 grid grid-cols-2 gap-3">
-                                <Input
-                                  type="time"
+                              <div className="mt-2 grid grid-cols-2 gap-2">
+                                <SettingsTimeInput
                                   step="60"
                                   value={day.shift2.open || ""}
                                   disabled={isBusy}
@@ -2592,8 +2811,7 @@ export default function BusinessSettings() {
                                   }
                                 />
 
-                                <Input
-                                  type="time"
+                                <SettingsTimeInput
                                   step="60"
                                   value={day.shift2.close || ""}
                                   disabled={isBusy}
@@ -2823,7 +3041,7 @@ export default function BusinessSettings() {
         {/* ================================================= */}
 
         {canManageBusiness && activeTab === "payments" && (
-          <div className="p-4 sm:p-6">
+          <div>
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold">Payments</h2>
@@ -2833,8 +3051,7 @@ export default function BusinessSettings() {
                 </p>
               </div>
 
-              {canSaveBusiness &&
-                renderBusinessActions()}
+              {canSaveBusiness && renderBusinessActions()}
             </div>
 
             {/* PAYMENT METHODS */}
@@ -3040,7 +3257,9 @@ export default function BusinessSettings() {
 
                 {paymentsAdvancedOpen && (
                   <div className="mt-3 border-t pt-3">
-                    <Label className="text-xs">Order status after payment</Label>
+                    <Label className="text-xs">
+                      Order status after payment
+                    </Label>
 
                     <Select
                       value={statusOnPayment}
@@ -3270,7 +3489,7 @@ export default function BusinessSettings() {
         {/* ================================================= */}
 
         {canManageBusiness && activeTab === "statuses" && (
-          <div className="p-4 sm:p-6">
+          <div>
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold">
@@ -3287,8 +3506,7 @@ export default function BusinessSettings() {
                 </p>
               </div>
 
-              {canSaveBusiness &&
-                renderBusinessActions()}
+              {canSaveBusiness && renderBusinessActions()}
             </div>
 
             {workflows.map(({ kind, title, note }) => (
@@ -3406,7 +3624,7 @@ export default function BusinessSettings() {
         )}
 
         {activeTab === "profile" && (
-          <div className="p-4 sm:p-6">
+          <div>
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold">My profile</h2>
@@ -3451,7 +3669,6 @@ export default function BusinessSettings() {
                     disabled
                     value={user.phone || ""}
                     onChange={() => {}}
-                    className="mt-1.5"
                   />
 
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -3492,7 +3709,9 @@ export default function BusinessSettings() {
                           type="button"
                           variant="primary"
                           className="w-full"
-                          disabled={!normalizePhone(phoneDraft) || sendingPhoneOtp}
+                          disabled={
+                            !normalizePhone(phoneDraft) || sendingPhoneOtp
+                          }
                           onClick={sendPhoneOtp}
                         >
                           {sendingPhoneOtp ? (
@@ -3520,7 +3739,9 @@ export default function BusinessSettings() {
                                 value={phoneOtp}
                                 onChange={(e) =>
                                   setPhoneOtp(
-                                    e.target.value.replace(/\D/g, "").slice(0, 6),
+                                    e.target.value
+                                      .replace(/\D/g, "")
+                                      .slice(0, 6),
                                   )
                                 }
                                 placeholder="Enter OTP"
@@ -3587,7 +3808,6 @@ export default function BusinessSettings() {
             )}
           </div>
         )}
-
       </div>
 
       {canSaveBusiness && (

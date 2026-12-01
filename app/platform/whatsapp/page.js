@@ -149,7 +149,7 @@ export default function PlatformWhatsappPage() {
     return recipients.filter((recipient) =>
       [
         recipient.name,
-        recipient.email,
+        "-",
         recipient.slug,
         recipient.tenantSlug,
         recipient.phone,
@@ -184,7 +184,7 @@ export default function PlatformWhatsappPage() {
     }
 
     const defaults = {
-      name: selectedRecipient.name || selectedRecipient.email || "",
+      name: selectedRecipient.name || "",
       slug:
         recipientType === "tenant"
           ? selectedRecipient.slug
@@ -311,7 +311,7 @@ export default function PlatformWhatsappPage() {
                     <SelectContent>
                       {filteredRecipients.map((recipient) => (
                         <SelectItem key={recipient.id} value={recipient.id}>
-                          {recipient.name || recipient.email}
+                          {recipient.name}
                           {recipient.slug || recipient.tenantSlug
                             ? ` · ${recipient.slug || recipient.tenantSlug}`
                             : ""}
@@ -417,7 +417,7 @@ export default function PlatformWhatsappPage() {
             <div>
               <dt className="text-xs text-slate-500">Recipient</dt>
               <dd className="font-semibold text-slate-800">
-                {selectedRecipient?.name || selectedRecipient?.email || "—"}
+                {selectedRecipient?.name || "—"}
               </dd>
             </div>
             <div>

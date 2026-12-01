@@ -69,11 +69,11 @@ export default function PlatformProfilePage() {
 
         <div className="grid gap-4 p-6 sm:grid-cols-2">
           <ProfileInfo icon={User} label="Name" value={name} />
-          <ProfileInfo
+          {/* <ProfileInfo
             icon={Mail}
             label="Email"
             value={user?.email || "Not available"}
-          />
+          /> */}
           <ProfileInfo
             icon={Phone}
             label="Phone"

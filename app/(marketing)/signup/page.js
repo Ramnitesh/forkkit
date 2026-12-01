@@ -13,7 +13,10 @@ import { toast } from "sonner";
 import {
   ArrowRight,
   ArrowLeft,
+  Check,
+  CheckCircle2,
   Loader2,
+  LocateFixed,
   Store,
   Sparkles,
   Pencil,
@@ -38,6 +41,7 @@ import {
   getVisitorId,
   sendVisitorEvent,
 } from "@/lib/visitor-tracking";
+import { getCurrentLocation } from "@/lib/utils";
 
 const OTP_EXPIRY_SECONDS = 60;
 
@@ -52,6 +56,9 @@ const INITIAL_FORM = {
   whatsappNumber: "",
   phone: "",
   address: "",
+  /* Pinpoint from "Use current location". Kept for delivery tracking;
+   * the customer only ever sees the readable address (and a map link). */
+  location: null,
   setup: {},
 };
 
@@ -109,8 +116,12 @@ function SignupForm() {
   const [slugChecking, setSlugChecking] = useState(false);
   const [slugAvailable, setSlugAvailable] = useState(null);
   const [slugError, setSlugError] = useState("");
+  const [slugLocked, setSlugLocked] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   const slugAvailableRef = useRef(null);
+  const slugCheckSeqRef = useRef(0);
+  const slugInputRef = useRef(null);
 
   // Form state: industry + template + shared business details + setup answers.
   const [f, setF] = useState(() => {
@@ -236,11 +247,19 @@ function SignupForm() {
     ? customBusinessType
     : industryMeta?.label;
 
+  const hasSlugStatus = slugChecking || slugAvailable !== null;
+
+  const slugStatusLabel = slugChecking
+    ? "Checking availability"
+    : slugAvailable === true
+      ? "This subdomain name is available"
+      : slugError || undefined;
+
   /*
-   * Setup questions for step 2 are rendered by the shared
-   * `IndustrySetupFields` component, which skips the business-type input
-   * once it was captured on step 1 but still renders it when signup started
-   * straight at step 2 via ?industry=other.
+   * The only setup input still collected is `businessType` for the "Other"
+   * industry. It is rendered by the shared `IndustrySetupFields` component,
+   * which skips it once captured on step 1 but still shows it when signup
+   * starts straight at step 2 via ?industry=other.
    */
 
   const businessNamePlaceholder = isCustomIndustry
@@ -296,10 +315,6 @@ function SignupForm() {
     formRef.current = f;
   }, [f]);
 
-  useEffect(() => {
-    slugAvailableRef.current = slugAvailable;
-  }, [slugAvailable]);
-
   // ============================================================
   // SLUGIFY
   // ============================================================
@@ -314,58 +329,64 @@ function SignupForm() {
   };
 
   // ============================================================
-  // CHECK SLUG
+  // SLUG INPUT
   // ============================================================
 
-  const checkSlug = async (value) => {
+  /* Actual availability checks are debounced in the effect below so typing
+   * does not fire one request per keystroke. */
+  const handleSlugChange = (value) => {
     const slug = slugify(value);
 
-    setF((prev) => ({ ...prev, slug }));
+    setF((prev) => (prev.slug === slug ? prev : { ...prev, slug }));
+  };
 
-    setSlugAvailable(null);
-    setSlugError("");
+  // ============================================================
+  // USE CURRENT LOCATION FOR SHOP ADDRESS
+  // ============================================================
 
-    if (!slug) {
-      setSlugChecking(false);
-      return;
-    }
+  const handleUseCurrentLocation = async () => {
+    if (locating) return;
 
-    if (slug.length < 3) {
-      setSlugAvailable(false);
-      setSlugError("Slug must be at least 3 characters");
-      setSlugChecking(false);
-      return;
-    }
-
-    setSlugChecking(true);
+    setLocating(true);
 
     try {
-      const res = await fetch(
-        `/api/check-slug?slug=${encodeURIComponent(slug)}`,
-      );
+      const location = await getCurrentLocation();
 
-      const data = await res.json();
+      /* Nominatim's full display name can be very long. Keep the most
+       * specific parts that fit the field limit instead of cutting a word
+       * in half. */
+      let shortAddress = "";
 
-      if (!res.ok) {
-        setSlugAvailable(false);
-        slugAvailableRef.current = false;
+      for (const part of String(location.address || "")
+        .split(",")
+        .map((piece) => piece.trim())
+        .filter(Boolean)) {
+        const next = shortAddress ? `${shortAddress}, ${part}` : part;
 
-        setSlugError(data.error || "Unable to check slug");
+        if (next.length > 150) break;
 
+        shortAddress = next;
+      }
+
+      if (!shortAddress) {
+        toast.error("Could not find your address. Please enter it manually.");
         return;
       }
 
-      setSlugAvailable(data.available);
-      slugAvailableRef.current = data.available;
-
-      setSlugError(data.error || "");
-    } catch (e) {
-      console.error("Slug check error:", e);
-
-      setSlugAvailable(false);
-      setSlugError("Unable to check business name");
+      setF((prev) => ({
+        ...prev,
+        address: shortAddress,
+        location: {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          address: shortAddress,
+        },
+      }));
+      toast.success("Address filled from your current location");
+    } catch {
+      // getCurrentLocation already shows a specific error toast.
     } finally {
-      setSlugChecking(false);
+      setLocating(false);
     }
   };
 
@@ -609,6 +630,7 @@ function SignupForm() {
           whatsappNumber: cleanWhatsapp,
           phone: cleanPhone,
           address: currentForm.address,
+          location: currentForm.location || undefined,
           ref: referralCode || undefined,
           visitorId: getVisitorId(),
           attribution: getFirstTouchAttribution(),
@@ -639,7 +661,11 @@ function SignupForm() {
 
       trackSignup(
         "signup_failed",
-        verifiedSignup ? "/signup/create" : otpSent ? "/signup/verify" : "/signup/otp",
+        verifiedSignup
+          ? "/signup/create"
+          : otpSent
+            ? "/signup/verify"
+            : "/signup/otp",
       );
 
       toast.error(error instanceof Error ? error.message : "Signup failed");
@@ -774,26 +800,37 @@ function SignupForm() {
   }, [f, step, isHydrated]);
 
   // ============================================================
-  // RECHECK SLUG AFTER REFRESH
+  // CHECK SLUG AVAILABILITY (DEBOUNCED)
+  // Covers typing, "Use business name" and restoring a saved draft.
   // ============================================================
 
   useEffect(() => {
-    if (!isHydrated || !f.slug) return;
+    if (!isHydrated) return;
 
     const slug = slugify(f.slug);
+    const checkId = ++slugCheckSeqRef.current;
 
-    if (!slug || slug.length < 3) {
+    /* Invalidate the previous result immediately so an outdated "available"
+     * can never be submitted while the new slug is being checked. */
+    slugAvailableRef.current = null;
+    setSlugAvailable(null);
+    setSlugError("");
+
+    if (!slug) {
+      setSlugChecking(false);
       return;
     }
 
-    let cancelled = false;
+    if (slug.length < 3) {
+      slugAvailableRef.current = false;
+      setSlugAvailable(false);
+      setSlugError("Use at least 3 characters");
+      setSlugChecking(false);
+      return;
+    }
 
     const timer = setTimeout(async () => {
-      if (cancelled) return;
-
       setSlugChecking(true);
-      slugAvailableRef.current = null;
-      setSlugError("");
 
       try {
         const res = await fetch(
@@ -802,41 +839,37 @@ function SignupForm() {
 
         const data = await res.json();
 
-        if (cancelled) return;
+        if (checkId !== slugCheckSeqRef.current) return;
 
         if (!res.ok) {
-          setSlugAvailable(false);
           slugAvailableRef.current = false;
-
+          setSlugAvailable(false);
           setSlugError(data.error || "Unable to check slug");
 
           return;
         }
 
-        setSlugAvailable(data.available);
         slugAvailableRef.current = data.available;
-
+        setSlugAvailable(data.available);
         setSlugError(data.error || "");
       } catch (error) {
-        if (cancelled) return;
+        if (checkId !== slugCheckSeqRef.current) return;
 
         console.error("Slug check error:", error);
-
+        slugAvailableRef.current = false;
         setSlugAvailable(false);
         setSlugError("Unable to check business name");
       } finally {
-        if (!cancelled) {
+        if (checkId === slugCheckSeqRef.current) {
           setSlugChecking(false);
         }
       }
-    }, 400);
+    }, 350);
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
+    // slugify is a stable pure helper defined in this component.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isHydrated]);
+  }, [f.slug, isHydrated]);
 
   // ============================================================
   // WEB OTP API - automatically reads SMS OTP where supported
@@ -931,6 +964,14 @@ function SignupForm() {
     return true;
   };
 
+  const signupSteps = verifiedSignup ? [1, 2] : [1, 2, 3];
+
+  const stepLabels = {
+    1: "Business",
+    2: "Storefront",
+    3: "Verify",
+  };
+
   return (
     <>
       <div className="min-h-screen bg-gradient-to-br from-primary/5 via-white to-primary/5 px-3 py-4 sm:p-6">
@@ -947,7 +988,7 @@ function SignupForm() {
 
           {/* HEADER */}
 
-          <div className="mt-4 mb-6 text-center">
+          <div className="mt-2 mb-4 text-center">
             <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground text-xl font-black shadow-lg">
               <img
                 src="/indocia.webp?v=2"
@@ -956,9 +997,13 @@ function SignupForm() {
               />
             </div>
 
-            <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">Create your business</h1>
+            <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
+              Create your business
+            </h1>
 
-            <p className="text-sm text-muted-foreground">Step {step} of {verifiedSignup ? 2 : 3}</p>
+            <p className="text-sm text-muted-foreground">
+              Step {step} of {verifiedSignup ? 2 : 3}
+            </p>
 
             {referralName ? (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
@@ -968,20 +1013,61 @@ function SignupForm() {
             ) : null}
           </div>
 
-          {/* PROGRESS */}
+          {/* CLICKABLE STEP BAR */}
 
-          <div className="flex items-center gap-2 mb-6">
-            {(verifiedSignup ? [1, 2] : [1, 2, 3]).map((s) => (
-              <div
-                key={s}
-                className={`h-1.5 flex-1 rounded-full ${ s <= step ? "bg-primary text-primary-foreground" : "bg-neutral-200" }`}
-              />
-            ))}
+          <div
+            className="mb-3 flex items-center gap-1.5"
+            role="group"
+            aria-label="Signup steps"
+          >
+            {signupSteps.map((s) => {
+              const active = s === step;
+              const done = s < step;
+              const reachable = done || active || (s === step + 1 && canNext());
+
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStep(s)}
+                  disabled={!reachable || loading}
+                  aria-current={active ? "step" : undefined}
+                  aria-label={`Step ${s}: ${stepLabels[s]}`}
+                  className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed ${
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : done
+                        ? "border-primary/20 bg-primary/5 text-primary hover:bg-primary/10"
+                        : reachable
+                          ? "border-transparent bg-muted text-foreground hover:bg-muted/70"
+                          : "border-transparent bg-muted/50 text-muted-foreground/60"
+                  }`}
+                >
+                  <span
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${
+                      active
+                        ? "bg-white/25 text-white"
+                        : done
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-white text-muted-foreground"
+                    }`}
+                  >
+                    {done ? (
+                      <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                    ) : (
+                      s
+                    )}
+                  </span>
+
+                  <span className="truncate">{stepLabels[s]}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* CARD */}
 
-          <Card className="w-full p-4 sm:p-6 md:p-8">
+          <Card className="w-full p-4 sm:p-6">
             <AnimatePresence mode="wait">
               {/* STEP 1 - INDUSTRY PICKER */}
 
@@ -1002,7 +1088,8 @@ function SignupForm() {
                         onChange={(e) => set("ownerName", e.target.value)}
                       />
                       <p className="text-xs text-muted-foreground">
-                        Your mobile number is already verified. Now choose the type of business you want to create.
+                        Your mobile number is already verified. Now choose the
+                        type of business you want to create.
                       </p>
                     </div>
                   )}
@@ -1022,25 +1109,65 @@ function SignupForm() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -20 }}
                 >
-                  <div className="mb-1">
-                    <h2 className="text-xl font-bold">
+                  <div className="mb-3">
+                    <h2 className="text-lg font-bold">
                       {industryMeta && businessTypeName
                         ? `About your ${businessTypeName}`
                         : "Business details"}
                     </h2>
 
-                    <p className="text-sm text-muted-foreground mb-5">
-                      This will appear on your storefront.
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      A few quick details to set up your storefront.
                     </p>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="space-y-3">
+                    {/* INDUSTRY BADGE - the whole badge is the "Change" action */}
+
+                    {industryMeta && (
+                      <button
+                        type="button"
+                        onClick={() => setStep(1)}
+                        className="group flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                        style={{ borderColor: theme.color + "40" }}
+                        aria-label={`Change business type. Current: ${businessTypeName || industryMeta.label}`}
+                      >
+                        <span
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base"
+                          style={{ backgroundColor: theme.color + "15" }}
+                          aria-hidden="true"
+                        >
+                          {industryMeta.icon}
+                        </span>
+
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">
+                            {businessTypeName || industryMeta.label}
+                          </span>
+                          <span className="block text-xs capitalize text-muted-foreground">
+                            {INDUSTRY_GROUPS.find(
+                              (g) => g.key === industryMeta.group,
+                            )?.label || "Industry"}
+                          </span>
+                        </span>
+
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-primary">
+                          <Pencil className="h-3 w-3" />
+                          Change
+                        </span>
+                      </button>
+                    )}
+
                     {/* BUSINESS NAME */}
 
                     <div>
-                      <Label>Business name *</Label>
+                      <Label htmlFor="signup-business-name">
+                        Business name *
+                      </Label>
 
                       <Input
+                        id="signup-business-name"
+                        autoComplete="organization"
                         placeholder={businessNamePlaceholder}
                         value={f.businessName}
                         maxLength={50}
@@ -1048,88 +1175,159 @@ function SignupForm() {
                       />
                     </div>
 
-                    {/* INDUSTRY BADGE */}
+                    {/* TAGLINE */}
 
-                    {industryMeta && (
-                      <div
-                        className="flex items-center gap-3 rounded-xl border p-3"
-                        style={{ borderColor: theme.color + "40" }}
-                      >
-                        <span
-                          className="flex h-10 w-10 items-center justify-center rounded-lg text-lg"
-                          style={{
-                            backgroundColor: theme.color + "15",
-                          }}
-                          aria-hidden="true"
-                        >
-                          {industryMeta.icon}
+                    <div>
+                      <Label htmlFor="signup-tagline">Tagline (optional)</Label>
+
+                      <Input
+                        id="signup-tagline"
+                        placeholder="Handcrafted with love"
+                        value={f.tagline}
+                        maxLength={250}
+                        onChange={(e) => set("tagline", e.target.value)}
+                      />
+                    </div>
+
+                    {/* STOREFRONT LINK - title + hint on one line, URL + status on one line */}
+
+                    <div className="rounded-xl border p-3">
+                      <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <Label htmlFor="signup-slug">
+                          Create storefront link *
+                        </Label>
+
+                        <span className="text-xs text-muted-foreground">
+                          Pick a unique name, e.g. your-shop.
                         </span>
 
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold">
-                            {businessTypeName || industryMeta.label}
-                          </p>
-                          <p className="text-xs capitalize text-muted-foreground">
-                            {INDUSTRY_GROUPS.find(
-                              (g) => g.key === industryMeta.group,
-                            )?.label || "Industry"}
-                          </p>
-                        </div>
-
-                        {!isIndustrySignup && (
+                        {!f.slug && slugify(f.businessName).length >= 3 && (
                           <button
                             type="button"
-                            onClick={() => setStep(1)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:underline"
+                            onClick={() => handleSlugChange(f.businessName)}
+                            className="ml-auto text-[11px] font-medium text-primary hover:underline"
                           >
-                            <Pencil className="h-3 w-3" />
-                            Change
+                            Use business name
                           </button>
                         )}
                       </div>
-                    )}
 
-                    {/* SLUG */}
+                      {slugLocked ? (
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border bg-muted/40 px-3 py-2 text-sm font-medium">
+                            <span className="truncate">
+                              https://{f.slug}.indocia.in
+                            </span>
 
-                    <div>
-                      <Label>Storefront link *</Label>
+                            <span
+                              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-600"
+                              role="img"
+                              aria-label={slugStatusLabel}
+                            >
+                              <Check
+                                className="h-2.5 w-2.5 text-white"
+                                strokeWidth={3}
+                              />
+                            </span>
+                          </span>
 
-                      <div className="flex items-center gap-0">
-                        <div className="flex h-10 items-center rounded-l-md border border-r-0 bg-muted px-3 text-sm text-muted-foreground">
-                          https://
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSlugLocked(false);
+                              requestAnimationFrame(() =>
+                                slugInputRef.current?.focus(),
+                              );
+                            }}
+                            className="shrink-0 text-[11px] font-medium text-primary hover:underline"
+                          >
+                            Edit
+                          </button>
                         </div>
+                      ) : (
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <div className="flex min-w-0 flex-1 items-stretch">
+                            <span className="flex h-10 shrink-0 items-center rounded-l-md border border-r-0 bg-muted px-3 text-sm text-muted-foreground">
+                              https://
+                            </span>
 
-                        <Input
-                          className="rounded-l-none rounded-r-none"
-                          placeholder="your-shop"
-                          value={f.slug}
-                          maxLength={40}
-                          onChange={(e) => checkSlug(e.target.value)}
-                        />
+                            <Input
+                              ref={slugInputRef}
+                              id="signup-slug"
+                              className="min-w-0 rounded-none"
+                              placeholder="your-shop"
+                              value={f.slug}
+                              maxLength={40}
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              inputMode="url"
+                              aria-invalid={slugAvailable === false}
+                              aria-describedby={
+                                hasSlugStatus ? "signup-slug-help" : undefined
+                              }
+                              onChange={(e) => handleSlugChange(e.target.value)}
+                            />
 
-                        <div className="flex h-10 items-center rounded-r-md border border-l-0 bg-muted px-3 text-sm text-muted-foreground whitespace-nowrap">
-                          .indocia.in
+                            <span
+                              className={`flex h-10 shrink-0 items-center border border-l-0 bg-muted px-3 text-sm text-muted-foreground whitespace-nowrap ${
+                                hasSlugStatus ? "" : "rounded-r-md"
+                              }`}
+                            >
+                              .indocia.in
+                            </span>
+
+                            {hasSlugStatus && (
+                              <span
+                                id="signup-slug-help"
+                                aria-live="polite"
+                                aria-label={slugStatusLabel}
+                                title={slugStatusLabel}
+                                className={`flex h-10 items-center rounded-r-md border border-l-0 text-[11px] ${
+                                  slugChecking || slugAvailable === true
+                                    ? "w-10 shrink-0 justify-center"
+                                    : "min-w-0 max-w-[170px] px-2"
+                                } ${
+                                  slugChecking
+                                    ? "bg-muted text-muted-foreground"
+                                    : slugAvailable === true
+                                      ? "bg-green-50 text-green-700"
+                                      : "bg-red-50 text-red-700"
+                                }`}
+                              >
+                                {slugChecking ? (
+                                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                                ) : slugAvailable === true ? (
+                                  <span
+                                    className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-green-600"
+                                    aria-hidden="true"
+                                  >
+                                    <Check
+                                      className="h-2.5 w-2.5 text-white"
+                                      strokeWidth={3}
+                                    />
+                                  </span>
+                                ) : (
+                                  <span className="truncate" role="alert">
+                                    {slugError}
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </div>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="shrink-0"
+                            disabled={slugChecking || slugAvailable !== true}
+                            onClick={() => setSlugLocked(true)}
+                          >
+                            Done
+                          </Button>
                         </div>
-                      </div>
-
-                      <div className="mt-2 min-h-[20px] text-xs">
-                        {slugChecking ? (
-                          <span className="inline-flex items-center gap-1 text-muted-foreground">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Checking availability...
-                          </span>
-                        ) : slugAvailable === true ? (
-                          <span className="text-green-600">
-                            ✓ This subdomain name is available
-                          </span>
-                        ) : slugAvailable === false ? (
-                          <span className="text-red-600">{slugError}</span>
-                        ) : (
-                          <span className="text-muted-foreground">
-                            Choose a unique subdomain for your business URL.
-                          </span>
-                        )}
-                      </div>
+                      )}
                     </div>
 
                     {/* WHATSAPP */}
@@ -1148,82 +1346,92 @@ function SignupForm() {
                       />
                     </div>
 
-                    {/* TAGLINE */}
-
-                    <div>
-                      <Label>Tagline (optional)</Label>
-
-                      <Input
-                        placeholder="Handcrafted with love"
-                        value={f.tagline}
-                        maxLength={250}
-                        onChange={(e) => set("tagline", e.target.value)}
-                      />
-                    </div>
-
                     {/* ADDRESS */}
 
                     <div>
-                      <Label>Shop address (optional)</Label>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <Label htmlFor="signup-address">
+                          Shop address (optional)
+                        </Label>
+
+                        <button
+                          type="button"
+                          onClick={handleUseCurrentLocation}
+                          disabled={locating}
+                          className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {locating ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <LocateFixed className="h-3.5 w-3.5" />
+                          )}
+                          {locating ? "Locating..." : "Use current location"}
+                        </button>
+                      </div>
 
                       <Input
+                        id="signup-address"
+                        autoComplete="street-address"
                         placeholder="Street, City"
                         value={f.address}
                         maxLength={150}
-                        onChange={(e) => set("address", e.target.value)}
+                        onChange={(e) =>
+                          setF((prev) => ({
+                            ...prev,
+                            address: e.target.value,
+                            /* Keep the pin, but reflect any text correction. */
+                            location: prev.location
+                              ? { ...prev.location, address: e.target.value }
+                              : null,
+                          }))
+                        }
                       />
+
+                      {f.location && (
+                        <p className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-[11px] text-green-600">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Location saved for deliveries
+                          <a
+                            href={`https://www.google.com/maps?q=${f.location.latitude},${f.location.longitude}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline underline-offset-2"
+                          >
+                            View on map
+                          </a>
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  {/* INDUSTRY-SPECIFIC SETUP FIELDS */}
+                  {/* CUSTOM BUSINESS TYPE - the only setup field still collected */}
 
                   <IndustrySetupFields
                     industry={f.industry}
                     setup={f.setup}
                     onChange={applySetupAnswers}
-                    footer={
-                      industryMeta?.recommendedFeatures?.length > 0 ? (
-                        <p className="pt-1 text-[11px] text-muted-foreground">
-                          Commonly activated for a{" "}
-                          {businessTypeName || industryMeta.label}:{" "}
-                          <span className="capitalize">
-                            {industryMeta.recommendedFeatures
-                              .map((key) =>
-                                String(key)
-                                  .replace(/([A-Z])/g, " $1")
-                                  .trim(),
-                              )
-                              .join(", ")}
-                          </span>
-                          . You can turn these on later from Features.
-                        </p>
-                      ) : null
-                    }
-                    className="mt-5"
+                    keepBusinessType={isIndustrySignup}
+                    className="mt-4"
                   />
 
-                  {/* PREVIEW URL */}
+                  {/* RECOMMENDED FEATURES - discovery hint, never auto-enabled */}
 
-                  <div
-                    className="mt-6 rounded-lg border p-3 flex items-center gap-3 text-sm"
-                    style={{
-                      background: theme.tint,
-                      borderColor: theme.color + "40",
-                    }}
-                  >
-                    <theme.icon
-                      className="h-5 w-5"
-                      style={{ color: theme.color }}
-                    />
-
-                    <div>
-                      Your business will be at{" "}
-                      <b>
-                        https://
-                        {f.slug || "your-shop"}.indocia.in
-                      </b>
-                    </div>
-                  </div>
+                  {industryMeta?.recommendedFeatures?.length > 0 && (
+                    <p className="mt-3 text-[11px] text-muted-foreground">
+                      Commonly activated for{" "}
+                      {businessTypeName || industryMeta.label}:{" "}
+                      <span className="capitalize">
+                        {industryMeta.recommendedFeatures
+                          .map((key) =>
+                            String(key)
+                              .replace(/([A-Z])/g, " $1")
+                              .trim(),
+                          )
+                          .join(", ")}
+                      </span>
+                      . You can change this information later in Settings.
+                    </p>
+                  )}
                 </motion.div>
               )}
 
@@ -1246,31 +1454,35 @@ function SignupForm() {
                     {/* A direct signup still verifies both name and phone here.
                         Login-originated signup already captured number via OTP
                         and asks for name before the business steps. */}
-                    {!verifiedSignup && <div>
-                      <Label>Your name *</Label>
+                    {!verifiedSignup && (
+                      <div>
+                        <Label>Your name *</Label>
 
-                      <Input
-                        placeholder="Your name"
-                        value={f.ownerName}
-                        maxLength={20}
-                        onChange={(e) => set("ownerName", e.target.value)}
-                      />
-                    </div>}
+                        <Input
+                          placeholder="Your name"
+                          value={f.ownerName}
+                          maxLength={20}
+                          onChange={(e) => set("ownerName", e.target.value)}
+                        />
+                      </div>
+                    )}
 
-                    {!verifiedSignup && <div>
-                      <Label>Phone number *</Label>
-                      <PhoneInput
-                        value={f.phone}
-                        onChange={(nextPhone) => {
-                          set("phone", nextPhone);
-                          if (otpSent && nextPhone !== otpPhone) {
-                            setOtpSent(false);
-                            setOtp("");
-                          }
-                        }}
-                        required
-                      />
-                    </div>}
+                    {!verifiedSignup && (
+                      <div>
+                        <Label>Phone number *</Label>
+                        <PhoneInput
+                          value={f.phone}
+                          onChange={(nextPhone) => {
+                            set("phone", nextPhone);
+                            if (otpSent && nextPhone !== otpPhone) {
+                              setOtpSent(false);
+                              setOtp("");
+                            }
+                          }}
+                          required
+                        />
+                      </div>
+                    )}
 
                     {!verifiedSignup && otpSent && (
                       <div className="space-y-3">
@@ -1330,7 +1542,7 @@ function SignupForm() {
 
             {/* NAVIGATION */}
 
-            <div className="mt-8 flex items-center justify-between">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               {/* BACK */}
 
               {step > 1 ? (
@@ -1362,33 +1574,43 @@ function SignupForm() {
                   }}
                   className="bg-primary text-primary-foreground"
                 >
-                  {verifiedSignup && step === 2 ? "Create your business" : "Continue"}
-                  {!(verifiedSignup && step === 2) && <ArrowRight className="h-4 w-4 ml-2" />}
+                  {verifiedSignup && step === 2
+                    ? "Create your business"
+                    : "Continue"}
+                  {!(verifiedSignup && step === 2) && (
+                    <ArrowRight className="h-4 w-4 ml-2" />
+                  )}
                 </Button>
               )}
 
               {/* STEP 3 */}
 
               {step === 3 && (
-                <div
-                  className={`relative flex justify-end ${ !canPhoneSignup ? "opacity-40" : "" }`}
-                >
-                  <Button
-                    type="button"
-                    disabled={!canPhoneSignup}
-                    onClick={handlePhoneSignup}
+                <div className="ml-auto flex max-w-full flex-col items-end gap-1.5">
+                  <div
+                    className={`relative ${!canPhoneSignup ? "opacity-40" : ""}`}
                   >
-                    {loading
-                      ? "Please wait..."
-                      : verifiedSignup
-                        ? "Create your business"
-                        : otpSent
-                        ? "Verify and create business"
-                        : "Send OTP"}
-                  </Button>
+                    <Button
+                      type="button"
+                      disabled={!canPhoneSignup}
+                      onClick={handlePhoneSignup}
+                    >
+                      {loading
+                        ? "Please wait..."
+                        : verifiedSignup
+                          ? "Create your business"
+                          : otpSent
+                            ? "Verify and create business"
+                            : "Send OTP"}
+                    </Button>
+
+                    {!canPhoneSignup && (
+                      <div className="absolute inset-0 z-10 cursor-not-allowed" />
+                    )}
+                  </div>
 
                   {!verifiedSignup && otpSent && (
-                    <div className="absolute top-full right-0 mt-2 flex gap-3 text-xs">
+                    <div className="flex max-w-full flex-wrap justify-end gap-x-3 gap-y-1 text-xs">
                       <button
                         type="button"
                         className="text-muted-foreground underline hover:text-foreground"
@@ -1410,10 +1632,6 @@ function SignupForm() {
                         Resend OTP
                       </button>
                     </div>
-                  )}
-
-                  {!canPhoneSignup && (
-                    <div className="absolute inset-0 z-10 cursor-not-allowed" />
                   )}
                 </div>
               )}

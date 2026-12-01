@@ -528,6 +528,7 @@ function ProductsInner() {
   const [showLabelAdvanced, setShowLabelAdvanced] = useState(false);
 
   const [stockFilter, setStockFilter] = useState("all");
+  const [barcodeFilter, setBarcodeFilter] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanInput, setScanInput] = useState("");
   const [cameraState, setCameraState] = useState("idle");
@@ -1722,12 +1723,18 @@ function ProductsInner() {
 
         const qty = Number(p.stockQty);
 
+        if (stockFilter === "in") return qty > 0;
+
         if (stockFilter === "low") return qty > 0 && qty <= 3;
 
         if (stockFilter === "out") return qty <= 0;
 
         return true;
       });
+    }
+
+    if (barcodeFilter) {
+      list = list.filter((p) => Boolean(p.barcode));
     }
 
     if (q && q.trim()) {
@@ -1755,6 +1762,7 @@ function ProductsInner() {
     selectedCategories,
     q,
     stockFilter,
+    barcodeFilter,
     cats,
     hasProductBarcode,
     salonMode,
@@ -1774,6 +1782,9 @@ function ProductsInner() {
 
   const trackedProducts = items.filter(
     (p) => p.stockQty !== null && p.stockQty !== undefined,
+  );
+  const inStockProducts = trackedProducts.filter(
+    (p) => Number(p.stockQty) > 0,
   );
   const lowStockProducts = trackedProducts.filter(
     (p) => Number(p.stockQty) > 0 && Number(p.stockQty) <= 3,
@@ -2300,39 +2311,69 @@ function ProductsInner() {
       {!salonMode && (
         <>
           <div className="mb-2 grid grid-cols-3 gap-2 sm:mb-3 sm:gap-3 lg:grid-cols-5">
-            <StatCard
-              icon={CheckCircle2}
-              labelTitle="In Stock"
-              label={
-                <>
-                  <span className="sm:hidden">In</span>
-                  <span className="hidden sm:inline">In Stock</span>
-                </>
+            <button
+              type="button"
+              onClick={() =>
+                setStockFilter((current) => (current === "in" ? "all" : "in"))
               }
-              value={trackedProducts.length - outOfStockProducts.length}
-            />
-            <StatCard
-              icon={AlertTriangle}
-              labelTitle="Low Stock"
-              label={
-                <>
-                  <span className="sm:hidden">Low</span>
-                  <span className="hidden sm:inline">Low Stock</span>
-                </>
+              aria-pressed={stockFilter === "in"}
+              className="w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            >
+              <StatCard
+                icon={CheckCircle2}
+                labelTitle="In Stock"
+                label={
+                  <>
+                    <span className="sm:hidden">In</span>
+                    <span className="hidden sm:inline">In Stock</span>
+                  </>
+                }
+                value={inStockProducts.length}
+                className={`h-full transition-colors ${stockFilter === "in" ? "border-primary ring-1 ring-primary" : "hover:border-neutral-300"}`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setStockFilter((current) => (current === "low" ? "all" : "low"))
               }
-              value={lowStockProducts.length}
-            />
-            <StatCard
-              icon={XCircle}
-              labelTitle="Out of Stock"
-              label={
-                <>
-                  <span className="sm:hidden">Out</span>
-                  <span className="hidden sm:inline">Out of Stock</span>
-                </>
+              aria-pressed={stockFilter === "low"}
+              className="w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            >
+              <StatCard
+                icon={AlertTriangle}
+                labelTitle="Low Stock"
+                label={
+                  <>
+                    <span className="sm:hidden">Low</span>
+                    <span className="hidden sm:inline">Low Stock</span>
+                  </>
+                }
+                value={lowStockProducts.length}
+                className={`h-full transition-colors ${stockFilter === "low" ? "border-primary ring-1 ring-primary" : "hover:border-neutral-300"}`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setStockFilter((current) => (current === "out" ? "all" : "out"))
               }
-              value={outOfStockProducts.length}
-            />
+              aria-pressed={stockFilter === "out"}
+              className="w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            >
+              <StatCard
+                icon={XCircle}
+                labelTitle="Out of Stock"
+                label={
+                  <>
+                    <span className="sm:hidden">Out</span>
+                    <span className="hidden sm:inline">Out of Stock</span>
+                  </>
+                }
+                value={outOfStockProducts.length}
+                className={`h-full transition-colors ${stockFilter === "out" ? "border-primary ring-1 ring-primary" : "hover:border-neutral-300"}`}
+              />
+            </button>
             <StatCard
               icon={IndianRupee}
               labelTitle="Inventory Value"
@@ -2355,17 +2396,25 @@ function ProductsInner() {
             />
 
             {hasProductBarcode ? (
-              <StatCard
-                icon={Barcode}
-                labelTitle="Barcode added"
-                label={
-                  <>
-                    <span className="sm:hidden">Barcode</span>
-                    <span className="hidden sm:inline">Barcode added</span>
-                  </>
-                }
-                value={barcodeProductCount}
-              />
+              <button
+                type="button"
+                onClick={() => setBarcodeFilter((current) => !current)}
+                aria-pressed={barcodeFilter}
+                className="w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              >
+                <StatCard
+                  icon={Barcode}
+                  labelTitle="Barcode added"
+                  label={
+                    <>
+                      <span className="sm:hidden">Barcode</span>
+                      <span className="hidden sm:inline">Barcode added</span>
+                    </>
+                  }
+                  value={barcodeProductCount}
+                  className={`h-full transition-colors ${barcodeFilter ? "border-primary ring-1 ring-primary" : "hover:border-neutral-300"}`}
+                />
+              </button>
             ) : (
               <Link
                 href={featureDetailsHref("productBarcode")}
@@ -2387,13 +2436,17 @@ function ProductsInner() {
             <div className="flex min-w-0 flex-1 items-center overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-visible">
               {[
                 ["all", "All"],
+                ["in", `In (${inStockProducts.length})`],
                 ["low", `Low (${lowStockProducts.length})`],
                 ["out", `Out (${outOfStockProducts.length})`],
               ].map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
-                  onClick={() => setStockFilter(value)}
+                  onClick={() => {
+                    setStockFilter(value);
+                    if (value === "all") setBarcodeFilter(false);
+                  }}
                   className={`shrink-0 rounded-md px-2.5 py-1.5 text-[11px] transition-colors ${stockFilter === value ? "bg-white font-semibold text-neutral-800 shadow-sm" : "font-medium text-neutral-600 hover:text-neutral-900"}`}
                 >
                   {label}

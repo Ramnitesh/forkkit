@@ -2218,20 +2218,8 @@ export default function MembershipPanel({ embedded = false }) {
                   required
                 />
               </div>
-              <div>
-                <Label>Email</Label>
-                <Input
-                  type="email"
-                  value={addCustomerForm.email}
-                  onChange={(event) =>
-                    setAddCustomerForm({
-                      ...addCustomerForm,
-                      email: event.target.value,
-                    })
-                  }
-                  placeholder="Optional"
-                />
-              </div>
+              {/* Email input removed */}
+
               <div className="flex flex-wrap justify-end gap-2 pt-2">
                 <Button
                   type="button"

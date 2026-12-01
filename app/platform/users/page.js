@@ -54,7 +54,7 @@ export default function PlatformUsersPage() {
       return (
         user.name?.toLowerCase().includes(q) ||
         user.ownerName?.toLowerCase().includes(q) ||
-        user.email?.toLowerCase().includes(q) ||
+        // user.email?.toLowerCase().includes(q) ||
         user.phone?.toString().toLowerCase().includes(q) ||
         user.tenantName?.toLowerCase().includes(q) ||
         user.tenantSlug?.toLowerCase().includes(q) ||

@@ -234,6 +234,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const title = serviceTemplate && page.service ? page.service : page.name;
   const isDashboard = /^\/business\/?$/.test(pathname || "");
   const isOrdersPage = /^\/business\/orders\/?$/.test(pathname || "");
+  const isSettingsPage = /^\/business\/settings(?:\/|$)/.test(pathname || "");
 
   /*
    * The bell and background push both expose order/customer activity, so
@@ -1475,10 +1476,20 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         </div>
         )}
 
-        <span
-          aria-hidden="true"
-          className="mx-0.5 h-5 w-px bg-neutral-200 sm:mx-1"
-        />
+        {!isSettingsPage && (
+          <Link
+            href="/business/settings"
+            onClick={() => {
+              setBellOpen(false);
+              setProfileOpen(false);
+            }}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Settings className="h-[18px] w-[18px]" />
+          </Link>
+        )}
 
         {/* PROFILE */}
         <div className="relative" ref={profileRef}>
@@ -1523,18 +1534,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                 </div>
 
                 <div className="p-1.5">
-                  <Link
-                    href="/business/settings"
-                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                    onClick={() => setProfileOpen(false)}
-                  >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-neutral-100">
-                      <Settings className="h-3.5 w-3.5 text-neutral-500" />
-                    </span>
-                    <span className="min-w-0 flex-1">Settings</span>
-                  </Link>
-
-
                   <button
                     type="button"
                     onClick={() => {

@@ -35,6 +35,7 @@ import {
   paymentsTotal,
 } from "@/lib/order-payments";
 import { nextOrderToken } from "@/lib/order-token";
+import { deductProductStockForOrder } from "@/lib/inventory";
 
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
@@ -1311,6 +1312,14 @@ export async function POST(request) {
       `,
       [orderId, user.tenantId],
     );
+
+    if (String(status).toLowerCase() === "completed") {
+      try {
+        await deductProductStockForOrder(user.tenantId, orderId);
+      } catch (stockError) {
+        console.error("Product stock deduction failed:", stockError);
+      }
+    }
 
     /*
      * Membership usage is NOT recorded here - the discounted amount is

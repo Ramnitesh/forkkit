@@ -511,9 +511,10 @@ export default function CustomerInvoicePage() {
                 WhatsApp: {tenant.whatsappNumber}
               </p>
             )}
-          {tenant?.email && (
+          {/* {tenant?.email && (
             <p className="text-[10px] text-neutral-700">{tenant.email}</p>
-          )}
+          }) */}
+
           <div className="invoice-tax-label mx-auto mt-2 table border-2 border-neutral-900 bg-neutral-50 px-3 py-0.5 text-center font-sans text-[10px] font-black uppercase tracking-widest">
             Tax Invoice
           </div>
@@ -549,14 +550,15 @@ export default function CustomerInvoicePage() {
               </span>
             </div>
           )}
-          {invoice.customer?.email && (
+          {/* {invoice.customer?.email && (
             <div className="flex justify-between gap-3">
               <span className="text-neutral-600">EMAIL:</span>
               <span className="break-all text-right text-neutral-800">
                 {invoice.customer.email}
               </span>
             </div>
-          )}
+          }) */}
+
           {invoice.customer?.address && (
             <div className="flex justify-between gap-3">
               <span className="shrink-0 text-neutral-600">ADDRESS:</span>

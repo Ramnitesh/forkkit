@@ -250,7 +250,7 @@ export default function TenantModal({ tenantId, onClose }) {
             {tab === "overview" && (
               <>
                 <div className="grid sm:grid-cols-2 gap-4">
-                  <Info label="Business Email" value={data?.tenant?.email} />
+                  {/* <Info label="Business Email" value={data?.tenant?.email} /> */}
 
                   <Info
                     label="WhatsApp Number"

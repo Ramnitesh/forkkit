@@ -793,14 +793,14 @@ export default function BulkDataPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              {/* <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div className="text-xs uppercase tracking-wide text-slate-500">
                   Email
                 </div>
                 <div className="mt-1 font-semibold text-slate-900">
                   {selectedTenant.email || "-"}
                 </div>
-              </div>
+              </div> */}
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div className="text-xs uppercase tracking-wide text-slate-500">

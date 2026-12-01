@@ -11,10 +11,10 @@ import {
 /**
  * Compact, color-coded summary of TODAY's schedule for hero areas:
  *
- *   9 AM - 1 PM · ☕ 1 PM - 4 PM · 4 PM - 9 PM · 🌙 10 PM - 1 AM
+ *   9 AM - 1 PM · ☕ 1 PM - 4 PM · 🌙 5 PM - 9 PM
  *
  *   - shift    → emerald with green dot
- *   - break    → amber with coffee icon
+ *   - break    → amber with coffee icon (during a shift or in its closed gap)
  *   - shift2   → violet with moon icon
  *
  * `variant="dark"` styles chips for dark hero backgrounds (default);

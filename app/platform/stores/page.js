@@ -57,7 +57,7 @@ export default function PlatformTenantsPage() {
       [
         tenant.name,
         tenant.slug,
-        tenant.email,
+        "-",
         tenant.whatsappNumber,
         tenant.phone,
         tenant.address,

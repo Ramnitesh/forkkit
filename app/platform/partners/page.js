@@ -617,14 +617,7 @@ export default function PlatformPartnersPage() {
                       setNewPartner((p) => ({ ...p, phone }))
                     }
                   />
-                  <input
-                    placeholder="Email (optional)"
-                    value={newPartner.email}
-                    onChange={(e) =>
-                      setNewPartner((p) => ({ ...p, email: e.target.value }))
-                    }
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  {/* Email input removed */}
                   <button
                     onClick={createPartner}
                     className="rounded-lg px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
