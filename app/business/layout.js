@@ -44,6 +44,7 @@ import {
 import { isServiceTemplate } from "@/lib/product-types";
 import { getDayShifts, WEEK_DAYS } from "@/lib/business-hours";
 import { isAlwaysOpenTemplate } from "@/lib/business-capabilities";
+import { isAccommodationBusiness } from "@/lib/accommodation";
 import { getIndustry } from "@/lib/industries";
 import { canAccess } from "@/lib/permissions";
 import { canAccessBusinessRoute } from "@/lib/business-route-access";
@@ -456,6 +457,13 @@ export default function BusinessLayout({ children }) {
 
   const hasModule = (key) => enabledModules.includes(key);
 
+  /*
+   * Hotels and guest houses manage rooms without the bookings add-on, so
+   * their Resources menu must not be gated on that feature. The API keeps
+   * the same exception.
+   */
+  const isAccommodation = isAccommodationBusiness(tenant);
+
   const NavItem = ({ href, icon: Icon, children }) => {
     /* Belt-and-braces: never render a link this user cannot follow. */
     if (!canAccessBusinessRoute(href, user)) return null;
@@ -629,7 +637,7 @@ export default function BusinessLayout({ children }) {
               </NavItem>
             )}
           {canAccess(permissions, "resources", "read") &&
-            hasModule("bookings") && (
+            (hasModule("bookings") || isAccommodation) && (
               <NavItem href="/business/resources" icon={Armchair}>
                 Resources
               </NavItem>

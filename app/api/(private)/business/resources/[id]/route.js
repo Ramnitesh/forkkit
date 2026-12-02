@@ -3,6 +3,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
+import { isAccommodationBusiness } from "@/lib/accommodation";
 import {
   normalizeResourceAmenities,
   normalizeResourceDescription,
@@ -20,6 +21,23 @@ const RESOURCE_TYPES = [
 ];
 
 /**
+ * Resource writes are gated by the bookings add-on, except for hotels and
+ * guest houses, which manage their rooms without it.
+ */
+async function canManageResources(db, tenantId) {
+  const { rows } = await db.query(
+    `SELECT template, industry FROM tenants WHERE id = $1 LIMIT 1`,
+    [tenantId],
+  );
+
+  if (isAccommodationBusiness(rows[0])) return true;
+
+  const modules = await getTenantEnabledModules(tenantId);
+
+  return modules.includes("bookings");
+}
+
+/**
  * PATCH /api/business/resources/:id - rename, retype, move zones,
  * change capacity or toggle availability.
  */
@@ -33,9 +51,7 @@ export async function PATCH(request, { params }) {
 
     const db = getDb();
 
-    const modules = await getTenantEnabledModules(user.tenantId);
-
-    if (!modules.includes("bookings")) {
+    if (!(await canManageResources(db, user.tenantId))) {
       return err("Enable Bookings, Appointments & Resources to manage resources", 403);
     }
 
@@ -163,9 +179,7 @@ export async function DELETE(request, { params }) {
 
     const db = getDb();
 
-    const modules = await getTenantEnabledModules(user.tenantId);
-
-    if (!modules.includes("bookings")) {
+    if (!(await canManageResources(db, user.tenantId))) {
       return err("Enable Bookings, Appointments & Resources to manage resources", 403);
     }
 

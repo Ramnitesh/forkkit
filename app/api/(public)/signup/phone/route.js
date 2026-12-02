@@ -3,6 +3,7 @@ import { v4 as uuid } from "uuid";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { buildStarter } from "@/lib/templates";
 import { createStarterCatalog } from "@/lib/catalog";
+import { seedDefaultAccommodationResources } from "@/lib/accommodation-resources";
 import { signToken, verifyToken } from "@/lib/auth";
 import {
   CUSTOM_INDUSTRY_SLUG,
@@ -325,6 +326,15 @@ export async function POST(request) {
       if (cleanIndustry !== CUSTOM_INDUSTRY_SLUG) {
         await createStarterCatalog(db, tenantId, resolvedTemplate);
       }
+
+      /*
+       * Hotels and guest houses are built around rooms, so start them with
+       * two room types instead of an empty Resources screen.
+       */
+      await seedDefaultAccommodationResources(db, tenantId, {
+        template: resolvedTemplate,
+        industry: cleanIndustry,
+      });
 
       await db.query(
         `

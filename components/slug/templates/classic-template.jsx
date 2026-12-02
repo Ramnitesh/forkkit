@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,8 @@ import {
   Facebook,
   Minus,
   MessageCircleMore,
+  BedDouble,
+  Users,
 } from "lucide-react";
 import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
 import { productRef } from "@/lib/product-slug";
@@ -33,6 +35,8 @@ import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isAlwaysOpenTemplate } from "@/lib/business-capabilities";
+import { isAccommodationBusiness } from "@/lib/accommodation";
+import { BOOKINGS_KEY } from "@/lib/modules";
 import {
   isDayOpenAllDay,
   isOpenAroundTheClock,
@@ -87,6 +91,47 @@ export default function ClassicTemplate({
 }) {
   const t = data?.tenant || {};
   const isSalon = isServiceTemplate(t.template);
+  const isAccommodation = isAccommodationBusiness(t);
+  const hasBookings = Array.isArray(t.enabledModules)
+    ? t.enabledModules.includes(BOOKINGS_KEY)
+    : false;
+
+  /*
+   * Hotels and guest houses keep their rooms in `resources`, not the
+   * product catalog. Classic is what free/lapsed tenants render, so it
+   * loads the same public resource list the premium hotel template uses.
+   */
+  const [rooms, setRooms] = useState([]);
+  const [roomsLoading, setRoomsLoading] = useState(isAccommodation);
+
+  useEffect(() => {
+    if (!isAccommodation || !slug) {
+      setRooms([]);
+      setRoomsLoading(false);
+
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    setRoomsLoading(true);
+
+    fetch(`/api/tenant/${encodeURIComponent(slug)}/resources`)
+      .then((response) => (response.ok ? response.json() : { resources: [] }))
+      .then((result) => {
+        if (!cancelled) setRooms(result?.resources || []);
+      })
+      .catch(() => {
+        if (!cancelled) setRooms([]);
+      })
+      .finally(() => {
+        if (!cancelled) setRoomsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAccommodation, slug]);
 
   const hasSocialLinks = Object.values(t.socialLinks || {}).some(Boolean);
 
@@ -153,7 +198,21 @@ export default function ClassicTemplate({
   const filtered = {};
   const searchTerm = q.trim().toLowerCase();
 
-  data.categories.forEach((c) => {
+  /*
+   * A hotel or guest house with resource rows shows those rooms in the
+   * dedicated section below. Legacy "Rooms"/"Suites" products are then
+   * hidden so the same room is not sold twice.
+   */
+  const hideRoomProducts = isAccommodation && rooms.length > 0;
+  const catalogCategories = (data.categories || []).filter(
+    (category) =>
+      !hideRoomProducts ||
+      !/room|suite|stay|accommodation|desk|cabin|studio|bed/i.test(
+        category.name || "",
+      ),
+  );
+
+  catalogCategories.forEach((c) => {
     filtered[c.id] = [];
   });
 
@@ -211,6 +270,57 @@ export default function ClassicTemplate({
     (count, products) => count + products.length,
     0,
   );
+
+  const visibleRooms = rooms.filter((room) => {
+    if (!searchTerm) return true;
+
+    return `${room.name || ""} ${room.description || ""} ${room.zone || ""}`
+      .toLowerCase()
+      .includes(searchTerm);
+  });
+
+  const visibleItemCount = visibleProductCount + visibleRooms.length;
+
+  /*
+   * Reserve goes to the real booking page when the bookings add-on is
+   * active; otherwise the card degrades to a WhatsApp/call enquiry, which
+   * is exactly how the premium hotel template behaves on a free plan.
+   */
+  const getRoomAction = (room) => {
+    if (hasBookings) {
+      return {
+        href: `${getTenantUrl(slug, "/booking")}?resourceId=${encodeURIComponent(
+          room.id,
+        )}`,
+        label: "Book now",
+        external: false,
+      };
+    }
+
+    if (t.whatsappNumber) {
+      return {
+        href: `https://wa.me/${waNumber(t.whatsappNumber)}?text=${encodeURIComponent(
+          `Hi ${t.name}, I'd like to enquire about "${room.name}".`,
+        )}`,
+        label: "Enquire",
+        external: true,
+      };
+    }
+
+    if (t.phone) {
+      return {
+        href: `tel:${normalizePhone(t.phone)}`,
+        label: "Call to book",
+        external: false,
+      };
+    }
+
+    return {
+      href: getTenantUrl(slug, "/booking"),
+      label: "View room",
+      external: false,
+    };
+  };
 
   const scrollToCat = (cid) => {
     setActiveCat(cid);
@@ -310,7 +420,9 @@ export default function ClassicTemplate({
                 setQ(e.target.value);
                 setActiveCat("all");
               }}
-              placeholder="Search products..."
+              placeholder={
+                isAccommodation ? "Search rooms & products..." : "Search products..."
+              }
               className="h-11 border-0 bg-transparent text-slate-900 caret-slate-900 shadow-none placeholder:text-neutral-400 focus-visible:ring-0"
             />
           </div>
@@ -379,7 +491,7 @@ export default function ClassicTemplate({
                 Categories
               </span>
               <span className="text-xs text-slate-400">
-                {data.categories.length} categories
+                {catalogCategories.length} categories
               </span>
             </div>
             <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">
@@ -397,9 +509,9 @@ export default function ClassicTemplate({
                     : undefined
                 }
               >
-                {isSalon ? "✂️" : "🍽️"} All categories
+                {isAccommodation ? "🛏️" : isSalon ? "✂️" : "🍽️"} All categories
               </button>
-              {data.categories.map((c) => (
+              {catalogCategories.map((c) => (
                 <button
                   key={c.id}
                   type="button"
@@ -425,13 +537,15 @@ export default function ClassicTemplate({
       </div>
 
       <div className="container mx-auto px-4 py-8 pb-32">
-        {searchTerm && visibleProductCount === 0 && (
+        {searchTerm && visibleItemCount === 0 && (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center shadow-sm">
             <p className="text-base font-semibold text-slate-800">
-              No products found for &ldquo;{q.trim()}&rdquo;
+              {isAccommodation
+                ? `No rooms or products found for “${q.trim()}”`
+                : `No products found for “${q.trim()}”`}
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              Try a different product name or clear your search.
+              Try a different name or clear your search.
             </p>
             <Button
               type="button"
@@ -443,7 +557,139 @@ export default function ClassicTemplate({
             </Button>
           </div>
         )}
-        {data.categories.map((c) => {
+        {isAccommodation &&
+          activeCat === "all" &&
+          (roomsLoading || visibleRooms.length > 0) && (
+            <section id="rooms" className="mb-10 scroll-mt-24">
+              <h2
+                className="mb-4 flex items-center gap-2 text-2xl font-bold"
+                style={{
+                  color: getReadableColor(pageBg),
+                }}
+              >
+                <BedDouble className="h-6 w-6" />
+                Rooms &amp; Accommodation
+              </h2>
+
+              {roomsLoading ? (
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {[0, 1, 2].map((index) => (
+                    <div
+                      key={index}
+                      className="h-72 animate-pulse rounded-[18px] bg-slate-200/70"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {visibleRooms.map((room) => {
+                    const action = getRoomAction(room);
+
+                    return (
+                      <Card
+                        key={room.id}
+                        className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-sm"
+                      >
+                        <div className="relative h-40 w-full overflow-hidden bg-slate-100">
+                          {room.images?.[0] ? (
+                            <img
+                              loading="lazy"
+                              src={room.images[0]}
+                              alt={room.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-4xl">
+                              🛏️
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col gap-2 p-4">
+                          <div>
+                            <h3 className="text-base font-bold text-slate-900">
+                              {room.name}
+                            </h3>
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                              {room.type || "room"}
+                              {room.zone ? ` · ${room.zone}` : ""}
+                            </p>
+                          </div>
+
+                          {Number(room.capacity) > 0 && (
+                            <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                              <Users className="h-3.5 w-3.5" />
+                              Sleeps up to {room.capacity}{" "}
+                              {Number(room.capacity) === 1 ? "guest" : "guests"}
+                            </p>
+                          )}
+
+                          {room.description && (
+                            <p className="text-sm leading-6 text-slate-500 line-clamp-2">
+                              {room.description}
+                            </p>
+                          )}
+
+                          {Array.isArray(room.amenities) &&
+                            room.amenities.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {room.amenities.slice(0, 4).map((label) => (
+                                  <span
+                                    key={label}
+                                    className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                                  >
+                                    {label}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                          <div className="mt-1 flex items-end justify-between gap-2">
+                            <div>
+                              {Number(room.price) > 0 ? (
+                                <p className="text-base font-black text-slate-900">
+                                  {inr(room.price)}
+                                  <span className="ml-1 text-[10px] font-medium text-slate-400">
+                                    / night
+                                  </span>
+                                </p>
+                              ) : (
+                                <p className="text-sm font-semibold text-slate-500">
+                                  Enquire for price
+                                </p>
+                              )}
+                            </div>
+
+                            <Button
+                              size="sm"
+                              asChild
+                              style={{
+                                backgroundColor: t.primaryColor,
+                                color: getReadableColor(t.primaryColor),
+                              }}
+                            >
+                              <a
+                                href={action.href}
+                                {...(action.external
+                                  ? {
+                                      target: "_blank",
+                                      rel: "noopener noreferrer",
+                                    }
+                                  : {})}
+                              >
+                                {action.label}
+                              </a>
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+        {catalogCategories.map((c) => {
           if (activeCat !== "all" && activeCat !== c.id) {
             return null;
           }
