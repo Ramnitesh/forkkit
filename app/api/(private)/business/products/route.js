@@ -10,6 +10,13 @@ import { validateOutletForWrite } from "@/lib/outlets";
 import { getImageLimit, getProductLimit } from "@/lib/plan-limits";
 import { normalizeBadges } from "@/lib/badges";
 import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
+import {
+  MAX_VARIANT_GROUPS,
+  sanitizeVariantDefinitions,
+  sanitizeVariantCombinations,
+  resolveVariantPricingMode,
+  validateVariantCombinations,
+} from "@/lib/variant-combinations";
 import { normalizeProductValue } from "@/lib/product-types";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import { uniqueProductSlug } from "@/lib/product-slug";
@@ -56,6 +63,8 @@ export async function GET(request) {
             diet,
             "allowCakeMessage",
             variants,
+            "variantCombinations",
+            "variantPricingMode",
             addons,
             "stockQty",
             barcode,
@@ -91,14 +100,36 @@ export async function GET(request) {
 
     return json({
       products: hasProductBarcode
-        ? productResult.rows
+        ? productResult.rows.map((product) => {
+            const variants = sanitizeVariants(product.variants);
+
+            return {
+              ...product,
+              variants,
+              variantCombinations: sanitizeVariantCombinations(
+                product.variantCombinations,
+                variants,
+              ),
+            };
+          })
         : productResult.rows.map((product) => {
-            const visibleProduct = { ...product };
+            const variants = sanitizeVariants(product.variants);
+            const visibleProduct = {
+              ...product,
+              variants,
+              variantCombinations: sanitizeVariantCombinations(
+                product.variantCombinations,
+                variants,
+              ),
+            };
             delete visibleProduct.barcode;
             delete visibleProduct.labelConfig;
             return visibleProduct;
           }),
-      categories: categoryResult.rows,
+      categories: categoryResult.rows.map((category) => ({
+        ...category,
+        customVariants: sanitizeVariantDefinitions(category.customVariants),
+      })),
     });
   } catch (error) {
     console.error("Business products error:", error);
@@ -115,6 +146,30 @@ export async function POST(request) {
     await ensureSchema();
     const db = getDb();
     const body = await request.json();
+    const variants = sanitizeVariants(body.variants);
+    const combinations = sanitizeVariantCombinations(
+      body.variantCombinations,
+      variants,
+    );
+    const variantPricingMode = resolveVariantPricingMode({
+      variantPricingMode: body.variantPricingMode,
+      variantCombinations: combinations,
+    });
+    const combinationValidation =
+      variantPricingMode === "combinations"
+        ? validateVariantCombinations(body.variantCombinations, variants)
+        : { valid: true };
+
+    if (variants.length > MAX_VARIANT_GROUPS) {
+      return err(`Use no more than ${MAX_VARIANT_GROUPS} variant groups.`, 400);
+    }
+
+    if (!combinationValidation.valid) {
+      return err(combinationValidation.error, 400);
+    }
+    if (variantPricingMode === "combinations" && combinations.length === 0) {
+      return err("Generate the combination pricing matrix before saving.", 400);
+    }
     const hasBarcodeFields = ["barcode", "labelConfig"].some((field) =>
       Object.prototype.hasOwnProperty.call(body, field),
     );
@@ -273,7 +328,7 @@ export async function POST(request) {
       description: body.description,
       price,
       discountPrice,
-      variant: body.variants,
+      variant: variants,
       id: productId,
     });
 
@@ -296,6 +351,8 @@ export async function POST(request) {
           diet,
           "allowCakeMessage",
           variants,
+          "variantCombinations",
+          "variantPricingMode",
           addons,
           "stockQty",
           barcode,
@@ -303,7 +360,7 @@ export async function POST(request) {
           "expiryDate",
           "labelConfig"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, NULL, $11::jsonb, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18, $19::date, $20::date, $21::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, NULL, $11::jsonb, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18::jsonb, $19, $20, $21::date, $22::date, $23::jsonb)
         RETURNING
           id,
           "tenantId",
@@ -321,6 +378,8 @@ export async function POST(request) {
           diet,
           "allowCakeMessage",
           variants,
+          "variantCombinations",
+          "variantPricingMode",
           addons,
           "stockQty",
           barcode,
@@ -343,7 +402,9 @@ export async function POST(request) {
         body.available !== false,
         normalizeProductValue(body.diet, labelKind),
         body.allowCakeMessage === true,
-        jsonValue(sanitizeVariants(body.variants)),
+        jsonValue(variants),
+        jsonValue(combinations),
+        variantPricingMode,
         jsonValue(sanitizeAddons(body.addons)),
         stockQty,
         barcode || null,

@@ -6,6 +6,13 @@ import {
   syncVariantsFromCategory,
   syncAddonsFromCategory,
 } from "@/lib/product-sync";
+import {
+  MAX_VARIANT_GROUPS,
+  MAX_VARIANT_COMBINATIONS,
+  sanitizeVariantDefinitions,
+  syncVariantCombinations,
+  variantCombinationCount,
+} from "@/lib/variant-combinations";
 
 /** PUT/DELETE /api/business/categories/:id */
 export async function PUT(request, { params }) {
@@ -24,6 +31,7 @@ export async function PUT(request, { params }) {
   const setParts = [];
   const values = [];
   let index = 1;
+  let customVariantsForSync = null;
 
   if (body.name !== undefined) {
     setParts.push(`"name"=$${index++}`);
@@ -41,7 +49,41 @@ export async function PUT(request, { params }) {
   }
 
   if (body.customVariants !== undefined) {
-    const { customVariants } = normalizeCategoryTemplate(body);
+    const { customVariants: rawVariants } = normalizeCategoryTemplate(body);
+    const customVariants = sanitizeVariantDefinitions(rawVariants);
+
+    if (customVariants.length > MAX_VARIANT_GROUPS) {
+      return err(`Use no more than ${MAX_VARIANT_GROUPS} variant groups.`, 400);
+    }
+
+    customVariantsForSync = customVariants;
+
+    const newCombinationCount = variantCombinationCount(customVariants);
+
+    if (newCombinationCount > MAX_VARIANT_COMBINATIONS) {
+      const { rows: productsWithMatrix } = await db.query(
+        `
+          SELECT "variantCombinations"
+          FROM products
+          WHERE "categoryId"=$1
+            AND "tenantId"=$2
+        `,
+        [categoryId, user.tenantId],
+      );
+
+      if (
+        productsWithMatrix.some(
+          (product) =>
+            Array.isArray(product.variantCombinations) &&
+            product.variantCombinations.length > 0,
+        )
+      ) {
+        return err(
+          `This category change would exceed the ${MAX_VARIANT_COMBINATIONS.toLocaleString()} combination limit for a product pricing matrix. Reduce the option count first.`,
+          400,
+        );
+      }
+    }
 
     setParts.push(`"customVariants"=$${index++}::jsonb`);
 
@@ -109,7 +151,7 @@ export async function PUT(request, { params }) {
   if (category && (variantsChanged || addonsChanged)) {
     const { rows: products } = await db.query(
       `
-        SELECT id, variants, addons
+        SELECT id, variants, addons, "variantCombinations", price, "discountPrice"
         FROM products
         WHERE "categoryId"=$1
         AND "tenantId"=$2
@@ -119,23 +161,40 @@ export async function PUT(request, { params }) {
 
     for (const product of products) {
       const nextVariants = variantsChanged
-        ? syncVariantsFromCategory(product.variants, category.customVariants)
+        ? syncVariantsFromCategory(
+            product.variants,
+            customVariantsForSync || category.customVariants,
+          )
         : product.variants;
 
       const nextAddons = addonsChanged
         ? syncAddonsFromCategory(product.addons, category.customAddons)
         : product.addons;
+      const basePrice =
+        Number(product.discountPrice) > 0 &&
+        Number(product.discountPrice) < Number(product.price)
+          ? Number(product.discountPrice)
+          : Number(product.price || 0);
+      const nextCombinations = variantsChanged
+        ? syncVariantCombinations(
+            product.variantCombinations,
+            nextVariants,
+            basePrice,
+          )
+        : product.variantCombinations;
 
       await db.query(
         `
           UPDATE products
-          SET variants=$1::jsonb, addons=$2::jsonb
-          WHERE id=$3
-          AND "tenantId"=$4
+          SET variants=$1::jsonb, addons=$2::jsonb,
+              "variantCombinations"=$3::jsonb
+          WHERE id=$4
+          AND "tenantId"=$5
         `,
         [
           JSON.stringify(nextVariants || []),
           JSON.stringify(nextAddons || []),
+          JSON.stringify(nextCombinations || []),
           product.id,
           user.tenantId,
         ],

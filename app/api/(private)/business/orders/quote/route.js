@@ -4,6 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { supportsDelivery } from "@/lib/business-capabilities";
 import { normalizeOrderItems } from "@/lib/order-items";
+import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
 import { applyResourcePricing } from "@/lib/bookings";
 import { applyMembershipDiscount } from "@/lib/membership";
 import { getTenantEnabledModules } from "@/lib/wallet";
@@ -75,6 +76,18 @@ export async function POST(request) {
     if (!tenant) {
       return err("Business not found", 404);
     }
+
+    const combinationPricing = await applyVariantCombinationPricing(
+      db,
+      user.tenantId,
+      items,
+    );
+
+    if (!combinationPricing.ok) {
+      return err(combinationPricing.error, 400);
+    }
+
+    items = combinationPricing.items;
 
     const deliveryFee =
       mode === "delivery" && supportsDelivery(tenant.template)

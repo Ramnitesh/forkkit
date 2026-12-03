@@ -4,6 +4,8 @@ import { publicJson, err } from "@/api/_lib/helpers";
 import { getPublicTenantBySlug } from "@/api/_lib/tenant";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { getActiveFeatures } from "@/lib/features";
+import { sanitizeVariants } from "@/lib/product-sync";
+import { sanitizeVariantCombinations } from "@/lib/variant-combinations";
 
 /** GET /api/tenant/:slug - public storefront with categories + products. */
 export async function GET(request, { params }) {
@@ -71,6 +73,8 @@ export async function GET(request, { params }) {
         diet,
         "allowCakeMessage",
         variants,
+        "variantCombinations",
+        "variantPricingMode",
         addons,
         "stockQty"
       FROM products
@@ -98,7 +102,18 @@ export async function GET(request, { params }) {
       tenant: { ...tenant, enabledModules },
       outlets,
       categories,
-      products,
+      products: products.map((product) => {
+        const normalizedVariants = sanitizeVariants(product.variants);
+
+        return {
+          ...product,
+          variants: normalizedVariants,
+          variantCombinations: sanitizeVariantCombinations(
+            product.variantCombinations,
+            normalizedVariants,
+          ),
+        };
+      }),
     },
     60,
   );

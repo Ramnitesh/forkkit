@@ -4,6 +4,13 @@ import { resolveProductLabel } from "@/lib/storefront-settings";
 import { normalizeBadges } from "@/lib/badges";
 import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
 import {
+  MAX_VARIANT_GROUPS,
+  resolveVariantPricingMode,
+  sanitizeVariantCombinations,
+  syncVariantCombinations,
+  validateVariantCombinations,
+} from "@/lib/variant-combinations";
+import {
   rememberProductSlug,
   uniqueProductSlug,
 } from "@/lib/product-slug";
@@ -62,6 +69,10 @@ export async function PUT(request, { params }) {
 
   if (Object.prototype.hasOwnProperty.call(body, "variants")) {
     body.variants = sanitizeVariants(body.variants);
+
+    if (body.variants.length > MAX_VARIANT_GROUPS) {
+      return err(`Use no more than ${MAX_VARIANT_GROUPS} variant groups.`, 400);
+    }
   }
 
   if (Object.prototype.hasOwnProperty.call(body, "addons")) {
@@ -100,7 +111,8 @@ export async function PUT(request, { params }) {
   const { rows: existingRows } = await db.query(
     `
       SELECT
-        name, slug, description, price, "discountPrice", variants
+        name, slug, description, price, "discountPrice", variants,
+        "variantCombinations", "variantPricingMode"
       FROM products
       WHERE id=$1 AND "tenantId"=$2
       LIMIT 1
@@ -113,6 +125,61 @@ export async function PUT(request, { params }) {
   }
 
   const current = existingRows[0];
+  const nextVariants = body.variants ?? sanitizeVariants(current.variants);
+
+  if (
+    Object.prototype.hasOwnProperty.call(body, "variantCombinations")
+  ) {
+    body.variantCombinations = sanitizeVariantCombinations(
+      body.variantCombinations,
+      nextVariants,
+    );
+  } else if (Object.prototype.hasOwnProperty.call(body, "variants")) {
+    const basePrice =
+      Number(body.discountPrice ?? current.discountPrice) > 0 &&
+      Number(body.discountPrice ?? current.discountPrice) <
+        Number(body.price ?? current.price)
+        ? Number(body.discountPrice ?? current.discountPrice)
+        : Number((body.price ?? current.price) || 0);
+    body.variantCombinations = syncVariantCombinations(
+      current.variantCombinations,
+      nextVariants,
+      basePrice,
+    );
+  }
+
+  const nextCombinations =
+    body.variantCombinations ??
+    sanitizeVariantCombinations(current.variantCombinations, nextVariants);
+  const nextPricingMode = resolveVariantPricingMode({
+    variantPricingMode:
+      body.variantPricingMode ?? current.variantPricingMode,
+    variantCombinations: nextCombinations,
+  });
+  const variantPricingChanged = [
+    "variants",
+    "variantCombinations",
+    "variantPricingMode",
+  ].some((field) => Object.prototype.hasOwnProperty.call(body, field));
+
+  if (Object.prototype.hasOwnProperty.call(body, "variantPricingMode")) {
+    body.variantPricingMode = nextPricingMode;
+  }
+
+  if (variantPricingChanged && nextPricingMode === "combinations") {
+    if (nextCombinations.length === 0) {
+      return err("Generate the combination pricing matrix before saving.", 400);
+    }
+
+    const combinationValidation = validateVariantCombinations(
+      nextCombinations,
+      nextVariants,
+    );
+
+    if (!combinationValidation.valid) {
+      return err(combinationValidation.error, 400);
+    }
+  }
   const nameChanged =
     Object.prototype.hasOwnProperty.call(body, "name") &&
     String(body.name || "").trim() !== String(current.name || "").trim();
@@ -160,6 +227,8 @@ export async function PUT(request, { params }) {
     "diet",
     "allowCakeMessage",
     "variants",
+    "variantCombinations",
+    "variantPricingMode",
     "addons",
     "stockQty",
     "barcode",

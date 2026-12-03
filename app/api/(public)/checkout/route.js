@@ -36,6 +36,7 @@ import {
   createCustomerNotification,
   createNotification,
 } from "@/lib/notifications";
+import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
@@ -54,10 +55,11 @@ export async function POST(request) {
     cakeMessage,
     notes,
     staffId,
-    items,
+    items: submittedItems,
     applyMembership,
     paymentMethod,
   } = body;
+  let items = submittedItems;
 
   /*
    * Attach the order to the logged-in customer (optional).
@@ -141,6 +143,18 @@ export async function POST(request) {
     return err("tenant not found", 404);
   }
 
+  const combinationPricing = await applyVariantCombinationPricing(
+    db,
+    tenant.id,
+    items,
+  );
+
+  if (!combinationPricing.ok) {
+    return err(combinationPricing.error, 400, "variant_combination_unavailable");
+  }
+
+  items = combinationPricing.items;
+
   /*
    * The storefront cart follows the order types selected in Settings ->
    * Store. Bookings/appointments keep their fixed mode. For stores that have
@@ -202,11 +216,10 @@ export async function POST(request) {
    * The customer's chosen slot, resolved from capability rather than trusted
    * blindly.
    *
-   * Only businesses that run on a chosen time (salon, spa, gym, local
-   * services) accept one; for everyone else a stray `scheduledAt` is dropped
-   * so it cannot reach the order or the WhatsApp message. Where scheduling
-   * applies the value must parse and cannot sit in the past, and for
-   * appointment businesses (salon/spa) it is required.
+   * Food businesses and scheduled services accept an optional requested
+   * time; appointment businesses (salon/spa) require one. For other stores a
+   * stray `scheduledAt` is dropped. Accepted values must parse and cannot be
+   * in the past.
    */
   let scheduledAtValue = null;
 

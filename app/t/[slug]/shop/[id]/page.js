@@ -30,6 +30,8 @@ import { useStorefrontCart } from "@/components/slug/templates/industry/shared/c
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { resolveProductMessage } from "@/lib/product-message";
 import { storefrontShowsVariantPriceDelta } from "@/lib/storefront-settings";
+import { buildProductSelection } from "@/lib/product-options";
+import { usesVariantCombinations } from "@/lib/variant-combinations";
 
 /**
  * One product, on its own page, with related products underneath.
@@ -198,35 +200,16 @@ export default function RetailProductPage() {
 
   const p = product;
 
-  const base = Number(p?.discountPrice ?? p?.price ?? 0);
-
-  const { variantLabels, variantDelta } = useMemo(() => {
-    const labels = [];
-    let delta = 0;
-
-    (p?.variants || []).forEach((variant, variantIndex) => {
-      const key = variant.id || `variant-${variantIndex}`;
-      const selectedOption = (variant.options || [])[variantIdx[key] ?? 0];
-
-      if (!selectedOption) return;
-
-      delta += Number(selectedOption.priceDelta || 0);
-      labels.push(`${variant.name}: ${selectedOption.label}`);
-    });
-
-    return { variantLabels: labels, variantDelta: delta };
-  }, [p, variantIdx]);
-
-  const addonsPicked = (p?.addons || []).filter(
-    (addon, index) => !!selectedAddons[addon.id || `addon-${index}`],
-  );
-
-  const addonSum = addonsPicked.reduce(
-    (sum, addon) => sum + Number(addon.price || 0),
-    0,
-  );
-
-  const unitPrice = base + variantDelta + addonSum;
+  const selection = buildProductSelection(p, {
+    variantIdx,
+    selectedAddons,
+    message: cakeMsg,
+  });
+  const addonsPicked = selection.addons;
+  const unitPrice = selection.unitPrice;
+  const hasCombinationMatrix = usesVariantCombinations(p);
+  const combinationUnavailable =
+    hasCombinationMatrix && !selection.combinationAvailable;
   const total = unitPrice * qty;
 
   const tracked = p?.stockQty !== null && p?.stockQty !== undefined;
@@ -242,17 +225,17 @@ export default function RetailProductPage() {
     add(p, {
       catIcon: "🛍️",
       qty,
-      variantLabel: variantLabels.join(" | ") || null,
-      addons: addonsPicked.map((addon) => ({
-        name: addon.name,
-        price: Number(addon.price || 0),
-      })),
+      variantLabel: selection.variantLabel,
+      variantKey: selection.variantKey,
+      variantOptionIds: selection.variantOptionIds,
+      addonIds: selection.addonIds,
+      addons: addonsPicked,
       cakeMessage: cakeMsg.trim() || null,
       unitPrice,
     });
 
     toast.success(`${p.name} added to cart`);
-  }, [add, addonsPicked, cakeMsg, outOfStock, p, qty, unitPrice, variantLabels]);
+  }, [add, cakeMsg, combinationUnavailable, outOfStock, p, qty, selection, unitPrice]);
 
   const bump = useCallback(
     (item) => {
@@ -460,6 +443,7 @@ export default function RetailProductPage() {
                       >
                         {option.label}
                         {showVariantPriceDelta &&
+                        !hasCombinationMatrix &&
                         Number(option.priceDelta || 0) > 0
                           ? ` (+${formatInr(option.priceDelta)})`
                           : ""}
@@ -558,17 +542,21 @@ export default function RetailProductPage() {
               <Button
                 type="button"
                 size="lg"
-                disabled={outOfStock}
+                disabled={outOfStock || combinationUnavailable}
                 className="flex-1 whitespace-nowrap border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 style={
-                  outOfStock
+                  outOfStock || combinationUnavailable
                     ? undefined
                     : { backgroundColor: primary, color: "#fff" }
                 }
                 onClick={addToCart}
               >
                 <ShoppingBag className="h-5 w-5" />
-                {outOfStock ? "Out of stock" : `Add to cart · ${formatInr(total)}`}
+                {outOfStock
+                  ? "Out of stock"
+                  : combinationUnavailable
+                    ? "Combination unavailable"
+                    : `Add to cart · ${formatInr(total)}`}
               </Button>
             </div>
 

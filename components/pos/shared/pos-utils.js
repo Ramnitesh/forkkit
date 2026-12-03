@@ -91,6 +91,8 @@ export function cartLineFromProduct(product, options = {}) {
     image: parseArray(product.images)[0] || null,
     variantLabel: selection.variantLabel,
     variantKey: selection.variantKey,
+    variantOptionIds: selection.variantOptionIds,
+    addonIds: selection.addonIds,
     addons: selection.addons,
     cakeMessage: selection.cakeMessage,
     diet: selection.diet,
@@ -207,8 +209,16 @@ export function cartLineFromOrderItem(item, index = 0) {
     qty: Number(source.qty || 1),
     notes: source.notes || "",
     ...(source.variantId ? { variantId: source.variantId } : {}),
+    ...(source.variantKey
+      ? { variantKey: source.variantKey }
+      : source.variantLabel
+        ? { variantKey: source.variantLabel }
+        : {}),
+    ...(source.variantOptionIds
+      ? { variantOptionIds: source.variantOptionIds }
+      : {}),
+    ...(Array.isArray(source.addonIds) ? { addonIds: source.addonIds } : {}),
     ...(source.variantLabel ? { variantLabel: source.variantLabel } : {}),
-    ...(source.variantLabel ? { variantKey: source.variantLabel } : {}),
     ...(addons.length ? { addons } : {}),
     ...(source.cakeMessage ? { cakeMessage: source.cakeMessage } : {}),
     ...(source.diet ? { diet: source.diet } : {}),
@@ -248,6 +258,11 @@ export function orderItemsFromCart(cart) {
     unitPrice: Number(item.unitPrice || 0),
     ...(item.notes ? { notes: item.notes } : {}),
     ...(item.variantId ? { variantId: item.variantId } : {}),
+    ...(item.variantKey ? { variantKey: item.variantKey } : {}),
+    ...(item.variantOptionIds
+      ? { variantOptionIds: item.variantOptionIds }
+      : {}),
+    ...(Array.isArray(item.addonIds) ? { addonIds: item.addonIds } : {}),
     ...(item.variantLabel ? { variantLabel: item.variantLabel } : {}),
     ...(item.addons?.length ? { addons: item.addons } : {}),
     ...(item.cakeMessage ? { cakeMessage: item.cakeMessage } : {}),

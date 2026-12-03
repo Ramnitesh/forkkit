@@ -18,6 +18,7 @@ import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
+import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
 import { buildWhatsAppUrl, normalizePhone } from "@/lib/phone";
 import {
   applyMembershipDiscount,
@@ -51,7 +52,7 @@ export async function POST(request) {
     checkOut,
     notes,
     occasion,
-    service,
+    service: submittedService,
     resourceId,
     resourceIds,
     resourceQuantities,
@@ -60,6 +61,7 @@ export async function POST(request) {
     staffId,
     applyMembership,
   } = body;
+  let service = submittedService;
 
   /*
    * A stay (hotel/guest house) supplies `checkOut` (a "YYYY-MM-DD" date).
@@ -96,6 +98,26 @@ export async function POST(request) {
 
   if (!tenant) {
     return err("tenant not found", 404);
+  }
+
+  if (service) {
+    const combinationPricing = await applyVariantCombinationPricing(
+      db,
+      tenant.id,
+      [
+        {
+          ...service,
+          qty: 1,
+          unitPrice: service.unitPrice ?? service.price,
+        },
+      ],
+    );
+
+    if (!combinationPricing.ok) {
+      return err(combinationPricing.error, 400);
+    }
+
+    service = combinationPricing.items[0];
   }
 
   /*
@@ -922,6 +944,9 @@ export async function POST(request) {
             price: submittedServicePrice,
             duration: service.duration ?? service.durationMinutes ?? null,
             variantLabel: serviceVariant,
+            variantKey: service.variantKey || null,
+            variantOptionIds: service.variantOptionIds || {},
+            addonIds: service.addonIds || [],
             ...(serviceAddons.length > 0 ? { addons: serviceAddons } : {}),
           },
         ]

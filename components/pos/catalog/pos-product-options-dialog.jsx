@@ -19,6 +19,7 @@ import {
   variantKeyForIndex,
 } from "@/lib/product-options";
 import { resolveProductMessage } from "@/lib/product-message";
+import { usesVariantCombinations } from "@/lib/variant-combinations";
 
 /**
  * POS product options sheet. Unlike the old add-on-only dialog this supports
@@ -44,6 +45,7 @@ export default function PosProductOptionsDialog({
   }, [product]);
 
   const variants = Array.isArray(product?.variants) ? product.variants : [];
+  const hasCombinationMatrix = usesVariantCombinations(product);
   const addons = Array.isArray(product?.addons) ? product.addons : [];
   const messageConfig = resolveProductMessage(tenant || {});
   const selection = buildProductSelection(product, {
@@ -93,7 +95,9 @@ export default function PosProductOptionsDialog({
                         }`}
                       >
                         {option.label}
-                        {delta > 0 ? ` +${inr(delta)}` : ""}
+                        {!hasCombinationMatrix && delta > 0
+                          ? ` +${inr(delta)}`
+                          : ""}
                       </button>
                     );
                   })}
@@ -101,6 +105,12 @@ export default function PosProductOptionsDialog({
               </div>
             );
           })}
+
+          {!selection.combinationAvailable && (
+            <p className="text-xs font-medium text-danger" role="alert">
+              This combination is unavailable.
+            </p>
+          )}
 
           {addons.length > 0 && (
             <div className="space-y-1.5">
@@ -177,6 +187,7 @@ export default function PosProductOptionsDialog({
           <Button
             type="button"
             className="bg-primary text-primary-foreground hover:bg-primary/90"
+            disabled={!selection.combinationAvailable}
             onClick={() =>
               onConfirm({ variantIdx, selectedAddons, message })
             }

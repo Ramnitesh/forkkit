@@ -13,6 +13,8 @@ import { useCart } from "@/lib/cart-store";
 import { getTenantOrigin } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { ALLOWED_TEMPLATES, getTemplateLabel } from "@/lib/templates";
+import { productHasOptions } from "@/lib/product-options";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
   getFirstTouchAttribution,
   getVisitorId,
@@ -24,6 +26,7 @@ import {
 ========================================================= */
 export default function StorefrontPage({ initialData }) {
   const { slug } = useParams();
+  const { openProduct } = useStorefrontSession();
 
   /* =======================================================
      STOREFRONT DATA
@@ -336,6 +339,11 @@ export default function StorefrontPage({ initialData }) {
   ========================================================= */
 
   const quickAdd = (p, cIcon) => {
+    if (productHasOptions(p)) {
+      openProduct({ productId: p.id, catIcon: cIcon });
+      return;
+    }
+
     const unitPrice = p.discountPrice || p.price;
 
     addItem({

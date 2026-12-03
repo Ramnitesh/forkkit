@@ -56,9 +56,11 @@ export function buildUpdate(body, allowedFields) {
 export function normalizeCategoryTemplate(body) {
   const customVariants = (body.customVariants || [])
     .map((variant) => ({
+      id: String(variant.id || "").trim() || undefined,
       name: String(variant.name || "").trim(),
       options: (variant.options || [])
         .map((option) => ({
+          id: String(option.id || "").trim() || undefined,
           label: String(option.label || "").trim(),
         }))
         .filter((option) => option.label),

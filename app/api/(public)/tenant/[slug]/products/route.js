@@ -3,6 +3,8 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { resolveProductLabel } from "@/lib/storefront-settings";
+import { sanitizeVariants } from "@/lib/product-sync";
+import { sanitizeVariantCombinations } from "@/lib/variant-combinations";
 
 /**
  * GET /api/tenant/:slug/products - the paginated public catalogue.
@@ -194,6 +196,8 @@ export async function GET(request, { params }) {
           p.diet,
           p."allowCakeMessage",
           p.variants,
+          p."variantCombinations",
+          p."variantPricingMode",
           p.addons,
           p."stockQty"
         FROM products p
@@ -215,7 +219,18 @@ export async function GET(request, { params }) {
     );
 
     return json({
-      products,
+      products: products.map((product) => {
+        const variants = sanitizeVariants(product.variants);
+
+        return {
+          ...product,
+          variants,
+          variantCombinations: sanitizeVariantCombinations(
+            product.variantCombinations,
+            variants,
+          ),
+        };
+      }),
       categories,
       total,
       page,

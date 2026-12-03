@@ -5,6 +5,10 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
 import { requireAuth, requirePermission } from "@/api/_lib/auth";
 import { getCatalogEntitlement } from "@/lib/plan-limits";
+import {
+  MAX_VARIANT_GROUPS,
+  sanitizeVariantDefinitions,
+} from "@/lib/variant-combinations";
 
 /** GET/POST /api/business/categories */
 export async function GET(request) {
@@ -45,7 +49,10 @@ export async function GET(request) {
   );
 
   return json({
-    categories,
+    categories: categories.map((category) => ({
+      ...category,
+      customVariants: sanitizeVariantDefinitions(category.customVariants),
+    })),
   });
 }
 
@@ -96,8 +103,13 @@ export async function POST(request) {
     );
   }
 
-  const { customVariants, customAddons, customFlags } =
+  const { customVariants: rawVariants, customAddons, customFlags } =
     normalizeCategoryTemplate(body);
+  const customVariants = sanitizeVariantDefinitions(rawVariants);
+
+  if (customVariants.length > MAX_VARIANT_GROUPS) {
+    return err(`Use no more than ${MAX_VARIANT_GROUPS} variant groups.`, 400);
+  }
 
   const { rows } = await db.query(
     `
