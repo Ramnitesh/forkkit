@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { extractToken, verifyToken } from "@/lib/auth";
 import { createStarterCatalog } from "@/lib/catalog";
+import { seedDefaultAccommodationResources } from "@/lib/accommodation-resources";
+import { seedDefaultAccommodationMenu } from "@/lib/accommodation-catalog";
 import { ALLOWED_TEMPLATES, buildStarter } from "@/lib/templates";
 import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platformAuth";
 import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform-audit";
@@ -267,6 +269,28 @@ export async function PUT(request, { params }) {
 
     if (!replaceCatalog) {
       updatedTenant = await updateTenant(auth.db);
+
+      /*
+       * A business that becomes a hotel / guest house should see the same
+       * starter room types as a newly signed-up property. The helper is a
+       * no-op when the business already has resources.
+       */
+      if (typeChanged) {
+        await seedDefaultAccommodationResources(auth.db, tenantId, {
+          template,
+          industry,
+        });
+
+        /*
+         * Switching an existing business to a hotel / guest house also
+         * adds the starter restaurant menu. The helper is idempotent and
+         * leaves any products the business already has untouched.
+         */
+        await seedDefaultAccommodationMenu(auth.db, tenantId, {
+          template,
+          industry,
+        });
+      }
     } else {
       const client = await auth.db.connect();
 
@@ -283,6 +307,13 @@ export async function PUT(request, { params }) {
         await createStarterCatalog(client, tenantId, template, {
           generic: industry === CUSTOM_INDUSTRY_SLUG,
         });
+
+        if (typeChanged) {
+          await seedDefaultAccommodationResources(client, tenantId, {
+            template,
+            industry,
+          });
+        }
 
         updatedTenant = await updateTenant(client);
 

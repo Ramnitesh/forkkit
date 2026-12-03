@@ -128,13 +128,29 @@ export default function BusinessResourcesPage() {
   const openCreateRef = useRef(() => {});
   const canCreateResource = !!data?.hasResources && !loading;
 
+  /*
+   * Hotels and guest houses are capped at a small number of room types.
+   * The API enforces the cap; these values let the UI reflect it before a
+   * request is ever sent.
+   */
+  const resourceLimit = data?.resourceLimit ?? null;
+  const resourceCount = data?.resources?.length ?? 0;
+  const atResourceLimit =
+    resourceLimit != null && resourceCount >= resourceLimit;
+
   useEffect(() => {
     if (!canCreateResource) return undefined;
 
-    const action = {
-      label: "New Resource",
-      onClick: () => openCreateRef.current(),
-    };
+    const action = atResourceLimit
+      ? {
+          label: `Limit reached (${resourceCount}/${resourceLimit})`,
+          disabled: true,
+          onClick: () => {},
+        }
+      : {
+          label: "New Resource",
+          onClick: () => openCreateRef.current(),
+        };
 
     window.__forkkitHeaderAction = action;
     window.dispatchEvent(
@@ -149,7 +165,7 @@ export default function BusinessResourcesPage() {
         new CustomEvent("forkkit:header-action", { detail: null }),
       );
     };
-  }, [canCreateResource]);
+  }, [canCreateResource, atResourceLimit, resourceCount, resourceLimit]);
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
@@ -325,6 +341,14 @@ export default function BusinessResourcesPage() {
   }
 
   const openCreate = () => {
+    if (atResourceLimit) {
+      toast.error(
+        `You can list up to ${resourceLimit} room types. Remove one to add another.`,
+      );
+
+      return;
+    }
+
     setEditing(null);
     setForm(EMPTY_RESOURCE_FORM);
     setAmenityDraft("");
@@ -666,12 +690,35 @@ export default function BusinessResourcesPage() {
       </Card>
 
       <Card className="p-5">
+        {resourceLimit != null && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold">Rooms &amp; room types</h2>
+              <p className="text-xs text-muted-foreground">
+                {atResourceLimit
+                  ? `You have used all ${resourceLimit} room types. Remove one to add another.`
+                  : `${resourceCount} of ${resourceLimit} room types used.`}
+              </p>
+            </div>
+
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={atResourceLimit}
+              onClick={openCreate}
+            >
+              Add room type
+            </Button>
+          </div>
+        )}
+
         {!resources.length ? (
           <div className="py-10 text-center">
             <Armchair className="mx-auto h-10 w-10 text-muted-foreground/30" />
             <p className="mt-3 text-sm text-muted-foreground">
-              No resources yet. Add tables, rooms, beds, seats or parking
-              spots - customers choose one during booking.
+              {resourceLimit != null
+                ? "No room types yet. Add the rooms or suites guests can book."
+                : "No resources yet. Add tables, rooms, beds, seats or parking spots - customers choose one during booking."}
             </p>
           </div>
         ) : (

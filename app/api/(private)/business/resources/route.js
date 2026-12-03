@@ -3,8 +3,12 @@ import { v4 as uuid } from "uuid";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requireModule } from "@/api/_lib/auth";
+import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
+import {
+  ACCOMMODATION_RESOURCE_LIMIT,
+  isAccommodationBusiness,
+} from "@/lib/accommodation";
 import { getStaffRecordScope } from "@/lib/staff-access";
 import {
   makeUnmappedResource,
@@ -35,11 +39,8 @@ export async function GET(request) {
    * separate resources grant; that must still let them attach a table,
    * room or chair to the booking they are creating.
    */
-  const { user, error } = await requireModule(
+  const { user, error } = await requirePermission(
     request,
-    /* Bookings and resources are one feature; `resources` here is the
-     * staff permission, not a second entitlement. */
-    "bookings",
     ["resources", "orders"],
     "read",
   );
@@ -53,10 +54,28 @@ export async function GET(request) {
 
     const modules = await getTenantEnabledModules(user.tenantId);
 
-    const hasResources = modules.includes("bookings");
+    /*
+     * Hotels and guest houses manage rooms here even before they activate
+     * the bookings add-on. The rooms still render on the storefront (with a
+     * WhatsApp enquiry instead of a live reservation).
+     */
+    const { rows: tenantRows } = await db.query(
+      `SELECT template, industry, "resourceSettings" FROM tenants WHERE id = $1 LIMIT 1`,
+      [user.tenantId],
+    );
+
+    const tenant = tenantRows[0] || {};
+
+    const accommodation = isAccommodationBusiness(tenant);
+
+    const resourceLimit = accommodation
+      ? ACCOMMODATION_RESOURCE_LIMIT
+      : null;
+
+    const hasResources = modules.includes("bookings") || accommodation;
 
     if (!hasResources) {
-      return json({ hasResources: false, resources: [] });
+      return json({ hasResources: false, resources: [], resourceLimit });
     }
 
     const today = new Date().toISOString().slice(0, 10);
@@ -76,12 +95,7 @@ export async function GET(request) {
      * card here, so the Resources screen can edit those labels without
      * rewriting every room row.
      */
-    const { rows: tenantRows } = await db.query(
-      `SELECT "resourceSettings" FROM tenants WHERE id = $1 LIMIT 1`,
-      [user.tenantId],
-    );
-
-    const resourceSettings = tenantRows[0]?.resourceSettings || null;
+    const resourceSettings = tenant.resourceSettings || null;
 
     const [
       resourceRows,
@@ -337,6 +351,7 @@ export async function GET(request) {
 
     return json({
       hasResources: true,
+      resourceLimit,
       resources: resourceRows.rows.map((resource) => ({
         ...resource,
         amenities: resolveResourceAmenities(resource, resourceSettings),
@@ -361,7 +376,7 @@ export async function GET(request) {
  * Body: { name, type?, zone?, capacity?, orderIndex? }
  */
 export async function POST(request) {
-  const { user, error } = await requireModule(request, "bookings", "resources", "create");
+  const { user, error } = await requirePermission(request, "resources", "create");
 
   if (error) return error;
 
@@ -370,10 +385,44 @@ export async function POST(request) {
 
     const db = getDb();
 
-    const modules = await getTenantEnabledModules(user.tenantId);
+    /*
+     * Hotels and guest houses manage rooms without the bookings add-on.
+     * Everyone else still needs the full Bookings, Appointments &
+     * Resources feature before they can create resources.
+     */
+    const { rows: tenantRows } = await db.query(
+      `SELECT template, industry FROM tenants WHERE id = $1 LIMIT 1`,
+      [user.tenantId],
+    );
 
-    if (!modules.includes("bookings")) {
-      return err("Enable Bookings, Appointments & Resources to manage resources", 403);
+    const accommodation = isAccommodationBusiness(tenantRows[0]);
+
+    if (!accommodation) {
+      const modules = await getTenantEnabledModules(user.tenantId);
+
+      if (!modules.includes("bookings")) {
+        return err(
+          "Enable Bookings, Appointments & Resources to manage resources",
+          403,
+        );
+      }
+    } else {
+      /*
+       * Hard cap: accommodation tenants can list at most
+       * ACCOMMODATION_RESOURCE_LIMIT room types. Reject before parsing or
+       * writing anything so the limit holds even for direct API calls.
+       */
+      const { rows: countRows } = await db.query(
+        `SELECT COUNT(*)::int AS count FROM resources WHERE "tenantId" = $1`,
+        [user.tenantId],
+      );
+
+      if (Number(countRows[0]?.count || 0) >= ACCOMMODATION_RESOURCE_LIMIT) {
+        return err(
+          `Hotels and guest houses can list up to ${ACCOMMODATION_RESOURCE_LIMIT} room types. Remove one to add another.`,
+          409,
+        );
+      }
     }
 
     const body = await request.json();

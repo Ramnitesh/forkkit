@@ -155,7 +155,7 @@ export default function BusinessSettings() {
   const [slugChecking, setSlugChecking] = useState(false);
   const [slugAvailable, setSlugAvailable] = useState(null);
   const [slugError, setSlugError] = useState("");
-  const [slugLocked, setSlugLocked] = useState(false);
+  const [slugLocked, setSlugLocked] = useState(true);
   const [savedSlug, setSavedSlug] = useState("");
   const slugCheckSeqRef = useRef(0);
   const slugInputRef = useRef(null);
@@ -579,6 +579,9 @@ export default function BusinessSettings() {
         setT(data.tenant || null);
         setSavedTenant(data.tenant || null);
         setSavedSlug(data.tenant?.slug || "");
+        /* Saved links start read-only (Edit button); only open the editor
+         * when the business does not have a storefront slug yet. */
+        setSlugLocked(Boolean(data.tenant?.slug));
         setUser(data.user || null);
         setSavedUser(data.user || null);
 
@@ -1664,7 +1667,6 @@ export default function BusinessSettings() {
 
   const isBusy =
     isSaving || uploading !== null || sendingPhoneOtp || verifyingPhoneOtp;
-  const hasSlugStatus = slugChecking || slugAvailable !== null;
   const slugStatusLabel = slugChecking
     ? "Checking availability"
     : slugAvailable === true
@@ -2043,7 +2045,7 @@ export default function BusinessSettings() {
                   maxLength={150}
                   disabled={isBusy}
                   onChange={(e) => setBusinessField("address", e.target.value)}
-                  placeholder="Shop address"
+                  placeholder="Outlet address"
                   className="mt-1.5"
                 />
               </div>
@@ -2206,13 +2208,13 @@ export default function BusinessSettings() {
                   htmlFor="settings-storefront-slug"
                   className="mb-1.5 block"
                 >
-                  Your storefront link <Required />
+                  Your business link <Required />
                 </Label>
 
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-xs text-muted-foreground">
-                      Update with a unique name, e.g. your-shop.indocia.in
+                      Update with a unique name, e.g. your-business.indocia.in
                     </span>
 
                     {!t.slug && slugify(t.name).length >= 3 && (
@@ -2263,93 +2265,71 @@ export default function BusinessSettings() {
                       </button>
                     </div>
                   ) : (
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <div className="flex min-w-0 flex-1 items-stretch">
-                        <span className="flex h-10 shrink-0 items-center rounded-l-md border border-r-0 bg-muted px-3 text-sm text-muted-foreground">
-                          https://
-                        </span>
+                    <div className="space-y-2">
+                      <Input
+                        ref={slugInputRef}
+                        id="settings-storefront-slug"
+                        className="w-full"
+                        placeholder="your-shop"
+                        value={t.slug || ""}
+                        maxLength={40}
+                        disabled={isBusy}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        inputMode="url"
+                        aria-invalid={slugAvailable === false}
+                        aria-describedby={
+                          slugAvailable === false && slugError
+                            ? "settings-storefront-slug-preview settings-storefront-slug-help"
+                            : "settings-storefront-slug-preview"
+                        }
+                        onChange={(e) => {
+                          const value = slugify(e.target.value);
+                          slugCheckSeqRef.current += 1;
+                          setSlugChecking(false);
+                          setBusinessField("slug", value);
+                          setSlugAvailable(null);
+                          setSlugError("");
+                        }}
+                      />
 
-                        <Input
-                          ref={slugInputRef}
-                          id="settings-storefront-slug"
-                          className="min-w-0 rounded-none"
-                          placeholder="your-shop"
-                          value={t.slug || ""}
-                          maxLength={40}
-                          disabled={isBusy}
-                          autoCapitalize="none"
-                          autoCorrect="off"
-                          spellCheck={false}
-                          inputMode="url"
-                          aria-invalid={slugAvailable === false}
-                          aria-describedby={
-                            hasSlugStatus
-                              ? "settings-storefront-slug-help"
-                              : undefined
-                          }
-                          onChange={(e) => {
-                            const value = slugify(e.target.value);
-                            slugCheckSeqRef.current += 1;
-                            setSlugChecking(false);
-                            setBusinessField("slug", value);
-                            setSlugAvailable(null);
-                            setSlugError("");
-                          }}
-                        />
-
-                        <span
-                          className={`flex h-10 shrink-0 items-center border border-l-0 bg-muted px-3 text-sm text-muted-foreground whitespace-nowrap ${
-                            hasSlugStatus ? "" : "rounded-r-md"
-                          }`}
+                      <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+                        <p
+                          id="settings-storefront-slug-preview"
+                          className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
                         >
-                          .indocia.in
-                        </span>
+                          Preview:{" "}
+                          <span className="font-medium text-foreground">
+                            https://{t.slug || "your-shop"}.indocia.in
+                          </span>
+                        </p>
 
-                        {hasSlugStatus && (
+                        {(slugChecking || slugAvailable === true) && (
                           <span
-                            id="settings-storefront-slug-help"
                             aria-live="polite"
                             aria-label={slugStatusLabel}
                             title={slugStatusLabel}
-                            className={`flex h-10 items-center rounded-r-md border border-l-0 text-[11px] ${
-                              slugChecking || slugAvailable === true
-                                ? "w-10 shrink-0 justify-center"
-                                : "min-w-0 max-w-[170px] px-2"
-                            } ${
-                              slugChecking
-                                ? "bg-muted text-muted-foreground"
-                                : slugAvailable === true
-                                  ? "bg-green-50 text-green-700"
-                                  : "bg-red-50 text-red-700"
-                            }`}
+                            className="flex h-4 w-4 shrink-0 items-center justify-center"
                           >
                             {slugChecking ? (
-                              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                            ) : slugAvailable === true ? (
-                              <span
-                                className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-green-600"
-                                aria-hidden="true"
-                              >
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                            ) : (
+                              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-green-600">
                                 <Check
                                   className="h-2.5 w-2.5 text-white"
                                   strokeWidth={3}
                                 />
                               </span>
-                            ) : (
-                              <span className="truncate" role="alert">
-                                {slugError}
-                              </span>
                             )}
                           </span>
                         )}
-                      </div>
 
-                      {!slugLocked && (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="shrink-0"
+                          className="h-7 shrink-0 px-2.5 text-xs"
                           disabled={
                             isBusy || slugChecking || slugAvailable !== true
                           }
@@ -2357,6 +2337,16 @@ export default function BusinessSettings() {
                         >
                           Done
                         </Button>
+                      </div>
+
+                      {slugAvailable === false && slugError && (
+                        <p
+                          id="settings-storefront-slug-help"
+                          className="text-xs text-red-600"
+                          role="alert"
+                        >
+                          {slugError}
+                        </p>
                       )}
                     </div>
                   )}
