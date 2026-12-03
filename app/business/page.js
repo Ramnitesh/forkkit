@@ -1428,7 +1428,7 @@ ${storefrontUrl}
                     size="sm"
                     onClick={copyLink}
                     variant="secondary"
-                    aria-label="Copy storefront link"
+                    aria-label="Copy business link"
                     className="h-8 w-8 shrink-0 px-0 sm:w-auto sm:px-3"
                   >
                     <Copy className="h-3.5 w-3.5 sm:mr-1" />

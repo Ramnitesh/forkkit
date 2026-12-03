@@ -834,18 +834,11 @@ export default function BusinessCategories() {
   ========================================================= */
 
   const addVariant = () => {
-    /*
-     * Keep the existing behavior:
-     * only one variant group per category.
-     */
-    if ((f.customVariants || []).length > 0) {
-      return;
-    }
-
     setF({
       ...f,
 
       customVariants: [
+
         ...(f.customVariants || []),
 
         {
@@ -1456,7 +1449,13 @@ export default function BusinessCategories() {
               <div className="mb-5">
                 <div className="mb-2 flex items-center justify-between">
                   <div>
-                    <Label className="text-sm">{labels.variantsLabel}</Label>
+                    <div className="flex items-center gap-2">
+                      <Label className="text-sm">{labels.variantsLabel}</Label>
+
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                        {(f.customVariants || []).length}
+                      </span>
+                    </div>
 
                     {isSalon && (
                       <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -1466,24 +1465,26 @@ export default function BusinessCategories() {
                     )}
                   </div>
 
-                  {(f.customVariants || []).length === 0 && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={addVariant}
-                      className="h-7"
-                    >
-                      <Plus className="mr-1 h-3 w-3" />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={addVariant}
+                    className="h-7"
+                  >
+                    <Plus className="mr-1 h-3 w-3" />
 
-                      {isSalon ? "Add option" : "Add variant"}
-                    </Button>
-                  )}
+                    {isSalon ? "Add option" : "Add variant"}
+                  </Button>
                 </div>
 
                 <div className="space-y-3">
                   {(f.customVariants || []).map((v, vi) => (
                     <Card key={vi} className="bg-card p-3">
                       <div className="mb-2 flex items-center gap-2">
+                        <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">
+                          #{vi + 1}
+                        </span>
+
                         <Input
                           placeholder={labels.variantNamePlaceholder}
                           value={v.name}
@@ -1495,6 +1496,11 @@ export default function BusinessCategories() {
                           }
                           className="h-8 flex-1 text-sm"
                         />
+
+                        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                          {v.options?.length || 0}{" "}
+                          {v.options?.length === 1 ? "option" : "options"}
+                        </span>
 
                         <Button
                           size="icon"

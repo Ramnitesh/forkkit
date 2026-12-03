@@ -2045,7 +2045,7 @@ export default function BusinessSettings() {
                   maxLength={150}
                   disabled={isBusy}
                   onChange={(e) => setBusinessField("address", e.target.value)}
-                  placeholder="Shop address"
+                  placeholder="Outlet address"
                   className="mt-1.5"
                 />
               </div>
@@ -2208,13 +2208,13 @@ export default function BusinessSettings() {
                   htmlFor="settings-storefront-slug"
                   className="mb-1.5 block"
                 >
-                  Your storefront link <Required />
+                  Your business link <Required />
                 </Label>
 
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-xs text-muted-foreground">
-                      Update with a unique name, e.g. your-shop.indocia.in
+                      Update with a unique name, e.g. your-business.indocia.in
                     </span>
 
                     {!t.slug && slugify(t.name).length >= 3 && (

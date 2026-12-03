@@ -14,7 +14,6 @@ import {
   ArrowRight,
   ArrowLeft,
   Check,
-  CheckCircle2,
   Loader2,
   LocateFixed,
   Store,
@@ -339,7 +338,7 @@ function SignupForm() {
   };
 
   // ============================================================
-  // USE CURRENT LOCATION FOR SHOP ADDRESS
+  // USE CURRENT LOCATION FOR OUTLET ADDRESS
   // ============================================================
 
   const handleUseCurrentLocation = async () => {
@@ -1192,11 +1191,11 @@ function SignupForm() {
                     <div className="rounded-xl border p-3">
                       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                         <Label htmlFor="signup-slug">
-                          Create storefront link *
+                          Create business link *
                         </Label>
 
                         <span className="text-xs text-muted-foreground">
-                          Pick a unique name, e.g. your-shop.
+                          Pick a unique name, e.g. your-business.
                         </span>
 
                         {!f.slug && slugify(f.businessName).length >= 3 && (
@@ -1341,7 +1340,7 @@ function SignupForm() {
                     <div>
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <Label htmlFor="signup-address">
-                          Shop address (optional)
+                          Outlet address (optional)
                         </Label>
 
                         <button
@@ -1376,21 +1375,6 @@ function SignupForm() {
                           }))
                         }
                       />
-
-                      {f.location && (
-                        <p className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-[11px] text-green-600">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Location saved for deliveries
-                          <a
-                            href={`https://www.google.com/maps?q=${f.location.latitude},${f.location.longitude}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline underline-offset-2"
-                          >
-                            View on map
-                          </a>
-                        </p>
-                      )}
                     </div>
                   </div>
 
