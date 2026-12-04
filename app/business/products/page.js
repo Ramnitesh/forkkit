@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 
 import { normalizeBadges } from "@/lib/badges";
+import { createId } from "@/lib/id";
 import {
   syncVariantsFromCategory,
   syncAddonsFromCategory,
@@ -923,7 +924,7 @@ function ProductsInner() {
       ),
 
       addons: syncAddonsFromCategory(existing?.addons, cat.customAddons).map(
-        (a) => ({ ...a, id: crypto.randomUUID() }),
+        (a) => ({ ...a, id: createId() }),
       ),
 
       allowCakeMessage: !!cat.customFlags?.allowCakeMessage,

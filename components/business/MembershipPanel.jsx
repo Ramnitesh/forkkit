@@ -31,6 +31,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import Modal from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { goBackWithinPage, pushBackLayer } from "@/lib/navigation";
+import { createId } from "@/lib/id";
 
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -43,11 +44,7 @@ import { withReturnTo } from "@/lib/invoice-share";
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 function makeRequestKey() {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return createId();
 }
 
 function formatDate(value) {

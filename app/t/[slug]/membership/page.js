@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { getTenantUrl } from "@/lib/navigation";
+import { createId } from "@/lib/id";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/use-confirm";
 
@@ -22,11 +23,7 @@ import { tokenKey } from "@/lib/customer-session";
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 function makeRequestKey() {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return createId();
 }
 
 function formatDate(value) {

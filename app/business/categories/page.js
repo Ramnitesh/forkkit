@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/popover";
 
 import Modal from "@/components/ui/modal";
+import { createId } from "@/lib/id";
 
 import {
   Plus,
@@ -837,11 +838,11 @@ export default function BusinessCategories() {
         ...(f.customVariants || []),
 
         {
-          id: crypto.randomUUID(),
+          id: createId(),
           name: "",
           options: [
             {
-              id: crypto.randomUUID(),
+              id: createId(),
               label: "",
             },
           ],
@@ -879,7 +880,7 @@ export default function BusinessCategories() {
         ...f.customVariants[vi].options,
 
         {
-          id: crypto.randomUUID(),
+          id: createId(),
           label: "",
         },
       ],

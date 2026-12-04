@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
 import Modal from "@/components/ui/modal";
+import { createId } from "@/lib/id";
 import { normalizePhone } from "@/lib/phone";
 import { withReturnTo } from "@/lib/invoice-share";
 import { goBackInApp } from "@/lib/navigation";
@@ -34,11 +35,7 @@ import { goBackInApp } from "@/lib/navigation";
 const inr = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
 function makeRequestKey() {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return createId();
 }
 
 const date = (value) =>
