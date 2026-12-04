@@ -26,7 +26,7 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
   const isBase = Boolean(feature?.isBase);
 
   async function handleSubmit(event) {
-    event.preventDefault();
+    event?.preventDefault();
 
     if (!label.trim()) {
       setError("Label is required.");
@@ -69,22 +69,20 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
   }
 
   return (
-    <Modal onClose={onClose}>
+    <Modal
+      onClose={saving ? undefined : onClose}
+      closeDisabled={saving}
+      title={isNew ? "Add Feature" : feature.label}
+      description={
+        isNew
+          ? "Create a new feature for the marketplace."
+          : `Key: ${feature.key}`
+      }
+      onSave={() => handleSubmit()}
+      saving={saving}
+      saveLabel="Save Changes"
+    >
       <form onSubmit={handleSubmit}>
-        <div className="flex items-start justify-between gap-4 mb-6">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              {isNew ? "Add Feature" : feature.label}
-            </h2>
-
-            <p className="text-sm text-slate-500 mt-1">
-              {isNew
-                ? "Create a new feature for the marketplace."
-                : `Key: ${feature.key}`}
-            </p>
-          </div>
-        </div>
-
         {error && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
@@ -176,23 +174,6 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
           </div>
         </div>
 
-        <div className="mt-7 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-10 px-4 rounded-xl border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-10 px-5 rounded-xl text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            {saving ? "Saving..." : "Save Changes"}
-          </button>
-        </div>
       </form>
     </Modal>
   );

@@ -11,7 +11,6 @@ import {
   ArrowLeft,
   MessageCircle,
   ShoppingBag,
-  CircleCheckBig,
   MapPin,
   CalendarDays,
   ChevronLeft,
@@ -49,15 +48,12 @@ import { buildWhatsAppUrl, normalizePhone, openExternalUrl } from "@/lib/phone";
 const DAY_LABELS = Object.fromEntries(
   WEEK_DAYS.map(({ key, label }) => [key, label]),
 );
-import {
-  getCurrentLocation,
-  getReadableTextColor,
-  getReadableColor,
-} from "@/lib/utils";
+import { getReadableTextColor, getReadableColor } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import { normalizeProductValue } from "@/lib/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
+import DeliveryLocationPicker from "@/components/slug/common/delivery-location-picker";
 import { supportsScheduling } from "@/lib/business-capabilities";
 import { isServiceTemplate } from "@/lib/product-types";
 import { resolvePaymentSettings } from "@/lib/payment-settings";
@@ -68,6 +64,13 @@ import {
 } from "@/lib/whatsapp-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
 import { payForOrder } from "@/lib/order-payment-client";
+import {
+  evaluateDelivery,
+  extractPincode,
+  getTenantCoordinates,
+  resolveDeliverySettings,
+  resolveDeliveryVerificationMode,
+} from "@/lib/delivery";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -725,6 +728,13 @@ export default function CartPage() {
     name: "",
     phone: "",
     address: "",
+    addressDetails: "",
+    /*
+     * Retail-style delivery verification. Food businesses use the coordinates
+     * below instead; both flow through evaluateDelivery so the cart and the
+     * checkout API apply the same rule.
+     */
+    pincode: "",
     tableNumber: "",
     notes: "",
     occasion: "",
@@ -732,12 +742,27 @@ export default function CartPage() {
     scheduledAt: "",
     googleMapsUrl: "",
     /*
+     * Map/current-location coordinates measure the delivery radius and fee.
+     * They survive address edits (for example, adding flat/building details)
+     * and reset only when a different saved address is selected.
+     */
+    latitude: null,
+    longitude: null,
+    /*
      * How the customer chose to settle - "whatsapp" (confirm/pay in chat)
      * or "cod" (cash on delivery). Only offered when the business has
      * switched COD on; see resolvePaymentSettings.
      */
     paymentMethod: "whatsapp",
   });
+
+  const fullDeliveryAddress = useMemo(
+    () =>
+      [form.addressDetails.trim(), form.address.trim()]
+        .filter(Boolean)
+        .join(", "),
+    [form.address, form.addressDetails],
+  );
 
   const [placing, setPlacing] = useState(false);
   const placingRef = useRef(false);
@@ -755,7 +780,6 @@ export default function CartPage() {
    * checkout URL rather than an in-page popup.
    */
   const [imageError, setImageError] = useState(false);
-  const [loadingLocation, setLoadingLocation] = useState(false);
 
   /*
    * Logged-in customer (if any) - prefills the contact form and links
@@ -772,12 +796,13 @@ export default function CartPage() {
   const [savingAddress, setSavingAddress] = useState(false);
 
   /*
-   * Saved addresses are picked from a popup when delivery is chosen, then the
-   * chosen one is shown inside the delivery option itself. `useNewAddress`
-   * lets a signed-in shopper fall back to typing a fresh address there too.
+   * Saved addresses are managed inside the delivery details sheet. `useNewAddress`
+   * marks a freshly pinned address that is not in the saved list yet.
    */
-  const [addressPickerOpen, setAddressPickerOpen] = useState(false);
   const [useNewAddress, setUseNewAddress] = useState(false);
+  const [deliveryDetailsOpen, setDeliveryDetailsOpen] = useState(false);
+  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
+  const deliveryDetailsAutoOpenedRef = useRef(false);
 
   /*
    * Wallet + loyalty options at checkout (wallet module plans only).
@@ -1149,45 +1174,91 @@ export default function CartPage() {
      * and a half-filled delivery address is worth keeping. Failing that, the
      * account's default address is used.
      */
-    setForm((prev) => ({
-      ...prev,
-      name: stored.customer.name || prev.name || "",
-      phone: stored.customer.phone || prev.phone || "",
-      address: prev.address || defaultAddress?.line || "",
-    }));
+    setForm((prev) => {
+      const useDefaultAddress = !prev.address && defaultAddress;
+      const latitude = useDefaultAddress
+        ? (defaultAddress.latitude ?? null)
+        : prev.latitude;
+      const longitude = useDefaultAddress
+        ? (defaultAddress.longitude ?? null)
+        : prev.longitude;
+
+      return {
+        ...prev,
+        name: stored.customer.name || prev.name || "",
+        phone: stored.customer.phone || prev.phone || "",
+        address: prev.address || defaultAddress?.line || "",
+        ...(useDefaultAddress
+          ? {
+              latitude,
+              longitude,
+              googleMapsUrl:
+                latitude != null && longitude != null
+                  ? `https://www.google.com/maps?q=${latitude},${longitude}`
+                  : "",
+            }
+          : {}),
+      };
+    });
 
     loadCustomerExtras(stored.token);
   }, [slug, loadCustomerExtras]);
 
   /*
-   * Persist the address currently typed at checkout into the account, so the
-   * next order prefills it. Uses the same PATCH the profile editor uses, and
-   * refuses (quietly) to add a duplicate of an address already on file.
+   * Persist the address and its pin, updating an existing entry when the line
+   * matches instead of creating a duplicate.
    */
   const saveAddressToProfile = async () => {
     const stored = getStoredCustomer(slug);
 
-    const line = form.address.trim();
+    const line = fullDeliveryAddress.trim();
 
     if (!stored?.token) {
       toast.error("Please sign in again to save this address");
-      return;
+      return false;
     }
 
     if (!line) {
       toast.error("Enter the address first");
-      return;
+      return false;
     }
 
-    const next = normalizeAddresses([
-      ...savedAddresses,
-      {
-        id: newAddressId(),
-        label: "",
-        line,
-        isDefault: savedAddresses.length === 0,
-      },
-    ]);
+    if (needsPinnedDeliveryLocation && !deliveryCoords) {
+      toast.error("Pin the delivery location before saving this address");
+      return false;
+    }
+
+    const existingAddress = savedAddresses.find(
+      (address) => address.line.trim() === line,
+    );
+
+    if (
+      existingAddress &&
+      (!deliveryCoords ||
+        (existingAddress.latitude === deliveryCoords.latitude &&
+          existingAddress.longitude === deliveryCoords.longitude))
+    ) {
+      toast.info("This address is already saved");
+      return true;
+    }
+
+    const nextAddresses = existingAddress
+      ? savedAddresses.map((address) =>
+          address.id === existingAddress.id
+            ? { ...address, ...deliveryCoords }
+            : address,
+        )
+      : [
+          ...savedAddresses,
+          {
+            id: newAddressId(),
+            label: "",
+            line,
+            isDefault: savedAddresses.length === 0,
+            ...(deliveryCoords || {}),
+          },
+        ];
+    const next = normalizeAddresses(nextAddresses);
 
     setSavingAddress(true);
 
@@ -1219,30 +1290,146 @@ export default function CartPage() {
       }
 
       toast.success("Address saved to your account");
+      return true;
     } catch (error) {
       toast.error(error.message || "Could not save the address");
+      return false;
     } finally {
       setSavingAddress(false);
     }
   };
 
-  const handleGetCurrentLocation = async () => {
-    try {
-      setLoadingLocation(true);
+  const handleSelectDeliveryLocation = (location) => {
+    setForm((prev) => ({
+      ...prev,
+      // Always use the newly selected map location
+      address: location.address,
+      pincode: extractPincode(location.address) || "",
+      googleMapsUrl: location.googleMapsUrl,
+      latitude: Number(location.latitude),
+      longitude: Number(location.longitude),
+    }));
 
-      const location = await getCurrentLocation();
-
-      setForm((prev) => ({
-        ...prev,
-        address: location.address,
-        googleMapsUrl: location.googleMapsUrl,
-      }));
-    } catch (error) {
-      console.error("Failed to get current location:", error);
-    } finally {
-      setLoadingLocation(false);
-    }
+    setUseNewAddress(true);
+    setLocationPickerOpen(false);
   };
+
+  /*
+   * Delivery radius / distance pricing. `evaluateDelivery` is the single
+   * source of truth for the fee and eligibility, so the summary, the address
+   * panel and the checkout guard cannot disagree.
+   */
+  const deliverySettings = useMemo(
+    () => resolveDeliverySettings(tenant || {}),
+    [tenant],
+  );
+
+  /*
+   * Food businesses verify with the customer's location, retail shops with a
+   * PIN code. The business can override this in Settings -> Delivery details;
+   * "auto" follows its industry.
+   */
+  const deliveryVerificationMode = useMemo(
+    () => resolveDeliveryVerificationMode(tenant || {}, deliverySettings),
+    [tenant, deliverySettings],
+  );
+
+  const deliveryCoords = useMemo(
+    () =>
+      form.latitude != null && form.longitude != null
+        ? { latitude: form.latitude, longitude: form.longitude }
+        : null,
+    [form.latitude, form.longitude],
+  );
+
+  const deliveryLocationRequired =
+    Boolean(getTenantCoordinates(tenant)) &&
+    (deliverySettings.radiusKm > 0 ||
+      deliverySettings.freeRadiusKm > 0 ||
+      deliverySettings.perKmFee > 0);
+  const needsPinnedDeliveryLocation =
+    deliveryVerificationMode === "geo" || deliveryLocationRequired;
+
+  const matchingSavedAddress = savedAddresses.find(
+    (address) => address.line.trim() === fullDeliveryAddress.trim(),
+  );
+  const shouldSaveDeliveryAddress = Boolean(
+    isLinked &&
+    Boolean(fullDeliveryAddress.trim()) &&
+    (!needsPinnedDeliveryLocation || deliveryCoords) &&
+    (!matchingSavedAddress ||
+      (deliveryCoords &&
+        (matchingSavedAddress.latitude !== deliveryCoords.latitude ||
+          matchingSavedAddress.longitude !== deliveryCoords.longitude))),
+  );
+
+  /*
+   * Retail verification uses the dedicated field, so a blank field cannot be
+   * satisfied by digits elsewhere. Food orders use the PIN found in the
+   * geocoded address, when the business has also configured a PIN whitelist.
+   */
+  const deliveryPincode =
+    deliveryVerificationMode === "pincode"
+      ? form.pincode
+      : extractPincode(form.address) || "";
+
+  const deliveryEvaluation = useMemo(
+    () =>
+      evaluateDelivery({
+        tenant: tenant || {},
+        address: fullDeliveryAddress,
+        coords: deliveryCoords,
+        pincode: deliveryPincode,
+        settings: deliverySettings,
+      }),
+    [
+      tenant,
+      fullDeliveryAddress,
+      deliveryCoords,
+      deliveryPincode,
+      deliverySettings,
+    ],
+  );
+  const displayDeliveryAddress =
+    typeof deliveryEvaluation.distanceKm === "number" &&
+    fullDeliveryAddress.trim()
+      ? `${fullDeliveryAddress} (${deliveryEvaluation.distanceKm} km away)`
+      : fullDeliveryAddress;
+
+  /*
+   * A saved/default address often already ends in a PIN code. Seed the
+   * dedicated field once so a retail customer is not asked to type the same
+   * digits twice. Clearing the field afterwards is respected.
+   */
+  useEffect(() => {
+    if (deliveryVerificationMode !== "pincode") return;
+
+    const extracted = extractPincode(form.address);
+
+    if (!extracted) return;
+
+    setForm((prev) => (prev.pincode ? prev : { ...prev, pincode: extracted }));
+    /* Deliberately keyed on the address: clearing the field is respected. */
+  }, [deliveryVerificationMode, form.address]);
+
+  /*
+   * "Switch to pickup" is the tenant's chosen handling for out-of-range
+   * delivery addresses. Only auto-switch when pickup is actually offered;
+   * otherwise the place-order guard below blocks the delivery.
+   */
+  useEffect(() => {
+    if (isSalon || mode !== "delivery") return;
+
+    if (deliveryEvaluation.action !== "pickup") return;
+
+    if (!storefrontModes.includes("pickup")) return;
+
+    setMode("pickup");
+
+    toast.info(
+      "This address is outside our delivery area, so we switched you to pickup.",
+    );
+  }, [isSalon, mode, deliveryEvaluation.action, storefrontModes]);
 
   const subtotal = items.reduce(
     (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 0),
@@ -1250,9 +1437,7 @@ export default function CartPage() {
   );
 
   const deliveryFee =
-    tenant && !isSalon && mode === "delivery"
-      ? Number(tenant.deliveryFee || 0)
-      : 0;
+    tenant && !isSalon && mode === "delivery" ? deliveryEvaluation.fee : 0;
 
   const total = subtotal + deliveryFee;
 
@@ -1408,6 +1593,30 @@ export default function CartPage() {
   const handlePlaceOrder = (method) => {
     if (placingRef.current) return;
 
+    /*
+     * Check delivery before starting the guest OTP flow: sending a code for an
+     * order that cannot be delivered anyway is a dead end for the customer.
+     * `placeOrder` repeats the check after verification as the final guard.
+     */
+    if (!isSalon && mode === "delivery") {
+      if (!fullDeliveryAddress.trim()) {
+        return toast.error("Delivery address is required");
+      }
+
+      if (deliveryLocationRequired && !deliveryCoords) {
+        return toast.error(
+          "Pin your delivery location so we can calculate the distance and fee.",
+        );
+      }
+
+      if (!deliveryEvaluation.eligible) {
+        return toast.error(
+          deliveryEvaluation.reason ||
+            "Delivery is not available for this address",
+        );
+      }
+    }
+
     const requestedMethod = cod.enabled
       ? method || paymentMethodRef.current || form.paymentMethod || "whatsapp"
       : "whatsapp";
@@ -1509,7 +1718,7 @@ export default function CartPage() {
     const identity = {
       name: linked?.name || form.name,
       phone: linked?.phone || form.phone,
-      address: form.address,
+      address: fullDeliveryAddress,
       tableNumber: form.tableNumber,
       googleMapsUrl: form.googleMapsUrl,
     };
@@ -1552,8 +1761,30 @@ export default function CartPage() {
       return toast.error("Please enter your name");
     }
 
-    if (!isSalon && mode === "delivery" && !form.address) {
+    if (!isSalon && mode === "delivery" && !fullDeliveryAddress.trim()) {
       return toast.error("Delivery address is required");
+    }
+
+    if (
+      !isSalon &&
+      mode === "delivery" &&
+      deliveryLocationRequired &&
+      !deliveryCoords
+    ) {
+      return toast.error(
+        "Pin your delivery location so we can calculate the distance and fee.",
+      );
+    }
+
+    /*
+     * Delivery radius / PIN-code check. The server re-evaluates the same
+     * rules, so this guard is just the friendly first line of defence.
+     */
+    if (!isSalon && mode === "delivery" && !deliveryEvaluation.eligible) {
+      return toast.error(
+        deliveryEvaluation.reason ||
+          "Delivery is not available for this address",
+      );
     }
 
     if (!isSalon && mode === "dine-in" && !form.tableNumber.trim()) {
@@ -1591,6 +1822,18 @@ export default function CartPage() {
         },
         body: JSON.stringify({
           tenantSlug: slug,
+
+          /*
+           * Customer pinpoint captured by "Use current location". The server
+           * recomputes the distance and fee against the store's own saved
+           * coordinates, so this is only a hint about where the customer is.
+           */
+          ...(!isSalon && mode === "delivery"
+            ? {
+                deliveryLocation: deliveryCoords,
+                deliveryPincode,
+              }
+            : {}),
 
           ...(outletId ? { outletId } : {}),
 
@@ -1902,43 +2145,71 @@ export default function CartPage() {
     (showStaffPreference && staffList.length > 0);
 
   /*
-   * Selecting delivery opens the saved-address picker for a signed-in shopper
-   * with addresses on file. The picker is also opened if delivery was already
-   * the active mode when those addresses finished loading.
+   * Selecting delivery opens the delivery details sheet once for a signed-in
+   * shopper with addresses on file. Saving a new address must not reopen it.
    */
   useEffect(() => {
-    if (mode === "delivery" && isLinked && savedAddresses.length > 0) {
-      setAddressPickerOpen(true);
+    if (mode !== "delivery") {
+      deliveryDetailsAutoOpenedRef.current = false;
+      return;
+    }
+
+    if (
+      isLinked &&
+      savedAddresses.length > 0 &&
+      !deliveryDetailsAutoOpenedRef.current
+    ) {
+      deliveryDetailsAutoOpenedRef.current = true;
+      setDeliveryDetailsOpen(true);
     }
   }, [mode, isLinked, savedAddresses.length]);
 
-  useEffect(() => {
-    if (!addressPickerOpen) return;
-
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") setAddressPickerOpen(false);
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [addressPickerOpen]);
-
   const selectSavedAddress = (address) => {
-    setForm((prev) => ({ ...prev, address: address.line }));
+    const hasPinnedCoordinates =
+      Number.isFinite(Number(address.latitude)) &&
+      Number.isFinite(Number(address.longitude)) &&
+      address.latitude !== null &&
+      address.latitude !== undefined &&
+      address.longitude !== null &&
+      address.longitude !== undefined;
+
+    setForm((prev) => ({
+      ...prev,
+      address: address.line,
+      addressDetails: "",
+      pincode: extractPincode(address.line) || "",
+      googleMapsUrl: hasPinnedCoordinates
+        ? `https://www.google.com/maps?q=${address.latitude},${address.longitude}`
+        : "",
+      latitude: hasPinnedCoordinates ? Number(address.latitude) : null,
+      longitude: hasPinnedCoordinates ? Number(address.longitude) : null,
+    }));
     setUseNewAddress(false);
-    setAddressPickerOpen(false);
   };
 
   const enterNewAddress = () => {
     setUseNewAddress(true);
-    setAddressPickerOpen(false);
+    setLocationPickerOpen(true);
+  };
 
-    requestAnimationFrame(() => {
-      const addressCard = document.getElementById("delivery-address");
+  const handleDeliveryDetailsDone = async () => {
+    if (!fullDeliveryAddress.trim()) {
+      toast.error("Add a delivery address or choose a saved address");
+      return;
+    }
 
-      addressCard?.scrollIntoView({ behavior: "smooth", block: "center" });
-      addressCard?.querySelector("textarea")?.focus({ preventScroll: true });
-    });
+    if (needsPinnedDeliveryLocation && !deliveryCoords) {
+      setLocationPickerOpen(true);
+      return;
+    }
+
+    if (isLinked && shouldSaveDeliveryAddress) {
+      const saved = await saveAddressToProfile();
+
+      if (!saved) return;
+    }
+
+    setDeliveryDetailsOpen(false);
   };
 
   const selectedPaymentMethod = cod.enabled ? form.paymentMethod : "whatsapp";
@@ -2224,7 +2495,7 @@ export default function CartPage() {
                                 {isSalon
                                   ? "Choose a time"
                                   : m === "delivery"
-                                    ? "To your doorstep"
+                                    ? "To your address"
                                     : m === "pickup"
                                       ? "Collect in store"
                                       : "At the restaurant"}
@@ -2235,136 +2506,470 @@ export default function CartPage() {
                       })}
                     </div>
 
-                    {/*
-                     * The address belongs to the delivery option itself - not
-                     * to a second "Delivery Address" card further down. A
-                     * signed-in shopper picks a saved one from the popup; a
-                     * guest (or someone adding a new address) types it here.
-                     */}
+                    {/* Keep the cart compact; edit address details in a modal. */}
                     {!isSalon && mode === "delivery" && (
-                      <div
-                        id="delivery-address"
-                        className="mt-4 border-t border-slate-100 pt-4"
-                      >
-                        {isLinked && (
-                          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                            <span className="flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1">
-                              <CircleCheckBig className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                              <span>
-                                Ordering as{" "}
-                                <strong className="font-semibold text-slate-900">
-                                  {customerAuth?.customer?.name || "customer"}
-                                </strong>{" "}
-                                ({form.phone})
-                              </span>
-                            </span>
-                          </div>
-                        )}
-
-                        {isLinked &&
-                        savedAddresses.length > 0 &&
-                        !useNewAddress ? (
-                          <button
-                            type="button"
-                            onClick={() => setAddressPickerOpen(true)}
-                            className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-left transition hover:bg-slate-50"
-                          >
-                            <MapPin
-                              className="h-4 w-4 shrink-0"
-                              style={{ color: brandColor }}
-                            />
-
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-[11px] font-medium text-slate-400">
-                                Delivering to
-                              </span>
-                              <span className="block truncate text-sm font-semibold text-slate-900">
-                                {form.address.trim()
-                                  ? shortAddress(form.address, 90)
-                                  : "Choose a saved address"}
-                              </span>
-                            </span>
-
-                            <span
-                              className="shrink-0 text-xs font-bold hover:underline"
-                              style={{ color: brandColor }}
+                      <>
+                        <div
+                          id="delivery-address"
+                          className="mt-4 border-t border-slate-100 pt-4"
+                        >
+                          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-medium text-slate-500">
+                                Delivery address
+                              </p>
+                              <p className="mt-1 max-h-10 overflow-hidden break-words text-sm font-semibold text-slate-900">
+                                {displayDeliveryAddress ||
+                                  "Add a delivery address"}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              onClick={() => setDeliveryDetailsOpen(true)}
+                              className="shrink-0 rounded-lg text-xs font-semibold"
+                              style={brandSolidStyle}
                             >
-                              Change
-                            </span>
-                          </button>
-                        ) : (
-                          <div>
-                            <Label>Complete Delivery Address*</Label>
+                              {fullDeliveryAddress ? "Edit details" : "Add"}
+                            </Button>
+                          </div>
+                        </div>
 
-                            <div className="mt-2 space-y-2">
-                              <Textarea
-                                value={form.address}
-                                onChange={(e) =>
-                                  setForm((prev) => ({
-                                    ...prev,
-                                    address: e.target.value,
-                                  }))
-                                }
-                                rows={3}
-                                placeholder="Flat, building, street, area, city and PIN code"
-                              />
-
-                              <div className="flex flex-wrap gap-2">
-                                <Button
-                                  type="button"
-                                  onClick={handleGetCurrentLocation}
-                                  disabled={loadingLocation}
-                                  className="w-full rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100 sm:w-auto"
-                                >
-                                  {loadingLocation ? (
-                                    <>
-                                      <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                      Getting location...
-                                    </>
-                                  ) : (
-                                    <>
-                                      <MapPin className="mr-2 h-4 w-4" />
-                                      Use Current Location
-                                    </>
-                                  )}
-                                </Button>
-
-                                {isLinked && savedAddresses.length > 0 && (
-                                  <Button
-                                    type="button"
-                                    onClick={() => setAddressPickerOpen(true)}
-                                    className="w-full rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100 sm:w-auto"
+                        {deliveryDetailsOpen && (
+                          <div
+                            className="fixed inset-0 z-[55] flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-4"
+                            onClick={() => setDeliveryDetailsOpen(false)}
+                          >
+                            <section
+                              role="dialog"
+                              aria-modal="true"
+                              aria-labelledby="delivery-details-title"
+                              onClick={(event) => event.stopPropagation()}
+                              className="flex max-h-[calc(100dvh-5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[min(86dvh,720px)] sm:rounded-2xl"
+                            >
+                              <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 p-4 sm:p-5">
+                                <div>
+                                  <h2
+                                    id="delivery-details-title"
+                                    className="text-base font-bold text-slate-900"
                                   >
-                                    Use a saved address
-                                  </Button>
-                                )}
+                                    Delivery details
+                                  </h2>
+                                  <p className="mt-1 text-xs text-slate-500">
+                                    Address, location checks and delivery fees.
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  aria-label="Close delivery details"
+                                  onClick={() => setDeliveryDetailsOpen(false)}
+                                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </header>
 
-                                {isLinked &&
-                                  form.address.trim() &&
-                                  !savedAddresses.some(
-                                    (address) =>
-                                      address.line.trim() ===
-                                      form.address.trim(),
-                                  ) && (
+                              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [-ms-overflow-style:none] [scrollbar-width:none] sm:p-5 [&::-webkit-scrollbar]:hidden">
+                                <div className="space-y-4">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
                                     <Button
                                       type="button"
-                                      onClick={saveAddressToProfile}
-                                      disabled={savingAddress}
-                                      className="w-full rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100 sm:w-auto"
+                                      onClick={enterNewAddress}
+                                      className="shrink-0 rounded-lg text-xs font-semibold"
+                                      style={brandSolidStyle}
                                     >
-                                      {savingAddress ? (
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                      ) : (
-                                        <Plus className="mr-2 h-4 w-4" />
-                                      )}
-                                      Save to my addresses
+                                      <Plus className="mr-2 h-4 w-4" />
+                                      Add new address
                                     </Button>
+                                  </div>
+
+                                  {(useNewAddress ||
+                                    !isLinked ||
+                                    savedAddresses.length === 0) && (
+                                    <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                                      {fullDeliveryAddress.trim() ? (
+                                        <div className="flex items-start justify-between gap-3">
+                                          <div className="flex min-w-0 items-start gap-2.5">
+                                            <MapPin
+                                              className="mt-0.5 h-4 w-4 shrink-0"
+                                              style={{ color: brandColor }}
+                                            />
+
+                                            <div className="min-w-0">
+                                              <p className="text-[11px] font-semibold text-slate-400">
+                                                Selected address
+                                              </p>
+                                              <p className="break-words text-sm font-semibold text-slate-900">
+                                                {displayDeliveryAddress}
+                                              </p>
+                                            </div>
+                                          </div>
+
+                                          <Button
+                                            type="button"
+                                            onClick={() =>
+                                              setLocationPickerOpen(true)
+                                            }
+                                            className="shrink-0 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                          >
+                                            Edit
+                                          </Button>
+                                        </div>
+                                      ) : (
+                                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                          <div>
+                                            <p className="text-sm font-semibold text-slate-900">
+                                              No address pinned yet
+                                            </p>
+                                            <p className="mt-0.5 text-[11px] text-slate-500">
+                                              Search or tap the map to place the
+                                              delivery pin.
+                                            </p>
+                                          </div>
+
+                                          <Button
+                                            type="button"
+                                            onClick={enterNewAddress}
+                                            className="shrink-0 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                          >
+                                            <MapPin className="mr-2 h-4 w-4" />
+                                            Pin on map
+                                          </Button>
+                                        </div>
+                                      )}
+
+                                      <div className="mt-3">
+                                        <Label htmlFor="delivery-address-details">
+                                          Address details
+                                        </Label>
+
+                                        <Input
+                                          id="delivery-address-details"
+                                          value={form.addressDetails}
+                                          onChange={(e) =>
+                                            setForm((prev) => ({
+                                              ...prev,
+                                              addressDetails: e.target.value,
+                                            }))
+                                          }
+                                          placeholder="Flat / unit, building, floor, landmark"
+                                          className="mt-1.5"
+                                        />
+
+                                        <p className="mt-1 text-[11px] text-slate-500">
+                                          Added before the pinned address on
+                                          your order.
+                                        </p>
+                                      </div>
+
+                                      {!form.address.trim() && (
+                                        <div className="mt-3">
+                                          <Label htmlFor="delivery-address-input">
+                                            Address line
+                                          </Label>
+
+                                          <Textarea
+                                            id="delivery-address-input"
+                                            value={form.address}
+                                            onChange={(e) =>
+                                              setForm((prev) => ({
+                                                ...prev,
+                                                address: e.target.value,
+                                              }))
+                                            }
+                                            rows={2}
+                                            className="mt-1.5"
+                                            placeholder="Street, area, city and PIN code"
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
                                   )}
+
+                                  {isLinked && savedAddresses.length > 0 && (
+                                    <div className="space-y-2">
+                                      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                                        Saved addresses
+                                      </p>
+
+                                      {savedAddresses.map((address) => {
+                                        const active =
+                                          address.line.trim() ===
+                                          fullDeliveryAddress.trim();
+
+                                        return (
+                                          <button
+                                            key={address.id}
+                                            type="button"
+                                            onClick={() =>
+                                              selectSavedAddress(address)
+                                            }
+                                            className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
+                                              active
+                                                ? ""
+                                                : "border-slate-200 hover:bg-slate-50"
+                                            }`}
+                                            style={
+                                              active
+                                                ? brandSoftStyle
+                                                : undefined
+                                            }
+                                          >
+                                            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100">
+                                              <MapPin
+                                                className="h-4 w-4"
+                                                style={{ color: brandColor }}
+                                              />
+                                            </span>
+
+                                            <span className="min-w-0 flex-1">
+                                              {address.label ? (
+                                                <span className="block text-xs font-bold text-slate-900">
+                                                  {address.label}
+                                                </span>
+                                              ) : null}
+                                              <span className="block break-words text-sm text-slate-600">
+                                                {address.line}
+                                              </span>
+                                              {Number.isFinite(
+                                                Number(address.latitude),
+                                              ) &&
+                                                Number.isFinite(
+                                                  Number(address.longitude),
+                                                ) && (
+                                                  <span className="mt-0.5 block text-[10px] text-slate-400">
+                                                    Location pinned
+                                                  </span>
+                                                )}
+                                            </span>
+
+                                            {active ? (
+                                              <Check
+                                                className="mt-1 h-4 w-4 shrink-0"
+                                                style={{ color: brandColor }}
+                                              />
+                                            ) : null}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {deliveryVerificationMode === "pincode" && (
+                                    <div>
+                                      <Label>Delivery PIN code*</Label>
+
+                                      <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                                        <Input
+                                          value={form.pincode}
+                                          inputMode="numeric"
+                                          autoComplete="postal-code"
+                                          maxLength={6}
+                                          placeholder="6-digit PIN code"
+                                          className="sm:max-w-[220px]"
+                                          onChange={(e) =>
+                                            setForm((prev) => ({
+                                              ...prev,
+                                              pincode: e.target.value
+                                                .replace(/\D/g, "")
+                                                .slice(0, 6),
+                                            }))
+                                          }
+                                        />
+
+                                        {form.pincode.length === 6 &&
+                                        deliveryEvaluation.pin ? (
+                                          deliveryEvaluation.pinAllowed ===
+                                          false ? (
+                                            <span
+                                              className={`text-xs font-semibold ${
+                                                deliveryEvaluation.action ===
+                                                "warn"
+                                                  ? "text-amber-700"
+                                                  : "text-rose-600"
+                                              }`}
+                                            >
+                                              {deliveryEvaluation.action ===
+                                              "warn"
+                                                ? "Outside our usual area - order may be confirmed"
+                                                : "Not serviceable"}
+                                            </span>
+                                          ) : (
+                                            <span className="text-xs font-semibold text-emerald-600">
+                                              Delivery available
+                                            </span>
+                                          )
+                                        ) : form.pincode.length === 6 ? (
+                                          <span className="text-xs font-semibold text-rose-600">
+                                            Enter a valid PIN code
+                                          </span>
+                                        ) : (
+                                          <span className="text-xs text-slate-500">
+                                            Required for delivery
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      <p className="mt-1 text-[11px] text-slate-500">
+                                        We check delivery availability for this
+                                        PIN code before placing the order.
+                                      </p>
+                                    </div>
+                                  )}
+
+                                  {isLinked &&
+                                    needsPinnedDeliveryLocation &&
+                                    !deliveryCoords && (
+                                      <p className="text-[11px] text-slate-500">
+                                        Pin the address to save its exact
+                                        delivery location for next time.
+                                      </p>
+                                    )}
+
+                                  {/* Delivery area, distance and fee feedback */}
+                                  <div className="space-y-2">
+                                    {deliverySettings.note && (
+                                      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                                        {deliverySettings.note}
+                                      </p>
+                                    )}
+
+                                    {deliveryVerificationMode === "geo" &&
+                                      (deliverySettings.freeRadiusKm > 0 ||
+                                        deliverySettings.radiusKm > 0 ||
+                                        deliverySettings.perKmFee > 0) && (
+                                        <div className="flex flex-wrap gap-2 text-[11px]">
+                                          {deliverySettings.freeRadiusKm >
+                                            0 && (
+                                            <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">
+                                              Free delivery within{" "}
+                                              {deliverySettings.freeRadiusKm} km
+                                            </span>
+                                          )}
+
+                                          {deliverySettings.radiusKm > 0 && (
+                                            <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-600">
+                                              Delivers within{" "}
+                                              {deliverySettings.radiusKm} km
+                                            </span>
+                                          )}
+
+                                          {deliverySettings.perKmFee > 0 && (
+                                            <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-600">
+                                              {inr(deliverySettings.perKmFee)}
+                                              /km beyond free radius
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
+
+                                    {deliveryEvaluation.distanceKm !== null && (
+                                      <p className="text-[11px] text-slate-500">
+                                        📍 {deliveryEvaluation.distanceKm} km
+                                        from the store
+                                        {deliveryEvaluation.withinRadius ===
+                                        true
+                                          ? " · in range"
+                                          : ""}
+                                        {deliveryEvaluation.withinRadius ===
+                                        false
+                                          ? " · out of range"
+                                          : ""}
+                                        {deliveryEvaluation.free
+                                          ? " · delivery free"
+                                          : ""}
+                                      </p>
+                                    )}
+
+                                    {deliveryEvaluation.action === "warn" && (
+                                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                        {deliveryEvaluation.reason} You can
+                                        still place the order, but the store may
+                                        confirm delivery.
+                                      </p>
+                                    )}
+
+                                    {deliveryEvaluation.action === "block" && (
+                                      <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                                        {deliveryEvaluation.reason} Please
+                                        change the address or choose pickup.
+                                      </p>
+                                    )}
+
+                                    {deliveryEvaluation.action === "verify" && (
+                                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                        {deliveryEvaluation.reason}
+                                      </p>
+                                    )}
+
+                                    {deliveryEvaluation.action === "pickup" && (
+                                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                        {deliveryEvaluation.reason}
+                                      </p>
+                                    )}
+
+                                    {deliveryLocationRequired &&
+                                      !deliveryCoords &&
+                                      deliveryVerificationMode !== "geo" && (
+                                        <p className="text-[11px] text-slate-500">
+                                          Pin this address on the map to
+                                          calculate its distance and delivery
+                                          fee.
+                                        </p>
+                                      )}
+
+                                    {deliveryVerificationMode === "geo" &&
+                                      deliveryEvaluation.action !== "verify" &&
+                                      deliveryEvaluation.requiresLocation &&
+                                      (deliverySettings.radiusKm > 0 ||
+                                        deliverySettings.perKmFee > 0) && (
+                                        <p className="text-[11px] text-slate-500">
+                                          Pin the saved address on the map or
+                                          use your current location to check
+                                          delivery availability and the distance
+                                          fee.
+                                        </p>
+                                      )}
+                                  </div>
+                                </div>
                               </div>
-                            </div>
+
+                              <div className="sticky bottom-0 z-10 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 bg-white p-4 sm:p-5">
+                                <p className="hidden text-[11px] text-slate-500 sm:block">
+                                  Your address and pin are saved with this
+                                  order.
+                                </p>
+
+                                <div className="flex w-full gap-2 sm:w-auto">
+                                  <Button
+                                    type="button"
+                                    onClick={() =>
+                                      setDeliveryDetailsOpen(false)
+                                    }
+                                    className="flex-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none"
+                                  >
+                                    Cancel
+                                  </Button>
+
+                                  <Button
+                                    type="button"
+                                    onClick={handleDeliveryDetailsDone}
+                                    disabled={savingAddress}
+                                    className="flex-1 rounded-lg text-xs font-semibold sm:flex-none"
+                                    style={brandSolidStyle}
+                                  >
+                                    {savingAddress && (
+                                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    )}
+                                    {isLinked && shouldSaveDeliveryAddress
+                                      ? "Save & use"
+                                      : "Done"}
+                                  </Button>
+                                </div>
+                              </div>
+                            </section>
                           </div>
                         )}
-                      </div>
+                      </>
                     )}
                   </article>
 
@@ -2422,8 +3027,8 @@ export default function CartPage() {
                             />
                             {!isSalon && (
                               <p className="sm:col-span-2 -mt-2 text-xs text-slate-500">
-                                Optional: choose a requested order time, or leave
-                                blank for the earliest available.
+                                Optional: choose a requested order time, or
+                                leave blank for the earliest available.
                               </p>
                             )}
                           </>
@@ -2570,12 +3175,27 @@ export default function CartPage() {
                         {orderConfig.labels[mode] || "Pickup"}
                         {mode === "delivery" && (
                           <span className="ml-1 text-[11px] text-slate-400">
-                            (Standard)
+                            {needsPinnedDeliveryLocation && !deliveryCoords
+                              ? "(Pin location)"
+                              : deliveryEvaluation.distanceKm !== null &&
+                                  deliverySettings.perKmFee > 0
+                                ? `(${deliveryEvaluation.distanceKm} km)`
+                                : "(Standard)"}
                           </span>
                         )}
                       </span>
                       <span className="font-medium text-slate-900">
-                        {inr(deliveryFee)}
+                        {mode === "delivery" &&
+                        needsPinnedDeliveryLocation &&
+                        !deliveryCoords ? (
+                          <span className="text-slate-400">Set location</span>
+                        ) : mode === "delivery" &&
+                          deliveryFee === 0 &&
+                          deliveryEvaluation.free ? (
+                          <span className="text-emerald-600">Free</span>
+                        ) : (
+                          inr(deliveryFee)
+                        )}
                       </span>
                     </div>
                   )}
@@ -2990,110 +3610,14 @@ export default function CartPage() {
         </div>
       )}
 
-      {/* Saved addresses are picked here, then shown on the delivery option. */}
-      {addressPickerOpen && isLinked && savedAddresses.length > 0 && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center"
-          onClick={() => setAddressPickerOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="saved-address-title"
-            onClick={(event) => event.stopPropagation()}
-            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
-          >
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h2
-                  id="saved-address-title"
-                  className="text-sm font-bold text-slate-900"
-                >
-                  Select a delivery address
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Choose one of the addresses saved to your account.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                aria-label="Close address picker"
-                onClick={() => setAddressPickerOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {savedAddresses.map((address) => {
-                const active = address.line.trim() === form.address.trim();
-
-                return (
-                  <button
-                    key={address.id}
-                    type="button"
-                    onClick={() => selectSavedAddress(address)}
-                    className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
-                      active ? "" : "border-slate-200 hover:bg-slate-50"
-                    }`}
-                    style={active ? brandSoftStyle : undefined}
-                  >
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100">
-                      <MapPin
-                        className="h-4 w-4"
-                        style={{ color: brandColor }}
-                      />
-                    </span>
-
-                    <span className="min-w-0 flex-1">
-                      {address.label ? (
-                        <span className="block text-xs font-bold text-slate-900">
-                          {address.label}
-                        </span>
-                      ) : null}
-                      <span className="block text-sm text-slate-600">
-                        {address.line}
-                      </span>
-                    </span>
-
-                    {active ? (
-                      <Check
-                        className="mt-1 h-4 w-4 shrink-0"
-                        style={{ color: brandColor }}
-                      />
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4">
-              <Button
-                type="button"
-                onClick={enterNewAddress}
-                className="w-full rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                Use a new address
-              </Button>
-
-              <Button
-                type="button"
-                onClick={() => {
-                  setAddressPickerOpen(false);
-                  handleGetCurrentLocation();
-                }}
-                className="w-full rounded-xl text-sm font-semibold"
-                style={brandSolidStyle}
-              >
-                <MapPin className="mr-2 h-4 w-4" />
-                Use current location
-              </Button>
-            </div>
-          </div>
-        </div>
+      {locationPickerOpen && (
+        <DeliveryLocationPicker
+          initialLocation={deliveryCoords}
+          fallbackCenter={getTenantCoordinates(tenant)}
+          brandColor={brandColor}
+          onClose={() => setLocationPickerOpen(false)}
+          onSelect={handleSelectDeliveryLocation}
+        />
       )}
     </div>
   );

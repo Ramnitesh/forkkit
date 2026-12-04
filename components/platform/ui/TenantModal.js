@@ -177,7 +177,39 @@ export default function TenantModal({ tenantId, onClose }) {
 
   return (
     <>
-      <Modal onClose={onClose}>
+      <Modal
+        onClose={onClose}
+        title={data?.tenant?.name || (loading ? "Store Details" : "Unnamed Store")}
+        description={
+          data?.tenant?.slug ? (
+            <StoreSlugLink slug={data.tenant.slug} />
+          ) : (
+            "Store details and settings."
+          )
+        }
+        headerRight={
+          data?.tenant ? (
+            <div className="flex flex-col items-end gap-2">
+              {data.tenant.status === "suspended" && (
+                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-medium">
+                  Access suspended
+                </span>
+              )}
+
+              <StatusBadge status={data.tenant.status || "active"} />
+            </div>
+          ) : null
+        }
+        footer={
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+          >
+            Close
+          </button>
+        }
+      >
         {loading ? (
           <div className="py-12 text-center text-sm text-slate-500">
             Loading store...
@@ -196,28 +228,6 @@ export default function TenantModal({ tenantId, onClose }) {
           </div>
         ) : (
           <>
-            <div className="flex items-start justify-between gap-4 mb-5">
-              <div className="min-w-0">
-                <h2 className="text-xl font-bold text-slate-900">
-                  {data?.tenant?.name || "Unnamed Store"}
-                </h2>
-
-                <p className="text-sm text-slate-500 mt-1">
-                  <StoreSlugLink slug={data?.tenant?.slug} />
-                </p>
-              </div>
-
-              <div className="flex shrink-0 flex-col items-end gap-2">
-                {data?.tenant?.status === "suspended" && (
-                  <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-medium">
-                    Access suspended
-                  </span>
-                )}
-
-                <StatusBadge status={data?.tenant?.status || "active"} />
-              </div>
-            </div>
-
             <div className="flex gap-1 mb-6 border-b border-slate-200">
               {TABS.map((entry) => (
                 <button
@@ -485,16 +495,6 @@ export default function TenantModal({ tenantId, onClose }) {
                 </div>
               </>
             )}
-
-            <div className="mt-7 flex justify-end">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
-              >
-                Close
-              </button>
-            </div>
           </>
         )}
       </Modal>

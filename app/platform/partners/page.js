@@ -1192,51 +1192,33 @@ export default function PlatformPartnersPage() {
       {markPaidModal ? (
         <Modal
           onClose={busy ? undefined : () => setMarkPaidModal(null)}
+          closeDisabled={busy}
           maxWidth="max-w-md"
+          title="Mark payout as paid"
+          description={
+            <>
+              Add an optional transfer reference for{" "}
+              <span className="font-medium text-slate-700">
+                {markPaidModal.accountName || markPaidModal.accountId}
+              </span>{" "}
+              ({markPaidModal.periodMonth}, {inr(markPaidModal.amount)}).
+            </>
+          }
+          onCancel={() => setMarkPaidModal(null)}
+          onSave={confirmMarkPaid}
+          saving={busy}
+          saveLabel="Mark as paid"
         >
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                Mark payout as paid
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Add an optional transfer reference for{" "}
-                <span className="font-medium text-slate-700">
-                  {markPaidModal.accountName || markPaidModal.accountId}
-                </span>{" "}
-                ({markPaidModal.periodMonth}, {inr(markPaidModal.amount)}).
-              </p>
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-slate-700">
-                Transfer reference
-              </label>
-              <input
-                value={markPaidReference}
-                onChange={(e) => setMarkPaidReference(e.target.value)}
-                placeholder="UTR / Transaction ID (optional)"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setMarkPaidModal(null)}
-                disabled={busy}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmMarkPaid}
-                disabled={busy}
-                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Mark as paid
-              </button>
-            </div>
+          <div>
+            <label className="text-sm font-medium text-slate-700">
+              Transfer reference
+            </label>
+            <input
+              value={markPaidReference}
+              onChange={(e) => setMarkPaidReference(e.target.value)}
+              placeholder="UTR / Transaction ID (optional)"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
           </div>
         </Modal>
       ) : null}

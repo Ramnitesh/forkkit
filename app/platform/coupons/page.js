@@ -288,38 +288,20 @@ export default function CouponCodesPage() {
         <Modal
           maxWidth="max-w-md"
           onClose={deleting ? undefined : () => setPendingDelete(null)}
+          closeDisabled={deleting}
+          title="Delete coupon code?"
+          onCancel={() => setPendingDelete(null)}
+          onSave={deleteCode}
+          saving={deleting}
+          saveLabel="Delete"
         >
-          <h2 className="text-lg font-bold text-slate-900">
-            Delete coupon code?
-          </h2>
-
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="text-sm text-slate-500">
             <span className="font-mono font-semibold text-slate-700">
               {pendingDelete.code}
             </span>{" "}
             will be removed permanently. Existing payments that used it are not
             affected.
           </p>
-
-          <div className="mt-6 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setPendingDelete(null)}
-              disabled={deleting}
-              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              onClick={deleteCode}
-              disabled={deleting}
-              className="rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {deleting ? "Deleting..." : "Delete"}
-            </button>
-          </div>
         </Modal>
       )}
     </main>

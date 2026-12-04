@@ -32,6 +32,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
+import Modal from "@/components/ui/modal";
 import { normalizePhone } from "@/lib/phone";
 import {
   DEFAULT_TEAM_SETTINGS,
@@ -1628,8 +1629,18 @@ export default function BusinessTeamPage() {
 
       {/* ============ ADD MEMBER DIALOG ============ */}
       {showAdd && (
-        <DialogShell title="Add team member" onClose={() => setShowAdd(false)}>
-          <div className="mt-4 space-y-3">
+        <Modal
+          open={showAdd}
+          onClose={adding ? undefined : () => setShowAdd(false)}
+          closeDisabled={adding}
+          maxWidth="max-w-md"
+          title="Add team member"
+          onSave={addMember}
+          saving={adding}
+          saveLabel="Add"
+          bodyClassName="space-y-3"
+        >
+          <div className="space-y-3">
             <div className="space-y-2">
               <Label htmlFor="add-role">Role</Label>
               <select
@@ -1712,31 +1723,23 @@ export default function BusinessTeamPage() {
             )}
           </div>
 
-          <div className="mt-5 flex gap-2">
-            <Button
-              variant="secondary"
-              className="flex-1"
-              onClick={() => setShowAdd(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              className="flex-1"
-              onClick={addMember}
-              disabled={adding}
-            >
-              {adding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Add
-            </Button>
-          </div>
-        </DialogShell>
+        </Modal>
       )}
 
       {/* ============ EDIT MEMBER DIALOG ============ */}
       {editFor && (
-        <DialogShell title="Edit member" onClose={() => setEditFor(null)}>
-          <div className="mt-4 space-y-3">
+        <Modal
+          open={Boolean(editFor)}
+          onClose={savingEdit ? undefined : () => setEditFor(null)}
+          closeDisabled={savingEdit}
+          maxWidth="max-w-md"
+          title="Edit member"
+          onSave={saveEdit}
+          saving={savingEdit}
+          saveLabel="Save Changes"
+          bodyClassName="space-y-3"
+        >
+          <div className="space-y-3">
             <div className="space-y-2">
               <Label htmlFor="edit-role">Role</Label>
               <select
@@ -1799,34 +1802,23 @@ export default function BusinessTeamPage() {
             </div>
           </div>
 
-          <div className="mt-5 flex gap-2">
-            <Button
-              variant="secondary"
-              className="flex-1"
-              onClick={() => setEditFor(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              className="flex-1"
-              onClick={saveEdit}
-              disabled={savingEdit}
-            >
-              {savingEdit && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save
-            </Button>
-          </div>
-        </DialogShell>
+        </Modal>
       )}
 
       {/* ============ ATTENDANCE OVERRIDE DIALOG ============ */}
       {overrideFor && (
-        <DialogShell
+        <Modal
+          open={Boolean(overrideFor)}
+          onClose={savingOverride ? undefined : () => setOverrideFor(null)}
+          closeDisabled={savingOverride}
+          maxWidth="max-w-md"
           title={`Attendance - ${overrideFor.name || overrideFor.phone} · ${date}`}
-          onClose={() => setOverrideFor(null)}
+          onSave={saveOverride}
+          saving={savingOverride}
+          saveLabel="Save"
+          bodyClassName="space-y-3"
         >
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3">
             <div className="space-y-2">
               <Label htmlFor="ov-status">Status</Label>
               <select
@@ -1889,27 +1881,7 @@ export default function BusinessTeamPage() {
             </div>
           </div>
 
-          <div className="mt-5 flex gap-2">
-            <Button
-              variant="secondary"
-              className="flex-1"
-              onClick={() => setOverrideFor(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              className="flex-1"
-              onClick={saveOverride}
-              disabled={savingOverride}
-            >
-              {savingOverride && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
-              Save
-            </Button>
-          </div>
-        </DialogShell>
+        </Modal>
       )}
     </div>
   );
@@ -1919,22 +1891,7 @@ export default function BusinessTeamPage() {
 /* small presentational sections                                       */
 /* ------------------------------------------------------------------ */
 
-function DialogShell({ title, onClose, children }) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="font-bold">{title}</h3>
-        {children}
-      </div>
-    </div>
-  );
-}
+// DialogShell replaced by shared Modal.
 
 function ShiftsTab({
   data,
@@ -2078,11 +2035,25 @@ function ShiftsTab({
 
       {/* SHIFT DIALOG */}
       {shiftFor && (
-        <DialogShell
-          title={`Weekly shifts - ${shiftFor.name || shiftFor.phone}`}
+        <Modal
+          open={Boolean(shiftFor)}
           onClose={() => setShiftFor(null)}
+          maxWidth="max-w-md"
+          title={`Weekly shifts - ${shiftFor.name || shiftFor.phone}`}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setShiftFor(null)}>
+                Close
+              </Button>
+              <Button variant="primary" onClick={addShift}>
+                <Plus className="mr-1 h-4 w-4" />
+                Add shift
+              </Button>
+            </>
+          }
+          bodyClassName="space-y-4"
         >
-          <div className="mt-3 space-y-1.5">
+          <div className="space-y-1.5">
             {(data.shifts || [])
               .filter((s) => s.userId === shiftFor.id)
               .map((shift) => (
@@ -2158,24 +2129,7 @@ function ShiftsTab({
             </div>
           </div>
 
-          <div className="mt-5 flex gap-2">
-            <Button
-              variant="secondary"
-              className="flex-1"
-              onClick={() => setShiftFor(null)}
-            >
-              Close
-            </Button>
-            <Button
-              variant="primary"
-              className="flex-1"
-              onClick={addShift}
-            >
-              <Plus className="mr-1 h-4 w-4" />
-              Add shift
-            </Button>
-          </div>
-        </DialogShell>
+        </Modal>
       )}
     </div>
   );

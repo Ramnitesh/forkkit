@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
+import { createId as createUuid } from "@/lib/id";
 import { getTenantUrl, openAppRoute } from "@/lib/navigation";
 import { toast } from "sonner";
 
@@ -92,13 +93,7 @@ const OCCASIONS = [
 
 const STORAGE_KEY = "indocia-marketing-campaigns";
 
-const createId = () => {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-};
+const createId = () => createUuid();
 
 const formatValidDate = (date) => {
   if (!date) return "";

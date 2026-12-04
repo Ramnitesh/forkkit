@@ -416,7 +416,7 @@ export default function ClassicTemplate({
                     className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/12 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition hover:border-white/40 hover:bg-white/20 sm:min-h-11 sm:px-5"
                   >
                     <Phone className="h-4 w-4 text-white/80" />
-                    Call store
+                    Call Us
                   </a>
                 )}
                 {t.address && (
@@ -1218,48 +1218,6 @@ export default function ClassicTemplate({
           </div>
         </aside>
       </div>
-
-      {/* Mobile cart dock */}
-      {cartItemCount > 0 && (
-        <div className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-50 xl:hidden">
-          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/95 p-3 text-white shadow-[0_16px_50px_-14px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-            <div
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
-              style={{ backgroundColor: primaryColor, color: readablePrimary }}
-            >
-              <ShoppingBag className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold">
-                {cartItemCount} {cartItemCount === 1 ? "item" : "items"} in cart
-              </p>
-              <p className="mt-0.5 text-sm font-black">
-                {inr(cartSubtotal)}{" "}
-                <span className="text-[10px] font-medium text-white/55">
-                  estimated subtotal
-                </span>
-              </p>
-            </div>
-            {typeof onCheckout === "function" ? (
-              <Button
-                type="button"
-                onClick={onCheckout}
-                className="h-11 shrink-0 rounded-xl px-4 text-xs font-bold"
-                style={{
-                  backgroundColor: primaryColor,
-                  color: readablePrimary,
-                }}
-              >
-                View cart <ChevronRight className="ml-1 h-4 w-4" />
-              </Button>
-            ) : (
-              <span className="shrink-0 rounded-xl bg-white/10 px-3 py-2.5 text-[10px] font-bold text-white/80">
-                Cart ready
-              </span>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Store information and contact footer */}
       <footer className="mt-14 border-t border-slate-200 bg-white sm:mt-20">

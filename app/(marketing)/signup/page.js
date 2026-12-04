@@ -1247,7 +1247,7 @@ function SignupForm() {
                             ref={slugInputRef}
                             id="signup-slug"
                             className="w-full"
-                            placeholder="your-shop"
+                            placeholder="your-business"
                             value={f.slug}
                             maxLength={40}
                             autoCapitalize="none"
@@ -1270,7 +1270,7 @@ function SignupForm() {
                             >
                               Preview:{" "}
                               <span className="font-medium text-foreground">
-                                https://{f.slug || "your-shop"}.indocia.in
+                                https://{f.slug || "your-business"}.indocia.in
                               </span>
                             </p>
 

@@ -1,0 +1,170 @@
+"use client";
+
+import * as React from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
+
+import { cn } from "@/lib/utils";
+
+/**
+ * Shared modal shell.
+ *
+ * Every modal keeps the same frame: a sticky header with the title and a
+ * close button, a scrollable body, and a sticky footer. Forms get the
+ * default Cancel / Save Changes pair; read-only modals can pass their own
+ * buttons through the `footer` prop.
+ */
+export default function Modal({
+  open = true,
+  onClose,
+  onOpenChange,
+  title,
+  description,
+  headerRight,
+  children,
+  footer,
+  maxWidth = "max-w-2xl",
+  className,
+  bodyClassName,
+  headerClassName,
+  footerClassName,
+  showClose = true,
+  closeDisabled = false,
+  closeOnBackdrop = true,
+  onSave,
+  onCancel,
+  saving = false,
+  saveLabel = "Save Changes",
+  cancelLabel = "Cancel",
+  saveDisabled = false,
+  saveType = "button",
+  formId,
+}) {
+  const handleOpenChange = React.useCallback(
+    (nextOpen) => {
+      onOpenChange?.(nextOpen);
+
+      if (!nextOpen && !closeDisabled) {
+        onClose?.();
+      }
+    },
+    [closeDisabled, onClose, onOpenChange],
+  );
+
+  const handleBackdropClick = React.useCallback(
+    (event) => {
+      if (!closeOnBackdrop || closeDisabled) return;
+
+      if (event.target === event.currentTarget) {
+        onClose?.();
+      }
+    },
+    [closeDisabled, closeOnBackdrop, onClose],
+  );
+
+  const defaultFooter = (
+    <>
+      <button
+        type="button"
+        onClick={onCancel || onClose}
+        disabled={saving}
+        className="h-10 rounded-xl border border-input bg-secondary px-4 text-sm font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {cancelLabel}
+      </button>
+
+      <button
+        type={saveType}
+        form={formId}
+        onClick={onSave}
+        disabled={saving || saveDisabled || (!onSave && saveType === "button")}
+        className="h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {saving ? "Saving..." : saveLabel}
+      </button>
+    </>
+  );
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={handleOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          onClick={handleBackdropClick}
+          className="fixed inset-0 z-[100] bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+        />
+
+        <DialogPrimitive.Content
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          className={cn(
+            "fixed left-1/2 top-1/2 z-[100] flex max-h-[90dvh] w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-background p-0 shadow-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:w-full",
+            maxWidth,
+            className,
+          )}
+        >
+          {/* Sticky header: title + close button on every modal. */}
+          <div
+            className={cn(
+              "sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b bg-background px-5 py-4 sm:px-6",
+              headerClassName,
+            )}
+          >
+            <div className="min-w-0">
+              <DialogPrimitive.Title className="text-lg font-bold leading-tight text-foreground">
+                {title || "Dialog"}
+              </DialogPrimitive.Title>
+
+              {description ? (
+                <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">
+                  {description}
+                </DialogPrimitive.Description>
+              ) : (
+                <DialogPrimitive.Description className="sr-only">
+                  {title || "Dialog"}
+                </DialogPrimitive.Description>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {headerRight}
+
+              {showClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={closeDisabled}
+                  aria-label="Close modal"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-input bg-secondary text-secondary-foreground transition-colors hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Scrollable body. */}
+          <div
+            className={cn(
+              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 [-ms-overflow-style:none] [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden",
+              bodyClassName,
+            )}
+          >
+            {children}
+          </div>
+
+          {/* Sticky footer: default Cancel / Save, or a custom footer. */}
+          {footer !== null && (
+            <div
+              className={cn(
+                "sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t bg-background px-5 py-4 sm:px-6",
+                footerClassName,
+              )}
+            >
+              {footer !== undefined ? footer : defaultFooter}
+            </div>
+          )}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}

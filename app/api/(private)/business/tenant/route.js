@@ -17,6 +17,10 @@ import { normalizeTeamSettings } from "@/lib/team-settings";
 import { normalizeResourceSettings } from "@/lib/resource-settings";
 import { normalizeReturnSettings } from "@/lib/return-settings";
 import { normalizeOrderStatusSettings } from "@/lib/order-status-config";
+import {
+  normalizeDeliverySettings,
+  normalizeTenantLocation,
+} from "@/lib/delivery";
 
 /** PUT /api/business/tenant - update the business's storefront settings. */
 export async function PUT(request) {
@@ -178,6 +182,24 @@ export async function PUT(request) {
     );
   }
 
+  /*
+   * Delivery area is clamped the same way: radius and per-km pricing are
+   * non-negative, the out-of-range action is one of the known values, and
+   * PIN codes are reduced to valid 6-digit codes. A half-formed payload can
+   * never widen where the store delivers.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "deliverySettings")) {
+    body.deliverySettings = normalizeDeliverySettings(body.deliverySettings);
+  }
+
+  /*
+   * Store pinpoint - used to measure the delivery radius. Coordinates are
+   * rebuilt from validated lat/lng, never copied from the client's map URL.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "location")) {
+    body.location = normalizeTenantLocation(body.location, body.address);
+  }
+
   const updateBody = {
     ...body,
   };
@@ -217,6 +239,8 @@ export async function PUT(request) {
     "deliveryFee",
     "minOrder",
     "prepTimeMins",
+    "deliverySettings",
+    "location",
 
     "socialLinks",
     "seoTitle",

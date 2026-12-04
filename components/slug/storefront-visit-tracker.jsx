@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 import { getStoredCustomer } from "@/lib/customer-session";
+import { createId } from "@/lib/id";
 
 /**
  * Sends a best-effort page-view beacon to /api/public/track.
@@ -33,10 +34,7 @@ function getSessionId() {
     let id = sessionStorage.getItem(SESSION_KEY);
 
     if (!id) {
-      id =
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `s-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      id = createId();
 
       sessionStorage.setItem(SESSION_KEY, id);
     }

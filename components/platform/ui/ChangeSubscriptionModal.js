@@ -72,20 +72,25 @@ export default function ChangeSubscriptionModal({
   }
 
   return (
-    <Modal onClose={saving ? undefined : onClose}>
-      <h2 className="text-xl font-bold text-slate-900">Change Subscription</h2>
-
-      <p className="text-sm text-slate-500 mt-1">
-        {subscription?.tenantName || "Store"}
-      </p>
-
+    <Modal
+      onClose={saving ? undefined : onClose}
+      closeDisabled={saving}
+      title="Change Subscription"
+      description={subscription?.tenantName || "Store"}
+      onSave={save}
+      saving={saving}
+      saveLabel="Change Plan"
+      saveDisabled={
+        !planId || isUnchanged || (isPaidPlan && !reference.trim())
+      }
+    >
       {error && (
-        <div className="mt-5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        <div className="mb-5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
           {error}
         </div>
       )}
 
-      <div className="mt-6">
+      <div>
         <label
           htmlFor="subscription-plan"
           className="text-sm font-medium text-slate-700"
@@ -135,31 +140,6 @@ export default function ChangeSubscriptionModal({
           </p>
         </div>
       )}
-
-      <div className="mt-7 flex justify-end gap-3">
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={saving}
-          className="px-4 py-2.5 rounded-xl border text-sm font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
-        >
-          Cancel
-        </button>
-
-        <button
-          type="button"
-          onClick={save}
-          disabled={
-            saving ||
-            !planId ||
-            isUnchanged ||
-            (isPaidPlan && !reference.trim())
-          }
-          className="px-5 py-2.5 rounded-xl disabled:opacity-50 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          {saving ? "Saving..." : "Change Plan"}
-        </button>
-      </div>
     </Modal>
   );
 }

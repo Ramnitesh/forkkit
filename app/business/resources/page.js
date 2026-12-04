@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import Modal from "@/components/ui/modal";
 import { normalizeResourceSettings } from "@/lib/resource-settings";
 import { useConfirm } from "@/components/ui/use-confirm";
 
@@ -825,19 +826,18 @@ export default function BusinessResourcesPage() {
 
       {/* ADD / EDIT DIALOG */}
       {showAdd && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={closeDialog}
+        <Modal
+          open={showAdd}
+          onClose={adding ? undefined : closeDialog}
+          closeDisabled={adding}
+          maxWidth="max-w-sm"
+          title={editing ? "Edit resource" : "Add resource"}
+          onSave={saveResource}
+          saving={adding}
+          saveLabel={editing ? "Save Changes" : "Add"}
+          bodyClassName="space-y-3"
         >
-          <div
-            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-bold">
-              {editing ? "Edit resource" : "Add resource"}
-            </h3>
-
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
               <div className="space-y-2">
                 <Label htmlFor="res-name">Name</Label>
                 <Input
@@ -1084,26 +1084,7 @@ export default function BusinessResourcesPage() {
                 </p>
               </div>
             </div>
-
-            <div className="mt-5 flex gap-2">
-              <Button
-                variant="secondary"
-                className="flex-1"
-                onClick={closeDialog}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary" className="flex-1"
-                onClick={saveResource}
-                disabled={adding}
-              >
-                {adding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {editing ? "Save changes" : "Add"}
-              </Button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
       {confirmDialog}
     </div>

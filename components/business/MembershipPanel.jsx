@@ -28,8 +28,10 @@ import {
 } from "lucide-react";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
+import Modal from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { goBackWithinPage, pushBackLayer } from "@/lib/navigation";
+import { createId } from "@/lib/id";
 
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -42,11 +44,7 @@ import { withReturnTo } from "@/lib/invoice-share";
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 function makeRequestKey() {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return createId();
 }
 
 function formatDate(value) {
@@ -1512,12 +1510,21 @@ export default function MembershipPanel({ embedded = false }) {
 
       {/* Plan dialog */}
       {showPlan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="max-h-[90vh] w-full max-w-md overflow-y-auto p-6">
-            <h2 className="text-lg font-bold">
-              {editPlan ? "Edit plan" : "New membership plan"}
-            </h2>
-            <form onSubmit={savePlan} className="mt-4 space-y-4">
+        <Modal
+          open={showPlan}
+          onClose={() => setShowPlan(false)}
+          maxWidth="max-w-md"
+          title={editPlan ? "Edit plan" : "New membership plan"}
+          saveType="submit"
+          formId="membership-plan-form"
+          saving={busy}
+          saveLabel={editPlan ? "Save Changes" : "Create Plan"}
+        >
+            <form
+              id="membership-plan-form"
+              onSubmit={savePlan}
+              className="space-y-4"
+            >
               <div>
                 <Label>Name *</Label>
                 <Input
@@ -1706,30 +1713,27 @@ export default function MembershipPanel({ embedded = false }) {
                 </div>
               )}
 
-              <div className="mt-5 flex gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => setShowPlan(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
-                  {editPlan ? "Save changes" : "Create plan"}
-                </Button>
-              </div>
             </form>
-          </Card>
-        </div>
+        </Modal>
       )}
 
       {/* Enroll dialog */}
       {showEnroll && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="max-h-[85vh] w-full max-w-md overflow-y-auto p-6">
-            <h2 className="text-lg font-bold">Enroll customers</h2>
-            <form onSubmit={enroll} className="mt-4 space-y-4">
+        <Modal
+          open={showEnroll}
+          onClose={() => setShowEnroll(false)}
+          maxWidth="max-w-md"
+          title="Enroll customers"
+          saveType="submit"
+          formId="membership-enroll-form"
+          saving={busy}
+          saveLabel="Enroll"
+        >
+            <form
+              id="membership-enroll-form"
+              onSubmit={enroll}
+              className="space-y-4"
+            >
               <div>
                 <Label>Plan</Label>
                 <select
@@ -1840,34 +1844,28 @@ export default function MembershipPanel({ embedded = false }) {
                 </div>
               </div>
 
-              <div className="mt-5 flex gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => setShowEnroll(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
-                  Enroll {enrollCustomerIds.length || ""}
-                </Button>
-              </div>
             </form>
-          </Card>
-        </div>
+        </Modal>
       )}
 
       {/* Shared run dialog */}
       {showShared && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="max-h-[90vh] w-full max-w-lg overflow-y-auto p-6">
-            <h2 className="text-lg font-bold">New shared membership</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              One plan funded by several customers - each chips in their own
-              amount and uses their own balance.
-            </p>
-            <form onSubmit={createShared} className="mt-4 space-y-4">
+        <Modal
+          open={showShared}
+          onClose={() => setShowShared(false)}
+          maxWidth="max-w-lg"
+          title="New shared membership"
+          description="One plan funded by several customers - each chips in their own amount and uses their own balance."
+          saveType="submit"
+          formId="membership-shared-form"
+          saving={busy}
+          saveLabel="Create shared membership"
+        >
+            <form
+              id="membership-shared-form"
+              onSubmit={createShared}
+              className="space-y-4"
+            >
               <div>
                 <Label>Plan *</Label>
                 <select
@@ -2061,33 +2059,28 @@ export default function MembershipPanel({ embedded = false }) {
                 );
               })()}
 
-              <div className="mt-5 flex gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => setShowShared(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
-                  Create shared membership
-                </Button>
-              </div>
             </form>
-          </Card>
-        </div>
+        </Modal>
       )}
 
       {/* Top-up dialog */}
       {topup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-sm p-6">
-            <h2 className="text-lg font-bold">Top up contribution</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {topup.customerName || topup.customerPhone} · {topup.planName}
-            </p>
-            <form onSubmit={saveTopup} className="mt-4 space-y-4">
+        <Modal
+          open={Boolean(topup)}
+          onClose={() => setTopup(null)}
+          maxWidth="max-w-sm"
+          title="Top up contribution"
+          description={`${topup.customerName || topup.customerPhone} · ${topup.planName}`}
+          saveType="submit"
+          formId="membership-contribution-form"
+          saving={busy}
+          saveLabel="Add contribution"
+        >
+            <form
+              id="membership-contribution-form"
+              onSubmit={saveTopup}
+              className="space-y-4"
+            >
               <div>
                 <Label>Amount ₹ *</Label>
                 <Input
@@ -2120,30 +2113,27 @@ export default function MembershipPanel({ embedded = false }) {
                   </button>
                 </div>
               </div>
-              <div className="mt-5 flex gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => setTopup(null)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
-                  Add contribution
-                </Button>
-              </div>
             </form>
-          </Card>
-        </div>
+        </Modal>
       )}
 
       {/* Group dialog */}
       {showGroup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-md p-6">
-            <h2 className="text-lg font-bold">New customer group</h2>
-            <form onSubmit={createGroup} className="mt-4 space-y-4">
+        <Modal
+          open={showGroup}
+          onClose={() => setShowGroup(false)}
+          maxWidth="max-w-md"
+          title="New customer group"
+          saveType="submit"
+          formId="membership-group-form"
+          saving={busy}
+          saveLabel="Create group"
+        >
+            <form
+              id="membership-group-form"
+              onSubmit={createGroup}
+              className="space-y-4"
+            >
               <div>
                 <Label>Name *</Label>
                 <Input
@@ -2165,35 +2155,30 @@ export default function MembershipPanel({ embedded = false }) {
                   placeholder="Optional"
                 />
               </div>
-              <div className="mt-5 flex gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => setShowGroup(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
-                  Create group
-                </Button>
-              </div>
             </form>
-          </Card>
-        </div>
+        </Modal>
       )}
 
       {confirmDialog}
 
       {/* Add customer dialog */}
       {showAddCustomer && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
-          <Card className="w-full max-w-md p-5 shadow-none sm:p-6">
-            <h2 className="text-lg font-bold">Add customer</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Walk-in customers can be added manually.
-            </p>
-            <form onSubmit={createCustomer} className="mt-4 space-y-4">
+        <Modal
+          open={showAddCustomer}
+          onClose={() => setShowAddCustomer(false)}
+          maxWidth="max-w-md"
+          title="Add customer"
+          description="Walk-in customers can be added manually."
+          saveType="submit"
+          formId="membership-customer-form"
+          saving={addingCustomer}
+          saveLabel="Add customer"
+        >
+            <form
+              id="membership-customer-form"
+              onSubmit={createCustomer}
+              className="space-y-4"
+            >
               <div>
                 <Label>Name *</Label>
                 <Input
@@ -2220,21 +2205,8 @@ export default function MembershipPanel({ embedded = false }) {
               </div>
               {/* Email input removed */}
 
-              <div className="flex flex-wrap justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowAddCustomer(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={addingCustomer}>
-                  {addingCustomer ? "Adding..." : "Add customer"}
-                </Button>
-              </div>
             </form>
-          </Card>
-        </div>
+        </Modal>
       )}
 
       <ConfirmDialog
