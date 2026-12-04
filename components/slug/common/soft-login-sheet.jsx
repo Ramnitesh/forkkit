@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
@@ -433,14 +432,19 @@ export default function SoftLoginSheet({
         </div>
 
         <div className="shrink-0 border-t bg-white px-4 py-3">
-          <Button
+          <button
             type="button"
             disabled={busy}
             onClick={footerAction}
-            className="h-12 w-full text-base font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-
+            className="h-12 w-full rounded-md border-0 text-base font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            style={{
+              background: primary,
+              color: getReadableColor(primary),
+            }}
           >
-            {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : null}
+            {busy ? (
+              <Loader2 className="mr-2 inline h-5 w-5 animate-spin" />
+            ) : null}
 
             {step === "name"
               ? saving
@@ -453,7 +457,7 @@ export default function SoftLoginSheet({
                 : verifying
                   ? "Verifying…"
                   : "Verify & continue"}
-          </Button>
+          </button>
         </div>
       </SheetContent>
     </Sheet>

@@ -21,12 +21,12 @@ import {
   ListOrdered,
   ChevronDown,
 } from "lucide-react";
-import { isServiceTemplate } from "@/lib/product-types";
 import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
 import { getIndustriesByGroup } from "@/lib/industry-setup";
 import { getIndustry } from "@/lib/industries";
 import { getTenantUrl } from "@/lib/navigation";
 import { normalizePhone } from "@/lib/phone";
+import { getCurrentLocation } from "@/lib/utils";
 import { requestLoginOtp } from "@/lib/phone-auth";
 import {
   ALL_DAY_CLOSE,
@@ -77,6 +77,12 @@ import {
   statusOptionsForKind,
   withCurrentStatusOption,
 } from "@/lib/order-status-config";
+import {
+  getTenantCoordinates,
+  normalizeTenantLocation,
+  resolveDeliverySettings,
+  resolveDeliveryVerificationMode,
+} from "@/lib/delivery";
 
 const Required = () => <span className="ml-1 text-danger">*</span>;
 
@@ -173,9 +179,19 @@ export default function BusinessSettings() {
   const [sendingPhoneOtp, setSendingPhoneOtp] = useState(false);
   const [verifyingPhoneOtp, setVerifyingPhoneOtp] = useState(false);
 
+  /* Capturing the store pinpoint for the delivery radius. */
+  const [locatingStore, setLocatingStore] = useState(false);
+
+  /* Raw text for the optional serviceable-PIN-code list, so commas survive. */
+  const [deliveryPincodeDraft, setDeliveryPincodeDraft] = useState("");
+
   /* Compact collapsible areas on the Payments tab. */
   const [paymentsAdvancedOpen, setPaymentsAdvancedOpen] = useState(false);
   const [invoiceMessageOpen, setInvoiceMessageOpen] = useState(false);
+  const [orderTypesOpen, setOrderTypesOpen] = useState(true);
+  const [productConfigurationOpen, setProductConfigurationOpen] =
+    useState(true);
+  const [weeklyHoursOpen, setWeeklyHoursOpen] = useState(true);
 
   // Weekday currently selected in the compact hours tab bar.
   const [activeDay, setActiveDay] = useState("monday");
@@ -194,9 +210,6 @@ export default function BusinessSettings() {
    * while editing and let the resolver take over again on blur / save.
    */
   const [statusLabelDrafts, setStatusLabelDrafts] = useState({});
-
-  // Delivery details (fee / minimum order) only apply to non-salon businesses.
-  const isSalon = t?.template ? isServiceTemplate(t.template) : false;
 
   /*
    * Hotels publish one check-in and one check-out time for the whole
@@ -519,6 +532,58 @@ export default function BusinessSettings() {
     setBusinessField("returnSettings", { ...returnSettings, ...patch });
 
   /*
+   * Delivery area & distance pricing. Resolved through the shared helper so
+   * the settings form, the cart and the checkout API all read the same shape.
+   */
+  const deliverySettings = resolveDeliverySettings(t || {});
+
+  const resolvedVerificationMode = resolveDeliveryVerificationMode(
+    t || {},
+    deliverySettings,
+  );
+
+  const setDeliverySettings = (patch) =>
+    setBusinessField("deliverySettings", {
+      ...deliverySettings,
+      ...patch,
+    });
+
+  const storeCoordinates = getTenantCoordinates(t || {});
+
+  const storeLocationAddress = String(t?.location?.address || t?.address || "");
+
+  const setStoreCoordinates = (coords, address) => {
+    setBusinessField(
+      "location",
+      normalizeTenantLocation(
+        { ...coords, address: address || storeLocationAddress },
+        t?.address,
+      ),
+    );
+  };
+
+  const captureStoreLocation = async () => {
+    try {
+      setLocatingStore(true);
+
+      const location = await getCurrentLocation();
+
+      if (location) {
+        setStoreCoordinates(location, location.address);
+      }
+    } catch (error) {
+      console.error("Failed to capture store location:", error);
+      const msg = getLocationErrorMessage(error);
+      toast.error("Couldn’t capture store location", {
+        description: msg,
+        duration: 8000,
+      });
+    } finally {
+      setLocatingStore(false);
+    }
+  };
+
+  /*
    * Per-day business hours normalized for display. Legacy flat
    * `businessHours` data is seeded into every weekday automatically.
    */
@@ -615,6 +680,15 @@ export default function BusinessSettings() {
 
     loadSettings();
   }, []);
+
+  /* Seed the editable PIN-code text when the saved tenant (re)loads. */
+  useEffect(() => {
+    if (!savedTenant?.id) return;
+
+    setDeliveryPincodeDraft(
+      resolveDeliverySettings(savedTenant).servicePincodes.join(", "),
+    );
+  }, [savedTenant]);
 
   useEffect(() => {
     if (!phoneOtpSent || phoneOtpSeconds <= 0) return undefined;
@@ -1320,6 +1394,21 @@ export default function BusinessSettings() {
         minOrder: Number(t.minOrder ?? 0),
 
         prepTimeMins: Number(t.prepTimeMins ?? 0),
+
+        /*
+         * Verification mode, delivery radius, free radius, per-km fee,
+         * out-of-range rule and PIN-code whitelist. Sanitized to the
+         * canonical shape server-side. See lib/delivery.js.
+         */
+        deliverySettings: {
+          ...deliverySettings,
+        },
+
+        /*
+         * Store pinpoint used to measure the delivery radius. Rebuilt from
+         * validated coordinates server-side.
+         */
+        location: t.location || null,
 
         /*
          * Per-industry storefront display overrides (diet/gender markers).
@@ -2270,7 +2359,7 @@ export default function BusinessSettings() {
                         ref={slugInputRef}
                         id="settings-storefront-slug"
                         className="w-full"
-                        placeholder="your-shop"
+                        placeholder="your-business"
                         value={t.slug || ""}
                         maxLength={40}
                         disabled={isBusy}
@@ -2301,7 +2390,7 @@ export default function BusinessSettings() {
                         >
                           Preview:{" "}
                           <span className="font-medium text-foreground">
-                            https://{t.slug || "your-shop"}.indocia.in
+                            https://{t.slug || "your-business"}.indocia.in
                           </span>
                         </p>
 
@@ -2410,110 +2499,403 @@ export default function BusinessSettings() {
                   />
                 </div>
               </div>
-              {!isSalon && (
-                <>
-                  {/* DELIVERY DETAILS (non-salon only) */}
-
-                  <div className="md:col-span-2 mt-2 border-t border-border pt-4">
-                    <h3 className="text-sm font-semibold">Delivery details</h3>
-
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Delivery fee and minimum order for delivery orders.
-                    </p>
-                  </div>
-
-                  {/* DELIVERY FEE */}
-
-                  <div>
-                    <Label>Delivery fee (₹)</Label>
-
-                    <Input
-                      type="number"
-                      min={0}
-                      max={99999}
-                      value={t.deliveryFee ?? 0}
-                      disabled={isBusy}
-                      onChange={(e) => {
-                        const value = Number(e.target.value);
-
-                        if (value < 0 || value > 99999) {
-                          return;
-                        }
-
-                        setBusinessField("deliveryFee", value);
-                      }}
-                      className="mt-1.5"
-                    />
-                  </div>
-
-                  {/* MINIMUM ORDER */}
-
-                  <div>
-                    <Label>Minimum order (₹)</Label>
-
-                    <Input
-                      type="number"
-                      min={0}
-                      max={99999}
-                      value={t.minOrder ?? 0}
-                      disabled={isBusy}
-                      onChange={(e) => {
-                        const value = Number(e.target.value);
-
-                        if (value < 0 || value > 99999) {
-                          return;
-                        }
-
-                        setBusinessField("minOrder", value);
-                      }}
-                      className="mt-1.5"
-                    />
-                  </div>
-                </>
-              )}
-
-              {/* ORDER TYPES */}
               {posModeOptions.length > 0 && (
                 <div className="md:col-span-2 mt-2 border-t border-border pt-4">
-                  <h3 className="text-sm font-semibold">Order types</h3>
+                  <button
+                    type="button"
+                    aria-expanded={orderTypesOpen}
+                    aria-controls="order-types-settings"
+                    className="flex w-full items-center justify-between gap-3 text-left"
+                    onClick={() => setOrderTypesOpen((open) => !open)}
+                  >
+                    <span>
+                      <span className="block text-sm font-semibold">
+                        Order types
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        Choose which order types appear in the Point of Sale and
+                        the customer cart. At least one stays enabled.
+                      </span>
+                    </span>
 
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Choose which order types appear in the Point of Sale and the
-                    customer cart. At least one stays enabled.
-                  </p>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                        orderTypesOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
 
-                  <div className="mt-3 rounded-lg border">
-                    {posModeOptions.map((option) => {
-                      const checked = selectedPosModes.includes(option.id);
-                      const isLastEnabled =
-                        checked && selectedPosModes.length === 1;
+                  {orderTypesOpen && (
+                    <div
+                      id="order-types-settings"
+                      className="mt-3 border-t pt-3"
+                    >
+                      {/* Avg time for preparation and service */}
+                      <div className="mt-3">
+                        <Label>Avg time (mins)</Label>
 
-                      return (
-                        <label
-                          key={option.id}
-                          className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 last:border-b-0 hover:bg-muted"
-                        >
-                          <div>
-                            <div className="text-sm font-medium">
-                              {option.label}
+                        <Input
+                          type="number"
+                          min={0}
+                          max={999}
+                          value={t.prepTimeMins ?? 0}
+                          disabled={isBusy}
+                          onChange={(e) => {
+                            const value = Number(e.target.value);
+
+                            if (value < 0 || value > 999) {
+                              return;
+                            }
+
+                            setBusinessField("prepTimeMins", value);
+                          }}
+                          className="mt-1.5"
+                        />
+                      </div>
+
+                      <div className="mt-3 rounded-lg border">
+                        {posModeOptions.map((option) => {
+                          const checked = selectedPosModes.includes(option.id);
+                          const isLastEnabled =
+                            checked && selectedPosModes.length === 1;
+
+                          return (
+                            <label
+                              key={option.id}
+                              className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 last:border-b-0 hover:bg-muted"
+                            >
+                              <div>
+                                <div className="text-sm font-medium">
+                                  {option.label}
+                                </div>
+
+                                <div className="text-xs text-muted-foreground">
+                                  {option.description}
+                                </div>
+                              </div>
+
+                              <Switch
+                                checked={checked}
+                                disabled={isBusy || isLastEnabled}
+                                onCheckedChange={(value) =>
+                                  togglePosMode(option.id, value)
+                                }
+                              />
+                            </label>
+                          );
+                        })}
+
+                        {selectedPosModes.includes("delivery") && (
+                          <div className="grid grid-cols-1 gap-4 border-t p-4 md:grid-cols-2">
+                            <div>
+                              <Label>Delivery fee (₹)</Label>
+
+                              <Input
+                                type="number"
+                                min={0}
+                                max={99999}
+                                value={t.deliveryFee ?? 0}
+                                disabled={isBusy}
+                                onChange={(e) => {
+                                  const value = Number(e.target.value);
+
+                                  if (value < 0 || value > 99999) {
+                                    return;
+                                  }
+
+                                  setBusinessField("deliveryFee", value);
+                                }}
+                                className="mt-1.5"
+                              />
                             </div>
 
-                            <div className="text-xs text-muted-foreground">
-                              {option.description}
+                            <div>
+                              <Label>Minimum order (₹)</Label>
+
+                              <Input
+                                type="number"
+                                min={0}
+                                max={99999}
+                                value={t.minOrder ?? 0}
+                                disabled={isBusy}
+                                onChange={(e) => {
+                                  const value = Number(e.target.value);
+
+                                  if (value < 0 || value > 99999) {
+                                    return;
+                                  }
+
+                                  setBusinessField("minOrder", value);
+                                }}
+                                className="mt-1.5"
+                              />
+                            </div>
+
+                            <div className="md:col-span-2">
+                              <Label>
+                                How customers verify their delivery address
+                              </Label>
+
+                              <Select
+                                value={deliverySettings.verificationMode}
+                                disabled={isBusy}
+                                onValueChange={(value) =>
+                                  setDeliverySettings({
+                                    verificationMode: value,
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="mt-1.5">
+                                  <SelectValue />
+                                </SelectTrigger>
+
+                                <SelectContent>
+                                  <SelectItem value="auto">
+                                    Automatic
+                                  </SelectItem>
+                                  <SelectItem value="geo">
+                                    Require current location
+                                  </SelectItem>
+                                  <SelectItem value="pincode">
+                                    Require PIN code
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {deliverySettings.verificationMode === "auto"
+                                  ? `Your business type currently uses ${
+                                      resolvedVerificationMode === "geo"
+                                        ? "the customer's current location"
+                                        : "a PIN code"
+                                    }. Food businesses ask for location; retail shops ask for a PIN code.`
+                                  : resolvedVerificationMode === "geo"
+                                    ? "Customers must share their current location before placing a delivery order. Used for radius checks and distance fees."
+                                    : "Customers must enter a 6-digit PIN code before placing a delivery order. Use the serviceable PIN list below to control the area."}
+                              </p>
+
+                              {resolvedVerificationMode === "geo" &&
+                                !storeCoordinates && (
+                                  <p className="mt-1 text-xs font-medium text-amber-700">
+                                    Set your store location below so radius
+                                    checks and distance fees can work.
+                                  </p>
+                                )}
+                            </div>
+
+                            {resolvedVerificationMode === "geo" && (
+                              <div className="md:col-span-2 rounded-lg border p-3">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-medium">
+                                      Store location
+                                    </div>
+
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                      Used to measure the delivery radius.{" "}
+                                      {storeCoordinates
+                                        ? "Location saved."
+                                        : "Not captured yet - use the button to set it."}
+                                    </p>
+
+                                    {storeCoordinates && (
+                                      <a
+                                        href={`https://www.google.com/maps?q=${storeCoordinates.latitude},${storeCoordinates.longitude}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="mt-1 inline-block text-xs font-medium text-primary underline"
+                                      >
+                                        {storeCoordinates.latitude.toFixed(5)},{" "}
+                                        {storeCoordinates.longitude.toFixed(5)}
+                                      </a>
+                                    )}
+                                  </div>
+
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={isBusy || locatingStore}
+                                    onClick={captureStoreLocation}
+                                    className="shrink-0"
+                                  >
+                                    {locatingStore ? (
+                                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    ) : null}
+                                    Use current location
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+
+                            {resolvedVerificationMode === "geo" && (
+                              <>
+                                <div>
+                                  <Label>Maximum delivery radius (km)</Label>
+
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    max={500}
+                                    step="0.5"
+                                    value={deliverySettings.radiusKm}
+                                    disabled={isBusy}
+                                    onChange={(e) =>
+                                      setDeliverySettings({
+                                        radiusKm: Number(e.target.value),
+                                      })
+                                    }
+                                    className="mt-1.5"
+                                  />
+
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    0 = no maximum. Customers beyond this radius
+                                    follow the out-of-range rule below.
+                                  </p>
+                                </div>
+
+                                <div>
+                                  <Label>Free delivery within (km)</Label>
+
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    max={500}
+                                    step="0.5"
+                                    value={deliverySettings.freeRadiusKm}
+                                    disabled={isBusy}
+                                    onChange={(e) =>
+                                      setDeliverySettings({
+                                        freeRadiusKm: Number(e.target.value),
+                                      })
+                                    }
+                                    className="mt-1.5"
+                                  />
+
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    Orders inside this distance pay no delivery
+                                    fee.
+                                  </p>
+                                </div>
+
+                                <div>
+                                  <Label>
+                                    Charge per km beyond free radius (₹)
+                                  </Label>
+
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    max={100000}
+                                    value={deliverySettings.perKmFee}
+                                    disabled={isBusy}
+                                    onChange={(e) =>
+                                      setDeliverySettings({
+                                        perKmFee: Number(e.target.value),
+                                      })
+                                    }
+                                    className="mt-1.5"
+                                  />
+
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    0 = use the flat delivery fee above for
+                                    every distance.
+                                  </p>
+                                </div>
+                              </>
+                            )}
+
+                            <div>
+                              <Label>
+                                {resolvedVerificationMode === "geo"
+                                  ? "When the address is out of range"
+                                  : "When the PIN code is not serviceable"}
+                              </Label>
+
+                              <Select
+                                value={deliverySettings.outOfRangeAction}
+                                disabled={isBusy}
+                                onValueChange={(value) =>
+                                  setDeliverySettings({
+                                    outOfRangeAction: value,
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="mt-1.5">
+                                  <SelectValue />
+                                </SelectTrigger>
+
+                                <SelectContent>
+                                  <SelectItem value="block">
+                                    Block delivery
+                                  </SelectItem>
+                                  <SelectItem value="warn">
+                                    Allow with a warning
+                                  </SelectItem>
+                                  <SelectItem value="pickup">
+                                    Switch the customer to pickup
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Applies when the customer is beyond the radius
+                                or their PIN code is not serviceable.
+                              </p>
+                            </div>
+
+                            <div className="md:col-span-2">
+                              <Label>
+                                Serviceable PIN codes
+                                {resolvedVerificationMode === "pincode"
+                                  ? ""
+                                  : " (optional)"}
+                              </Label>
+
+                              <Input
+                                value={deliveryPincodeDraft}
+                                disabled={isBusy}
+                                onChange={(e) => {
+                                  const value = e.target.value;
+
+                                  setDeliveryPincodeDraft(value);
+                                  setDeliverySettings({
+                                    servicePincodes: value,
+                                  });
+                                }}
+                                placeholder="560001, 560002, 560003"
+                                className="mt-1.5"
+                              />
+
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Comma separated.{" "}
+                                {resolvedVerificationMode === "pincode"
+                                  ? "Customers outside this list follow the rule above. Leave empty to accept every valid PIN code."
+                                  : "Optional extra check when a PIN code is known; the radius above is the primary limit."}
+                              </p>
+                            </div>
+
+                            <div className="md:col-span-2">
+                              <Label>
+                                Delivery note shown in the cart (optional)
+                              </Label>
+
+                              <Input
+                                value={deliverySettings.note}
+                                disabled={isBusy}
+                                maxLength={200}
+                                onChange={(e) =>
+                                  setDeliverySettings({ note: e.target.value })
+                                }
+                                placeholder="e.g. Delivery in 30-45 mins"
+                                className="mt-1.5"
+                              />
                             </div>
                           </div>
-
-                          <Switch
-                            checked={checked}
-                            disabled={isBusy || isLastEnabled}
-                            onCheckedChange={(value) =>
-                              togglePosMode(option.id, value)
-                            }
-                          />
-                        </label>
-                      );
-                    })}
-                  </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2565,390 +2947,425 @@ export default function BusinessSettings() {
 
               {/* WEEKDAY HOURS */}
               <div className="md:col-span-2 mt-2 border-t border-border pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold">Weekly hours</h3>
+                <button
+                  type="button"
+                  aria-expanded={weeklyHoursOpen}
+                  aria-controls="weekly-hours-settings"
+                  className="flex w-full items-center justify-between gap-3 text-left"
+                  onClick={() => setWeeklyHoursOpen((open) => !open)}
+                >
+                  <span>
+                    <span className="block text-sm font-semibold">
+                      Weekly hours
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Pick a day to edit its shifts and breaks, or set it open
+                      24 hours.
+                    </span>
+                  </span>
 
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Pick a day to edit its shift, break and second shift, or
-                      set it open 24 hours. Use “Apply to all days” for the same
-                      schedule all week.
-                    </p>
-                  </div>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                      weeklyHoursOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={applyHoursToAllDays}
+                {weeklyHoursOpen && (
+                  <div
+                    id="weekly-hours-settings"
+                    className="mt-3 border-t pt-3"
                   >
-                    Apply to all days
-                  </Button>
-                </div>
+                    {/* DAY TABS */}
+                    <div className="mt-3 grid grid-cols-7 gap-1 rounded-xl bg-muted p-1">
+                      {WEEK_DAYS.map(({ key, short }) => {
+                        const day = normalizedHours[key] || {};
 
-                {/* DAY TABS */}
-                <div className="mt-3 grid grid-cols-7 gap-1 rounded-xl bg-muted p-1">
-                  {WEEK_DAYS.map(({ key, short }) => {
-                    const day = normalizedHours[key] || {};
+                        const isActive = activeDay === key;
 
-                    const isActive = activeDay === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setActiveDay(key)}
+                            title={
+                              day.closed
+                                ? "Closed"
+                                : `${day.open || "?"} - ${day.close || "?"}`
+                            }
+                            className={`flex flex-col items-center rounded-lg px-1 py-2 text-xs font-medium transition-all ${isActive ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                          >
+                            <span>{short}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => setActiveDay(key)}
-                        title={
-                          day.closed
-                            ? "Closed"
-                            : `${day.open || "?"} - ${day.close || "?"}`
-                        }
-                        className={`flex flex-col items-center rounded-lg px-1 py-2 text-xs font-medium transition-all ${isActive ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
-                      >
-                        <span>{short}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                    {/* SELECTED DAY EDITOR */}
+                    {(() => {
+                      const day = normalizedHours[activeDay] || {};
 
-                {/* SELECTED DAY EDITOR */}
-                {(() => {
-                  const day = normalizedHours[activeDay] || {};
+                      const updateDay = (patch) =>
+                        updateDayHours(activeDay, patch);
+                      const is24Hours = isAllDayHours(day);
 
-                  const updateDay = (patch) => updateDayHours(activeDay, patch);
-                  const is24Hours = isAllDayHours(day);
-
-                  return (
-                    <div className="mt-3 space-y-3 rounded-xl border bg-muted p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <Label className="text-sm font-semibold">
-                          {WEEK_DAYS.find((d) => d.key === activeDay)?.label}
-                        </Label>
-
-                        <div className="flex flex-wrap items-center gap-4">
-                          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <Switch
-                              checked={is24Hours}
-                              disabled={isBusy}
-                              onCheckedChange={(value) =>
-                                setDayAllDay(activeDay, value)
+                      return (
+                        <div className="mt-3 space-y-3 rounded-xl border bg-muted p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <Label className="text-sm font-semibold">
+                              {
+                                WEEK_DAYS.find((d) => d.key === activeDay)
+                                  ?.label
                               }
-                            />
-                            24 hours
-                          </label>
+                            </Label>
 
-                          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <input
-                              type="checkbox"
-                              checked={!day.closed}
-                              disabled={isBusy}
-                              onChange={(event) =>
-                                updateDay({ closed: !event.target.checked })
-                              }
-                            />
-                            Open
-                          </label>
-                        </div>
-                      </div>
-
-                      {is24Hours ? (
-                        <p className="text-xs text-muted-foreground">
-                          Open from 12:00 AM to 11:59 PM. Turn off 24 hours to
-                          edit the shift, break or second shift.
-                        </p>
-                      ) : day.closed ? (
-                        <p className="text-xs text-muted-foreground">
-                          This day is marked closed.
-                        </p>
-                      ) : (
-                        <>
-                          {/* SHIFT 1 */}
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="min-w-0">
-                              <Label className="text-xs">Opens at</Label>
-
-                              <SettingsTimeInput
-                                step="60"
-                                value={day.open || ""}
+                            <div className="flex flex-wrap items-center gap-4">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
                                 disabled={isBusy}
-                                onChange={(e) =>
-                                  updateDay({ open: e.target.value })
-                                }
-                                className="mt-1"
-                              />
-                            </div>
+                                onClick={applyHoursToAllDays}
+                              >
+                                Apply to all days
+                              </Button>
 
-                            <div className="min-w-0">
-                              <Label className="text-xs">Closes at</Label>
-
-                              <SettingsTimeInput
-                                step="60"
-                                value={day.close || ""}
-                                disabled={isBusy}
-                                onChange={(e) =>
-                                  updateDay({ close: e.target.value })
-                                }
-                                className="mt-1"
-                              />
-                            </div>
-                          </div>
-
-                          {/* BREAK */}
-                          <div className="rounded-lg border bg-card p-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <Label className="text-xs font-medium">
-                                Break hours
-                              </Label>
-
-                              {day.break?.start && day.break?.end && (
-                                <button
-                                  type="button"
+                              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <Switch
+                                  checked={is24Hours}
                                   disabled={isBusy}
-                                  onClick={() => updateDay({ break: null })}
-                                  className="text-xs font-medium text-danger hover:underline"
-                                >
-                                  Remove
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="mt-2 grid grid-cols-2 gap-2">
-                              <SettingsTimeInput
-                                step="60"
-                                value={day.break?.start || ""}
-                                disabled={isBusy}
-                                onChange={(e) =>
-                                  updateDay({
-                                    break: {
-                                      ...(day.break || {}),
-                                      start: e.target.value,
-                                    },
-                                  })
-                                }
-                              />
-
-                              <SettingsTimeInput
-                                step="60"
-                                value={day.break?.end || ""}
-                                disabled={isBusy}
-                                onChange={(e) =>
-                                  updateDay({
-                                    break: {
-                                      ...(day.break || {}),
-                                      end: e.target.value,
-                                    },
-                                  })
-                                }
-                              />
-                            </div>
-
-                            <p className="mt-1.5 text-[11px] text-muted-foreground">
-                              Breaks can be during either shift or in the gap
-                              between them, within the opening-to-final-close
-                              range. Example: 9:00 AM-1:00 PM, break 2:30-4:00
-                              PM, second shift 5:30-8:30 PM. A break in the gap
-                              does not change booking availability.
-                            </p>
-                          </div>
-
-                          {/* SECOND SHIFT */}
-                          <div className="rounded-lg border bg-card p-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <Label className="text-xs font-medium">
-                                Second shift
-                              </Label>
-
-                              {day.shift2 ? (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => updateDay({ shift2: null })}
-                                  className="text-xs font-medium text-danger hover:underline"
-                                >
-                                  Remove
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    updateDay({
-                                      shift2: { open: "", close: "" },
-                                    })
-                                  }
-                                  className="text-xs font-medium text-primary hover:underline"
-                                >
-                                  + Add shift
-                                </button>
-                              )}
-                            </div>
-
-                            {day.shift2 && (
-                              <div className="mt-2 grid grid-cols-2 gap-2">
-                                <SettingsTimeInput
-                                  step="60"
-                                  value={day.shift2.open || ""}
-                                  disabled={isBusy}
-                                  onChange={(e) =>
-                                    updateDay({
-                                      shift2: {
-                                        ...(day.shift2 || {}),
-                                        open: e.target.value,
-                                      },
-                                    })
+                                  onCheckedChange={(value) =>
+                                    setDayAllDay(activeDay, value)
                                   }
                                 />
+                                24 hours
+                              </label>
 
-                                <SettingsTimeInput
-                                  step="60"
-                                  value={day.shift2.close || ""}
+                              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <input
+                                  type="checkbox"
+                                  checked={!day.closed}
                                   disabled={isBusy}
+                                  onChange={(event) =>
+                                    updateDay({ closed: !event.target.checked })
+                                  }
+                                />
+                                Open
+                              </label>
+                            </div>
+                          </div>
+
+                          {is24Hours ? (
+                            <p className="text-xs text-muted-foreground">
+                              Open from 12:00 AM to 11:59 PM. Turn off 24 hours
+                              to edit the shift, break or second shift.
+                            </p>
+                          ) : day.closed ? (
+                            <p className="text-xs text-muted-foreground">
+                              This day is marked closed.
+                            </p>
+                          ) : (
+                            <>
+                              {/* SHIFT 1 */}
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="min-w-0">
+                                  <Label className="text-xs">Opens at</Label>
+
+                                  <SettingsTimeInput
+                                    step="60"
+                                    value={day.open || ""}
+                                    disabled={isBusy}
+                                    onChange={(e) =>
+                                      updateDay({ open: e.target.value })
+                                    }
+                                    className="mt-1"
+                                  />
+                                </div>
+
+                                <div className="min-w-0">
+                                  <Label className="text-xs">Closes at</Label>
+
+                                  <SettingsTimeInput
+                                    step="60"
+                                    value={day.close || ""}
+                                    disabled={isBusy}
+                                    onChange={(e) =>
+                                      updateDay({ close: e.target.value })
+                                    }
+                                    className="mt-1"
+                                  />
+                                </div>
+                              </div>
+
+                              {/* BREAK */}
+                              <div className="rounded-lg border bg-card p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <Label className="text-xs font-medium">
+                                    Break hours
+                                  </Label>
+
+                                  {day.break?.start && day.break?.end && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => updateDay({ break: null })}
+                                      className="text-xs font-medium text-danger hover:underline"
+                                    >
+                                      Remove
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="mt-2 grid grid-cols-2 gap-2">
+                                  <SettingsTimeInput
+                                    step="60"
+                                    value={day.break?.start || ""}
+                                    disabled={isBusy}
+                                    onChange={(e) =>
+                                      updateDay({
+                                        break: {
+                                          ...(day.break || {}),
+                                          start: e.target.value,
+                                        },
+                                      })
+                                    }
+                                  />
+
+                                  <SettingsTimeInput
+                                    step="60"
+                                    value={day.break?.end || ""}
+                                    disabled={isBusy}
+                                    onChange={(e) =>
+                                      updateDay({
+                                        break: {
+                                          ...(day.break || {}),
+                                          end: e.target.value,
+                                        },
+                                      })
+                                    }
+                                  />
+                                </div>
+
+                                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                                  Breaks can be during either shift or in the
+                                  gap between them, within the
+                                  opening-to-final-close range. Example: 9:00
+                                  AM-1:00 PM, break 2:30-4:00 PM, second shift
+                                  5:30-8:30 PM. A break in the gap does not
+                                  change booking availability.
+                                </p>
+                              </div>
+
+                              {/* SECOND SHIFT */}
+                              <div className="rounded-lg border bg-card p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <Label className="text-xs font-medium">
+                                    Second shift
+                                  </Label>
+
+                                  {day.shift2 ? (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        updateDay({ shift2: null })
+                                      }
+                                      className="text-xs font-medium text-danger hover:underline"
+                                    >
+                                      Remove
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        updateDay({
+                                          shift2: { open: "", close: "" },
+                                        })
+                                      }
+                                      className="text-xs font-medium text-primary hover:underline"
+                                    >
+                                      + Add shift
+                                    </button>
+                                  )}
+                                </div>
+
+                                {day.shift2 && (
+                                  <div className="mt-2 grid grid-cols-2 gap-2">
+                                    <SettingsTimeInput
+                                      step="60"
+                                      value={day.shift2.open || ""}
+                                      disabled={isBusy}
+                                      onChange={(e) =>
+                                        updateDay({
+                                          shift2: {
+                                            ...(day.shift2 || {}),
+                                            open: e.target.value,
+                                          },
+                                        })
+                                      }
+                                    />
+
+                                    <SettingsTimeInput
+                                      step="60"
+                                      value={day.shift2.close || ""}
+                                      disabled={isBusy}
+                                      onChange={(e) =>
+                                        updateDay({
+                                          shift2: {
+                                            ...(day.shift2 || {}),
+                                            close: e.target.value,
+                                          },
+                                        })
+                                      }
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              {/* PRODUCT CONFIGURATION */}
+              <div className="md:col-span-2 border-t pt-4">
+                <button
+                  type="button"
+                  aria-expanded={productConfigurationOpen}
+                  aria-controls="product-configuration-settings"
+                  className="flex w-full items-center justify-between gap-3 text-left"
+                  onClick={() => setProductConfigurationOpen((open) => !open)}
+                >
+                  <span>
+                    <span className="block text-sm font-semibold">
+                      Product label &amp; variants
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Manage product labels and variant price display across
+                      your storefront.
+                    </span>
+                  </span>
+
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                      productConfigurationOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {productConfigurationOpen && (
+                  <div
+                    id="product-configuration-settings"
+                    className="mt-3 border-t pt-3"
+                  >
+                    <div className="grid gap-4">
+                      <div>
+                        <div className="mt-3 rounded-lg border">
+                          <label className="flex cursor-pointer items-center justify-between gap-3 p-3 border-b hover:bg-muted">
+                            <div>
+                              <div className="text-sm font-medium">
+                                Show price on each variant
+                              </div>
+
+                              <div className="text-xs text-muted-foreground">
+                                Display the extra cost, for example “Large
+                                (+₹200)”, on product and shop pages.
+                              </div>
+                            </div>
+
+                            <Switch
+                              checked={storefrontShowsVariantPriceDelta(
+                                t || {},
+                              )}
+                              disabled={isBusy}
+                              onCheckedChange={(v) =>
+                                setStorefrontSetting({
+                                  hideVariantPriceDelta: !v,
+                                })
+                              }
+                            />
+                          </label>
+                          <label className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 hover:bg-muted">
+                            <div>
+                              <div className="text-sm font-medium">
+                                Show product label
+                              </div>
+
+                              <div className="text-xs text-muted-foreground">
+                                Appears on the add / edit product screen, in the
+                                storefront filter and on every product.
+                              </div>
+                            </div>
+
+                            <Switch
+                              checked={productLabel.enabled}
+                              disabled={isBusy}
+                              onCheckedChange={(v) =>
+                                setProductLabel({ enabled: v })
+                              }
+                            />
+                          </label>
+
+                          {productLabel.enabled && (
+                            <div className="grid gap-3 p-3 sm:grid-cols-2">
+                              <div>
+                                <Label>First option</Label>
+
+                                <Input
+                                  maxLength={24}
+                                  disabled={isBusy}
+                                  value={productLabel.labels[0]}
                                   onChange={(e) =>
-                                    updateDay({
-                                      shift2: {
-                                        ...(day.shift2 || {}),
-                                        close: e.target.value,
-                                      },
+                                    setProductLabel({
+                                      labels: [
+                                        e.target.value,
+                                        productLabel.labels[1],
+                                      ],
                                     })
                                   }
+                                  className="mt-1.5"
                                 />
                               </div>
-                            )}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-              {/* Avg time for preparation and service */}
-              <div>
-                <Label>Avg time (mins)</Label>
 
-                <Input
-                  type="number"
-                  min={0}
-                  max={999}
-                  value={t.prepTimeMins ?? 0}
-                  disabled={isBusy}
-                  onChange={(e) => {
-                    const value = Number(e.target.value);
+                              <div>
+                                <Label>Second option</Label>
 
-                    if (value < 0 || value > 999) {
-                      return;
-                    }
+                                <Input
+                                  maxLength={24}
+                                  disabled={isBusy}
+                                  value={productLabel.labels[1]}
+                                  onChange={(e) =>
+                                    setProductLabel({
+                                      labels: [
+                                        productLabel.labels[0],
+                                        e.target.value,
+                                      ],
+                                    })
+                                  }
+                                  className="mt-1.5"
+                                />
+                              </div>
 
-                    setBusinessField("prepTimeMins", value);
-                  }}
-                  className="mt-1.5"
-                />
-              </div>
-
-              {/* STOREFRONT PRODUCT LABELS */}
-              <div className="md:col-span-2">
-                <Label>Product label</Label>
-
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {productLabel.kind === "gender"
-                    ? "Add a Men / Women marker to your items and let customers filter by it."
-                    : storefrontNature === "food"
-                      ? "Show a Veg / Non-Veg marker and let customers filter by diet."
-                      : "Add your own label to every product and let customers filter by it."}
-                </p>
-
-                <div className="mt-3 rounded-lg border">
-                  <label className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 hover:bg-muted">
-                    <div>
-                      <div className="text-sm font-medium">
-                        Show product label
-                      </div>
-
-                      <div className="text-xs text-muted-foreground">
-                        Appears on the add / edit product screen, in the
-                        storefront filter and on every product.
+                              <p className="text-xs text-muted-foreground sm:col-span-2">
+                                Customers always get an "All" option besides
+                                these two in the storefront filter.
+                                {productLabel.kind === "gender" &&
+                                  " Services that suit everyone can stay on Unisex."}
+                              </p>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-
-                    <Switch
-                      checked={productLabel.enabled}
-                      disabled={isBusy}
-                      onCheckedChange={(v) => setProductLabel({ enabled: v })}
-                    />
-                  </label>
-
-                  {productLabel.enabled && (
-                    <div className="grid gap-3 p-3 sm:grid-cols-2">
-                      <div>
-                        <Label>First option</Label>
-
-                        <Input
-                          maxLength={24}
-                          disabled={isBusy}
-                          value={productLabel.labels[0]}
-                          onChange={(e) =>
-                            setProductLabel({
-                              labels: [e.target.value, productLabel.labels[1]],
-                            })
-                          }
-                          className="mt-1.5"
-                        />
-                      </div>
-
-                      <div>
-                        <Label>Second option</Label>
-
-                        <Input
-                          maxLength={24}
-                          disabled={isBusy}
-                          value={productLabel.labels[1]}
-                          onChange={(e) =>
-                            setProductLabel({
-                              labels: [productLabel.labels[0], e.target.value],
-                            })
-                          }
-                          className="mt-1.5"
-                        />
-                      </div>
-
-                      <p className="text-xs text-muted-foreground sm:col-span-2">
-                        Customers always get an "All" option besides these two
-                        in the storefront filter.
-                        {productLabel.kind === "gender" &&
-                          " Services that suit everyone can stay on Unisex."}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* VARIANT PRICE DISPLAY */}
-              <div className="md:col-span-2">
-                <Label>Variant prices</Label>
-
-                <div className="mt-3 rounded-lg border">
-                  <label className="flex cursor-pointer items-center justify-between gap-3 p-3 hover:bg-muted">
-                    <div>
-                      <div className="text-sm font-medium">
-                        Show price on each variant
-                      </div>
-
-                      <div className="text-xs text-muted-foreground">
-                        Display the extra cost, for example “Large (+₹200)”, on
-                        product and shop pages.
-                      </div>
-                    </div>
-
-                    <Switch
-                      checked={storefrontShowsVariantPriceDelta(t || {})}
-                      disabled={isBusy}
-                      onCheckedChange={(v) =>
-                        setStorefrontSetting({ hideVariantPriceDelta: !v })
-                      }
-                    />
-                  </label>
-                </div>
+                  </div>
+                )}
               </div>
 
               {/* RETURNS */}

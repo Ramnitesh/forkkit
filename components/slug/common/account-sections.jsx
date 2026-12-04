@@ -898,9 +898,18 @@ function AddressBook({ value, onChange }) {
       ]);
     } else {
       onChange(
-        value.map((address) =>
-          address.id === editingId ? { ...address, label, line } : address,
-        ),
+        value.map((address) => {
+          if (address.id !== editingId) return address;
+
+          const updatedAddress = { ...address, label, line };
+
+          if (address.line.trim() !== line) {
+            delete updatedAddress.latitude;
+            delete updatedAddress.longitude;
+          }
+
+          return updatedAddress;
+        }),
       );
     }
 

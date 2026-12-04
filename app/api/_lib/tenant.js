@@ -24,6 +24,7 @@ export async function getTenantById(db, tenantId) {
         phone,
         email AS "businessEmail",
         address,
+        location,
         "businessHours",
         "deliveryFee",
         "minOrder",
@@ -38,7 +39,8 @@ export async function getTenantById(db, tenantId) {
         "posSettings",
         "paymentSettings",
         "returnSettings",
-        "orderStatusSettings"
+        "orderStatusSettings",
+        "deliverySettings"
       FROM tenants
       WHERE id = $1
       LIMIT 1
@@ -80,6 +82,7 @@ export async function getPublicTenantBySlug(db, slug) {
       t.phone,
       t.email,
       t.address,
+      t.location,
       t."businessHours",
       t."deliveryFee",
       t."minOrder",
@@ -94,7 +97,8 @@ export async function getPublicTenantBySlug(db, slug) {
       t."posSettings",
       t."paymentSettings",
       t."returnSettings",
-      t."orderStatusSettings"
+      t."orderStatusSettings",
+      t."deliverySettings"
 
     FROM tenants t
     WHERE t.slug = $1

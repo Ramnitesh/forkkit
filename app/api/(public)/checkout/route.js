@@ -31,6 +31,7 @@ import {
   resolvePaymentSettings,
 } from "@/lib/payment-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
+import { evaluateDelivery } from "@/lib/delivery";
 import { resolveTeamSettings } from "@/lib/team-settings";
 import {
   createCustomerNotification,
@@ -58,6 +59,8 @@ export async function POST(request) {
     items: submittedItems,
     applyMembership,
     paymentMethod,
+    deliveryLocation,
+    deliveryPincode,
   } = body;
   let items = submittedItems;
 
@@ -130,7 +133,9 @@ export async function POST(request) {
         template,
         "posSettings",
         "paymentSettings",
-        "teamSettings"
+        "teamSettings",
+        location,
+        "deliverySettings"
       FROM tenants
       WHERE slug=$1
     `,
@@ -178,6 +183,10 @@ export async function POST(request) {
 
   if (mode === "dine-in" && !customer?.tableNumber) {
     return err("table number is required", 400);
+  }
+
+  if (mode === "delivery" && !String(customer?.address || "").trim()) {
+    return err("delivery address is required", 400);
   }
 
   /* Platform access control: no new orders for a suspended store. */
@@ -268,7 +277,35 @@ export async function POST(request) {
     0,
   );
 
-  const deliveryFee = mode === "delivery" ? Number(tenant.deliveryFee || 0) : 0;
+  const deliveryEvaluation =
+    mode === "delivery"
+      ? evaluateDelivery({
+          tenant,
+          address: customer?.address || "",
+          coords: deliveryLocation || null,
+          /*
+           * The storefront always sends this field for delivery. Defaulting
+           * an omitted field to empty keeps a hand-rolled retail request from
+           * satisfying the PIN check with digits buried in the address text.
+           */
+          pincode: deliveryPincode ?? "",
+        })
+      : null;
+
+  /*
+   * Delivery radius, PIN-code and out-of-range rule are enforced here, not
+   * only in the cart: a hand-rolled request cannot order delivery outside the
+   * area the business configured. "warn" still lets the order through.
+   */
+  if (deliveryEvaluation && !deliveryEvaluation.eligible) {
+    return err(
+      deliveryEvaluation.reason ||
+        "Delivery is not available for this address",
+      400,
+    );
+  }
+
+  const deliveryFee = deliveryEvaluation ? deliveryEvaluation.fee : 0;
 
   let total = subtotal + deliveryFee;
 
@@ -384,6 +421,10 @@ export async function POST(request) {
     ...customer,
     phone: customerPhone,
     name: resolvedName,
+    /* The PIN the order was actually verified against, for the delivery run. */
+    ...(mode === "delivery" && deliveryEvaluation?.pin
+      ? { pincode: deliveryEvaluation.pin }
+      : {}),
   };
 
   const orderCustomerId = await ensureCustomerRecord({
@@ -906,6 +947,10 @@ export async function POST(request) {
 
   if (mode === "delivery") {
     lines.push(`📍 ${customer.address || "-"}`);
+
+    if (deliveryEvaluation?.pin) {
+      lines.push(`📮 PIN: ${deliveryEvaluation.pin}`);
+    }
 
     lines.push(`🔗 ${customer.googleMapsUrl || "-"}`);
   }
