@@ -108,40 +108,62 @@ export default function CouponCodeModal({
       ? `${editing ? form.discountValue : couponCode?.discountValue}% off`
       : `₹${editing ? form.discountValue : couponCode?.discountValue} off`;
 
+  const viewFooter = (
+    <>
+      <button
+        type="button"
+        onClick={() => onDelete?.(couponCode)}
+        className="mr-auto inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"
+      >
+        <Trash2 className="h-4 w-4" />
+        Delete
+      </button>
+
+      <button
+        type="button"
+        onClick={onClose}
+        className="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+      >
+        <Eye className="h-4 w-4" />
+        Close
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+      >
+        <Pencil className="h-4 w-4" />
+        Edit
+      </button>
+    </>
+  );
+
   return (
-    <Modal onClose={saving ? undefined : onClose} maxWidth="max-w-xl">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            {editing ? "Edit Coupon Code" : "Coupon Code"}
-          </h2>
-
-          <p className="mt-1 text-sm text-slate-500">
-            {editing
-              ? "Update the code, discount, usage limit or expiry."
-              : "Details of this coupon code and how it has been used."}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={saving}
-          aria-label="Close"
-          className="h-9 w-9 rounded-lg text-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-        >
-          ×
-        </button>
-      </div>
-
+    <Modal
+      onClose={saving ? undefined : onClose}
+      closeDisabled={saving}
+      maxWidth="max-w-xl"
+      title={editing ? "Edit Coupon Code" : "Coupon Code"}
+      description={
+        editing
+          ? "Update the code, discount, usage limit or expiry."
+          : "Details of this coupon code and how it has been used."
+      }
+      onSave={save}
+      onCancel={() => (mode === "edit" ? onClose?.() : setEditing(false))}
+      saving={saving}
+      saveLabel="Save Changes"
+      footer={editing ? undefined : viewFooter}
+    >
       {error && (
-        <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
       {editing ? (
-        <div className="mt-6 space-y-5">
+        <div className="space-y-5">
           <div>
             <label className="text-sm font-medium text-slate-700">Code</label>
 
@@ -258,7 +280,7 @@ export default function CouponCodeModal({
           </div>
         </div>
       ) : (
-        <div className="mt-6 space-y-4">
+        <div className="space-y-4">
           <div className="rounded-xl border border-slate-200 p-4">
             <div className="font-mono text-2xl font-bold tracking-wide text-slate-900">
               {couponCode?.code}
@@ -325,59 +347,6 @@ export default function CouponCodeModal({
           </dl>
         </div>
       )}
-
-      <div className="mt-7 flex flex-wrap justify-end gap-3">
-        {editing ? (
-          <>
-            <button
-              type="button"
-              onClick={() => (mode === "edit" ? onClose?.() : setEditing(false))}
-              disabled={saving}
-              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              onClick={save}
-              disabled={saving}
-              className="rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => onDelete?.(couponCode)}
-              className="mr-auto inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
-            >
-              <Eye className="h-4 w-4" />
-              Close
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-            >
-              <Pencil className="h-4 w-4" />
-              Edit
-            </button>
-          </>
-        )}
-      </div>
     </Modal>
   );
 }

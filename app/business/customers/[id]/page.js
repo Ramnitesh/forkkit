@@ -26,6 +26,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
+import Modal from "@/components/ui/modal";
 import { normalizePhone } from "@/lib/phone";
 import { withReturnTo } from "@/lib/invoice-share";
 import { goBackInApp } from "@/lib/navigation";
@@ -772,78 +773,66 @@ export default function CustomerDetailsPage() {
       </section>
 
       {topup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-md p-5 shadow-none sm:p-6">
-            <h2 className="text-lg font-bold">Top up membership</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Add credit to {topup.planName}. Current credit:{" "}
-              {inr(topup.remaining)}.
-            </p>
-            <form onSubmit={saveTopup} className="mt-4 space-y-4">
-              <div>
-                <Label>Amount</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  value={topupAmount}
-                  onChange={(event) => setTopupAmount(event.target.value)}
-                  placeholder="Amount"
-                  autoFocus
-                />
-              </div>
-              <div>
-                <p className="mb-2 text-sm font-medium">Payment</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant={
-                      topupPayment === "manual" ? "default" : "outline"
-                    }
-                    onClick={() => setTopupPayment("manual")}
-                  >
-                    Cash / UPI
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={
-                      topupPayment === "wallet" ? "default" : "outline"
-                    }
-                    onClick={() => setTopupPayment("wallet")}
-                  >
-                    From wallet
-                  </Button>
-                </div>
-              </div>
-              <div className="flex flex-wrap justify-end gap-2">
+        <Modal
+          open={Boolean(topup)}
+          onClose={() => setTopup(null)}
+          maxWidth="max-w-md"
+          title="Top up membership"
+          description={`Add credit to ${topup.planName}. Current credit: ${inr(topup.remaining)}.`}
+          saveType="submit"
+          formId="membership-topup-form"
+          saving={membershipBusy === topup.id}
+          saveLabel="Add credit"
+        >
+          <form
+            id="membership-topup-form"
+            onSubmit={saveTopup}
+            className="space-y-4"
+          >
+            <div>
+              <Label>Amount</Label>
+              <Input
+                type="number"
+                min="1"
+                value={topupAmount}
+                onChange={(event) => setTopupAmount(event.target.value)}
+                placeholder="Amount"
+                autoFocus
+              />
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium">Payment</p>
+              <div className="grid grid-cols-2 gap-2">
                 <Button
                   type="button"
-                  variant="outline"
-                  onClick={() => setTopup(null)}
+                  variant={topupPayment === "manual" ? "default" : "outline"}
+                  onClick={() => setTopupPayment("manual")}
                 >
-                  Cancel
+                  Cash / UPI
                 </Button>
-                <Button type="submit" disabled={membershipBusy === topup.id}>
-                  {membershipBusy === topup.id ? "Adding..." : "Add credit"}
+                <Button
+                  type="button"
+                  variant={topupPayment === "wallet" ? "default" : "outline"}
+                  onClick={() => setTopupPayment("wallet")}
+                >
+                  From wallet
                 </Button>
               </div>
-            </form>
-          </Card>
-        </div>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {pendingCancel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-md p-5 shadow-none sm:p-6">
-            <h2 className="text-lg font-bold">Cancel membership?</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Unused credit on {pendingCancel.planName} will be lost. This
-              cannot be undone.
-            </p>
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setPendingCancel(null)}
-              >
+        <Modal
+          open={Boolean(pendingCancel)}
+          onClose={() => setPendingCancel(null)}
+          maxWidth="max-w-md"
+          title="Cancel membership?"
+          description={`Unused credit on ${pendingCancel.planName} will be lost. This cannot be undone.`}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setPendingCancel(null)}>
                 Keep membership
               </Button>
               <Button
@@ -855,25 +844,21 @@ export default function CustomerDetailsPage() {
                   ? "Cancelling..."
                   : "Cancel membership"}
               </Button>
-            </div>
-          </Card>
-        </div>
+            </>
+          }
+        />
       )}
 
       {pendingDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-md p-5 shadow-none sm:p-6">
-            <h2 className="text-lg font-bold">Delete membership?</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              This removes the unused or duplicate {pendingDelete.planName}{" "}
-              membership. Wallet payment and wallet credit for it will be
-              reversed. Memberships linked to an order cannot be deleted.
-            </p>
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setPendingDelete(null)}
-              >
+        <Modal
+          open={Boolean(pendingDelete)}
+          onClose={() => setPendingDelete(null)}
+          maxWidth="max-w-md"
+          title="Delete membership?"
+          description={`This removes the unused or duplicate ${pendingDelete.planName} membership. Wallet payment and wallet credit for it will be reversed. Memberships linked to an order cannot be deleted.`}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setPendingDelete(null)}>
                 Keep membership
               </Button>
               <Button
@@ -885,9 +870,9 @@ export default function CustomerDetailsPage() {
                   ? "Deleting..."
                   : "Delete membership"}
               </Button>
-            </div>
-          </Card>
-        </div>
+            </>
+          }
+        />
       )}
     </div>
   );

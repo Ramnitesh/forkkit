@@ -96,29 +96,22 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
   const paymentType = member.paymentType || "-";
 
   return (
-    <Modal onClose={onClose}>
+    <Modal
+      onClose={onClose}
+      title="Member Details"
+      description={`${customerName} · ${customerPhone}`}
+      footer={
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-4 py-2.5 rounded-xl border text-sm font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+        >
+          Close
+        </button>
+      }
+    >
       <div>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">
-              Member Details
-            </h2>
-            <p className="text-sm text-slate-400 mt-1">
-              {customerName} · {customerPhone}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="h-9 w-9 rounded-lg text-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-          >
-            ×
-          </button>
-        </div>
-
-        <div className="mt-6 grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4">
           <Card className="p-4">
             <p className="text-sm text-slate-500">Plan</p>
             <p className="mt-1 font-medium text-slate-900">{planName}</p>
@@ -199,15 +192,6 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
           )}
         </div>
 
-        <div className="mt-6 flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border text-sm font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
-          >
-            Close
-          </button>
-        </div>
       </div>
     </Modal>
   );

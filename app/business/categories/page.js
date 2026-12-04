@@ -16,12 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import Modal from "@/components/ui/modal";
 
 import {
   Plus,
@@ -1317,16 +1312,24 @@ export default function BusinessCategories() {
           CATEGORY DIALOG
       ====================================================== */}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              {isSalon && <Scissors className="h-4 w-4 text-primary" />}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        maxWidth="max-w-2xl"
+        title={
+          <span className="flex items-center gap-2">
+            {isSalon && <Scissors className="h-4 w-4 text-primary" />}
 
-              {editing ? labels.dialogEdit : labels.dialogNew}
-            </DialogTitle>
-          </DialogHeader>
-
+            {editing ? labels.dialogEdit : labels.dialogNew}
+          </span>
+        }
+        onSave={save}
+        saving={saving}
+        saveLabel={
+          editing ? labels.saveEdit : labels.saveNew
+        }
+        bodyClassName="space-y-5"
+      >
           <div className="space-y-5">
             {/* =================================================
                 BASICS
@@ -1635,40 +1638,8 @@ export default function BusinessCategories() {
               </div>
             </div>
 
-            {/* =================================================
-                SAVE
-            ================================================== */}
-
-            <div className="mt-5 flex gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                className="h-11 flex-1"
-                onClick={() => setOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={save}
-                disabled={saving}
-                variant="primary"
-                className="h-11 flex-1"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : editing ? (
-                  labels.saveEdit
-                ) : (
-                  labels.saveNew
-                )}
-              </Button>
-            </div>
           </div>
-        </DialogContent>
-      </Dialog>
+      </Modal>
     </div>
   );
 }

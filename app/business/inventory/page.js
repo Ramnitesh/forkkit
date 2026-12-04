@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import Modal from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 
 const UNITS = ["pcs", "kg", "g", "l", "ml", "pack", "box", "dozen"];
@@ -509,17 +510,18 @@ export default function BusinessInventoryPage() {
 
       {/* ADD DIALOG */}
       {showAdd && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setShowAdd(false)}
+        <Modal
+          open={showAdd}
+          onClose={adding ? undefined : () => setShowAdd(false)}
+          closeDisabled={adding}
+          maxWidth="max-w-sm"
+          title="Add inventory item"
+          onSave={addItem}
+          saving={adding}
+          saveLabel="Add"
+          bodyClassName="space-y-3"
         >
-          <div
-            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-bold">Add inventory item</h3>
-
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
               <div className="space-y-2">
                 <Label htmlFor="inv-name">Name</Label>
                 <Input
@@ -624,40 +626,23 @@ export default function BusinessInventoryPage() {
               </div>
             </div>
 
-            <div className="mt-5 flex gap-2">
-              <Button
-                variant="secondary"
-                className="flex-1"
-                onClick={() => setShowAdd(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary" className="flex-1"
-                onClick={addItem}
-                disabled={adding}
-              >
-                {adding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Add
-              </Button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* EDIT DIALOG */}
       {editing && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setEditing(null)}
+        <Modal
+          open={Boolean(editing)}
+          onClose={savingEdit ? undefined : () => setEditing(null)}
+          closeDisabled={savingEdit}
+          maxWidth="max-w-sm"
+          title="Edit item"
+          onSave={saveEdit}
+          saving={savingEdit}
+          saveLabel="Save Changes"
+          bodyClassName="space-y-3"
         >
-          <div
-            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-bold">Edit item</h3>
-
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
               <div className="space-y-2">
                 <Label htmlFor="edit-name">Name</Label>
                 <Input
@@ -756,45 +741,25 @@ export default function BusinessInventoryPage() {
               </p>
             </div>
 
-            <div className="mt-5 flex gap-2">
-              <Button
-                variant="secondary"
-                className="flex-1"
-                onClick={() => setEditing(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary" className="flex-1"
-                onClick={saveEdit}
-                disabled={savingEdit}
-              >
-                {savingEdit && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                Save
-              </Button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* ADJUST DIALOG */}
       {adjusting && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setAdjusting(null)}
+        <Modal
+          open={Boolean(adjusting)}
+          onClose={savingAdjust ? undefined : () => setAdjusting(null)}
+          closeDisabled={savingAdjust}
+          maxWidth="max-w-sm"
+          title="Adjust stock"
+          description={`${adjusting.name} · current ${adjusting.stockQty} ${adjusting.unit}`}
+          onSave={saveAdjust}
+          saving={savingAdjust}
+          saveLabel="Apply"
+          saveDisabled={!adjustForm.qty}
+          bodyClassName="space-y-3"
         >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-bold">Adjust stock</h3>
-            <p className="text-xs text-muted-foreground">
-              {adjusting.name} · current {adjusting.stockQty} {adjusting.unit}
-            </p>
-
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
               <div className="space-y-2">
                 <Label htmlFor="adj-type">Type</Label>
                 <select
@@ -841,44 +806,30 @@ export default function BusinessInventoryPage() {
               </div>
             </div>
 
-            <div className="mt-5 flex gap-2">
-              <Button
-                variant="secondary"
-                className="flex-1"
-                onClick={() => setAdjusting(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary" className="flex-1"
-                onClick={saveAdjust}
-                disabled={savingAdjust || !adjustForm.qty}
-              >
-                {savingAdjust && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                Apply
-              </Button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* HISTORY DIALOG */}
       {historyItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setHistoryItem(null)}
-        >
-          <div
-            className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-2">
+        <Modal
+          open={Boolean(historyItem)}
+          onClose={() => setHistoryItem(null)}
+          maxWidth="max-w-md"
+          title={
+            <span className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-              <h3 className="font-bold">Stock history - {historyItem.name}</h3>
-            </div>
-
+              Stock history - {historyItem.name}
+            </span>
+          }
+          footer={
+            <Button
+              variant="outline"
+              onClick={() => setHistoryItem(null)}
+            >
+              Close
+            </Button>
+          }
+        >
             {loadingHistory ? (
               <div className="flex justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -921,15 +872,7 @@ export default function BusinessInventoryPage() {
               </div>
             )}
 
-            <Button
-              variant="outline"
-              className="mt-4 w-full"
-              onClick={() => setHistoryItem(null)}
-            >
-              Close
-            </Button>
-          </div>
-        </div>
+        </Modal>
       )}
       {confirmDialog}
     </div>

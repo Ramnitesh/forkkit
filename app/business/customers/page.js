@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import Modal from "@/components/ui/modal";
 import { FilterButton } from "@/components/business/filter-button";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
 import StatCard from "@/components/business/stat-card";
@@ -695,57 +696,40 @@ export default function BusinessCustomersPage() {
         </div>
       )}
 
-      {showAdd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-md p-5 shadow-none sm:p-6">
-            <h2 className="text-lg font-bold">Add customer</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Walk-in customers can be added manually.
-            </p>
-            <form onSubmit={addCustomer} className="mt-4 space-y-4">
-              <div>
-                <Label>Name *</Label>
-                <Input
-                  value={form.name}
-                  onChange={(event) =>
-                    setForm({ ...form, name: event.target.value })
-                  }
-                  placeholder="Customer name"
-                  required
-                />
-              </div>
-              <div>
-                <Label>Phone *</Label>
-                <PhoneInput
-                  value={form.phone}
-                  onChange={(phone) => setForm({ ...form, phone })}
-                  required
-                />
-              </div>
-              {/* Email input removed */}
-
-              <div className="mt-5 flex gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => setShowAdd(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  className="flex-1"
-                  disabled={adding}
-                >
-                  {adding ? "Adding..." : "Add customer"}
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </div>
-      )}
+      <Modal
+        open={showAdd}
+        onClose={() => setShowAdd(false)}
+        maxWidth="max-w-md"
+        title="Add customer"
+        description="Walk-in customers can be added manually."
+        saving={adding}
+        saveType="submit"
+        formId="add-customer-form"
+        saveLabel="Add customer"
+      >
+        <form id="add-customer-form" onSubmit={addCustomer} className="space-y-4">
+          <div>
+            <Label>Name *</Label>
+            <Input
+              value={form.name}
+              onChange={(event) =>
+                setForm({ ...form, name: event.target.value })
+              }
+              placeholder="Customer name"
+              required
+            />
+          </div>
+          <div>
+            <Label>Phone *</Label>
+            <PhoneInput
+              value={form.phone}
+              onChange={(phone) => setForm({ ...form, phone })}
+              required
+            />
+          </div>
+          {/* Email input removed */}
+        </form>
+      </Modal>
     </div>
   );
 }

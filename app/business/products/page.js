@@ -41,6 +41,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import Modal from "@/components/ui/modal";
 
 import {
   Select,
@@ -3828,27 +3829,28 @@ function ProductsInner() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <Modal
         open={open}
-        onOpenChange={(value) => {
+        onClose={() => {
           if (uploadingImage) {
             return;
           }
 
-          if (!value) {
-            setMatrixUndoSnapshot(null);
-          }
-
-          setOpen(value);
+          setMatrixUndoSnapshot(null);
+          setOpen(false);
         }}
+        closeDisabled={Boolean(uploadingImage)}
+        maxWidth="max-w-2xl"
+        title={editing ? `Edit ${labels.item.toLowerCase()}` : labels.newItem}
+        onSave={save}
+        saving={saving}
+        saveLabel={
+          editing
+            ? "Save Changes"
+            : labels.addItem
+        }
+        bodyClassName="space-y-4"
       >
-        <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto sm:w-full">
-          <DialogHeader>
-            <DialogTitle>
-              {editing ? `Edit ${labels.item.toLowerCase()}` : labels.newItem}
-            </DialogTitle>
-          </DialogHeader>
-
           <div className="space-y-4">
             {/* =================================================
                 CATEGORY
@@ -4724,46 +4726,8 @@ function ProductsInner() {
               </div>
             )}
 
-            {/* =================================================
-                SAVE
-            ================================================= */}
-
-            <div className="mt-5 flex gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                className="h-11 flex-1"
-                onClick={() => {
-                  setMatrixUndoSnapshot(null);
-                  setOpen(false);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={save}
-                variant="primary"
-                className="h-11 flex-1"
-                disabled={saving}
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-
-                    {uploadingImage
-                      ? `Saving & uploading images...`
-                      : "Saving..."}
-                  </>
-                ) : editing ? (
-                  `Save changes`
-                ) : (
-                  labels.addItem
-                )}
-              </Button>
-            </div>
           </div>
-        </DialogContent>
-      </Dialog>
+      </Modal>
     </div>
   );
 }
