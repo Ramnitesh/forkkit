@@ -835,11 +835,8 @@ export default function CartPage() {
     !isSalon && resolveTeamSettings(tenant).showStaffPreference;
 
   /*
-   * Whether the storefront caps the order with a date and time at all.
-   *
-   * Order shops (restaurants, groceries, retail) either serve on the spot or
-   * dispatch immediately, so asking for a slot was noise; only businesses
-   * that run on a chosen time offer the picker. See supportsScheduling.
+   * Food-order stores offer an optional pickup/delivery time, while service
+   * stores use the picker for appointments. See supportsScheduling.
    */
   const canSchedule = supportsScheduling(tenant?.template);
 
@@ -1572,6 +1569,10 @@ export default function CartPage() {
       return toast.error("Appointment date and time is required");
     }
 
+    if (form.scheduledAt && !form.scheduledAt.includes("T")) {
+      return toast.error("Please select a time for your scheduled order");
+    }
+
     if (belowMin) {
       return toast.error(`Minimum order is ${inr(tenant.minOrder)}`);
     }
@@ -1651,6 +1652,9 @@ export default function CartPage() {
             name: i.name,
             qty: i.qty,
             unitPrice: i.unitPrice,
+            variantKey: i.variantKey,
+            variantOptionIds: i.variantOptionIds,
+            addonIds: i.addonIds,
             variantLabel: i.variantLabel,
             addons: i.addons,
             cakeMessage: isSalon ? null : i.cakeMessage,
@@ -2400,21 +2404,29 @@ export default function CartPage() {
                         )}
 
                         {canSchedule && (
-                          <SimpleDateTimePicker
-                            isSalon={isSalon}
-                            value={form.scheduledAt}
-                            businessHours={tenant.businessHours}
-                            stepMinutes={Math.min(
-                              120,
-                              Math.max(15, Number(tenant.prepTimeMins) || 15),
+                          <>
+                            <SimpleDateTimePicker
+                              isSalon={isSalon}
+                              value={form.scheduledAt}
+                              businessHours={tenant.businessHours}
+                              stepMinutes={Math.min(
+                                120,
+                                Math.max(15, Number(tenant.prepTimeMins) || 15),
+                              )}
+                              onChange={(value) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  scheduledAt: value,
+                                }))
+                              }
+                            />
+                            {!isSalon && (
+                              <p className="sm:col-span-2 -mt-2 text-xs text-slate-500">
+                                Optional: choose a requested order time, or leave
+                                blank for the earliest available.
+                              </p>
                             )}
-                            onChange={(value) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                scheduledAt: value,
-                              }))
-                            }
-                          />
+                          </>
                         )}
 
                         {!isSalon && mode === "dine-in" && (

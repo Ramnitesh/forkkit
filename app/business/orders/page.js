@@ -2720,6 +2720,12 @@ function OrdersWorkspace() {
           ? { variantLabel: selection.variantLabel }
           : {}),
         ...(selection?.variantKey ? { variantKey: selection.variantKey } : {}),
+        ...(selection?.variantOptionIds
+          ? { variantOptionIds: selection.variantOptionIds }
+          : {}),
+        ...(Array.isArray(selection?.addonIds)
+          ? { addonIds: selection.addonIds }
+          : {}),
         ...(Array.isArray(selection?.addons) && selection.addons.length > 0
           ? { addons: selection.addons }
           : {}),
@@ -3803,6 +3809,12 @@ function OrdersWorkspace() {
             : {}),
           ...(selection?.variantKey
             ? { variantKey: selection.variantKey }
+            : {}),
+          ...(selection?.variantOptionIds
+            ? { variantOptionIds: selection.variantOptionIds }
+            : {}),
+          ...(Array.isArray(selection?.addonIds)
+            ? { addonIds: selection.addonIds }
             : {}),
           ...(Array.isArray(selection?.addons) && selection.addons.length > 0
             ? { addons: selection.addons }

@@ -18,6 +18,18 @@ import {
   syncAddonsFromCategory,
 } from "@/lib/product-sync";
 import {
+  generateVariantCombinations,
+  MAX_VARIANT_COMBINATIONS,
+  MAX_VARIANT_GROUPS,
+  sanitizeVariantCombinations,
+  resolveVariantPricingMode,
+  syncVariantCombinations,
+  validateVariantCombinations,
+  variantCombinationCount,
+  variantCombinationLabel,
+  VARIANT_COMBINATION_WARNING_THRESHOLD,
+} from "@/lib/variant-combinations";
+import {
   featureDetailsHref,
   featureUpgradeHref,
   nextCatalogFeatureKey,
@@ -233,6 +245,8 @@ const BLANK = {
   badges: "",
   diet: "veg",
   variants: [],
+  variantCombinations: [],
+  variantPricingMode: "options",
   addons: [],
   allowCakeMessage: false,
   /*
@@ -506,6 +520,7 @@ function ProductsInner() {
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [matrixUndoSnapshot, setMatrixUndoSnapshot] = useState(null);
   const [printMenuOpen, setPrintMenuOpen] = useState(false);
   const [labelCustomizerOpen, setLabelCustomizerOpen] = useState(false);
   const [labelFormat, setLabelFormat] = useState("50 × 25 mm");
@@ -543,6 +558,8 @@ function ProductsInner() {
   const [adjustingId, setAdjustingId] = useState(null);
 
   const [f, setF] = useState(BLANK);
+  const combinationPricingSelected =
+    resolveVariantPricingMode(f) === "combinations";
 
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -650,7 +667,7 @@ function ProductsInner() {
           "First option uses the base service price and cannot be adjusted.",
 
         variantDescription:
-          "Option labels are defined in the category. You can tune the per-service price delta above.",
+          "Category-defined options; set a price delta per option.",
 
         addonDescription:
           "Add-on names come from the category. You can override the price above.",
@@ -699,7 +716,7 @@ function ProductsInner() {
           "First option uses the base product price and cannot be adjusted.",
 
         variantDescription:
-          "Option labels are defined in the category. You can tune the per-product price delta above.",
+          "Category-defined options; set a price delta per option.",
 
         addonDescription:
           "Add-on names come from the category. You can override the price above.",
@@ -872,6 +889,8 @@ function ProductsInner() {
       return {
         variants: existing?.variants || [],
 
+        variantCombinations: existing?.variantCombinations || [],
+
         addons: existing?.addons || [],
 
         allowCakeMessage: false,
@@ -884,11 +903,23 @@ function ProductsInner() {
      * price deltas/prices by label/name. New options appear, deleted
      * options drop away - historical orders keep their own snapshot.
      */
+    const variants = syncVariantsFromCategory(
+      existing?.variants,
+      cat.customVariants,
+    );
+    const basePrice =
+      Number(existing?.discountPrice) > 0 &&
+      Number(existing?.discountPrice) < Number(existing?.price)
+        ? Number(existing.discountPrice)
+        : Number(existing?.price || 0);
+
     return {
-      variants: syncVariantsFromCategory(
-        existing?.variants,
-        cat.customVariants,
-      ).map((v) => ({ ...v, id: crypto.randomUUID() })),
+      variants,
+      variantCombinations: syncVariantCombinations(
+        existing?.variantCombinations,
+        variants,
+        basePrice,
+      ),
 
       addons: syncAddonsFromCategory(existing?.addons, cat.customAddons).map(
         (a) => ({ ...a, id: crypto.randomUUID() }),
@@ -928,6 +959,8 @@ function ProductsInner() {
     if (!canAddNewProduct()) {
       return;
     }
+
+    setMatrixUndoSnapshot(null);
 
     const availableCats = loaded || cats;
 
@@ -984,6 +1017,7 @@ function ProductsInner() {
   ========================================================= */
 
   const openEdit = (p) => {
+    setMatrixUndoSnapshot(null);
     setEditing(p);
 
     setPendingDeletedImages([]);
@@ -1023,6 +1057,8 @@ function ProductsInner() {
        */
       ...applyCategoryTemplate(p.categoryId, cats, p),
 
+       variantPricingMode: resolveVariantPricingMode(p),
+
       /* Per-product choice, seeded from the category at creation. */
       allowCakeMessage: !!p.allowCakeMessage,
 
@@ -1047,6 +1083,7 @@ function ProductsInner() {
   ========================================================= */
 
   const onCategoryChange = (newCatId) => {
+    setMatrixUndoSnapshot(null);
     const cat = cats.find((c) => c.id === newCatId);
 
     if (!cat) {
@@ -1058,7 +1095,7 @@ function ProductsInner() {
       return;
     }
 
-    const tpl = applyCategoryTemplate(newCatId);
+    const tpl = applyCategoryTemplate(newCatId, cats, f);
 
     setF({
       ...f,
@@ -1350,10 +1387,12 @@ function ProductsInner() {
     const variants = s.showVariants
       ? (f.variants || [])
           .map((v) => ({
+            id: v.id,
             name: v.name?.trim(),
 
             options: (v.options || [])
               .map((o, oi) => ({
+                id: o.id,
                 label: o.label?.trim(),
 
                 priceDelta: oi === 0 ? 0 : Number(o.priceDelta) || 0,
@@ -1362,6 +1401,36 @@ function ProductsInner() {
           }))
           .filter((v) => v.name && v.options.length)
       : [];
+
+    if (variants.length > MAX_VARIANT_GROUPS) {
+      return toast.error(
+        `Use no more than ${MAX_VARIANT_GROUPS} variant groups.`,
+      );
+    }
+
+    const variantCombinations = sanitizeVariantCombinations(
+      f.variantCombinations,
+      variants,
+    );
+    const variantPricingMode = resolveVariantPricingMode(f);
+
+    if (
+      variantPricingMode === "combinations" &&
+      variantCombinations.length === 0
+    ) {
+      return toast.error(
+        "Generate the combination pricing matrix before saving.",
+      );
+    }
+
+    const combinationValidation =
+      variantPricingMode === "combinations"
+        ? validateVariantCombinations(variantCombinations, variants)
+        : { valid: true };
+
+    if (!combinationValidation.valid) {
+      return toast.error(combinationValidation.error);
+    }
 
     /* =======================================================
        PREPARE ADDONS
@@ -1429,6 +1498,10 @@ function ProductsInner() {
       diet: f.diet || (productLabel.kind === "gender" ? "unisex" : "veg"),
 
       variants,
+
+      variantCombinations,
+
+      variantPricingMode,
 
       addons,
 
@@ -1610,6 +1683,8 @@ function ProductsInner() {
       setPendingImageFiles([]);
 
       setPendingImagePreviews([]);
+
+      setMatrixUndoSnapshot(null);
 
       setOpen(false);
 
@@ -2217,6 +2292,8 @@ function ProductsInner() {
   ========================================================= */
 
   const updateVariantOption = (vi, oi, patch) => {
+    setMatrixUndoSnapshot(null);
+
     const nv = f.variants.map((v, i) =>
       i === vi
         ? {
@@ -2238,6 +2315,81 @@ function ProductsInner() {
       ...f,
       variants: nv,
     });
+  };
+
+  const generatePriceMatrix = () => {
+    const listPrice = Number(f.price || 0);
+    const discountPrice = Number(f.discountPrice || 0);
+    const basePrice =
+      discountPrice > 0 && discountPrice < listPrice
+        ? discountPrice
+        : listPrice;
+    const generated = generateVariantCombinations(
+      f.variants,
+      f.variantCombinations,
+      basePrice,
+    );
+
+    if (!generated.combinations) {
+      return toast.error(
+        `Reduce the options to ${MAX_VARIANT_COMBINATIONS.toLocaleString()} combinations or fewer.`,
+      );
+    }
+
+    const previousCombinations = f.variantCombinations || [];
+
+    if (
+      JSON.stringify(previousCombinations) ===
+      JSON.stringify(generated.combinations)
+    ) {
+      setMatrixUndoSnapshot(null);
+      return toast.info("The pricing matrix is already up to date.");
+    }
+
+    setMatrixUndoSnapshot({
+      variants: (f.variants || []).map((variant) => ({
+        ...variant,
+        options: (variant.options || []).map((option) => ({ ...option })),
+      })),
+      variantCombinations: (f.variantCombinations || []).map(
+        (combination) => ({
+          ...combination,
+          optionIds: { ...combination.optionIds },
+        }),
+      ),
+    });
+
+    setF((current) => ({
+      ...current,
+      variantCombinations: generated.combinations,
+    }));
+    toast.success(
+      `Pricing matrix regenerated with ${generated.count.toLocaleString()} combinations.`,
+    );
+  };
+
+  const undoGeneratePriceMatrix = () => {
+    if (!matrixUndoSnapshot) return;
+
+    setF((current) => ({
+      ...current,
+      variants: matrixUndoSnapshot.variants,
+      variantCombinations: matrixUndoSnapshot.variantCombinations,
+    }));
+    setMatrixUndoSnapshot(null);
+    toast.success("Previous pricing matrix restored.");
+  };
+
+  const updateVariantCombination = (key, patch) => {
+    setMatrixUndoSnapshot(null);
+
+    setF((current) => ({
+      ...current,
+      variantCombinations: (current.variantCombinations || []).map(
+        (combination) =>
+          combination.key === key ? { ...combination, ...patch } : combination,
+      ),
+    }));
   };
 
   /* =========================================================
@@ -3683,6 +3835,10 @@ function ProductsInner() {
             return;
           }
 
+          if (!value) {
+            setMatrixUndoSnapshot(null);
+          }
+
           setOpen(value);
         }}
       >
@@ -4022,24 +4178,20 @@ function ProductsInner() {
                 </span>
               </div>
 
-              {freePlan && (
-                <div className="mt-1 text-xs text-amber-600">
-                  Free plan allows 1 image per {labels.item.toLowerCase()}.
-                </div>
-              )}
+              <p
+                className={`mt-0.5 text-[11px] ${freePlan ? "text-amber-600" : "text-muted-foreground"}`}
+              >
+                {freePlan
+                  ? `Free plan · ${imageLimit} image per ${labels.item.toLowerCase()}`
+                  : `Up to ${imageLimit} images per ${labels.item.toLowerCase()}`}{" "}
+                · JPG, PNG, WEBP · Max 5MB each
+              </p>
 
-              {!freePlan && (
-                <div className="mt-1 text-xs text-muted-foreground">
-                  Your plan allows up to {imageLimit} images per{" "}
-                  {labels.item.toLowerCase()}.
-                </div>
-              )}
-
-              <div className="mt-2 space-y-3">
+              <div className="mt-2 space-y-2">
                 {/* Upload area */}
 
                 <label
-                  className={`flex items-center justify-center border-2 border-dashed rounded-lg p-6 transition ${uploadingImage || totalImageCount >= imageLimit ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-neutral-50"}`}
+                  className={`flex min-h-12 items-center justify-center rounded-lg border border-dashed px-3 py-2 transition ${uploadingImage || totalImageCount >= imageLimit ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-neutral-50"}`}
                 >
                   <input
                     type="file"
@@ -4054,23 +4206,14 @@ function ProductsInner() {
                     }}
                   />
 
-                  <div className="text-center">
-                    <Upload className="h-6 w-6 mx-auto mb-2 text-neutral-500" />
-
+                  <div className="flex items-center gap-2">
+                    <Upload className="h-4 w-4 shrink-0 text-neutral-500" />
                     <div className="text-sm font-medium">
                       {uploadingImage
                         ? "Uploading..."
                         : totalImageCount >= imageLimit
-                          ? `Maximum ${imageLimit} image${
-                              imageLimit !== 1 ? "s" : ""
-                            } selected`
-                          : "Click to select images"}
-                    </div>
-
-                    <div className="text-xs text-muted-foreground mt-1">
-                      JPG, PNG, WEBP · Max 5MB each · Maximum {imageLimit} image
-                      {imageLimit !== 1 ? "s" : ""} per{" "}
-                      {labels.item.toLowerCase()}
+                          ? "Image limit reached"
+                          : "Add images"}
                     </div>
                   </div>
                 </label>
@@ -4079,11 +4222,11 @@ function ProductsInner() {
 
                 {f.images && (
                   <div>
-                    <div className="text-xs font-medium text-muted-foreground mb-2">
+                    <div className="mb-1 text-[11px] font-medium text-muted-foreground">
                       Uploaded images
                     </div>
 
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
                       {f.images
                         .split(",")
                         .map((x) => x.trim())
@@ -4124,11 +4267,11 @@ function ProductsInner() {
 
                 {pendingImageFiles.length > 0 && (
                   <div>
-                    <div className="text-xs font-medium text-muted-foreground mb-2">
+                    <div className="mb-1 text-[11px] font-medium text-muted-foreground">
                       Waiting for upload ({pendingImageFiles.length})
                     </div>
 
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
                       {pendingImageFiles.map((file, index) => (
                         <div
                           key={`${file.name}-${file.size}-${index}`}
@@ -4292,49 +4435,256 @@ function ProductsInner() {
 
             {schema.showVariants && (
               <div className="border rounded-lg p-3">
-                <Label className="text-sm">{labels.variantTitle}</Label>
-
-                <div className="space-y-2 mt-2">
-                  {(f.variants || []).map((v, vi) => (
-                    <Card key={vi} className="p-3 bg-neutral-50/50">
-                      <div className="text-sm font-medium mb-2">{v.name}</div>
-
-                      <div className="space-y-1 pl-2 border-l-2 border-neutral-200">
-                        {(v.options || []).map((o, oi) => (
-                          <div key={oi} className="flex gap-2 items-center">
-                            <div className="flex-1 text-sm">{o.label}</div>
-
-                            <span className="text-xs text-muted-foreground">
-                              +₹
-                            </span>
-
-                            <Input
-                              type="number"
-                              value={
-                                oi === 0
-                                  ? f.discountPrice || f.price
-                                  : o.priceDelta
-                              }
-                              min="0"
-                              maxLength={5}
-                              onChange={(e) =>
-                                updateVariantOption(vi, oi, {
-                                  priceDelta: e.target.value,
-                                })
-                              }
-                              className="w-24 h-8 text-sm"
-                              disabled={oi === 0}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </Card>
-                  ))}
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-sm">
+                    {combinationPricingSelected ? "Variants" : labels.variantTitle}
+                  </Label>
+                  {combinationPricingSelected && (
+                    <span className="text-[11px] text-muted-foreground">
+                      Category options
+                    </span>
+                  )}
                 </div>
 
-                <p className="text-xs text-muted-foreground mt-2">
-                  {labels.variantDescription}
+                <div
+                  className={
+                    combinationPricingSelected
+                      ? "mt-2 flex flex-wrap gap-2"
+                      : "mt-2 space-y-2"
+                  }
+                >
+                  {(f.variants || []).map((v, vi) =>
+                    combinationPricingSelected ? (
+                      <div
+                        key={v.id || vi}
+                        className="rounded-md border bg-neutral-50 px-2 py-1.5"
+                      >
+                        <div className="mb-1 text-[11px] font-semibold">
+                          {v.name}
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {(v.options || []).map((option, optionIndex) => (
+                            <span
+                              key={option.id || optionIndex}
+                              className="rounded-full bg-white px-2 py-0.5 text-[11px] text-muted-foreground"
+                            >
+                              {option.label}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <Card
+                        key={v.id || vi}
+                        className="bg-neutral-50/50 p-3"
+                      >
+                        <div className="mb-2 text-sm font-medium">
+                          {v.name}
+                        </div>
+
+                        <div className="space-y-1 border-l-2 border-neutral-200 pl-2">
+                          {(v.options || []).map((o, oi) => (
+                            <div
+                              key={o.id || oi}
+                              className="flex items-center gap-2"
+                            >
+                              <div className="flex-1 text-sm">{o.label}</div>
+
+                              <>
+                                <span className="text-xs text-muted-foreground">
+                                  +₹
+                                </span>
+
+                                <Input
+                                  type="number"
+                                  value={
+                                    oi === 0
+                                      ? f.discountPrice || f.price
+                                      : o.priceDelta
+                                  }
+                                  min="0"
+                                  maxLength={5}
+                                  onChange={(e) =>
+                                    updateVariantOption(vi, oi, {
+                                      priceDelta: e.target.value,
+                                    })
+                                  }
+                                  className="w-24 h-8 text-sm"
+                                  disabled={oi === 0}
+                                />
+                              </>
+                            </div>
+                          ))}
+                        </div>
+                      </Card>
+                    ),
+                  )}
+                </div>
+
+                {(variantCombinationCount(f.variants) > 0 ||
+                  combinationPricingSelected) && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                    <span className="text-sm font-medium">Variant pricing</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        Per-option
+                      </span>
+                      <Switch
+                        checked={combinationPricingSelected}
+                        onCheckedChange={(enabled) =>
+                          setF((current) => ({
+                            ...current,
+                            variantPricingMode: enabled
+                              ? "combinations"
+                              : "options",
+                          }))
+                        }
+                        aria-label="Use combination pricing"
+                      />
+                      <span className="text-xs font-medium">
+                        Combinations
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {combinationPricingSelected
+                    ? "Set price and availability per combination."
+                    : labels.variantDescription}
                 </p>
+
+                {combinationPricingSelected &&
+                  variantCombinationCount(f.variants) > 0 && (
+                    <div className="mt-3 border-t pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold">
+                          {variantCombinationCount(f.variants).toLocaleString()}{" "}
+                          combinations
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {matrixUndoSnapshot && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 px-2 text-xs"
+                              onClick={undoGeneratePriceMatrix}
+                              aria-label="Undo matrix regeneration"
+                            >
+                              Undo
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 px-2.5 text-xs"
+                            onClick={generatePriceMatrix}
+                            disabled={
+                              variantCombinationCount(f.variants) >
+                              MAX_VARIANT_COMBINATIONS
+                            }
+                          >
+                            {(f.variantCombinations || []).length > 0
+                              ? "Regenerate"
+                              : "Generate matrix"}
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Regenerate after option changes; existing prices stay.
+                      </p>
+
+                      {variantCombinationCount(f.variants) >
+                        VARIANT_COMBINATION_WARNING_THRESHOLD && (
+                        <p className="mt-2 text-xs text-amber-700">
+                          This creates more than the{" "}
+                          {VARIANT_COMBINATION_WARNING_THRESHOLD} combination
+                          warning threshold. Review the total before generating.
+                        </p>
+                      )}
+
+                      {variantCombinationCount(f.variants) >
+                        MAX_VARIANT_COMBINATIONS && (
+                        <p className="mt-2 text-xs text-danger">
+                          Reduce the options to{" "}
+                          {MAX_VARIANT_COMBINATIONS.toLocaleString()} or fewer
+                          combinations to generate a matrix.
+                        </p>
+                      )}
+
+                      {(f.variantCombinations || []).length > 0 && (
+                        <div className="mt-2 max-h-72 space-y-1 overflow-auto rounded-lg border p-1.5">
+                          {f.variantCombinations.map((combination) => (
+                            <div
+                              key={combination.key}
+                              className="grid grid-cols-[minmax(0,1fr)_6rem_auto] items-center gap-2 rounded-md bg-neutral-50 px-2 py-1.5"
+                            >
+                              <span className="min-w-0 break-words text-[11px] font-medium leading-4">
+                                {variantCombinationLabel(
+                                  f.variants,
+                                  combination.optionIds,
+                                )}
+                              </span>
+
+                              <div className="relative">
+                                <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-xs text-muted-foreground">
+                                  ₹
+                                </span>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={combination.price ?? ""}
+                                  onChange={(event) =>
+                                    updateVariantCombination(combination.key, {
+                                      price:
+                                        event.target.value === ""
+                                          ? null
+                                          : Number(event.target.value),
+                                    })
+                                  }
+                                  className="h-8 w-full pl-6 text-xs"
+                                  aria-label={`Price for ${variantCombinationLabel(
+                                    f.variants,
+                                    combination.optionIds,
+                                  )}`}
+                                />
+                              </div>
+
+                              <label className="flex shrink-0 items-center gap-1 text-[11px]">
+                                <Switch
+                                  className="scale-90"
+                                  checked={combination.available !== false}
+                                  onCheckedChange={(available) =>
+                                    updateVariantCombination(combination.key, {
+                                      available,
+                                    })
+                                  }
+                                  aria-label={`Availability for ${variantCombinationLabel(
+                                    f.variants,
+                                    combination.optionIds,
+                                  )}`}
+                                />
+                                {combination.available === false
+                                  ? "Unavailable"
+                                  : "Available"}
+                              </label>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                {combinationPricingSelected &&
+                  variantCombinationCount(f.variants) === 0 && (
+                    <p className="mt-2 text-xs text-danger">
+                      Combination pricing requires at least two variant groups.
+                      Switch back to per-option pricing or choose a category
+                      with more variant groups.
+                    </p>
+                  )}
               </div>
             )}
 
@@ -4383,7 +4733,10 @@ function ProductsInner() {
                 type="button"
                 variant="secondary"
                 className="h-11 flex-1"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setMatrixUndoSnapshot(null);
+                  setOpen(false);
+                }}
               >
                 Cancel
               </Button>

@@ -30,6 +30,7 @@ import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { logOrderEvent } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
+import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
 import {
   createCustomerNotification,
   createNotification,
@@ -610,8 +611,17 @@ export async function PATCH(request, { params }) {
     }
 
     const previewItems = normalizeOrderItems(body.items);
+    const combinationPricing = await applyVariantCombinationPricing(
+      db,
+      user.tenantId,
+      previewItems,
+    );
 
-    const subtotal = itemsSubtotal(previewItems);
+    if (!combinationPricing.ok) {
+      return err(combinationPricing.error, 400);
+    }
+
+    const subtotal = itemsSubtotal(combinationPricing.items);
 
     const deliveryFee = Number(beforeSnapshot.deliveryFee || 0);
 
@@ -619,7 +629,7 @@ export async function PATCH(request, { params }) {
       tenantId: user.tenantId,
       order: beforeSnapshot,
       customerId: effectiveCustomerId,
-      items: previewItems,
+      items: combinationPricing.items,
       applyMembership: body.applyMembership === true,
     });
 
@@ -950,6 +960,20 @@ export async function PATCH(request, { params }) {
 
     if (!resourcePricing.ok) {
       return err(resourcePricing.error, 400);
+    }
+
+    if (itemsProvided) {
+      const combinationPricing = await applyVariantCombinationPricing(
+        db,
+        user.tenantId,
+        resourcePricing.items,
+      );
+
+      if (!combinationPricing.ok) {
+        return err(combinationPricing.error, 400);
+      }
+
+      resourcePricing.items = combinationPricing.items;
     }
   }
 

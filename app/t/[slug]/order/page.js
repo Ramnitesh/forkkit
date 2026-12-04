@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 
 import OrderPage from "@/components/slug/pages/order-page";
 import { useCart } from "@/lib/cart-store";
+import { productHasOptions } from "@/lib/product-options";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 
 export default function OrderRoute() {
   const params = useParams();
@@ -14,6 +16,7 @@ export default function OrderRoute() {
   const [loading, setLoading] = useState(true);
 
   const { items, addItem, removeItem, updateQty } = useCart();
+  const { openProduct } = useStorefrontSession();
 
   /* =========================================================
      LOAD STORE
@@ -73,6 +76,11 @@ export default function OrderRoute() {
   ========================================================= */
 
   const quickAdd = (product, categoryIcon) => {
+    if (productHasOptions(product)) {
+      openProduct({ productId: product.id, catIcon: categoryIcon });
+      return;
+    }
+
     const unitPrice = product.discountPrice || product.price;
 
     addItem({

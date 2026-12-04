@@ -38,6 +38,8 @@ import {
   resolveStayTimes,
 } from "@/lib/business-hours";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
+import { buildProductSelection } from "@/lib/product-options";
+import { usesVariantCombinations } from "@/lib/variant-combinations";
 import {
   estimateMembershipDiscount,
   getMembershipBlocker,
@@ -1858,6 +1860,11 @@ export default function BookingPage({ data }) {
    * the SMS - clicking again repeating it, which reads as a dead button.
    */
   async function submitBooking({ authToken, customer } = {}) {
+    if (serviceCombinationUnavailable) {
+      toast.error("This service combination is unavailable.");
+      return;
+    }
+
     const token = authToken || customerAuth?.token;
 
     /*
@@ -2013,6 +2020,9 @@ export default function BookingPage({ data }) {
                     selectedService.name || selectedService.title || "Service",
 
                   price: submittedServicePrice,
+                  variantKey: variantSelection.variantKey,
+                  variantOptionIds: variantSelection.variantOptionIds,
+                  addonIds: variantSelection.addonIds,
 
                   duration:
                     selectedService.duration ||
@@ -2240,40 +2250,21 @@ export default function BookingPage({ data }) {
    * arithmetic reads.
    */
   const variantSelection = useMemo(() => {
-    const labels = [];
-
-    let delta = 0;
-
-    (selectedService?.variants || []).forEach((variant, index) => {
-      const key = variant.id || `variant-${index}`;
-
-      const option = (variant.options || [])[variantIdx[key] ?? 0];
-
-      if (!option) return;
-
-      delta += Number(option.priceDelta || 0);
-
-      labels.push(`${variant.name}: ${option.label}`);
+    const selection = buildProductSelection(selectedService, {
+      variantIdx,
+      selectedAddons,
     });
 
-    const addons = (selectedService?.addons || [])
-      .filter((addon, index) => !!selectedAddons[addon.id || `addon-${index}`])
-      .map((addon) => ({
-        name: addon.name,
-        price: Number(addon.price || 0),
-      }));
-
-    const addonTotal = addons.reduce(
-      (sum, addon) => sum + Number(addon.price || 0),
-      0,
-    );
-
     return {
-      labels,
-      delta,
-      label: labels.join(" | "),
-      addons,
-      addonTotal,
+      label: selection.variantLabel || "",
+      delta: selection.variantDelta,
+      addons: selection.addons,
+      addonTotal: selection.addonTotal,
+      unitPrice: selection.unitPrice,
+      variantKey: selection.variantKey,
+      variantOptionIds: selection.variantOptionIds,
+      addonIds: selection.addonIds,
+      combinationAvailable: selection.combinationAvailable,
     };
   }, [selectedService, variantIdx, selectedAddons]);
 
@@ -2287,10 +2278,11 @@ export default function BookingPage({ data }) {
    * discount from whatever this submits.
    */
   const serviceOnlyPrice = selectedService
-    ? Number(selectedService.discountPrice || selectedService.price || 0) +
-      variantSelection.delta +
-      variantSelection.addonTotal
+    ? variantSelection.unitPrice
     : 0;
+  const serviceCombinationUnavailable =
+    usesVariantCombinations(selectedService) &&
+    !variantSelection.combinationAvailable;
 
   /*
    * Non-stay resources (tables, chairs, equipment) can carry their own price.
@@ -2602,11 +2594,13 @@ export default function BookingPage({ data }) {
                               >
                                 {option.label}
 
-                                {delta !== 0
-                                  ? ` · ${delta > 0 ? "+" : "−"}₹${Math.abs(
-                                      delta,
-                                    ).toLocaleString("en-IN")}`
-                                  : ""}
+                                {usesVariantCombinations(selectedService)
+                                  ? ""
+                                  : delta !== 0
+                                    ? ` · ${delta > 0 ? "+" : "−"}₹${Math.abs(
+                                        delta,
+                                      ).toLocaleString("en-IN")}`
+                                    : ""}
                               </button>
                             );
                           })}
@@ -2615,6 +2609,12 @@ export default function BookingPage({ data }) {
                     );
                   })}
                 </div>
+              )}
+
+              {serviceCombinationUnavailable && (
+                <p className="mt-2 text-xs font-medium text-red-600" role="alert">
+                  This service combination is unavailable. Choose another option.
+                </p>
               )}
 
               {selectedService?.addons?.length > 0 && (
@@ -4038,7 +4038,7 @@ export default function BookingPage({ data }) {
           {/* SUBMIT */}
           <button
             type="submit"
-            disabled={placing}
+            disabled={placing || serviceCombinationUnavailable}
             className="hidden w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:flex bg-primary text-primary-foreground hover:bg-primary/90"
             style={{
               backgroundColor: getReadableTextColor(
@@ -4046,7 +4046,9 @@ export default function BookingPage({ data }) {
               ),
             }}
           >
-            {placing ? (
+            {serviceCombinationUnavailable ? (
+              "Combination unavailable"
+            ) : placing ? (
               <>
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                 Confirming...
@@ -4076,13 +4078,15 @@ export default function BookingPage({ data }) {
         <button
           type="submit"
           form="booking-form"
-          disabled={placing}
+          disabled={placing || serviceCombinationUnavailable}
           className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
           style={{
             backgroundColor: getReadableTextColor(t.primaryColor || "#111827"),
           }}
         >
-          {placing ? (
+          {serviceCombinationUnavailable ? (
+            "Combination unavailable"
+          ) : placing ? (
             <>
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
               Confirming...

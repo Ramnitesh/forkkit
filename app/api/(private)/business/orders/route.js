@@ -131,6 +131,7 @@ import {
   withOrphanStage,
 } from "@/lib/order-status-config";
 import { normalizeOrderItems } from "@/lib/order-items";
+import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
 import {
   getStaffRecordScope,
@@ -969,6 +970,18 @@ export async function POST(request) {
     }
 
     items = resourcePricing.items;
+
+    const combinationPricing = await applyVariantCombinationPricing(
+      db,
+      user.tenantId,
+      items,
+    );
+
+    if (!combinationPricing.ok) {
+      return err(combinationPricing.error, 400);
+    }
+
+    items = combinationPricing.items;
 
     const resourceIds = resourcePricing.resourceIds;
     const resourceId = resourcePricing.resourceId;

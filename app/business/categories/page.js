@@ -47,6 +47,13 @@ import {
   featureUpgradeHref,
   nextCatalogFeatureKey,
 } from "@/lib/feature-upgrade";
+import {
+  ensureVariantIds,
+  MAX_VARIANT_GROUPS,
+  sanitizeVariantDefinitions,
+  variantCombinationCount,
+  VARIANT_COMBINATION_WARNING_THRESHOLD,
+} from "@/lib/variant-combinations";
 
 /* =========================================================
    CONSTANTS
@@ -566,12 +573,9 @@ export default function BusinessCategories() {
 
       icon: c.icon || (isSalon ? "💇" : "🍽️"),
 
-      customVariants: (c.customVariants || []).map((v) => ({
-        name: v.name || "",
-
-        options: (v.options || []).map((o) => ({
-          label: o.label || "",
-        })),
+      customVariants: ensureVariantIds(c.customVariants).map((variant) => ({
+        ...variant,
+        options: variant.options.map((option) => ({ ...option })),
       })),
 
       customAddons: (c.customAddons || []).map((a) => ({
@@ -621,17 +625,12 @@ export default function BusinessCategories() {
        CLEAN VARIANTS
     ===================================================== */
 
-    const customVariants = (f.customVariants || [])
-      .map((v) => ({
-        name: v.name?.trim(),
+    const customVariants = sanitizeVariantDefinitions(f.customVariants);
 
-        options: (v.options || [])
-          .map((o) => ({
-            label: o.label?.trim(),
-          }))
-          .filter((o) => o.label),
-      }))
-      .filter((v) => v.name && v.options.length);
+    if (customVariants.length > MAX_VARIANT_GROUPS) {
+      toast.error(`Use no more than ${MAX_VARIANT_GROUPS} variant groups.`);
+      return;
+    }
 
     /* =====================================================
        CLEAN ADDONS
@@ -834,17 +833,20 @@ export default function BusinessCategories() {
   ========================================================= */
 
   const addVariant = () => {
+    if ((f.customVariants || []).length >= MAX_VARIANT_GROUPS) return;
+
     setF({
       ...f,
 
       customVariants: [
-
         ...(f.customVariants || []),
 
         {
+          id: crypto.randomUUID(),
           name: "",
           options: [
             {
+              id: crypto.randomUUID(),
               label: "",
             },
           ],
@@ -882,6 +884,7 @@ export default function BusinessCategories() {
         ...f.customVariants[vi].options,
 
         {
+          id: crypto.randomUUID(),
           label: "",
         },
       ],
@@ -1470,6 +1473,7 @@ export default function BusinessCategories() {
                     variant="secondary"
                     onClick={addVariant}
                     className="h-7"
+                    disabled={(f.customVariants || []).length >= MAX_VARIANT_GROUPS}
                   >
                     <Plus className="mr-1 h-3 w-3" />
 
@@ -1557,6 +1561,23 @@ export default function BusinessCategories() {
                     </p>
                   )}
                 </div>
+
+                {variantCombinationCount(f.customVariants) > 0 && (
+                  <p
+                    className={`mt-2 text-xs ${
+                      variantCombinationCount(f.customVariants) >
+                      VARIANT_COMBINATION_WARNING_THRESHOLD
+                        ? "text-amber-700"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {variantCombinationCount(f.customVariants).toLocaleString()}{" "}
+                    possible combinations. Configure prices per product.
+                    {variantCombinationCount(f.customVariants) >
+                      VARIANT_COMBINATION_WARNING_THRESHOLD &&
+                      ` This exceeds the ${VARIANT_COMBINATION_WARNING_THRESHOLD} combination warning threshold.`}
+                  </p>
+                )}
               </div>
 
               {/* =================================================

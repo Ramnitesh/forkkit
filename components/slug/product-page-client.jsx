@@ -23,6 +23,8 @@ import {
 import { resolveProductMessage } from "@/lib/product-message";
 import { normalizeProductValue } from "@/lib/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
+import { buildProductSelection } from "@/lib/product-options";
+import { usesVariantCombinations } from "@/lib/variant-combinations";
 import {
   selectionFromVariantQuery,
   variantQueryFromSelection,
@@ -244,44 +246,16 @@ export default function ProductDetail({ initialData }) {
      PRICING
   ========================================================= */
 
-  const base = Number(p.discountPrice ?? p.price ?? 0);
-
-  let variantDelta = 0;
-
-  const variantLabels = [];
-
-  (p.variants || []).forEach((variant, variantIndex) => {
-    const key = variant.id || `variant-${variantIndex}`;
-
-    const options = variant.options || [];
-
-    const selectedIndex = variantIdx[key] ?? 0;
-
-    const selectedOption = options[selectedIndex];
-
-    if (selectedOption) {
-      variantDelta += Number(selectedOption.priceDelta || 0);
-
-      variantLabels.push(`${variant.name}: ${selectedOption.label}`);
-    }
+  const selection = buildProductSelection(p, {
+    variantIdx,
+    selectedAddons,
+    message: cakeMsg,
   });
-
-  /* =========================================================
-     ADDONS
-  ========================================================= */
-
-  const addonsPicked = (p.addons || []).filter((addon, addonIndex) => {
-    const key = addon.id || `addon-${addonIndex}`;
-
-    return !!selectedAddons[key];
-  });
-
-  const addonSum = addonsPicked.reduce(
-    (sum, addon) => sum + Number(addon.price || 0),
-    0,
-  );
-
-  const unitPrice = base + variantDelta + addonSum;
+  const addonsPicked = selection.addons;
+  const unitPrice = selection.unitPrice;
+  const hasCombinationMatrix = usesVariantCombinations(p);
+  const combinationUnavailable =
+    hasCombinationMatrix && !selection.combinationAvailable;
 
   const total = unitPrice * qty;
 
@@ -322,12 +296,12 @@ export default function ProductDetail({ initialData }) {
 
       unitPrice,
 
-      variantLabel: variantLabels.join(" | ") || null,
+      variantLabel: selection.variantLabel,
+      variantKey: selection.variantKey,
+      variantOptionIds: selection.variantOptionIds,
+      addonIds: selection.addonIds,
 
-      addons: addonsPicked.map((addon) => ({
-        name: addon.name,
-        price: Number(addon.price || 0),
-      })),
+      addons: addonsPicked,
 
       cakeMessage: cakeMsg.trim() || null,
 
@@ -529,7 +503,7 @@ export default function ProductDetail({ initialData }) {
                 BASE PRICE
             ================================================= */}
 
-            <div className="mt-4 text-2xl font-bold">{inr(base)}</div>
+            <div className="mt-4 text-2xl font-bold">{inr(unitPrice)}</div>
 
             {/* =================================================
                 VARIANTS
@@ -580,6 +554,7 @@ export default function ProductDetail({ initialData }) {
                         {option.label}
 
                         {showVariantPriceDelta &&
+                        !hasCombinationMatrix &&
                         optionIndex > 0 &&
                         Number(option.priceDelta || 0) !== 0
                           ? ` (+${inr(option.priceDelta)})`
@@ -687,11 +662,13 @@ export default function ProductDetail({ initialData }) {
               <Button
                 type="button"
                 className="h-12 flex-1 text-base font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-
+                disabled={combinationUnavailable}
                 onClick={addToCart}
               >
                 <ShoppingBag className="mr-2 h-5 w-5" />
-                Add to cart - {inr(total)}
+                {combinationUnavailable
+                  ? "Combination unavailable"
+                  : `Add to cart - ${inr(total)}`}
               </Button>
             </div>
           </div>

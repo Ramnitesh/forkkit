@@ -28,6 +28,8 @@ import {
 import { resolveProductMessage } from "@/lib/product-message";
 import { normalizeProductValue } from "@/lib/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
+import { buildProductSelection } from "@/lib/product-options";
+import { usesVariantCombinations } from "@/lib/variant-combinations";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -172,34 +174,16 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
 
   const productMessage = resolveProductMessage(t);
 
-  const base = Number(p?.discountPrice ?? p?.price ?? 0);
-
-  const variantLabels = [];
-
-  let variantDelta = 0;
-
-  (p?.variants || []).forEach((variant, variantIndex) => {
-    const key = variant.id || `variant-${variantIndex}`;
-
-    const selectedOption = (variant.options || [])[variantIdx[key] ?? 0];
-
-    if (!selectedOption) return;
-
-    variantDelta += Number(selectedOption.priceDelta || 0);
-
-    variantLabels.push(`${variant.name}: ${selectedOption.label}`);
+  const selection = buildProductSelection(p, {
+    variantIdx,
+    selectedAddons,
+    message: cakeMsg,
   });
-
-  const addonsPicked = (p?.addons || []).filter(
-    (addon, addonIndex) => !!selectedAddons[addon.id || `addon-${addonIndex}`],
-  );
-
-  const addonSum = addonsPicked.reduce(
-    (sum, addon) => sum + Number(addon.price || 0),
-    0,
-  );
-
-  const unitPrice = base + variantDelta + addonSum;
+  const addonsPicked = selection.addons;
+  const unitPrice = selection.unitPrice;
+  const hasCombinationMatrix = usesVariantCombinations(p);
+  const combinationUnavailable =
+    hasCombinationMatrix && !selection.combinationAvailable;
 
   const total = unitPrice * qty;
 
@@ -239,11 +223,11 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
       image: p.images?.[0] || null,
       qty,
       unitPrice,
-      variantLabel: variantLabels.join(" | ") || null,
-      addons: addonsPicked.map((addon) => ({
-        name: addon.name,
-        price: Number(addon.price || 0),
-      })),
+      variantLabel: selection.variantLabel,
+      variantKey: selection.variantKey,
+      variantOptionIds: selection.variantOptionIds,
+      addonIds: selection.addonIds,
+      addons: addonsPicked,
       cakeMessage: cakeMsg.trim() || null,
       diet,
       catIcon,
@@ -265,7 +249,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
     p,
     qty,
     unitPrice,
-    variantLabels,
+    selection,
     addonsPicked,
     cakeMsg,
     diet,
@@ -465,7 +449,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                 </h2>
 
                 <div className="mt-1 text-2xl font-bold text-neutral-900">
-                  {inr(base)}
+                  {inr(unitPrice)}
                 </div>
 
                 {p.description && (
@@ -522,6 +506,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                           {option.label}
 
                           {showVariantPriceDelta &&
+                          !hasCombinationMatrix &&
                           optionIndex > 0 &&
                           Number(option.priceDelta || 0) !== 0
                             ? ` (+${inr(option.priceDelta)})`
@@ -638,7 +623,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
 
               <Button
                 type="button"
-                disabled={soldOut}
+                disabled={soldOut || combinationUnavailable}
                 className="h-12 flex-1 text-base font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
 
                 onClick={addToCart}
@@ -649,6 +634,8 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                   ? "Out of stock"
                   : !p.available
                     ? "Unavailable"
+                    : combinationUnavailable
+                      ? "Combination unavailable"
                     : `Add to cart - ${inr(total)}`}
               </Button>
             </div>

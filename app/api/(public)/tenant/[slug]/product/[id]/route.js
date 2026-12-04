@@ -2,6 +2,8 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { publicJson, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
+import { sanitizeVariants } from "@/lib/product-sync";
+import { sanitizeVariantCombinations } from "@/lib/variant-combinations";
 
 /**
  * GET /api/tenant/:slug/product/:product - public product detail. Accepts
@@ -60,6 +62,8 @@ export async function GET(request, { params }) {
         diet,
         "allowCakeMessage",
         variants,
+        "variantCombinations",
+        "variantPricingMode",
         addons,
         "stockQty",
         "slugAliases"
@@ -77,6 +81,12 @@ export async function GET(request, { params }) {
   if (!product) {
     return err("product not found", 404);
   }
+
+  product.variants = sanitizeVariants(product.variants);
+  product.variantCombinations = sanitizeVariantCombinations(
+    product.variantCombinations,
+    product.variants,
+  );
 
   return publicJson(
     {
