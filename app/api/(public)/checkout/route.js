@@ -155,7 +155,11 @@ export async function POST(request) {
   );
 
   if (!combinationPricing.ok) {
-    return err(combinationPricing.error, 400, "variant_combination_unavailable");
+    return err(
+      combinationPricing.error,
+      400,
+      "variant_combination_unavailable",
+    );
   }
 
   items = combinationPricing.items;
@@ -299,8 +303,7 @@ export async function POST(request) {
    */
   if (deliveryEvaluation && !deliveryEvaluation.eligible) {
     return err(
-      deliveryEvaluation.reason ||
-        "Delivery is not available for this address",
+      deliveryEvaluation.reason || "Delivery is not available for this address",
       400,
     );
   }
@@ -417,8 +420,16 @@ export async function POST(request) {
     return err("Please enter your name", 400, "name_required");
   }
 
+  const deliveryAddress =
+    mode === "delivery" &&
+    typeof deliveryEvaluation.distanceKm === "number" &&
+    String(customer.address || "").trim()
+      ? `${String(customer.address).trim()} (${deliveryEvaluation.distanceKm} km away)`
+      : customer.address;
+
   const customerDetails = {
     ...customer,
+    address: deliveryAddress,
     phone: customerPhone,
     name: resolvedName,
     /* The PIN the order was actually verified against, for the delivery run. */
@@ -729,9 +740,7 @@ export async function POST(request) {
   );
 
   const onlinePayment =
-    !requestedCod &&
-    isOnlinePaymentEnabled(tenant) &&
-    amountDueForPayment > 0;
+    !requestedCod && isOnlinePaymentEnabled(tenant) && amountDueForPayment > 0;
 
   let upiPayment = null;
 
@@ -946,7 +955,7 @@ export async function POST(request) {
   lines.push("");
 
   if (mode === "delivery") {
-    lines.push(`📍 ${customer.address || "-"}`);
+    lines.push(`📍 ${customerDetails.address || "-"}`);
 
     if (deliveryEvaluation?.pin) {
       lines.push(`📮 PIN: ${deliveryEvaluation.pin}`);

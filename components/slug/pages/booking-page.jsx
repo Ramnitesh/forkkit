@@ -2468,13 +2468,13 @@ export default function BookingPage({ data }) {
                     </p>
                   )}
 
-                  {variantSelection.labels.length > 0 && (
+                  {variantSelection && variantSelection.label && variantSelection.label.length > 0 && (
                     <p className="mt-1 text-[11px] text-neutral-500">
-                      {variantSelection.labels.join(" · ")}
+                      {variantSelection.label}
                     </p>
                   )}
 
-                  {variantSelection.addons.length > 0 && (
+                  {variantSelection && variantSelection.addons.length > 0 && (
                     <p className="mt-1 text-[11px] text-neutral-500">
                       {variantSelection.addons
                         .map((addon) =>

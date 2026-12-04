@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
@@ -27,6 +28,7 @@ import { getIndustry } from "@/lib/industries";
 import { getTenantUrl } from "@/lib/navigation";
 import { normalizePhone } from "@/lib/phone";
 import { getCurrentLocation } from "@/lib/utils";
+import DeliveryLocationPicker from "@/components/slug/common/delivery-location-picker";
 import { requestLoginOtp } from "@/lib/phone-auth";
 import {
   ALL_DAY_CLOSE,
@@ -551,6 +553,9 @@ export default function BusinessSettings() {
   const storeCoordinates = getTenantCoordinates(t || {});
 
   const storeLocationAddress = String(t?.location?.address || t?.address || "");
+
+  const [storeLocationPickerOpen, setStoreLocationPickerOpen] = useState(false);
+  const [storeSelectedLocation, setStoreSelectedLocation] = useState(null); // { latitude, longitude, address }
 
   const setStoreCoordinates = (coords, address) => {
     setBusinessField(
@@ -2527,12 +2532,9 @@ export default function BusinessSettings() {
                   </button>
 
                   {orderTypesOpen && (
-                    <div
-                      id="order-types-settings"
-                      className="mt-3 border-t pt-3"
-                    >
+                    <div id="order-types-settings" className="mt-3 pt-3">
                       {/* Avg time for preparation and service */}
-                      <div className="mt-3">
+                      <div>
                         <Label>Avg time (mins)</Label>
 
                         <Input
@@ -2712,19 +2714,65 @@ export default function BusinessSettings() {
                                     )}
                                   </div>
 
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    disabled={isBusy || locatingStore}
-                                    onClick={captureStoreLocation}
-                                    className="shrink-0"
-                                  >
-                                    {locatingStore ? (
-                                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  <div className="flex items-center gap-2">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      disabled={isBusy || locatingStore}
+                                      onClick={captureStoreLocation}
+                                      className="shrink-0"
+                                    >
+                                      {locatingStore ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                      ) : null}
+                                      Use current
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      onClick={() =>
+                                        setStoreLocationPickerOpen(true)
+                                      }
+                                      className="shrink-0 ml-2"
+                                    >
+                                      Select on map
+                                    </Button>
+                                    {storeLocationPickerOpen ? (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() =>
+                                          setStoreLocationPickerOpen(false)
+                                        }
+                                        className="shrink-0"
+                                      >
+                                        Cancel
+                                      </Button>
                                     ) : null}
-                                    Use current location
-                                  </Button>
+                                  </div>
                                 </div>
+
+                                {storeLocationPickerOpen && (
+                                  <DeliveryLocationPicker
+                                    initialLocation={storeCoordinates}
+                                    fallbackCenter={storeCoordinates}
+                                    onClose={() =>
+                                      setStoreLocationPickerOpen(false)
+                                    }
+                                    onSelect={(location) => {
+                                      const point = {
+                                        latitude: Number(location.latitude),
+                                        longitude: Number(location.longitude),
+                                      };
+                                      setStoreCoordinates(
+                                        point,
+                                        location.address || "",
+                                      );
+                                      setStoreSelectedLocation(location);
+                                      setStoreLocationPickerOpen(false);
+                                    }}
+                                  />
+                                )}
                               </div>
                             )}
 
@@ -2880,15 +2928,15 @@ export default function BusinessSettings() {
                                 Delivery note shown in the cart (optional)
                               </Label>
 
-                              <Input
+                              <Textarea
                                 value={deliverySettings.note}
                                 disabled={isBusy}
-                                maxLength={200}
                                 onChange={(e) =>
                                   setDeliverySettings({ note: e.target.value })
                                 }
                                 placeholder="e.g. Delivery in 30-45 mins"
-                                className="mt-1.5"
+                                className="mt-1.5 w-full"
+                                rows={3}
                               />
                             </div>
                           </div>
@@ -2973,10 +3021,7 @@ export default function BusinessSettings() {
                 </button>
 
                 {weeklyHoursOpen && (
-                  <div
-                    id="weekly-hours-settings"
-                    className="mt-3 border-t pt-3"
-                  >
+                  <div id="weekly-hours-settings" className="mt-3 pt-3">
                     {/* DAY TABS */}
                     <div className="mt-3 grid grid-cols-7 gap-1 rounded-xl bg-muted p-1">
                       {WEEK_DAYS.map(({ key, short }) => {
@@ -3263,7 +3308,7 @@ export default function BusinessSettings() {
                 {productConfigurationOpen && (
                   <div
                     id="product-configuration-settings"
-                    className="mt-3 border-t pt-3"
+                    className="mt-3 pt-3"
                   >
                     <div className="grid gap-4">
                       <div>
@@ -4082,16 +4127,17 @@ export default function BusinessSettings() {
                     Your verified mobile number. Use OTP to change it.
                   </p>
 
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="mt-2"
-                    disabled={isBusy}
-                    onClick={openPhoneChange}
-                  >
-                    Change via OTP
-                  </Button>
+                  <div className="mt-2 flex justify-end">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={openPhoneChange}
+                    >
+                      Change via OTP
+                    </Button>
+                  </div>
 
                   {phoneChangeOpen && (
                     <div className="mt-3 space-y-3 rounded-xl border bg-muted/30 p-3">

@@ -1390,6 +1390,11 @@ export default function CartPage() {
       deliverySettings,
     ],
   );
+  const displayDeliveryAddress =
+    typeof deliveryEvaluation.distanceKm === "number" &&
+    fullDeliveryAddress.trim()
+      ? `${fullDeliveryAddress} (${deliveryEvaluation.distanceKm} km away)`
+      : fullDeliveryAddress;
 
   /*
    * A saved/default address often already ends in a PIN code. Seed the
@@ -2514,7 +2519,7 @@ export default function CartPage() {
                                 Delivery address
                               </p>
                               <p className="mt-1 max-h-10 overflow-hidden break-words text-sm font-semibold text-slate-900">
-                                {fullDeliveryAddress ||
+                                {displayDeliveryAddress ||
                                   "Add a delivery address"}
                               </p>
                             </div>
@@ -2594,17 +2599,8 @@ export default function CartPage() {
                                                 Selected address
                                               </p>
                                               <p className="break-words text-sm font-semibold text-slate-900">
-                                                {fullDeliveryAddress}
+                                                {displayDeliveryAddress}
                                               </p>
-                                              {deliveryEvaluation.distanceKm !==
-                                                null && (
-                                                <p className="mt-0.5 text-[11px] text-slate-500">
-                                                  {
-                                                    deliveryEvaluation.distanceKm
-                                                  }{" "}
-                                                  km from the store
-                                                </p>
-                                              )}
                                             </div>
                                           </div>
 
