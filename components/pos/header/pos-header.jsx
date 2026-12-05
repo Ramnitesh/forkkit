@@ -28,6 +28,7 @@ export default function PosHeader({
   statusMode,
   statusConfig,
   onStatusClick,
+  statusDisabled = false,
   staffControl,
   activityEnabled = false,
   invoiceAvailable = false,
@@ -99,15 +100,24 @@ export default function PosHeader({
                 <button
                   type="button"
                   onClick={onStatusClick}
+                  disabled={statusDisabled}
                   className={cn(
-                    "inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+                    "inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-default",
                     statusStyle,
                   )}
-                  aria-label={`Current order status: ${currentStatus}. Click to change status`}
-                  title="Click to change order status"
+                  aria-label={
+                    statusDisabled
+                      ? `Current order status: ${currentStatus}`
+                      : `Current order status: ${currentStatus}. Click to change status`
+                  }
+                  title={
+                    statusDisabled
+                      ? "Order status is read-only"
+                      : "Click to change order status"
+                  }
                 >
                   {currentStatus}
-                  {showPendingArrow ? (
+                  {showPendingArrow && !statusDisabled ? (
                     <ChevronDown
                       className="ml-0.5 h-3 w-3 text-muted-foreground/40"
                       aria-hidden="true"

@@ -20,6 +20,7 @@ export function PaymentProofUpload({
   mode = "customer",
   value = "",
   onChange,
+  readOnly = false,
   compact = false,
 }) {
   const inputRef = useRef(null);
@@ -119,27 +120,29 @@ export function PaymentProofUpload({
         </a>
       ) : null}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={!orderId || uploading}
-        onClick={() => inputRef.current?.click()}
-        className="w-full"
-      >
-        {uploading ? (
-          <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-        ) : url ? (
-          <Check className="mr-1.5 h-4 w-4 text-emerald-600" />
-        ) : (
-          <Upload className="mr-1.5 h-4 w-4" />
-        )}
-        {uploading
-          ? "Uploading…"
-          : url
-            ? "Replace screenshot"
-            : "Add UPI screenshot"}
-      </Button>
+      {!readOnly && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!orderId || uploading}
+          onClick={() => inputRef.current?.click()}
+          className="w-full"
+        >
+          {uploading ? (
+            <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+          ) : url ? (
+            <Check className="mr-1.5 h-4 w-4 text-emerald-600" />
+          ) : (
+            <Upload className="mr-1.5 h-4 w-4" />
+          )}
+          {uploading
+            ? "Uploading…"
+            : url
+              ? "Replace screenshot"
+              : "Add UPI screenshot"}
+        </Button>
+      )}
 
       <p className="text-[11px] leading-relaxed text-slate-400">
         {isCustomer

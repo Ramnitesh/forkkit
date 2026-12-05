@@ -169,6 +169,7 @@ export default function PosCart({
    */
   draftStatus = "",
   editLocked = false,
+  readOnly = false,
   canUnlockEdit = false,
   onUnlockEdit,
 }) {
@@ -456,7 +457,7 @@ export default function PosCart({
               size="sm"
               className="h-7 gap-1 rounded-lg px-2 text-[10px]"
               onClick={onOpenProducts}
-              disabled={controlsDisabled}
+              disabled={controlsDisabled || !onOpenProducts}
             >
               <LayoutGrid className="h-3 w-3" />
               Add item
@@ -869,6 +870,7 @@ export default function PosCart({
                             orderId={orderId}
                             value={paymentScreenshot}
                             onChange={onProofUploaded}
+                            readOnly={readOnly}
                             compact
                           />
                         </div>
@@ -1045,6 +1047,7 @@ export default function PosCart({
               orderId={orderId}
               value={paymentScreenshot}
               onChange={onProofUploaded}
+              readOnly={readOnly}
               compact
             />
           ) : null}
