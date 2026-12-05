@@ -93,7 +93,9 @@ function getBusinessPageName(pathname, tenant, user) {
 
   return (
     BUSINESS_PAGE_NAMES[section] ||
-    section.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())
+    section
+      .replace(/-/g, " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase())
   );
 }
 
@@ -151,9 +153,9 @@ export default function BusinessLayout({ children }) {
 
   const hasHoursConfigured = Boolean(
     tenant?.businessHours &&
-      (tenant.businessHours.open ||
-        tenant.businessHours.close ||
-        dayKeys.some((key) => Boolean(tenant.businessHours[key]))),
+    (tenant.businessHours.open ||
+      tenant.businessHours.close ||
+      dayKeys.some((key) => Boolean(tenant.businessHours[key]))),
   );
 
   const timeToMinutes = (value) => {
@@ -522,9 +524,7 @@ export default function BusinessLayout({ children }) {
             >
               <span
                 className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-primary ${
-                  tenant?.logo
-                    ? "bg-white p-0.5"
-                    : "bg-primary/10 text-primary"
+                  tenant?.logo ? "bg-white p-0.5" : "bg-primary/10 text-primary"
                 }`}
               >
                 {tenant?.logo ? (
@@ -543,7 +543,7 @@ export default function BusinessLayout({ children }) {
                     )}
 
                     <span
-                      className={`relative inline-flex h-2 w-2 rounded-full ${ isOpenNow ? "bg-emerald-500" : "bg-neutral-400" }`}
+                      className={`relative inline-flex h-2 w-2 rounded-full ${isOpenNow ? "bg-emerald-500" : "bg-neutral-400"}`}
                     />
                   </span>
                 </span>
@@ -554,10 +554,11 @@ export default function BusinessLayout({ children }) {
                   {toDisplayName(tenant?.name) || "My store"}
                 </span>
                 <span
-                  className={`mt-1 block text-[8px] font-bold uppercase tracking-wide ${ isOpenNow ? "text-emerald-700" : "text-neutral-500" }`}
+                  className={`mt-1 block text-[8px] font-bold uppercase tracking-wide ${isOpenNow ? "text-emerald-700" : "text-neutral-500"}`}
                 >
-                  {isOpenNow ? "STORE LIVE" : "STORE CLOSED"} • {activityNoun}{" "}
-                  {isOpenNow ? "Active" : "Paused"}
+                  {isOpenNow ? "LIVE" : "CLOSED"} • {!isOpenNow && "Pre-"}
+                  {activityNoun}
+                  {" Active"}{" "}
                 </span>
               </span>
             </button>

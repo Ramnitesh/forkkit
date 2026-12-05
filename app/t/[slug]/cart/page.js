@@ -27,6 +27,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import {
+  clearCartCheckout,
+  readCartCheckout,
+  writeCartCheckout,
+} from "@/lib/cart-checkout";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
 import { resolveTeamSettings } from "@/lib/team-settings";
@@ -687,7 +692,7 @@ function SimpleDateTimePicker({
   );
 }
 
-export default function CartPage() {
+function CartPageContent() {
   const { slug } = useParams();
 
   /*
@@ -836,6 +841,82 @@ export default function CartPage() {
    * the number is proved.
    */
   const [nameAsked, setNameAsked] = useState(false);
+
+  /*
+   * Checkout form persistence.
+   *
+   * Everything the shopper types here (mode, table number, address,
+   * instructions, schedule, wallet/points choices) is saved per store and
+   * restored once the page mounts. It is removed after the order is created.
+   * Restore runs before the account prefill below, so a signed-in shopper's
+   * verified name/phone still win while their own delivery address is kept.
+   */
+  const restoredCheckoutForRef = useRef(null);
+  const [checkoutRestored, setCheckoutRestored] = useState(false);
+  const checkoutClearedRef = useRef(false);
+
+  useEffect(() => {
+    if (!slug || restoredCheckoutForRef.current === slug) return;
+
+    const stored = readCartCheckout(slug);
+
+    if (stored) {
+      if (typeof stored.mode === "string" && stored.mode) {
+        setMode(stored.mode);
+      }
+
+      if (
+        stored.form &&
+        typeof stored.form === "object" &&
+        !Array.isArray(stored.form)
+      ) {
+        setForm((prev) => ({ ...prev, ...stored.form }));
+      }
+
+      if (typeof stored.useWallet === "boolean") {
+        setUseWallet(stored.useWallet);
+      }
+      if (typeof stored.usePoints === "boolean") {
+        setUsePoints(stored.usePoints);
+      }
+      if (typeof stored.useMembership === "boolean") {
+        setUseMembership(stored.useMembership);
+      }
+      if (typeof stored.useNewAddress === "boolean") {
+        setUseNewAddress(stored.useNewAddress);
+      }
+      if (typeof stored.nameAsked === "boolean") {
+        setNameAsked(stored.nameAsked);
+      }
+    }
+
+    restoredCheckoutForRef.current = slug;
+    setCheckoutRestored(true);
+  }, [slug]);
+
+  useEffect(() => {
+    if (!slug || !checkoutRestored || checkoutClearedRef.current) return;
+
+    writeCartCheckout(slug, {
+      mode,
+      form,
+      useWallet,
+      usePoints,
+      useMembership,
+      useNewAddress,
+      nameAsked,
+    });
+  }, [
+    slug,
+    checkoutRestored,
+    mode,
+    form,
+    useWallet,
+    usePoints,
+    useMembership,
+    useNewAddress,
+    nameAsked,
+  ]);
 
   /*
    * A signed-in customer already has both fields answered, so they aren't
@@ -1007,12 +1088,16 @@ export default function CartPage() {
    * Keep the selected mode valid when the tenant's configured order types
    * arrive (or differ from the previous store). Without this a cart saved on
    * "pickup" would submit pickup even when the store no longer offers it.
+   * Waiting for the tenant also lets a restored mode survive the first render:
+   * the default mode list before the tenant loads may not include it yet.
    */
   useEffect(() => {
-    if (!storefrontModes.includes(mode)) {
-      setMode(defaultStorefrontMode);
-    }
-  }, [defaultStorefrontMode, mode, storefrontModes]);
+    if (!tenant) return;
+
+    setMode((current) =>
+      storefrontModes.includes(current) ? current : defaultStorefrontMode,
+    );
+  }, [tenant, defaultStorefrontMode, storefrontModes]);
 
   useEffect(() => {
     if (!slug) return;
@@ -1037,18 +1122,18 @@ export default function CartPage() {
     loadTenant();
   }, [slug]);
 
-  useEffect(() => {
-    if (!tenant) return;
-
-    setMode(orderConfig.defaultMode);
-  }, [tenant]);
-
   /*
    * Staff for the product-checkout preference. Skipped entirely while the
    * setting is off or the store takes appointments, so no staff list is
    * fetched for a picker that cannot be seen.
    */
   useEffect(() => {
+    /*
+     * Do not clear a restored staff preference before the tenant (and its
+     * Team & Staff setting) has loaded.
+     */
+    if (!tenant) return;
+
     if (!slug || !showStaffPreference) {
       setStaffList([]);
       setForm((prev) => (prev.staffId ? { ...prev, staffId: "" } : prev));
@@ -1070,7 +1155,7 @@ export default function CartPage() {
     return () => {
       cancelled = true;
     };
-  }, [slug, showStaffPreference]);
+  }, [slug, showStaffPreference, tenant]);
 
   /*
    * Wallet, points and membership - the checkout toggles only a session can
@@ -2062,6 +2147,9 @@ export default function CartPage() {
       });
 
       clear();
+
+      checkoutClearedRef.current = true;
+      clearCartCheckout(slug);
 
       toast.success(
         isSalon
@@ -3659,4 +3747,15 @@ export default function CartPage() {
       )}
     </div>
   );
+}
+
+/*
+ * Key the cart by store so switching between two storefronts in the same tab
+ * remounts it. Without this, a half-filled address or checkout toggle from
+ * one store could survive into another store's cart.
+ */
+export default function CartPage() {
+  const { slug } = useParams();
+
+  return <CartPageContent key={slug} />;
 }

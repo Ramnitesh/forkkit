@@ -187,11 +187,24 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [loadError, setLoadError] = useState(null);
   const [tenant, setTenant] = useState(null);
   const [user, setUser] = useState(null);
+  const hasFullPosAccess =
+    Boolean(user) &&
+    hasPermission(user, "orders", "read") &&
+    hasPermission(user, "orders", "create") &&
+    hasPermission(user, "orders", "edit") &&
+    hasPermission(user, "products", "read");
+  const canViewLinkedOrder =
+    Boolean(loadOrderId) && hasPermission(user, "orders", "read");
+  const canEditLinkedOrder =
+    canViewLinkedOrder && hasPermission(user, "orders", "edit");
+  const readOnlyOrderView = canViewLinkedOrder && !canEditLinkedOrder;
+  const canReadProducts = hasPermission(user, "products", "read");
   const [modules, setModules] = useState([]);
   const [access, setAccess] = useState(null);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [resources, setResources] = useState([]);
+  const showCatalog = canReadProducts || resources.length > 0;
   /*
    * Per-resource units still free at the register's chosen slot. `/api/
    * business/resources` supplies the catalog; this endpoint answers the
@@ -314,7 +327,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     Boolean(draft) &&
     !canEditRecord(draft) &&
     !(isCompletedDraft && completedEditUnlocked);
-  const saveBlocked = assignmentLocked || (!draft && !cart.length);
+  const saveBlocked =
+    readOnlyOrderView || assignmentLocked || (!draft && !cart.length);
 
   useEffect(() => {
     setCompletedEditUnlocked(false);
@@ -2676,6 +2690,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    * on the way out, so the controls never linger on unrelated pages.
    */
   useEffect(() => {
+     if (readOnlyOrderView) {
+       window.__forkkitPosActions = null;
+       window.dispatchEvent(
+         new CustomEvent("forkkit:pos-actions", { detail: null }),
+       );
+       return;
+     }
+
     const actions = {
       heldCount: visibleHeldOrders.length,
       fullscreen,
@@ -2698,7 +2720,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         new CustomEvent("forkkit:pos-actions", { detail: null }),
       );
     };
-  }, [fullscreen, visibleHeldOrders.length, handleNewOrder, toggleFullscreen]);
+  }, [
+    fullscreen,
+    visibleHeldOrders.length,
+    handleNewOrder,
+    toggleFullscreen,
+    readOnlyOrderView,
+  ]);
 
   const exitNow = useCallback(() => {
     const returnResourceId = searchParams.get("resource");
@@ -2831,7 +2859,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   useEffect(() => {
     const handler = (event) => {
-      if (charging) return;
+      if (charging || readOnlyOrderView) return;
 
       if (event.key === "F1") {
         event.preventDefault();
@@ -2872,14 +2900,16 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     window.addEventListener("keydown", handler);
 
     return () => window.removeEventListener("keydown", handler);
-  }, [charging, handleKot, handlePrintBill, handleHold, handleCharge]);
+  }, [
+    charging,
+    handleKot,
+    handlePrintBill,
+    handleHold,
+    handleCharge,
+    readOnlyOrderView,
+  ]);
 
-  const canUsePos =
-    Boolean(user) &&
-    hasPermission(user, "orders", "read") &&
-    hasPermission(user, "orders", "create") &&
-    hasPermission(user, "orders", "edit") &&
-    hasPermission(user, "products", "read");
+  const canUsePos = hasFullPosAccess || canViewLinkedOrder;
 
   if (loading) {
     return (
@@ -2961,7 +2991,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     0,
   );
   const showMobileBillBar =
-    mobilePane === "products" && (showMobilePaidStrip || cartItemCount > 0);
+    !readOnlyOrderView &&
+    showCatalog &&
+    mobilePane === "products" &&
+    (showMobilePaidStrip || cartItemCount > 0);
 
   /*
    * iOS Safari sizes 100vh from the *large* viewport (toolbar hidden), while
@@ -2980,6 +3013,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     charging ||
     busy ||
     !cart.length ||
+    readOnlyOrderView ||
     showingPaidBill ||
     (isCompletedDraft && !completedEditUnlocked);
   /*
@@ -2989,7 +3023,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    * edited; the charge guard below still prevents collecting money twice.
    */
   const registerEditLocked =
-    showingPaidBill || (isCompletedDraft && !completedEditUnlocked);
+    readOnlyOrderView ||
+    showingPaidBill ||
+    (isCompletedDraft && !completedEditUnlocked);
   const quickActionsDisabled = busy || charging || registerEditLocked;
   const headerQuickActions =
     cart.length > 0 && !registerEditLocked && !isCancelledDraft ? (
@@ -3062,7 +3098,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         status={draft?.status}
         statusMode={draft?.mode || mode}
         statusConfig={statusConfig}
-        onStatusClick={() => setStatusOpen(true)}
+        onStatusClick={
+          readOnlyOrderView ? undefined : () => setStatusOpen(true)
+        }
+        statusDisabled={readOnlyOrderView}
         staffControl={
           teamsEnabled || assignedStaffId ? (
             <div className="flex items-center gap-1.5">
@@ -3070,7 +3109,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
               )}
 
-              {canAssignStaff ? (
+              {canAssignStaff && !readOnlyOrderView ? (
                 <Select
                   value={assignedStaffId || "__unassigned"}
                   onValueChange={handleAssignStaff}
@@ -3135,43 +3174,52 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         }
         quickActions={headerQuickActions}
         onSave={handleSave}
-        onClear={handleClearCart}
+        onClear={readOnlyOrderView ? null : handleClearCart}
         clearDisabled={clearDisabled}
         activityEnabled={Boolean(draft?.id)}
         invoiceAvailable={
+          !readOnlyOrderView &&
           !draft && cart.length === 0 && Boolean(success?.invoiceId)
         }
-        onOpenInvoice={handleOpenInvoice}
+        onOpenInvoice={readOnlyOrderView ? null : handleOpenInvoice}
         onExit={exit}
         onActivity={() => setActivityOpen(true)}
       />
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div
-          className={`${mobilePane === "products" ? "flex" : "hidden"} min-h-0 flex-1 flex-col lg:flex lg:flex-1`}
-        >
-          <PosCatalog
-            products={products}
-            categories={categories}
-            resources={resources}
-            resourceAvailability={resourceAvailability}
-            search={search}
-            onSearchChange={setSearch}
-            bookingRecord={bookingRecord}
-            cartQuantities={cartQuantities}
-            onProductQtyChange={changeProductQty}
-            onAddProduct={addProduct}
-            onAddResource={addResource}
-            onResourceQtyChange={changeResourceQty}
-            onOpenBarcode={() => setBarcodeOpen(true)}
-            onOpenScanner={() => setBarcodeOpen(true)}
-            posConfig={posConfig}
-            blinkAdd={!draft && !cart.length}
-          />
+      {readOnlyOrderView && (
+        <div className="border-b border-border bg-card px-3 py-2 text-center text-xs text-muted-foreground">
+          Viewing this assigned order. Orders &amp; Appointments edit access is required to make changes.
         </div>
+      )}
+
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {showCatalog && (
+          <div
+            className={`${mobilePane === "products" ? "flex" : "hidden"} min-h-0 flex-1 flex-col lg:flex lg:flex-1`}
+          >
+            <PosCatalog
+              products={products}
+              categories={categories}
+              resources={resources}
+              resourceAvailability={resourceAvailability}
+              search={search}
+              onSearchChange={setSearch}
+              bookingRecord={bookingRecord}
+              cartQuantities={cartQuantities}
+              onProductQtyChange={changeProductQty}
+              onAddProduct={addProduct}
+              onAddResource={addResource}
+              onResourceQtyChange={changeResourceQty}
+              onOpenBarcode={() => setBarcodeOpen(true)}
+              onOpenScanner={() => setBarcodeOpen(true)}
+              posConfig={posConfig}
+              blinkAdd={!draft && !cart.length}
+            />
+          </div>
+        )}
 
         <div
-          className={`${mobilePane === "cart" ? "flex" : "hidden"} min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl bg-card shadow-none lg:flex lg:flex-none lg:rounded-none lg:shadow-none`}
+          className={`${readOnlyOrderView || !showCatalog || mobilePane === "cart" ? "flex" : "hidden"} min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl bg-card shadow-none lg:flex lg:flex-none lg:rounded-none lg:shadow-none ${readOnlyOrderView || !showCatalog ? "w-full" : ""}`}
         >
           <PosCart
             tenant={tenant}
@@ -3204,7 +3252,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               setPaymentMode(membershipTender ? "cash" : "membership");
             }}
             onOpenDiscount={() => setDiscountOpen(true)}
-            onOpenProducts={() => setMobilePane("products")}
+            onOpenProducts={
+              showCatalog ? () => setMobilePane("products") : null
+            }
             posConfig={posConfig}
             paymentMode={paymentMode}
             onPaymentModeChange={setPaymentMode}
@@ -3214,8 +3264,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onOpenSplit={handleOpenSplit}
             onClearSplit={() => setSplitPayments([])}
             onCharge={handleCharge}
-            onOpenInvoice={handleOpenInvoice}
-            onSendInvoice={handleSendInvoice}
+            onOpenInvoice={
+              readOnlyOrderView ? null : handleOpenInvoice
+            }
+            onSendInvoice={
+              readOnlyOrderView ? null : handleSendInvoice
+            }
             busy={busy}
             charging={charging}
             alreadyPaid={showingPaidBill || alreadyPaid}
@@ -3230,14 +3284,21 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             paymentScreenshot={
               draft?.paymentScreenshot || paidBill?.paymentScreenshot || ""
             }
-            onProofUploaded={handleProofUploaded}
+            onProofUploaded={
+              readOnlyOrderView ? null : handleProofUploaded
+            }
             draftStatus={draft?.status || ""}
             paymentStateKey={draftPaymentStateKey}
             posAddress={posAddress}
             posSchedule={posSchedule}
             posNotes={posNotes}
             editLocked={registerEditLocked}
-            canUnlockEdit={isCompletedDraft && !completedEditUnlocked}
+            readOnly={readOnlyOrderView}
+            canUnlockEdit={
+              !readOnlyOrderView &&
+              isCompletedDraft &&
+              !completedEditUnlocked
+            }
             onUnlockEdit={() => setCompletedEditUnlocked(true)}
           />
         </div>

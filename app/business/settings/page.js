@@ -21,9 +21,14 @@ import {
   CreditCard,
   ListOrdered,
   ChevronDown,
+  LocateFixed,
+  MapPin,
 } from "lucide-react";
 import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
-import { getIndustriesByGroup } from "@/lib/industry-setup";
+import {
+  getIndustriesByGroup,
+  getIndustryGroup as getIndustryGroupBySlug,
+} from "@/lib/industry-setup";
 import { getIndustry } from "@/lib/industries";
 import { getTenantUrl } from "@/lib/navigation";
 import { normalizePhone } from "@/lib/phone";
@@ -254,6 +259,22 @@ export default function BusinessSettings() {
         POS_FULFILLMENT_MODES.includes(option.id) && supported.has(option.id),
     );
   }, [posModeDefaults]);
+
+  /*
+   * The preparation estimate drives food order timings (pickup, delivery,
+   * dine-in). Use the tenant's industry when it is set - a legacy store can
+   * still be on the default food template - and only fall back to the POS
+   * template group otherwise. Salons, retail, lodging and other service
+   * businesses never see the field, even if their POS exposes order-type
+   * switches.
+   */
+  const industrySlug = String(t?.industry || "").trim().toLowerCase();
+  const industryGroup = industrySlug
+    ? getIndustryGroupBySlug(industrySlug)
+    : null;
+  const showPrepTime =
+    industryGroup === "food" ||
+    (!industryGroup && posModeDefaults?.group === "food-beverage");
 
   const statusConfig = resolveOrderStatusSettings(t || {});
 
@@ -555,16 +576,43 @@ export default function BusinessSettings() {
   const storeLocationAddress = String(t?.location?.address || t?.address || "");
 
   const [storeLocationPickerOpen, setStoreLocationPickerOpen] = useState(false);
+  const [addressLocationPickerOpen, setAddressLocationPickerOpen] =
+    useState(false);
   const [storeSelectedLocation, setStoreSelectedLocation] = useState(null); // { latitude, longitude, address }
 
+  /*
+   * The business address and the store pinpoint describe the same place.
+   * Keep the human-readable address on both so the Business and Store tabs
+   * never disagree; coordinates are only added when the owner captures a
+   * location or picks one on the map.
+   */
+  const setStoreAddress = (address) => {
+    const nextAddress = String(address ?? "");
+
+    setT((prev) => ({
+      ...(prev || {}),
+      address: nextAddress,
+      ...(prev?.location
+        ? { location: { ...prev.location, address: nextAddress } }
+        : {}),
+    }));
+  };
+
   const setStoreCoordinates = (coords, address) => {
-    setBusinessField(
-      "location",
-      normalizeTenantLocation(
-        { ...coords, address: address || storeLocationAddress },
-        t?.address,
-      ),
-    );
+    const nextAddress = String(address || "").trim().slice(0, 150);
+
+    setT((prev) => {
+      const syncedAddress = nextAddress || String(prev?.address || "");
+
+      return {
+        ...(prev || {}),
+        ...(nextAddress ? { address: nextAddress } : {}),
+        location: normalizeTenantLocation(
+          { ...coords, address: syncedAddress },
+          syncedAddress,
+        ),
+      };
+    });
   };
 
   const captureStoreLocation = async () => {
@@ -575,6 +623,11 @@ export default function BusinessSettings() {
 
       if (location) {
         setStoreCoordinates(location, location.address);
+        toast.success(
+          location.address
+            ? "Address filled from your current location"
+            : "Store location captured",
+        );
       }
     } catch (error) {
       console.error("Failed to capture store location:", error);
@@ -2129,19 +2182,73 @@ export default function BusinessSettings() {
               {/* ADDRESS */}
 
               <div className="md:col-span-2">
-                <Label>
-                  Address
-                  <Required />
-                </Label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>
+                    Address
+                    <Required />
+                  </Label>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBusy || locatingStore}
+                      onClick={captureStoreLocation}
+                    >
+                      {locatingStore ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <LocateFixed className="h-3.5 w-3.5" />
+                      )}
+                      {locatingStore ? "Locating..." : "Use current location"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={() => setAddressLocationPickerOpen(true)}
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      Select from map
+                    </Button>
+                  </div>
+                </div>
 
                 <Input
                   value={t.address || ""}
                   maxLength={150}
                   disabled={isBusy}
-                  onChange={(e) => setBusinessField("address", e.target.value)}
+                  onChange={(e) => setStoreAddress(e.target.value)}
                   placeholder="Outlet address"
                   className="mt-1.5"
                 />
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  This is also your store location for delivery-radius checks.
+                  {storeCoordinates
+                    ? " A map pin is saved."
+                    : " Capture it with the buttons above."}
+                </p>
+
+                {addressLocationPickerOpen && (
+                  <DeliveryLocationPicker
+                    initialLocation={storeCoordinates}
+                    fallbackCenter={storeCoordinates}
+                    onClose={() => setAddressLocationPickerOpen(false)}
+                    onSelect={(location) => {
+                      setStoreCoordinates(
+                        {
+                          latitude: Number(location.latitude),
+                          longitude: Number(location.longitude),
+                        },
+                        location.address || "",
+                      );
+                      setAddressLocationPickerOpen(false);
+                    }}
+                  />
+                )}
               </div>
 
               {/* INSTAGRAM */}
@@ -2534,27 +2641,29 @@ export default function BusinessSettings() {
                   {orderTypesOpen && (
                     <div id="order-types-settings" className="mt-3 pt-3">
                       {/* Avg time for preparation and service */}
-                      <div>
-                        <Label>Avg time (mins)</Label>
+                      {showPrepTime && (
+                        <div>
+                          <Label>Avg time (mins)</Label>
 
-                        <Input
-                          type="number"
-                          min={0}
-                          max={999}
-                          value={t.prepTimeMins ?? 0}
-                          disabled={isBusy}
-                          onChange={(e) => {
-                            const value = Number(e.target.value);
+                          <Input
+                            type="number"
+                            min={0}
+                            max={999}
+                            value={t.prepTimeMins ?? 0}
+                            disabled={isBusy}
+                            onChange={(e) => {
+                              const value = Number(e.target.value);
 
-                            if (value < 0 || value > 999) {
-                              return;
-                            }
+                              if (value < 0 || value > 999) {
+                                return;
+                              }
 
-                            setBusinessField("prepTimeMins", value);
-                          }}
-                          className="mt-1.5"
-                        />
-                      </div>
+                              setBusinessField("prepTimeMins", value);
+                            }}
+                            className="mt-1.5"
+                          />
+                        </div>
+                      )}
 
                       <div className="mt-3 rounded-lg border">
                         {posModeOptions.map((option) => {
@@ -2686,7 +2795,8 @@ export default function BusinessSettings() {
                                 )}
                             </div>
 
-                            {resolvedVerificationMode === "geo" && (
+                            {(resolvedVerificationMode === "geo" ||
+                              storeCoordinates) && (
                               <div className="md:col-span-2 rounded-lg border p-3">
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                   <div className="min-w-0">
@@ -2701,6 +2811,12 @@ export default function BusinessSettings() {
                                         : "Not captured yet - use the button to set it."}
                                     </p>
 
+                                    {storeLocationAddress && (
+                                      <p className="mt-1 break-words text-xs font-medium text-foreground">
+                                        {storeLocationAddress}
+                                      </p>
+                                    )}
+
                                     {storeCoordinates && (
                                       <a
                                         href={`https://www.google.com/maps?q=${storeCoordinates.latitude},${storeCoordinates.longitude}`}
@@ -2714,7 +2830,7 @@ export default function BusinessSettings() {
                                     )}
                                   </div>
 
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
                                     <Button
                                       type="button"
                                       variant="outline"
@@ -2725,7 +2841,7 @@ export default function BusinessSettings() {
                                       {locatingStore ? (
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                       ) : null}
-                                      Use current
+                                      Use current location
                                     </Button>
                                     <Button
                                       type="button"
@@ -2733,9 +2849,9 @@ export default function BusinessSettings() {
                                       onClick={() =>
                                         setStoreLocationPickerOpen(true)
                                       }
-                                      className="shrink-0 ml-2"
+                                      className="shrink-0"
                                     >
-                                      Select on map
+                                      Select from map
                                     </Button>
                                     {storeLocationPickerOpen ? (
                                       <Button

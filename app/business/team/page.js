@@ -1883,6 +1883,7 @@ export default function BusinessTeamPage() {
 
         </Modal>
       )}
+      {confirmDialog}
     </div>
   );
 }
@@ -2285,7 +2286,6 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
           )}
         </div>
       </Card>
-      {confirmDialog}
     </div>
   );
 }

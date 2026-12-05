@@ -32,6 +32,7 @@ import {
   Crown,
   ArrowUpRight,
   ChevronDown,
+  ChevronUp,
   Check,
   ListFilter,
   Search,
@@ -203,6 +204,7 @@ export default function BusinessCategories() {
 
   const [search, setSearch] = useState("");
   const [selectedCategoryIds, setSelectedCategoryIds] = useState([]);
+  const [reorderingId, setReorderingId] = useState(null);
 
   /* =========================================================
      TEMPLATE
@@ -556,6 +558,50 @@ export default function BusinessCategories() {
       );
     };
   }, [loading]);
+
+  /* =========================================================
+     REORDER
+  ========================================================= */
+
+  const isFiltering = search.trim() !== "" || selectedCategoryIds.length > 0;
+
+  const moveCategory = async (categoryId, direction) => {
+    if (isFiltering || reorderingId) return;
+
+    const index = cats.findIndex((c) => c.id === categoryId);
+    const targetIndex = index + direction;
+    if (index < 0 || targetIndex < 0 || targetIndex >= cats.length) return;
+
+    const previous = cats;
+    const next = [...cats];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIndex, 0, moved);
+
+    const order = next.map((c, i) => ({ id: c.id, orderIndex: i + 1 }));
+    setCats(next);
+    setReorderingId(categoryId);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const res = await fetch("/api/business/categories/reorder", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ order }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || data?.message || "Failed to reorder");
+      toast.success("Category order updated");
+    } catch (error) {
+      console.error("Category reorder error:", error);
+      setCats(previous);
+      toast.error(error?.message || "Failed to reorder categories");
+    } finally {
+      setReorderingId(null);
+    }
+  };
 
   /* =========================================================
      OPEN EDIT
@@ -1213,6 +1259,24 @@ export default function BusinessCategories() {
                     {/* ACTIONS */}
 
                     <div className="flex gap-1 opacity-70 transition group-hover:opacity-100">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => moveCategory(c.id, -1)}
+                        disabled={isFiltering || reorderingId === c.id || filteredCats[0]?.id === c.id}
+                        title={isFiltering ? "Clear filters to reorder" : "Move up"}
+                      >
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => moveCategory(c.id, 1)}
+                        disabled={isFiltering || reorderingId === c.id || filteredCats[filteredCats.length - 1]?.id === c.id}
+                        title={isFiltering ? "Clear filters to reorder" : "Move down"}
+                      >
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      </Button>
                       <Button
                         size="icon"
                         variant="ghost"
