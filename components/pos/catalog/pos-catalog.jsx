@@ -56,6 +56,7 @@ export default function PosCatalog({
   onOpenBarcode,
   onOpenScanner,
   posConfig,
+  blinkAdd = false,
 }) {
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -451,6 +452,7 @@ export default function PosCatalog({
                     quantity={cartQuantities[product.id] || 0}
                     onAdd={() => handleAddProduct(product)}
                     onQtyChange={onProductQtyChange}
+                    blinkAdd={blinkAdd}
                   />
                 ))}
               </div>
@@ -481,6 +483,7 @@ export default function PosCatalog({
                   availability={resourceAvailability}
                   onAdd={() => onAddResource(resource)}
                   onQtyChange={onResourceQtyChange}
+                  blinkAdd={blinkAdd}
                 />
               ))}
             </div>
@@ -502,7 +505,14 @@ export default function PosCatalog({
   );
 }
 
-function ResourceCard({ resource, quantity, availability, onAdd, onQtyChange }) {
+function ResourceCard({
+  resource,
+  quantity,
+  availability,
+  onAdd,
+  onQtyChange,
+  blinkAdd = false,
+}) {
   const price = Number(resource.price || 0);
   const image = parseArray(resource.images)[0];
   const Icon = RESOURCE_ICONS[resource.type] || Armchair;
@@ -587,7 +597,7 @@ function ResourceCard({ resource, quantity, availability, onAdd, onQtyChange }) 
               )}
             </div>
             {quantity === 0 && !outOfStock && (
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90 ${blinkAdd ? "animate-pulse ring-2 ring-primary/40 ring-offset-1" : ""}`}>
                 <Plus className="h-3.5 w-3.5" />
               </span>
             )}
@@ -623,7 +633,13 @@ function ResourceCard({ resource, quantity, availability, onAdd, onQtyChange }) 
   );
 }
 
-function ProductCard({ product, quantity, onAdd, onQtyChange }) {
+function ProductCard({
+  product,
+  quantity,
+  onAdd,
+  onQtyChange,
+  blinkAdd = false,
+}) {
   const price = productPrice(product);
   const original = Number(product.price || 0);
   const stock =
@@ -700,7 +716,9 @@ function ProductCard({ product, quantity, onAdd, onQtyChange }) {
                 )}
             </div>
             {quantity === 0 && (
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90">
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90 ${blinkAdd ? "animate-pulse ring-2 ring-primary/40 ring-offset-1" : ""}`}
+              >
                 <Plus className="h-3.5 w-3.5" />
               </span>
             )}

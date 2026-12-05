@@ -944,24 +944,44 @@ export default function BusinessTemplate({
             <h3 className="mt-6 text-2xl font-black">Google rating</h3>
 
             <div className="mt-5 rounded-2xl bg-neutral-50 p-5">
-              <p className="text-sm text-neutral-500">
-                See what our customers say on Google.
-              </p>
+              {t.googleRating?.rating !== undefined ? (
+                <>
+                  <p className="text-sm text-neutral-500">
+                    <span className="text-2xl font-black">
+                      {t.googleRating.rating}
+                    </span>{" "}
+                    <small className="text-neutral-400">
+                      ({t.googleRating.userRatingCount || 0} {t.googleRating.userRatingCount === 1 ? "review" : "reviews"})
+                    </small>
+                  </p>
+                  <a
+                    href={t.googleRating.googleMapsUri}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex font-semibold underline underline-offset-2 hover:underline"
+                    title="View reviews on Google Maps"
+                  >
+                    View on Google Maps
+                  </a>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-neutral-500">
+                    See what our customers say on Google.
+                  </p>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      t.name && t.address ? `${t.name}, ${t.address}` : "",
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex font-semibold underline underline-offset-2 hover:underline"
+                  >
+                    Rate us on Google
+                  </a>
+                </>
+              )}
             </div>
-
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                t.name && t.address ? `${t.name}, ${t.address}` : "",
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-5 inline-flex font-semibold"
-              style={{
-                color: getReadableTextColor(t.primaryColor, "#ffffff"),
-              }}
-            >
-              Rate us on Google
-            </a>
           </div>
         </div>
       </section>

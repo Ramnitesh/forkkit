@@ -28,6 +28,7 @@ import {
   Trash2,
   Star,
   StarOff,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -1088,6 +1089,9 @@ function AddressesTab({ customer, slug, onSaved }) {
     normalizeAddresses(customer.addresses),
   );
   const [saving, setSaving] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState(() =>
+    normalizeAddresses(customer.addresses),
+  );
 
   /*
    * Re-synced when the account page refreshes the profile from the server and
@@ -1096,8 +1100,11 @@ function AddressesTab({ customer, slug, onSaved }) {
    */
   useEffect(() => {
     setAddresses(normalizeAddresses(customer.addresses));
+    setSavedAddresses(normalizeAddresses(customer.addresses));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customer.id, customer.addresses]);
+
+  const isDirty = JSON.stringify(addresses) !== JSON.stringify(savedAddresses);
 
   const save = async () => {
     setSaving(true);
@@ -1129,6 +1136,10 @@ function AddressesTab({ customer, slug, onSaved }) {
        */
       adoptSession({ accessToken: stored.token, customer: data.customer });
 
+      setSavedAddresses(
+        normalizeAddresses(data.customer?.addresses ?? addresses),
+      );
+
       toast.success("Addresses saved");
       onSaved?.(data.customer);
     } catch (error) {
@@ -1137,6 +1148,8 @@ function AddressesTab({ customer, slug, onSaved }) {
       setSaving(false);
     }
   };
+
+  const discard = () => setAddresses(savedAddresses);
 
   return (
     <div className="space-y-3">
@@ -1150,19 +1163,47 @@ function AddressesTab({ customer, slug, onSaved }) {
       <Card className="space-y-4 p-5">
         <AddressBook value={addresses} onChange={setAddresses} />
 
-        <Button
-          className="w-full border-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            className="h-11 flex-1 rounded-xl border-0 text-xs font-extrabold disabled:cursor-not-allowed"
+            style={
+              isDirty
+                ? {
+                    backgroundColor: primary,
+                    borderColor: primary,
+                    color: getReadableColor(primary),
+                  }
+                : undefined
+            }
+            onClick={save}
+            disabled={saving || !isDirty}
+          >
+            {saving ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <MapPin className="mr-2 h-4 w-4" />
+            )}
+            {isDirty ? "Save changes" : "Save addresses"}
+          </Button>
 
-          onClick={save}
-          disabled={saving}
-        >
-          {saving ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <MapPin className="mr-2 h-4 w-4" />
+          {isDirty && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 rounded-xl text-xs font-extrabold"
+              style={{
+                backgroundColor: `${primary}12`,
+                borderColor: `${primary}55`,
+                color: primary,
+              }}
+              onClick={discard}
+              disabled={saving}
+            >
+              <RotateCcw className="mr-2 h-4 w-4" />
+              Discard
+            </Button>
           )}
-          Save addresses
-        </Button>
+        </div>
       </Card>
     </div>
   );

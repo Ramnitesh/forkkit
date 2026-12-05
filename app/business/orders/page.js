@@ -3623,10 +3623,9 @@ function OrdersWorkspace() {
      */
     if (searchParams.get("type") === typeFilter) return;
 
-    if (!access.hasOrders && access.supportsBookings) {
+    if (!access.hasOrders && access.bookingAvailable) {
       setTypeFilter("all");
     } else if (
-      !access.supportsBookings ||
       !access.bookingAvailable ||
       access.hasOrders
     ) {
@@ -4750,7 +4749,7 @@ function OrdersWorkspace() {
                   },
                 ]
               : []),
-            ...(access.supportsBookings || access.bookingAvailable
+            ...(access.bookingAvailable
               ? [
                   {
                     key: "booking",
