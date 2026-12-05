@@ -24,6 +24,7 @@ import {
   isDayOpenAllDay,
 } from "@/lib/business-hours";
 import { getTenantUrl } from "@/lib/navigation";
+import { toDisplayName } from "@/lib/display-name";
 import { BOOKINGS_KEY } from "@/lib/modules";
 import { getReadableColor } from "@/lib/utils";
 import {
@@ -547,7 +548,7 @@ export default function StorefrontHeader({
     0,
   );
 
-  const name = store?.name || "Store";
+  const name = toDisplayName(store?.name) || "Store";
 
   /*
    * Retail / lifestyle gets a wishlist shortcut beside the cart. The decision

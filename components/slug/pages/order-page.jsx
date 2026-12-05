@@ -28,6 +28,7 @@ import {
 
 import { getTenantUrl } from "@/lib/navigation";
 import { productRef } from "@/lib/product-slug";
+import { toDisplayName } from "@/lib/display-name";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -242,7 +243,7 @@ export default function OrderPage({
               color: getReadableTextColor(t.primaryColor || "#111827"),
             }}
           >
-            {t.name}
+            {toDisplayName(t.name)}
           </p>
 
           <h1 className="mt-3 text-4xl font-black tracking-tight md:text-6xl">
@@ -251,7 +252,7 @@ export default function OrderPage({
 
           {t.tagline && (
             <p className="mt-4 max-w-2xl text-lg text-neutral-500">
-              {t.tagline}
+              {toDisplayName(t.tagline)}
             </p>
           )}
         </div>

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { usePathname } from "next/navigation";
 
+import { useCart } from "@/lib/cart-store";
+
 import StorefrontHeader from "./storefront-header";
 import StorefrontMoreSheet from "./storefront-more-sheet";
 import StorefrontCartBar from "./storefront-cart-bar";
@@ -61,6 +63,20 @@ export default function StorefrontChrome({ slug, store }) {
    * leave React seeing fewer hooks than the previous render.
    */
   const bare = !slug || isBareRoute(pathname, slug);
+
+  /*
+   * Bind the cart to the store this tab is on. The store persists under a
+   * per-slug localStorage key, so two stores open in separate tabs keep
+   * separate bags instead of overwriting one another. Doing it in the chrome
+   * covers every tenant route, including a /cart deep link opened directly.
+   */
+  const setCartTenant = useCart((state) => state.setTenant);
+
+  useEffect(() => {
+    if (!slug || bare) return;
+
+    setCartTenant(slug);
+  }, [slug, bare, setCartTenant]);
 
   /*
    * The header overlays the banner on the storefront home and turns into a

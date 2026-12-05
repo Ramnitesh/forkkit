@@ -6,6 +6,7 @@ import { ArrowRight, CalendarDays, Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { getTenantUrl } from "@/lib/navigation";
+import { toDisplayName } from "@/lib/display-name";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import {
@@ -82,7 +83,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
             color: getReadableTextColor(t.primaryColor || "#111827"),
           }}
         >
-          {t.name}
+          {toDisplayName(t.name)}
         </p>
 
         <h1 className="mt-3 text-4xl font-black tracking-tight md:text-6xl">
@@ -90,7 +91,9 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
         </h1>
 
         {t.tagline && (
-          <p className="mt-4 max-w-2xl text-lg text-neutral-500">{t.tagline}</p>
+          <p className="mt-4 max-w-2xl text-lg text-neutral-500">
+            {toDisplayName(t.tagline)}
+          </p>
         )}
       </section>
 
@@ -193,7 +196,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
               {q.trim()
                 ? "Try a different search or category."
                 : selectedCategory === "all"
-                  ? `Please contact ${t.name} for more information.`
+                  ? `Please contact ${toDisplayName(t.name)} for more information.`
                   : "Try another category to see more."}
             </p>
 

@@ -23,7 +23,10 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
-import { getIndustriesByGroup } from "@/lib/industry-setup";
+import {
+  getIndustriesByGroup,
+  getIndustryGroup as getIndustryGroupBySlug,
+} from "@/lib/industry-setup";
 import { getIndustry } from "@/lib/industries";
 import { getTenantUrl } from "@/lib/navigation";
 import { normalizePhone } from "@/lib/phone";
@@ -254,6 +257,22 @@ export default function BusinessSettings() {
         POS_FULFILLMENT_MODES.includes(option.id) && supported.has(option.id),
     );
   }, [posModeDefaults]);
+
+  /*
+   * The preparation estimate drives food order timings (pickup, delivery,
+   * dine-in). Use the tenant's industry when it is set - a legacy store can
+   * still be on the default food template - and only fall back to the POS
+   * template group otherwise. Salons, retail, lodging and other service
+   * businesses never see the field, even if their POS exposes order-type
+   * switches.
+   */
+  const industrySlug = String(t?.industry || "").trim().toLowerCase();
+  const industryGroup = industrySlug
+    ? getIndustryGroupBySlug(industrySlug)
+    : null;
+  const showPrepTime =
+    industryGroup === "food" ||
+    (!industryGroup && posModeDefaults?.group === "food-beverage");
 
   const statusConfig = resolveOrderStatusSettings(t || {});
 
@@ -2534,27 +2553,29 @@ export default function BusinessSettings() {
                   {orderTypesOpen && (
                     <div id="order-types-settings" className="mt-3 pt-3">
                       {/* Avg time for preparation and service */}
-                      <div>
-                        <Label>Avg time (mins)</Label>
+                      {showPrepTime && (
+                        <div>
+                          <Label>Avg time (mins)</Label>
 
-                        <Input
-                          type="number"
-                          min={0}
-                          max={999}
-                          value={t.prepTimeMins ?? 0}
-                          disabled={isBusy}
-                          onChange={(e) => {
-                            const value = Number(e.target.value);
+                          <Input
+                            type="number"
+                            min={0}
+                            max={999}
+                            value={t.prepTimeMins ?? 0}
+                            disabled={isBusy}
+                            onChange={(e) => {
+                              const value = Number(e.target.value);
 
-                            if (value < 0 || value > 999) {
-                              return;
-                            }
+                              if (value < 0 || value > 999) {
+                                return;
+                              }
 
-                            setBusinessField("prepTimeMins", value);
-                          }}
-                          className="mt-1.5"
-                        />
-                      </div>
+                              setBusinessField("prepTimeMins", value);
+                            }}
+                            className="mt-1.5"
+                          />
+                        </div>
+                      )}
 
                       <div className="mt-3 rounded-lg border">
                         {posModeOptions.map((option) => {

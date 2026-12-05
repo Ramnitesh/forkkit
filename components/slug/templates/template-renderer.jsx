@@ -3,6 +3,7 @@
 import ClassicTemplate from "./classic-template";
 import MenuMode from "@/components/slug/modes/menu-mode";
 import ThaliMode from "@/components/slug/modes/thali-mode";
+import { toDisplayName } from "@/lib/display-name";
 import { PREMIUM_STOREFRONT_KEY } from "@/lib/modules";
 import { getStorefrontTemplate } from "./industry-layouts";
 
@@ -13,14 +14,35 @@ export default function TemplateRenderer({
   previewTemplate,
   ...props
 }) {
+  /*
+   * Tenant name and tagline are shown throughout the storefront. Casing them
+   * for display (rather than editing stored data) keeps a store typed in
+   * lowercase reading as a proper noun, matching the business dashboard.
+   */
+  const sourceTenant = data?.tenant;
+
+  const displayTenant = sourceTenant
+    ? {
+        ...sourceTenant,
+        name: sourceTenant.name
+          ? toDisplayName(sourceTenant.name)
+          : sourceTenant.name,
+        tagline: sourceTenant.tagline
+          ? toDisplayName(sourceTenant.tagline)
+          : sourceTenant.tagline,
+      }
+    : sourceTenant;
+
+  const displayData = data ? { ...data, tenant: displayTenant } : data;
+
   if (storefrontMode === "menu") {
     return (
       <MenuMode
-        data={data}
+        data={displayData}
         slug={slug}
         storefrontMode={storefrontMode}
         {...props}
-        t={data.tenant}
+        t={displayTenant}
       />
     );
   }
@@ -28,7 +50,7 @@ export default function TemplateRenderer({
   if (storefrontMode === "thali") {
     return (
       <ThaliMode
-        data={data}
+        data={displayData}
         slug={slug}
         storefrontMode={storefrontMode}
         {...props}
@@ -36,7 +58,7 @@ export default function TemplateRenderer({
     );
   }
 
-  const tenant = data?.tenant || {};
+  const tenant = displayTenant || {};
 
   const storedTemplate = tenant.template || "restaurant";
 
@@ -71,7 +93,7 @@ export default function TemplateRenderer({
 
   return (
     <Component
-      data={data}
+      data={displayData}
       slug={slug}
       businessType={businessType}
       storefrontMode={storefrontMode}

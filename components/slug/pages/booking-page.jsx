@@ -20,6 +20,7 @@ import {
 
 import { toast } from "sonner";
 import { getTenantUrl } from "@/lib/navigation";
+import { toDisplayName } from "@/lib/display-name";
 import { resolveTeamSettings } from "@/lib/team-settings";
 import {
   customerKey,
@@ -2404,7 +2405,7 @@ export default function BookingPage({ data }) {
 
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-neutral-500">
-              {t.name || "Business"}
+              {toDisplayName(t.name) || "Business"}
             </p>
 
             <h1 className="truncate text-xl font-bold text-neutral-900">
@@ -4063,7 +4064,7 @@ export default function BookingPage({ data }) {
 
           <p className="pb-2 text-center text-[11px] leading-relaxed text-neutral-400">
             By continuing, you agree to share your booking details with{" "}
-            {t.name || "this business"} for booking confirmation.
+            {toDisplayName(t.name) || "this business"} for booking confirmation.
           </p>
         </form>
       </div>
