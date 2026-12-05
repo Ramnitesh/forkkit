@@ -2473,7 +2473,7 @@ export default function CartPage() {
                     </div>
 
                     <div
-                      className="flex gap-2 overflow-x-auto pb-0.5"
+                      className="flex gap-1.5 sm:gap-2"
                       role="radiogroup"
                       aria-label="Fulfillment type"
                     >
@@ -2483,7 +2483,7 @@ export default function CartPage() {
                         return (
                           <label
                             key={m}
-                            className={`flex min-w-[150px] flex-1 shrink-0 cursor-pointer items-center rounded-xl border-2 p-3 transition ${
+                            className={`flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-lg border-2 px-2 py-2 transition sm:justify-start sm:rounded-xl sm:p-3 ${
                               active
                                 ? "shadow-sm"
                                 : "border-slate-200 hover:border-slate-300"
@@ -2495,13 +2495,13 @@ export default function CartPage() {
                               name="fulfillment"
                               checked={active}
                               onChange={() => setMode(m)}
-                              className="h-4 w-4 shrink-0"
+                              className="sr-only shrink-0 sm:not-sr-only sm:h-4 sm:w-4"
                               style={{ accentColor: brandColor }}
                             />
 
-                            <span className="ml-3 flex min-w-0 flex-col">
-                              <span className="flex items-center whitespace-nowrap text-sm font-bold text-slate-900">
-                                <span className="mr-2 text-base">
+                            <span className="ml-0 flex min-w-0 flex-col sm:ml-3">
+                              <span className="flex items-center whitespace-nowrap text-[13px] font-bold text-slate-900 sm:text-sm">
+                                <span className="mr-1 text-sm sm:mr-2 sm:text-base">
                                   {orderConfig.icons[m]}
                                 </span>
                                 {orderConfig.labels[m]}

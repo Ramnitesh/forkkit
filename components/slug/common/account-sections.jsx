@@ -111,7 +111,7 @@ const ACCOUNT_TABS = [
   { key: "wallet", label: "Wallet", icon: Wallet },
   { key: "membership", label: "Membership", icon: Crown },
   { key: "coupons", label: "Refer & Earn", icon: Gift },
-  { key: "addresses", label: "Addresses", icon: MapPin },
+  { key: "addresses", label: "Manage Address", icon: MapPin },
   { key: PROFILE_TAB_KEY, label: "Profile", icon: UserRound },
 ];
 
@@ -858,6 +858,8 @@ function WalletTab({ customer, slug }) {
    ========================================================= */
 
 function AddressBook({ value, onChange }) {
+  const { primary } = useTenantTheme();
+
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({ label: "", line: "" });
 
@@ -957,12 +959,32 @@ function AddressBook({ value, onChange }) {
       />
 
       <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={cancel}
+          style={{
+            backgroundColor: `${primary}12`,
+            borderColor: `${primary}70`,
+            color: primary,
+          }}
+        >
           Cancel
         </Button>
 
-        <Button type="button" size="sm" onClick={commit}>
-          Save address
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={commit}
+          style={{
+            backgroundColor: primary,
+            borderColor: primary,
+            color: getReadableColor(primary),
+          }}
+        >
+          Save
         </Button>
       </div>
     </div>
@@ -1165,16 +1187,13 @@ function AddressesTab({ customer, slug, onSaved }) {
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button
+            variant="outline"
             className="h-11 flex-1 rounded-xl border-0 text-xs font-extrabold disabled:cursor-not-allowed"
-            style={
-              isDirty
-                ? {
-                    backgroundColor: primary,
-                    borderColor: primary,
-                    color: getReadableColor(primary),
-                  }
-                : undefined
-            }
+            style={{
+              backgroundColor: primary,
+              borderColor: primary,
+              color: getReadableColor(primary),
+            }}
             onClick={save}
             disabled={saving || !isDirty}
           >
@@ -1183,7 +1202,7 @@ function AddressesTab({ customer, slug, onSaved }) {
             ) : (
               <MapPin className="mr-2 h-4 w-4" />
             )}
-            {isDirty ? "Save changes" : "Save addresses"}
+            Save Changes
           </Button>
 
           {isDirty && (
@@ -1335,8 +1354,13 @@ function ProfileTab({ customer, onSaved, onBack, backLabel }) {
         </div>
 
         <Button
-          className="w-full border-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-
+          variant="outline"
+          className="w-full border-0 text-sm font-extrabold disabled:cursor-not-allowed"
+          style={{
+            backgroundColor: primary,
+            borderColor: primary,
+            color: getReadableColor(primary),
+          }}
           onClick={save}
           disabled={saving}
         >
