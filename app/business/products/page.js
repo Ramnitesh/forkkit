@@ -1059,7 +1059,7 @@ function ProductsInner() {
        */
       ...applyCategoryTemplate(p.categoryId, cats, p),
 
-       variantPricingMode: resolveVariantPricingMode(p),
+      variantPricingMode: resolveVariantPricingMode(p),
 
       /* Per-product choice, seeded from the category at creation. */
       allowCakeMessage: !!p.allowCakeMessage,
@@ -1860,9 +1860,7 @@ function ProductsInner() {
   const trackedProducts = items.filter(
     (p) => p.stockQty !== null && p.stockQty !== undefined,
   );
-  const inStockProducts = trackedProducts.filter(
-    (p) => Number(p.stockQty) > 0,
-  );
+  const inStockProducts = trackedProducts.filter((p) => Number(p.stockQty) > 0);
   const lowStockProducts = trackedProducts.filter(
     (p) => Number(p.stockQty) > 0 && Number(p.stockQty) <= 3,
   );
@@ -1877,8 +1875,12 @@ function ProductsInner() {
     const term = bulkPickerQuery.trim().toLowerCase();
     if (!term) return true;
     return (
-      String(p.name || "").toLowerCase().includes(term) ||
-      String(skuFor(p, cats) || "").toLowerCase().includes(term)
+      String(p.name || "")
+        .toLowerCase()
+        .includes(term) ||
+      String(skuFor(p, cats) || "")
+        .toLowerCase()
+        .includes(term)
     );
   });
 
@@ -2353,12 +2355,10 @@ function ProductsInner() {
         ...variant,
         options: (variant.options || []).map((option) => ({ ...option })),
       })),
-      variantCombinations: (f.variantCombinations || []).map(
-        (combination) => ({
-          ...combination,
-          optionIds: { ...combination.optionIds },
-        }),
-      ),
+      variantCombinations: (f.variantCombinations || []).map((combination) => ({
+        ...combination,
+        optionIds: { ...combination.optionIds },
+      })),
     });
 
     setF((current) => ({
@@ -2903,9 +2903,7 @@ function ProductsInner() {
 
                   {visibleCategories.length ? (
                     visibleCategories.map((category) => {
-                      const checked = selectedCategories.includes(
-                        category.id,
-                      );
+                      const checked = selectedCategories.includes(category.id);
 
                       return (
                         <button
@@ -3692,8 +3690,8 @@ function ProductsInner() {
             <DialogTitle>Bulk Stock Update</DialogTitle>
             <p className="text-xs text-muted-foreground">
               {bulkProducts.length} product
-              {bulkProducts.length !== 1 ? "s" : ""} selected. Add more
-              products below, then set their new stock quantities.
+              {bulkProducts.length !== 1 ? "s" : ""} selected. Add more products
+              below, then set their new stock quantities.
             </p>
           </DialogHeader>
 
@@ -3845,231 +3843,225 @@ function ProductsInner() {
         title={editing ? `Edit ${labels.item.toLowerCase()}` : labels.newItem}
         onSave={save}
         saving={saving}
-        saveLabel={
-          editing
-            ? "Save Changes"
-            : labels.addItem
-        }
+        saveLabel={editing ? "Save Changes" : labels.addItem}
         bodyClassName="space-y-4"
       >
-          <div className="space-y-4">
-            {/* =================================================
+        <div className="space-y-4">
+          {/* =================================================
                 CATEGORY
             ================================================= */}
 
-            <div>
-              <Label>Category *</Label>
+          <div>
+            <Label>Category *</Label>
 
-              <Select value={f.categoryId} onValueChange={onCategoryChange}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose category" />
-                </SelectTrigger>
+            <Select value={f.categoryId} onValueChange={onCategoryChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose category" />
+              </SelectTrigger>
 
-                <SelectContent>
-                  {cats.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      <span className="mr-2">{c.icon}</span>
+              <SelectContent>
+                {cats.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    <span className="mr-2">{c.icon}</span>
 
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {currentCat &&
-                (anyExtra ? (
-                  <div className="mt-2 text-xs text-primary bg-primary/5 rounded px-2 py-1 inline-flex items-center gap-1">
-                    <Sparkles className="h-3 w-3" />
-                    {labels.categoryTemplate} "{currentCat.name}"
-                  </div>
-                ) : (
-                  <div className="mt-2 text-xs text-muted-foreground italic">
-                    "{currentCat.name}" {labels.standardFields}
-                  </div>
+                    {c.name}
+                  </SelectItem>
                 ))}
-            </div>
+              </SelectContent>
+            </Select>
 
-            {/* =================================================
+            {currentCat &&
+              (anyExtra ? (
+                <div className="mt-2 text-xs text-primary bg-primary/5 rounded px-2 py-1 inline-flex items-center gap-1">
+                  <Sparkles className="h-3 w-3" />
+                  {labels.categoryTemplate} "{currentCat.name}"
+                </div>
+              ) : (
+                <div className="mt-2 text-xs text-muted-foreground italic">
+                  "{currentCat.name}" {labels.standardFields}
+                </div>
+              ))}
+          </div>
+
+          {/* =================================================
                 NAME
             ================================================= */}
 
-            <div>
-              <Label>{labels.item} name *</Label>
+          <div>
+            <Label>{labels.item} name *</Label>
 
-              <Input
-                placeholder={labels.namePlaceholder}
-                value={f.name}
-                maxLength={50}
-                onChange={(e) =>
-                  setF({
-                    ...f,
-                    name: e.target.value,
-                  })
-                }
-              />
-            </div>
+            <Input
+              placeholder={labels.namePlaceholder}
+              value={f.name}
+              maxLength={50}
+              onChange={(e) =>
+                setF({
+                  ...f,
+                  name: e.target.value,
+                })
+              }
+            />
+          </div>
 
-            {/* =================================================
+          {/* =================================================
                 DESCRIPTION
             ================================================= */}
 
-            <div>
-              <Label>Description</Label>
+          <div>
+            <Label>Description</Label>
 
-              <Textarea
-                placeholder={labels.descriptionPlaceholder}
-                maxLength={500}
-                value={f.description}
-                onChange={(e) =>
-                  setF({
-                    ...f,
-                    description: e.target.value,
-                  })
-                }
-                rows={2}
-              />
-            </div>
+            <Textarea
+              placeholder={labels.descriptionPlaceholder}
+              maxLength={500}
+              value={f.description}
+              onChange={(e) =>
+                setF({
+                  ...f,
+                  description: e.target.value,
+                })
+              }
+              rows={2}
+            />
+          </div>
 
-            {/* =================================================
+          {/* =================================================
                 PRICE
             ================================================= */}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Price (₹) *</Label>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Price (₹) *</Label>
 
-                <Input
-                  type="number"
-                  placeholder="499"
-                  value={f.price}
-                  maxLength={5}
-                  onChange={(e) =>
-                    setF({
-                      ...f,
-                      price: e.target.value,
-                    })
-                  }
-                />
-              </div>
-
-              <div>
-                <Label>Discount price (₹)</Label>
-
-                <Input
-                  type="number"
-                  placeholder="optional"
-                  value={f.discountPrice}
-                  maxLength={5}
-                  onChange={(e) =>
-                    setF({
-                      ...f,
-                      discountPrice: e.target.value,
-                    })
-                  }
-                />
-              </div>
+              <Input
+                type="number"
+                placeholder="499"
+                value={f.price}
+                maxLength={5}
+                onChange={(e) =>
+                  setF({
+                    ...f,
+                    price: e.target.value,
+                  })
+                }
+              />
             </div>
 
-            {/* =================================================
+            <div>
+              <Label>Discount price (₹)</Label>
+
+              <Input
+                type="number"
+                placeholder="optional"
+                value={f.discountPrice}
+                maxLength={5}
+                onChange={(e) =>
+                  setF({
+                    ...f,
+                    discountPrice: e.target.value,
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          {/* =================================================
                 STOCK (retail only)
             ================================================= */}
 
-            {stockMode && (
-              <div>
-                <Label>Stock quantity</Label>
+          {stockMode && (
+            <div>
+              <Label>Stock quantity</Label>
 
-                <Input
-                  type="number"
-                  min="0"
-                  placeholder="Leave blank if not tracked"
-                  value={f.stockQty}
-                  onChange={(e) =>
-                    setF({
-                      ...f,
-                      stockQty: e.target.value,
-                    })
-                  }
-                />
+              <Input
+                type="number"
+                min="0"
+                placeholder="Leave blank if not tracked"
+                value={f.stockQty}
+                onChange={(e) =>
+                  setF({
+                    ...f,
+                    stockQty: e.target.value,
+                  })
+                }
+              />
 
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Set to 0 to mark it out of stock. Leave blank to sell without
-                  a limit.
+              <p className="mt-1 text-xs text-muted-foreground">
+                Set to 0 to mark it out of stock. Leave blank to sell without a
+                limit.
+              </p>
+            </div>
+          )}
+
+          {schema.showExpiryDates && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+              <div className="mb-3">
+                <Label>Product dates</Label>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {hasProductBarcode
+                    ? "These dates will be available when printing the product label."
+                    : "These dates are used for expiry tracking."}
                 </p>
               </div>
-            )}
-
-            {schema.showExpiryDates && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4">
-                <div className="mb-3">
-                  <Label>Product dates</Label>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {hasProductBarcode
-                      ? "These dates will be available when printing the product label."
-                      : "These dates are used for expiry tracking."}
-                  </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label className="text-xs">Manufacturing date</Label>
+                  <Input
+                    type="date"
+                    value={f.manufacturingDate}
+                    onChange={(e) =>
+                      setF({ ...f, manufacturingDate: e.target.value })
+                    }
+                  />
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <Label className="text-xs">Manufacturing date</Label>
-                    <Input
-                      type="date"
-                      value={f.manufacturingDate}
-                      onChange={(e) =>
-                        setF({ ...f, manufacturingDate: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Expiry date</Label>
-                    <Input
-                      type="date"
-                      min={f.manufacturingDate || undefined}
-                      value={f.expiryDate}
-                      onChange={(e) =>
-                        setF({ ...f, expiryDate: e.target.value })
-                      }
-                    />
-                  </div>
+                <div>
+                  <Label className="text-xs">Expiry date</Label>
+                  <Input
+                    type="date"
+                    min={f.manufacturingDate || undefined}
+                    value={f.expiryDate}
+                    onChange={(e) => setF({ ...f, expiryDate: e.target.value })}
+                  />
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {/* =================================================
+          {/* =================================================
                 BARCODE & PRINT LABEL
             ================================================= */}
 
-            <div className="rounded-xl border bg-neutral-50/70 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
-                      <Barcode className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <Label>Barcode & label</Label>
-                      <p className="text-xs text-muted-foreground">
-                        Search, scan and print this product identifier.
-                      </p>
-                    </div>
-                  </div>
-                  {hasProductBarcode ? (
-                    <span className="rounded-full bg-white px-2 py-1 font-mono text-[10px] text-muted-foreground ring-1 ring-neutral-200">
-                      {f.barcode ? "Ready to print" : "Optional"}
-                    </span>
-                  ) : (
-                    <Link
-                      href={featureDetailsHref("productBarcode")}
-                      className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-primary ring-1 ring-primary/20 transition hover:bg-primary/5"
-                      title="See how Product Barcode helps"
-                    >
-                      Enable barcode feature
-                      <ArrowUpRight className="h-3 w-3 shrink-0" />
-                    </Link>
-                  )}
+          <div className="rounded-xl border bg-neutral-50/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <Barcode className="h-4 w-4" />
+                </span>
+                <div>
+                  <Label>Barcode & label</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Search, scan and print this product identifier.
+                  </p>
                 </div>
+              </div>
+              {hasProductBarcode ? (
+                <span className="rounded-full bg-white px-2 py-1 font-mono text-[10px] text-muted-foreground ring-1 ring-neutral-200">
+                  {f.barcode ? "Ready to print" : "Optional"}
+                </span>
+              ) : (
+                <Link
+                  href={featureDetailsHref("productBarcode")}
+                  className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-primary ring-1 ring-primary/20 transition hover:bg-primary/5"
+                  title="See how Product Barcode helps"
+                >
+                  Enable barcode feature
+                  <ArrowUpRight className="h-3 w-3 shrink-0" />
+                </Link>
+              )}
+            </div>
 
-                {hasProductBarcode && (
-                  <>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+            {hasProductBarcode && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                   <div>
                     <Label className="text-xs">Barcode value</Label>
                     <Input
@@ -4091,7 +4083,7 @@ function ProductsInner() {
                   </Button>
                 </div>
 
-                <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
+                <div className="grid gap-3 pt-2 sm:grid-cols-2">
                   <div>
                     <Label className="text-xs">Label size</Label>
                     <select
@@ -4163,139 +4155,105 @@ function ProductsInner() {
                       {label}
                     </label>
                   ))}
-                    </div>
-                  </>
-                )}
-              </div>
+                </div>
+              </>
+            )}
+          </div>
 
-            {/* =================================================
+          {/* =================================================
                 IMAGES
             ================================================= */}
 
-            <div>
-              <div className="flex items-center justify-between">
-                <Label>{salonMode ? "Service images" : "Product images"}</Label>
+          <div>
+            <div className="flex items-center justify-between">
+              <Label>{salonMode ? "Service images" : "Product images"}</Label>
 
-                <span className="text-xs text-muted-foreground">
-                  {totalImageCount}/{imageLimit}
-                </span>
-              </div>
+              <span className="text-xs text-muted-foreground">
+                {totalImageCount}/{imageLimit}
+              </span>
+            </div>
 
-              <p
-                className={`mt-0.5 text-[11px] ${freePlan ? "text-amber-600" : "text-muted-foreground"}`}
-              >
-                {freePlan
-                  ? `Free plan · ${imageLimit} image per ${labels.item.toLowerCase()}`
-                  : `Up to ${imageLimit} images per ${labels.item.toLowerCase()}`}{" "}
-                · JPG, PNG, WEBP · Max 5MB each
-              </p>
-
-              <div className="mt-2 space-y-2">
-                {/* Upload area */}
-
-                <label
-                  className={`flex min-h-12 items-center justify-center rounded-lg border border-dashed px-3 py-2 transition ${uploadingImage || totalImageCount >= imageLimit ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-neutral-50"}`}
+            <p
+              className={`mt-0.5 text-[11px] ${freePlan ? "text-amber-600" : "text-muted-foreground"}`}
+            >
+              {freePlan ? (
+                <Link
+                  href={featureDetailsHref("catalog250")}
+                  className="font-semibold text-primary underline underline-offset-2 hover:opacity-80"
+                  title="Add more images per product"
                 >
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    disabled={uploadingImage || totalImageCount >= imageLimit}
-                    onChange={(e) => {
-                      selectProductImages(e.target.files);
+                  Enable feature for more images
+                </Link>
+              ) : (
+                `Up to ${imageLimit} images per ${labels.item.toLowerCase()}`
+              )}{" "}
+              · JPG, PNG, WEBP · Max 5MB each
+            </p>
 
-                      e.target.value = "";
-                    }}
-                  />
+            <div className="mt-2 space-y-2">
+              {/* Upload area */}
 
-                  <div className="flex items-center gap-2">
-                    <Upload className="h-4 w-4 shrink-0 text-neutral-500" />
-                    <div className="text-sm font-medium">
-                      {uploadingImage
-                        ? "Uploading..."
-                        : totalImageCount >= imageLimit
-                          ? "Image limit reached"
-                          : "Add images"}
-                    </div>
+              <label
+                className={`flex min-h-12 items-center justify-center rounded-lg border border-dashed px-3 py-2 transition ${uploadingImage || totalImageCount >= imageLimit ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-neutral-50"}`}
+              >
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  disabled={uploadingImage || totalImageCount >= imageLimit}
+                  onChange={(e) => {
+                    selectProductImages(e.target.files);
+
+                    e.target.value = "";
+                  }}
+                />
+
+                <div className="flex items-center gap-2">
+                  <Upload className="h-4 w-4 shrink-0 text-neutral-500" />
+                  <div className="text-sm font-medium">
+                    {uploadingImage
+                      ? "Uploading..."
+                      : totalImageCount >= imageLimit
+                        ? "Image limit reached"
+                        : "Add images"}
                   </div>
-                </label>
+                </div>
+              </label>
 
-                {/* EXISTING IMAGES */}
+              {/* EXISTING IMAGES */}
 
-                {f.images && (
-                  <div>
-                    <div className="mb-1 text-[11px] font-medium text-muted-foreground">
-                      Uploaded images
-                    </div>
-
-                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-                      {f.images
-                        .split(",")
-                        .map((x) => x.trim())
-                        .filter(Boolean)
-                        .map((url, index) => (
-                          <div
-                            key={`${url}-${index}`}
-                            className="relative aspect-square rounded-lg overflow-hidden border bg-neutral-100"
-                          >
-                            <img
-                              src={url}
-                              alt={`${labels.item} image ${index + 1}`}
-                              className="w-full h-full object-cover"
-                            />
-
-                            <button
-                              type="button"
-                              onClick={() => removeProductImage(index)}
-                              className="absolute top-1 right-1 h-7 w-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
-
-                            {index === 0 && (
-                              <div className="absolute bottom-1 left-1 right-1">
-                                <span className="text-[10px] bg-black/70 text-white px-2 py-1 rounded">
-                                  Main image
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                    </div>
+              {f.images && (
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-muted-foreground">
+                    Uploaded images
                   </div>
-                )}
 
-                {/* PENDING IMAGES */}
-
-                {pendingImageFiles.length > 0 && (
-                  <div>
-                    <div className="mb-1 text-[11px] font-medium text-muted-foreground">
-                      Waiting for upload ({pendingImageFiles.length})
-                    </div>
-
-                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-                      {pendingImageFiles.map((file, index) => (
+                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+                    {f.images
+                      .split(",")
+                      .map((x) => x.trim())
+                      .filter(Boolean)
+                      .map((url, index) => (
                         <div
-                          key={`${file.name}-${file.size}-${index}`}
+                          key={`${url}-${index}`}
                           className="relative aspect-square rounded-lg overflow-hidden border bg-neutral-100"
                         >
                           <img
-                            src={pendingImagePreviews[index]}
-                            alt={file.name}
+                            src={url}
+                            alt={`${labels.item} image ${index + 1}`}
                             className="w-full h-full object-cover"
                           />
 
                           <button
                             type="button"
-                            disabled={saving}
-                            onClick={() => removePendingImage(index)}
+                            onClick={() => removeProductImage(index)}
                             className="absolute top-1 right-1 h-7 w-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
                           >
                             <X className="h-4 w-4" />
                           </button>
 
-                          {existingImageCount === 0 && index === 0 && (
+                          {index === 0 && (
                             <div className="absolute bottom-1 left-1 right-1">
                               <span className="text-[10px] bg-black/70 text-white px-2 py-1 rounded">
                                 Main image
@@ -4304,430 +4262,465 @@ function ProductsInner() {
                           )}
                         </div>
                       ))}
-                    </div>
                   </div>
-                )}
+                </div>
+              )}
 
-                {/* PENDING DELETED */}
+              {/* PENDING IMAGES */}
 
-                {pendingDeletedImages.length > 0 && (
-                  <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-                    {pendingDeletedImages.length} image
-                    {pendingDeletedImages.length !== 1 ? "s" : ""} marked for
-                    deletion. They will be removed from Cloudinary after you
-                    save.
+              {pendingImageFiles.length > 0 && (
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-muted-foreground">
+                    Waiting for upload ({pendingImageFiles.length})
                   </div>
-                )}
-              </div>
+
+                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+                    {pendingImageFiles.map((file, index) => (
+                      <div
+                        key={`${file.name}-${file.size}-${index}`}
+                        className="relative aspect-square rounded-lg overflow-hidden border bg-neutral-100"
+                      >
+                        <img
+                          src={pendingImagePreviews[index]}
+                          alt={file.name}
+                          className="w-full h-full object-cover"
+                        />
+
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => removePendingImage(index)}
+                          className="absolute top-1 right-1 h-7 w-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+
+                        {existingImageCount === 0 && index === 0 && (
+                          <div className="absolute bottom-1 left-1 right-1">
+                            <span className="text-[10px] bg-black/70 text-white px-2 py-1 rounded">
+                              Main image
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* PENDING DELETED */}
+
+              {pendingDeletedImages.length > 0 && (
+                <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+                  {pendingDeletedImages.length} image
+                  {pendingDeletedImages.length !== 1 ? "s" : ""} marked for
+                  deletion. They will be removed from Cloudinary after you save.
+                </div>
+              )}
             </div>
+          </div>
 
-            {/* =================================================
+          {/* =================================================
                 BADGES
             ================================================= */}
 
-            <div>
-              <Label>Badges</Label>
+          <div>
+            <Label>Badges</Label>
 
-              <Input
-                placeholder={labels.badgesPlaceholder}
-                value={f.badges}
-                maxLength={15}
-                onChange={(e) =>
-                  setF({
-                    ...f,
-                    badges: e.target.value,
-                  })
-                }
-              />
+            <Input
+              placeholder={labels.badgesPlaceholder}
+              value={f.badges}
+              maxLength={15}
+              onChange={(e) =>
+                setF({
+                  ...f,
+                  badges: e.target.value,
+                })
+              }
+            />
+          </div>
+
+          {/* =================================================
+                OPTIONAL PRODUCT NOTE
+            ================================================= */}
+
+          {!salonMode && schema.showCakeMessage && (
+            <div className="grid grid-cols-1 gap-2">
+              <label className="flex items-center gap-3 border rounded-lg p-3 cursor-pointer hover:bg-neutral-50">
+                <Switch
+                  checked={f.allowCakeMessage}
+                  onCheckedChange={(v) =>
+                    setF({
+                      ...f,
+                      allowCakeMessage: v,
+                    })
+                  }
+                />
+
+                <div>
+                  <div className="text-sm font-medium">Custom message</div>
+
+                  <div className="text-xs text-muted-foreground">
+                    {productMessage.label}
+                  </div>
+                </div>
+              </label>
             </div>
+          )}
 
-            {/* =================================================
+          {/* =================================================
+                VARIANTS
+            ================================================= */}
+
+          {schema.showVariants && (
+            <div className="border rounded-lg p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-sm">
+                  {combinationPricingSelected
+                    ? "Variants"
+                    : labels.variantTitle}
+                </Label>
+                {combinationPricingSelected && (
+                  <span className="text-[11px] text-muted-foreground">
+                    Category options
+                  </span>
+                )}
+              </div>
+
+              <div
+                className={
+                  combinationPricingSelected
+                    ? "mt-2 flex flex-wrap gap-2"
+                    : "mt-2 space-y-2"
+                }
+              >
+                {(f.variants || []).map((v, vi) =>
+                  combinationPricingSelected ? (
+                    <div
+                      key={v.id || vi}
+                      className="rounded-md border bg-neutral-50 px-2 py-1.5"
+                    >
+                      <div className="mb-1 text-[11px] font-semibold">
+                        {v.name}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {(v.options || []).map((option, optionIndex) => (
+                          <span
+                            key={option.id || optionIndex}
+                            className="rounded-full bg-white px-2 py-0.5 text-[11px] text-muted-foreground"
+                          >
+                            {option.label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <Card key={v.id || vi} className="bg-neutral-50/50 p-3">
+                      <div className="mb-2 text-sm font-medium">{v.name}</div>
+
+                      <div className="space-y-1 border-l-2 border-neutral-200 pl-2">
+                        {(v.options || []).map((o, oi) => (
+                          <div
+                            key={o.id || oi}
+                            className="flex items-center gap-2"
+                          >
+                            <div className="flex-1 text-sm">{o.label}</div>
+
+                            <>
+                              <span className="text-xs text-muted-foreground">
+                                +₹
+                              </span>
+
+                              <Input
+                                type="number"
+                                value={
+                                  oi === 0
+                                    ? f.discountPrice || f.price
+                                    : o.priceDelta
+                                }
+                                min="0"
+                                maxLength={5}
+                                onChange={(e) =>
+                                  updateVariantOption(vi, oi, {
+                                    priceDelta: e.target.value,
+                                  })
+                                }
+                                className="w-24 h-8 text-sm"
+                                disabled={oi === 0}
+                              />
+                            </>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  ),
+                )}
+              </div>
+
+              {(variantCombinationCount(f.variants) > 0 ||
+                combinationPricingSelected) && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                  <span className="text-sm font-medium">Variant pricing</span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      Per-option
+                    </span>
+                    <Switch
+                      checked={combinationPricingSelected}
+                      onCheckedChange={(enabled) =>
+                        setF((current) => ({
+                          ...current,
+                          variantPricingMode: enabled
+                            ? "combinations"
+                            : "options",
+                        }))
+                      }
+                      aria-label="Use combination pricing"
+                    />
+                    <span className="text-xs font-medium">Combinations</span>
+                  </div>
+                </div>
+              )}
+
+              <p className="mt-2 text-xs text-muted-foreground">
+                {combinationPricingSelected
+                  ? "Set price and availability per combination."
+                  : labels.variantDescription}
+              </p>
+
+              {combinationPricingSelected &&
+                variantCombinationCount(f.variants) > 0 && (
+                  <div className="mt-3 border-t pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold">
+                        {variantCombinationCount(f.variants).toLocaleString()}{" "}
+                        combinations
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {matrixUndoSnapshot && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2 text-xs"
+                            onClick={undoGeneratePriceMatrix}
+                            aria-label="Undo matrix regeneration"
+                          >
+                            Undo
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 px-2.5 text-xs"
+                          onClick={generatePriceMatrix}
+                          disabled={
+                            variantCombinationCount(f.variants) >
+                            MAX_VARIANT_COMBINATIONS
+                          }
+                        >
+                          {(f.variantCombinations || []).length > 0
+                            ? "Regenerate"
+                            : "Generate matrix"}
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      Regenerate after option changes; existing prices stay.
+                    </p>
+
+                    {variantCombinationCount(f.variants) >
+                      VARIANT_COMBINATION_WARNING_THRESHOLD && (
+                      <p className="mt-2 text-xs text-amber-700">
+                        This creates more than the{" "}
+                        {VARIANT_COMBINATION_WARNING_THRESHOLD} combination
+                        warning threshold. Review the total before generating.
+                      </p>
+                    )}
+
+                    {variantCombinationCount(f.variants) >
+                      MAX_VARIANT_COMBINATIONS && (
+                      <p className="mt-2 text-xs text-danger">
+                        Reduce the options to{" "}
+                        {MAX_VARIANT_COMBINATIONS.toLocaleString()} or fewer
+                        combinations to generate a matrix.
+                      </p>
+                    )}
+
+                    {(f.variantCombinations || []).length > 0 && (
+                      <div className="mt-2 max-h-72 space-y-1 overflow-auto rounded-lg border p-1.5">
+                        {f.variantCombinations.map((combination) => (
+                          <div
+                            key={combination.key}
+                            className="grid grid-cols-[minmax(0,1fr)_6rem_auto] items-center gap-2 rounded-md bg-neutral-50 px-2 py-1.5"
+                          >
+                            <span className="min-w-0 break-words text-[11px] font-medium leading-4">
+                              {variantCombinationLabel(
+                                f.variants,
+                                combination.optionIds,
+                              )}
+                            </span>
+
+                            <div className="relative">
+                              <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-xs text-muted-foreground">
+                                ₹
+                              </span>
+                              <Input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={combination.price ?? ""}
+                                onChange={(event) =>
+                                  updateVariantCombination(combination.key, {
+                                    price:
+                                      event.target.value === ""
+                                        ? null
+                                        : Number(event.target.value),
+                                  })
+                                }
+                                className="h-8 w-full pl-6 text-xs"
+                                aria-label={`Price for ${variantCombinationLabel(
+                                  f.variants,
+                                  combination.optionIds,
+                                )}`}
+                              />
+                            </div>
+
+                            <label className="flex shrink-0 items-center gap-1 text-[11px]">
+                              <Switch
+                                className="scale-90"
+                                checked={combination.available !== false}
+                                onCheckedChange={(available) =>
+                                  updateVariantCombination(combination.key, {
+                                    available,
+                                  })
+                                }
+                                aria-label={`Availability for ${variantCombinationLabel(
+                                  f.variants,
+                                  combination.optionIds,
+                                )}`}
+                              />
+                              {combination.available === false
+                                ? "Unavailable"
+                                : "Available"}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              {combinationPricingSelected &&
+                variantCombinationCount(f.variants) === 0 && (
+                  <p className="mt-2 text-xs text-danger">
+                    Combination pricing requires at least two variant groups.
+                    Switch back to per-option pricing or choose a category with
+                    more variant groups.
+                  </p>
+                )}
+            </div>
+          )}
+
+          {/* =================================================
+                ADDONS
+            ================================================= */}
+
+          {schema.showAddons && (
+            <div className="border rounded-lg p-3">
+              <Label className="text-sm">{labels.addonTitle}</Label>
+
+              <div className="space-y-1.5 mt-2">
+                {(f.addons || []).map((a, i) => (
+                  <div key={i} className="flex gap-2 items-center">
+                    <div className="flex-1 text-sm">{a.name}</div>
+
+                    <span className="text-xs text-muted-foreground">₹</span>
+
+                    <Input
+                      type="number"
+                      value={a.price}
+                      maxLength={5}
+                      onChange={(e) =>
+                        updateAddon(i, {
+                          price: e.target.value,
+                        })
+                      }
+                      className="w-24 h-8 text-sm"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <p className="text-xs text-muted-foreground mt-2">
+                {labels.addonDescription}
+              </p>
+            </div>
+          )}
+
+          {/* =================================================
                 DIET / GENDER / CUSTOM PRODUCT LABEL
 
                 Shown for every business type - options, labels and
                 visibility all come from Settings → Store.
             ================================================= */}
 
-            {productLabel.enabled && (
-              <div>
-                <Label>{productLabel.title}</Label>
+          {productLabel.enabled && (
+            <div>
+              <Label>{productLabel.title}</Label>
 
-                <div className="mt-2 flex gap-2">
-                  {[
-                    ...productLabel.options,
-                    ...(productLabel.third ? [productLabel.third] : []),
-                  ].map((option) => {
-                    const selected = f.diet === option.value;
+              <div className="mt-2 flex gap-2">
+                {[
+                  ...productLabel.options,
+                  ...(productLabel.third ? [productLabel.third] : []),
+                ].map((option) => {
+                  const selected = f.diet === option.value;
 
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() =>
-                          setF({
-                            ...f,
-                            diet: option.value,
-                          })
-                        }
-                        className={`rounded-full px-4 py-2 text-sm font-medium transition ${selected ? "bg-primary text-primary-foreground" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}`}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {productLabel.kind === "gender" && (
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    Choose who this item is for, or keep it Unisex to show it to
-                    everyone.
-                  </p>
-                )}
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() =>
+                        setF({
+                          ...f,
+                          diet: option.value,
+                        })
+                      }
+                      className={`rounded-full px-4 py-2 text-sm font-medium transition ${selected ? "bg-primary text-primary-foreground" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
-            )}
 
-            {/* =================================================
+              {productLabel.kind === "gender" && (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Choose who this item is for, or keep it Unisex to show it to
+                  everyone.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* =================================================
                 AVAILABLE
             ================================================= */}
 
-            <div className="flex items-center gap-3">
-              <Switch
-                checked={f.available}
-                onCheckedChange={(v) =>
-                  setF({
-                    ...f,
-                    available: v,
-                  })
-                }
-              />
+          <div className="flex items-center gap-3">
+            <Switch
+              checked={f.available}
+              onCheckedChange={(v) =>
+                setF({
+                  ...f,
+                  available: v,
+                })
+              }
+            />
 
-              <Label>{labels.availableLabel}</Label>
-            </div>
-
-            {/* =================================================
-                OPTIONAL PRODUCT NOTE
-            ================================================= */}
-
-            {!salonMode && schema.showCakeMessage && (
-              <div className="grid grid-cols-1 gap-2">
-                <label className="flex items-center gap-3 border rounded-lg p-3 cursor-pointer hover:bg-neutral-50">
-                  <Switch
-                    checked={f.allowCakeMessage}
-                    onCheckedChange={(v) =>
-                      setF({
-                        ...f,
-                        allowCakeMessage: v,
-                      })
-                    }
-                  />
-
-                  <div>
-                    <div className="text-sm font-medium">Custom message</div>
-
-                    <div className="text-xs text-muted-foreground">
-                      {productMessage.label}
-                    </div>
-                  </div>
-                </label>
-              </div>
-            )}
-
-            {/* =================================================
-                VARIANTS
-            ================================================= */}
-
-            {schema.showVariants && (
-              <div className="border rounded-lg p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Label className="text-sm">
-                    {combinationPricingSelected ? "Variants" : labels.variantTitle}
-                  </Label>
-                  {combinationPricingSelected && (
-                    <span className="text-[11px] text-muted-foreground">
-                      Category options
-                    </span>
-                  )}
-                </div>
-
-                <div
-                  className={
-                    combinationPricingSelected
-                      ? "mt-2 flex flex-wrap gap-2"
-                      : "mt-2 space-y-2"
-                  }
-                >
-                  {(f.variants || []).map((v, vi) =>
-                    combinationPricingSelected ? (
-                      <div
-                        key={v.id || vi}
-                        className="rounded-md border bg-neutral-50 px-2 py-1.5"
-                      >
-                        <div className="mb-1 text-[11px] font-semibold">
-                          {v.name}
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          {(v.options || []).map((option, optionIndex) => (
-                            <span
-                              key={option.id || optionIndex}
-                              className="rounded-full bg-white px-2 py-0.5 text-[11px] text-muted-foreground"
-                            >
-                              {option.label}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <Card
-                        key={v.id || vi}
-                        className="bg-neutral-50/50 p-3"
-                      >
-                        <div className="mb-2 text-sm font-medium">
-                          {v.name}
-                        </div>
-
-                        <div className="space-y-1 border-l-2 border-neutral-200 pl-2">
-                          {(v.options || []).map((o, oi) => (
-                            <div
-                              key={o.id || oi}
-                              className="flex items-center gap-2"
-                            >
-                              <div className="flex-1 text-sm">{o.label}</div>
-
-                              <>
-                                <span className="text-xs text-muted-foreground">
-                                  +₹
-                                </span>
-
-                                <Input
-                                  type="number"
-                                  value={
-                                    oi === 0
-                                      ? f.discountPrice || f.price
-                                      : o.priceDelta
-                                  }
-                                  min="0"
-                                  maxLength={5}
-                                  onChange={(e) =>
-                                    updateVariantOption(vi, oi, {
-                                      priceDelta: e.target.value,
-                                    })
-                                  }
-                                  className="w-24 h-8 text-sm"
-                                  disabled={oi === 0}
-                                />
-                              </>
-                            </div>
-                          ))}
-                        </div>
-                      </Card>
-                    ),
-                  )}
-                </div>
-
-                {(variantCombinationCount(f.variants) > 0 ||
-                  combinationPricingSelected) && (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
-                    <span className="text-sm font-medium">Variant pricing</span>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-xs text-muted-foreground">
-                        Per-option
-                      </span>
-                      <Switch
-                        checked={combinationPricingSelected}
-                        onCheckedChange={(enabled) =>
-                          setF((current) => ({
-                            ...current,
-                            variantPricingMode: enabled
-                              ? "combinations"
-                              : "options",
-                          }))
-                        }
-                        aria-label="Use combination pricing"
-                      />
-                      <span className="text-xs font-medium">
-                        Combinations
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {combinationPricingSelected
-                    ? "Set price and availability per combination."
-                    : labels.variantDescription}
-                </p>
-
-                {combinationPricingSelected &&
-                  variantCombinationCount(f.variants) > 0 && (
-                    <div className="mt-3 border-t pt-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold">
-                          {variantCombinationCount(f.variants).toLocaleString()}{" "}
-                          combinations
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          {matrixUndoSnapshot && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 px-2 text-xs"
-                              onClick={undoGeneratePriceMatrix}
-                              aria-label="Undo matrix regeneration"
-                            >
-                              Undo
-                            </Button>
-                          )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 px-2.5 text-xs"
-                            onClick={generatePriceMatrix}
-                            disabled={
-                              variantCombinationCount(f.variants) >
-                              MAX_VARIANT_COMBINATIONS
-                            }
-                          >
-                            {(f.variantCombinations || []).length > 0
-                              ? "Regenerate"
-                              : "Generate matrix"}
-                          </Button>
-                        </div>
-                      </div>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        Regenerate after option changes; existing prices stay.
-                      </p>
-
-                      {variantCombinationCount(f.variants) >
-                        VARIANT_COMBINATION_WARNING_THRESHOLD && (
-                        <p className="mt-2 text-xs text-amber-700">
-                          This creates more than the{" "}
-                          {VARIANT_COMBINATION_WARNING_THRESHOLD} combination
-                          warning threshold. Review the total before generating.
-                        </p>
-                      )}
-
-                      {variantCombinationCount(f.variants) >
-                        MAX_VARIANT_COMBINATIONS && (
-                        <p className="mt-2 text-xs text-danger">
-                          Reduce the options to{" "}
-                          {MAX_VARIANT_COMBINATIONS.toLocaleString()} or fewer
-                          combinations to generate a matrix.
-                        </p>
-                      )}
-
-                      {(f.variantCombinations || []).length > 0 && (
-                        <div className="mt-2 max-h-72 space-y-1 overflow-auto rounded-lg border p-1.5">
-                          {f.variantCombinations.map((combination) => (
-                            <div
-                              key={combination.key}
-                              className="grid grid-cols-[minmax(0,1fr)_6rem_auto] items-center gap-2 rounded-md bg-neutral-50 px-2 py-1.5"
-                            >
-                              <span className="min-w-0 break-words text-[11px] font-medium leading-4">
-                                {variantCombinationLabel(
-                                  f.variants,
-                                  combination.optionIds,
-                                )}
-                              </span>
-
-                              <div className="relative">
-                                <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-xs text-muted-foreground">
-                                  ₹
-                                </span>
-                                <Input
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  value={combination.price ?? ""}
-                                  onChange={(event) =>
-                                    updateVariantCombination(combination.key, {
-                                      price:
-                                        event.target.value === ""
-                                          ? null
-                                          : Number(event.target.value),
-                                    })
-                                  }
-                                  className="h-8 w-full pl-6 text-xs"
-                                  aria-label={`Price for ${variantCombinationLabel(
-                                    f.variants,
-                                    combination.optionIds,
-                                  )}`}
-                                />
-                              </div>
-
-                              <label className="flex shrink-0 items-center gap-1 text-[11px]">
-                                <Switch
-                                  className="scale-90"
-                                  checked={combination.available !== false}
-                                  onCheckedChange={(available) =>
-                                    updateVariantCombination(combination.key, {
-                                      available,
-                                    })
-                                  }
-                                  aria-label={`Availability for ${variantCombinationLabel(
-                                    f.variants,
-                                    combination.optionIds,
-                                  )}`}
-                                />
-                                {combination.available === false
-                                  ? "Unavailable"
-                                  : "Available"}
-                              </label>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                {combinationPricingSelected &&
-                  variantCombinationCount(f.variants) === 0 && (
-                    <p className="mt-2 text-xs text-danger">
-                      Combination pricing requires at least two variant groups.
-                      Switch back to per-option pricing or choose a category
-                      with more variant groups.
-                    </p>
-                  )}
-              </div>
-            )}
-
-            {/* =================================================
-                ADDONS
-            ================================================= */}
-
-            {schema.showAddons && (
-              <div className="border rounded-lg p-3">
-                <Label className="text-sm">{labels.addonTitle}</Label>
-
-                <div className="space-y-1.5 mt-2">
-                  {(f.addons || []).map((a, i) => (
-                    <div key={i} className="flex gap-2 items-center">
-                      <div className="flex-1 text-sm">{a.name}</div>
-
-                      <span className="text-xs text-muted-foreground">₹</span>
-
-                      <Input
-                        type="number"
-                        value={a.price}
-                        maxLength={5}
-                        onChange={(e) =>
-                          updateAddon(i, {
-                            price: e.target.value,
-                          })
-                        }
-                        className="w-24 h-8 text-sm"
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <p className="text-xs text-muted-foreground mt-2">
-                  {labels.addonDescription}
-                </p>
-              </div>
-            )}
-
+            <Label>{labels.availableLabel}</Label>
           </div>
+        </div>
       </Modal>
     </div>
   );

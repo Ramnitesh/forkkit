@@ -696,7 +696,7 @@ export default function CartPage() {
    * the token has to reach `placeOrder` in the same tick and state does not
    * get there in time.
    */
-  const { openSoftLogin } = useStorefrontSession();
+  const { openSoftLogin, openProduct } = useStorefrontSession();
 
   /*
    * Outlet choice made on the storefront (localStorage, per slug).
@@ -2323,109 +2323,125 @@ export default function CartPage() {
                 </div>
 
                 <div className="divide-y divide-slate-100">
-                  {items.map((i) => (
-                    <motion.div
-                      key={i.lineId}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="flex items-center gap-2 py-1.5"
-                    >
-                      <div className="relative h-12 w-12 shrink-0 rounded-md border border-slate-200 bg-slate-100 p-1">
-                        {!i.image || imageError ? (
-                          <div className="flex h-full w-full items-center justify-center text-xl">
-                            {i.catIcon || "🍽️"}
-                          </div>
-                        ) : (
-                          <img
-                            src={i.image}
-                            alt={i.name}
-                            className="h-full w-full rounded-md object-contain"
-                            onError={() => setImageError(true)}
-                          />
-                        )}
-                        {productLabel.enabled &&
-                          i.diet &&
-                          i.diet !== "all" &&
-                          (productLabel.kind === "gender" ? (
-                            <div className="absolute left-1 top-1 rounded bg-white/90 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
-                              {productLabelValueText(tenant, i.diet)}
-                            </div>
-                          ) : (
-                            <div className="absolute left-1 top-1 inline-flex items-center rounded bg-white/90 p-[0.15rem] font-semibold text-slate-900 shadow-sm">
-                              <DietSymbol
-                                diet={normalizeProductValue(i.diet, "diet")}
-                                title={productLabelValueText(tenant, i.diet)}
+                  {items.map((i) => {
+                    const productId = i.productId || i.id;
+                    const catIcon = i.catIcon || "🍽️";
+
+                    return (
+                      <motion.div
+                        key={i.lineId}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="flex items-center gap-2 py-1.5"
+                      >
+                        {/* Left: delete button */}
+                        <button
+                          type="button"
+                          aria-label="Remove item"
+                          onClick={() => removeItem(i.lineId)}
+                          className="flex-shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-500 shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+
+                        {/* Center: image + name, click to open product details */}
+                        <button
+                          type="button"
+                          onClick={() => openProduct({ productId, catIcon })}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left transition hover:opacity-90"
+                          aria-label={`View ${i.name}`}
+                        >
+                          <div className="relative h-12 w-12 shrink-0 rounded-md border border-slate-200 bg-slate-100 p-1">
+                            {!i.image || imageError ? (
+                              <div className="flex h-full w-full items-center justify-center text-xl">
+                                {i.catIcon || "🍽️"}
+                              </div>
+                            ) : (
+                              <img
+                                src={i.image}
+                                alt={i.name}
+                                className="h-full w-full rounded-md object-contain"
+                                onError={() => setImageError(true)}
                               />
+                            )}
+                            {productLabel.enabled &&
+                              i.diet &&
+                              i.diet !== "all" &&
+                              (productLabel.kind === "gender" ? (
+                                <div className="absolute left-1 top-1 rounded bg-white/90 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
+                                  {productLabelValueText(tenant, i.diet)}
+                                </div>
+                              ) : (
+                                <div className="absolute left-1 top-1 inline-flex items-center rounded bg-white/90 p-[0.15rem] font-semibold text-slate-900 shadow-sm">
+                                  <DietSymbol
+                                    diet={normalizeProductValue(i.diet, "diet")}
+                                    title={productLabelValueText(tenant, i.diet)}
+                                  />
+                                </div>
+                              ))}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-xs leading-tight font-semibold text-slate-900">
+                              {i.name}
+                            </h3>
+                            <div className="mt-0 text-[10px] text-slate-400">
+                              {inr(i.unitPrice)} each
                             </div>
-                          ))}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-xs leading-tight font-semibold text-slate-900">
-                          {i.name}
-                        </h3>
-                        <div className="mt-0 text-[10px] text-slate-400">
-                          {inr(i.unitPrice)} each
-                        </div>
-                        {(i.variantLabel || i.addons?.length > 0) && (
-                          <div className="mt-0.5 flex flex-wrap gap-1">
-                            {i.variantLabel && (
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
-                                {i.variantLabel}
-                              </span>
+                            {(i.variantLabel || i.addons?.length > 0) && (
+                              <div className="mt-0.5 flex flex-wrap gap-1">
+                                {i.variantLabel && (
+                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                                    {i.variantLabel}
+                                  </span>
+                                )}
+                                {i.addons?.length > 0 && (
+                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                                    + {i.addons.map((a) => a.name).join(", ")}
+                                  </span>
+                                )}
+                              </div>
                             )}
-                            {i.addons?.length > 0 && (
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
-                                + {i.addons.map((a) => a.name).join(", ")}
-                              </span>
+                            {i.cakeMessage && !isSalon && (
+                              <p className="mt-0.5 text-[10px] italic text-slate-500">
+                                “{i.cakeMessage}”
+                              </p>
                             )}
                           </div>
-                        )}
-                        {i.cakeMessage && !isSalon && (
-                          <p className="mt-0.5 text-[10px] italic text-slate-500">
-                            “{i.cakeMessage}”
-                          </p>
-                        )}
-                      </div>
+                        </button>
 
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <div className="text-xs font-bold text-slate-900">
-                          {inr(Number(i.unitPrice || 0) * Number(i.qty || 0))}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <div className="flex items-center rounded-md border border-slate-200 bg-slate-50">
-                            <button
-                              type="button"
-                              aria-label="Decrease quantity"
-                              onClick={() => updateQty(i.lineId, i.qty - 1)}
-                              className="flex h-6 w-6 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
-                            >
-                              <Minus className="h-3 w-3" />
-                            </button>
-                            <span className="w-5 text-center text-[11px] font-bold text-slate-900">
-                              {i.qty}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="Increase quantity"
-                              onClick={() => updateQty(i.lineId, i.qty + 1)}
-                              className="flex h-6 w-6 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
+                        {/* Right: quantity controls */}
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <div className="text-xs font-bold text-slate-900">
+                            {inr(Number(i.unitPrice || 0) * Number(i.qty || 0))}
                           </div>
-                          <button
-                            type="button"
-                            aria-label="Remove item"
-                            onClick={() => removeItem(i.lineId)}
-                            className="rounded-md p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-500"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <div className="flex items-center rounded-md border border-slate-200 bg-slate-50">
+                              <button
+                                type="button"
+                                aria-label="Decrease quantity"
+                                onClick={() => updateQty(i.lineId, i.qty - 1)}
+                                className="flex h-6 w-6 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </button>
+                              <span className="w-5 text-center text-[11px] font-bold text-slate-900">
+                                {i.qty}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label="Increase quantity"
+                                onClick={() => updateQty(i.lineId, i.qty + 1)}
+                                className="flex h-6 w-6 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </motion.div>
-                  ))}
+                      </motion.div>
+                    );
+                  })}
                 </div>
               </article>
 
@@ -2457,7 +2473,7 @@ export default function CartPage() {
                     </div>
 
                     <div
-                      className="flex gap-2 overflow-x-auto pb-0.5"
+                      className="flex gap-1.5 sm:gap-2"
                       role="radiogroup"
                       aria-label="Fulfillment type"
                     >
@@ -2467,7 +2483,7 @@ export default function CartPage() {
                         return (
                           <label
                             key={m}
-                            className={`flex min-w-[150px] flex-1 shrink-0 cursor-pointer items-center rounded-xl border-2 p-3 transition ${
+                            className={`flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-lg border-2 px-2 py-2 transition sm:justify-start sm:rounded-xl sm:p-3 ${
                               active
                                 ? "shadow-sm"
                                 : "border-slate-200 hover:border-slate-300"
@@ -2479,13 +2495,13 @@ export default function CartPage() {
                               name="fulfillment"
                               checked={active}
                               onChange={() => setMode(m)}
-                              className="h-4 w-4 shrink-0"
+                              className="sr-only shrink-0 sm:not-sr-only sm:h-4 sm:w-4"
                               style={{ accentColor: brandColor }}
                             />
 
-                            <span className="ml-3 flex min-w-0 flex-col">
-                              <span className="flex items-center whitespace-nowrap text-sm font-bold text-slate-900">
-                                <span className="mr-2 text-base">
+                            <span className="ml-0 flex min-w-0 flex-col sm:ml-3">
+                              <span className="flex items-center whitespace-nowrap text-[13px] font-bold text-slate-900 sm:text-sm">
+                                <span className="mr-1 text-sm sm:mr-2 sm:text-base">
                                   {orderConfig.icons[m]}
                                 </span>
                                 {orderConfig.labels[m]}
@@ -2505,6 +2521,24 @@ export default function CartPage() {
                         );
                       })}
                     </div>
+
+                    {!isSalon && mode === "dine-in" && (
+                      <div className="mt-4 sm:col-span-2">
+                        <Label>Table number*</Label>
+
+                        <Input
+                          value={form.tableNumber}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              tableNumber: e.target.value.slice(0, 40),
+                            }))
+                          }
+                          placeholder="Enter the table number shown at your table"
+                          className="mt-1.5"
+                        />
+                      </div>
+                    )}
 
                     {/* Keep the cart compact; edit address details in a modal. */}
                     {!isSalon && mode === "delivery" && (
@@ -3034,24 +3068,6 @@ export default function CartPage() {
                           </>
                         )}
 
-                        {!isSalon && mode === "dine-in" && (
-                          <div className="sm:col-span-2">
-                            <Label>Table number*</Label>
-
-                            <Input
-                              value={form.tableNumber}
-                              onChange={(e) =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  tableNumber: e.target.value.slice(0, 40),
-                                }))
-                              }
-                              placeholder="Enter the table number shown at your table"
-                              className="mt-1.5"
-                            />
-                          </div>
-                        )}
-
                         {showStaffPreference && staffList.length > 0 && (
                           <div className="sm:col-span-2">
                             <Label>Prefer a team member? (optional)</Label>
@@ -3137,7 +3153,7 @@ export default function CartPage() {
                             key={chip}
                             type="button"
                             onClick={() => toggleInstruction(chip)}
-                            className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                            className={`rounded-full flex items-center px-3 py-1 text-xs font-medium transition ${
                               active
                                 ? "text-slate-900"
                                 : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -3145,6 +3161,28 @@ export default function CartPage() {
                             style={active ? brandSoftStyle : undefined}
                           >
                             🔔 {chip}
+                            {active && (
+                              <span
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`Remove ${chip}`}
+                                className="ml-2 -mr-1 grid h-4 w-4 cursor-pointer place-items-center rounded-full bg-rose-500/10 text-[10px] font-bold text-rose-500 hover:bg-rose-500/20"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  e.preventDefault();
+                                  toggleInstruction(chip);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.stopPropagation();
+                                    e.preventDefault();
+                                    toggleInstruction(chip);
+                                  }
+                                }}
+                              >
+                                ×
+                              </span>
+                            )}
                           </button>
                         );
                       })}

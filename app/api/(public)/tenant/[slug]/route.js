@@ -6,6 +6,7 @@ import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { getActiveFeatures } from "@/lib/features";
 import { sanitizeVariants } from "@/lib/product-sync";
 import { sanitizeVariantCombinations } from "@/lib/variant-combinations";
+import { getStoreGoogleRatingSafe } from "@/lib/google-places";
 
 /** GET /api/tenant/:slug - public storefront with categories + products. */
 export async function GET(request, { params }) {
@@ -28,6 +29,17 @@ export async function GET(request, { params }) {
   const suspended = await tenantSuspendedGuard(tenant.id);
 
   if (suspended) return suspended;
+
+  // Resolve Google Places rating if the tenant has a location pin.
+  let googleRating = null;
+  if (tenant.location && tenant.location.latitude !== undefined) {
+    googleRating = await getStoreGoogleRatingSafe({
+      latitude: tenant.location.latitude,
+      longitude: tenant.location.longitude,
+      name: tenant.name,
+      address: tenant.address,
+    });
+  }
 
   /*
    * Authoritative feature set for the storefront. The storefront renders
@@ -99,7 +111,7 @@ export async function GET(request, { params }) {
 
   return publicJson(
     {
-      tenant: { ...tenant, enabledModules },
+      tenant: { ...tenant, enabledModules, googleRating },
       outlets,
       categories,
       products: products.map((product) => {

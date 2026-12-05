@@ -3166,6 +3166,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onOpenBarcode={() => setBarcodeOpen(true)}
             onOpenScanner={() => setBarcodeOpen(true)}
             posConfig={posConfig}
+            blinkAdd={!draft && !cart.length}
           />
         </div>
 
