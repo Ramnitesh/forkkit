@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, Loader2, Upload } from "lucide-react";
+import Link from "next/link";
+import { Check, Loader2, RotateCcw, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { getStoredCustomer } from "@/lib/customer-session";
+import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 
 /**
@@ -123,36 +125,47 @@ export function PaymentProofUpload({
       ) : null}
 
       {!readOnly && (
-        <Button
-          type="button"
-          variant={themeColor ? "default" : "outline"}
-          size="sm"
-          disabled={!orderId || uploading}
-          onClick={() => inputRef.current?.click()}
-          className="w-full"
-          style={
-            themeColor
-              ? {
-                  backgroundColor: themeColor,
-                  borderColor: themeColor,
-                  color: getReadableColor(themeColor),
-                }
-              : undefined
-          }
-        >
-          {uploading ? (
-            <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-          ) : url ? (
-            <Check className="mr-1.5 h-4 w-4 text-emerald-600" />
-          ) : (
-            <Upload className="mr-1.5 h-4 w-4" />
-          )}
-          {uploading
-            ? "Uploading…"
-            : url
-              ? "Replace screenshot"
-              : "Add UPI screenshot"}
-        </Button>
+        <div className="flex flex-col gap-2">
+          <Button
+            type="button"
+            variant={themeColor ? "default" : "outline"}
+            size="sm"
+            disabled={!orderId || uploading}
+            onClick={() => inputRef.current?.click()}
+            className="w-full"
+            style={
+              themeColor
+                ? {
+                    backgroundColor: themeColor,
+                    borderColor: themeColor,
+                    color: getReadableColor(themeColor),
+                  }
+                : undefined
+            }
+          >
+            {uploading ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            ) : url ? (
+              <Check className="mr-1.5 h-4 w-4 text-emerald-600" />
+            ) : (
+              <Upload className="mr-1.5 h-4 w-4" />
+            )}
+            {uploading
+              ? "Uploading…"
+              : url
+                ? "Replace screenshot"
+                : "Add UPI screenshot"}
+          </Button>
+
+          {url && isCustomer && slug && orderId ? (
+            <Button asChild type="button" variant="outline" size="sm" className="w-full">
+              <Link href={getTenantUrl(slug, `/account/order/${orderId}/checkout?repay=1`)}>
+                <RotateCcw className="mr-1.5 h-4 w-4" />
+                Repay
+              </Link>
+            </Button>
+          ) : null}
+        </div>
       )}
 
       <p className="text-[11px] leading-relaxed text-slate-400">

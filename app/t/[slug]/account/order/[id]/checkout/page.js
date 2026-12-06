@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -23,8 +23,10 @@ import { getUpiPaymentForOrder } from "@/lib/payment-settings";
  */
 export default function OrderCheckoutPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const slug = params?.slug;
   const id = params?.id;
+  const repay = searchParams?.get("repay") === "1";
 
   const [order, setOrder] = useState(null);
   const [tenant, setTenant] = useState(null);
@@ -88,8 +90,8 @@ export default function OrderCheckoutPage() {
   }, [order?.paymentScreenshot]);
 
   const payment = useMemo(
-    () => getUpiPaymentForOrder(tenant, order),
-    [tenant, order],
+    () => getUpiPaymentForOrder(tenant, order, { allowRepay: repay }),
+    [tenant, order, repay],
   );
 
   const paymentState = useMemo(() => getOrderPaymentState(order).key, [order]);
