@@ -494,6 +494,9 @@ function ProductsInner() {
 
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState(1);
+  const [expandedCats, setExpandedCats] = useState({});
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");
@@ -1845,6 +1848,21 @@ function ProductsInner() {
     salonMode,
   ]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, safePage]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, selectedCategories, stockFilter, barcodeFilter, salonMode, outletId]);
+
+  useEffect(() => {
+    if (page !== safePage) setPage(safePage);
+  }, [page, safePage]);
+
   /* =========================================================
      CATEGORY COUNT
   ========================================================= */
@@ -3037,6 +3055,11 @@ function ProductsInner() {
                   return null;
                 }
 
+                const expanded = Boolean(expandedCats[c.id]);
+                const shownCatProducts = expanded
+                  ? catProducts
+                  : catProducts.slice(0, 10);
+
                 return (
                   <section key={c.id} className="space-y-3">
                     <div className="flex items-center justify-between px-1">
@@ -3074,7 +3097,7 @@ function ProductsInner() {
                     ) : (
                       <div className="grid gap-3">
                         <AnimatePresence>
-                          {catProducts.map((p) => (
+                          {shownCatProducts.map((p) => (
                             <ProductRow
                               key={p.id}
                               p={p}
@@ -3090,6 +3113,24 @@ function ProductsInner() {
                             />
                           ))}
                         </AnimatePresence>
+                        {catProducts.length > 10 && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="h-8 w-fit"
+                            onClick={() =>
+                              setExpandedCats((prev) => ({
+                                ...prev,
+                                [c.id]: !prev[c.id],
+                              }))
+                            }
+                          >
+                            {expanded
+                              ? "Show less"
+                              : `Show more (${catProducts.length - shownCatProducts.length} more)`}
+                          </Button>
+                        )}
                       </div>
                     )}
                   </section>
@@ -3109,23 +3150,62 @@ function ProductsInner() {
                   </button>
                 </Card>
               ) : (
-                <AnimatePresence>
-                  {filtered.map((p) => (
-                    <ProductRow
-                      key={p.id}
-                      p={p}
-                      cats={cats}
-                      onEdit={openEdit}
-                      onDelete={del}
-                      salonMode={salonMode}
-                      hasProductBarcode={hasProductBarcode}
-                      stockMode={stockMode}
-                      onAdjustStock={adjustStock}
-                      onPrint={openLabelCustomizer}
-                      adjusting={adjustingId === p.id}
-                    />
-                  ))}
-                </AnimatePresence>
+                <>
+                  <AnimatePresence>
+                    {pagedItems.map((p) => (
+                      <ProductRow
+                        key={p.id}
+                        p={p}
+                        cats={cats}
+                        onEdit={openEdit}
+                        onDelete={del}
+                        salonMode={salonMode}
+                        hasProductBarcode={hasProductBarcode}
+                        stockMode={stockMode}
+                        onAdjustStock={adjustStock}
+                        onPrint={openLabelCustomizer}
+                        adjusting={adjustingId === p.id}
+                      />
+                    ))}
+                  </AnimatePresence>
+
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2">
+                      <p className="text-xs text-muted-foreground">
+                        Showing {(safePage - 1) * PAGE_SIZE + 1}-
+                        {Math.min(safePage * PAGE_SIZE, filtered.length)} of{" "}
+                        {filtered.length}
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="h-8"
+                          onClick={() => setPage((p) => Math.max(1, p - 1))}
+                          disabled={safePage <= 1}
+                        >
+                          Prev
+                        </Button>
+                        <span className="text-xs font-medium text-foreground">
+                          {safePage} / {totalPages}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="h-8"
+                          onClick={() =>
+                            setPage((p) => Math.min(totalPages, p + 1))
+                          }
+                          disabled={safePage >= totalPages}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -4824,15 +4904,6 @@ function ProductRow({
                 </div>
 
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-muted-foreground">
-                  <span className="font-semibold text-neutral-900">
-                    {price}
-                  </span>
-                  {oldPrice && (
-                    <span className="text-[10px] text-neutral-400 line-through">
-                      {oldPrice}
-                    </span>
-                  )}
-                  <span className="text-neutral-300">•</span>
                   <span className="font-mono text-[10px] text-neutral-500">
                     {sku}
                   </span>
@@ -4867,41 +4938,53 @@ function ProductRow({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-0.5 self-start">
-                {!salonMode && hasProductBarcode && (
+              <div className="flex shrink-0 items-center gap-2 self-start">
+                <div className="shrink-0 text-right">
+                  <div className="text-[13px] font-semibold leading-5 text-neutral-900">
+                    {price}
+                  </div>
+                  {oldPrice && (
+                    <div className="text-[10px] leading-4 text-neutral-400 line-through">
+                      {oldPrice}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-0.5">
+                  {!salonMode && hasProductBarcode && (
+                    <button
+                      type="button"
+                      onClick={() => onPrint?.(p)}
+                      className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+                      aria-label={`Print label for ${p.name}`}
+                      title="Print label"
+                    >
+                      <Printer className="h-4 w-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => onPrint?.(p)}
+                    onClick={() => onEdit(p)}
                     className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
-                    aria-label={`Print label for ${p.name}`}
-                    title="Print label"
+                    aria-label={`Edit ${p.name}`}
+                    title="Edit"
                   >
-                    <Printer className="h-4 w-4" />
+                    <Edit className="h-4 w-4" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onEdit(p)}
-                  className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
-                  aria-label={`Edit ${p.name}`}
-                  title="Edit"
-                >
-                  <Edit className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDelete(p)}
-                  className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-rose-50 hover:text-rose-600"
-                  aria-label={`Delete ${p.name}`}
-                  title="Delete"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onDelete(p)}
+                    className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-rose-50 hover:text-rose-600"
+                    aria-label={`Delete ${p.name}`}
+                    title="Delete"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
 
             {(isTracked || !salonMode) && (
-              <div className="mt-1.5 flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   {hasProductBarcode && p.barcode ? (
                     <button

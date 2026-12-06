@@ -34,6 +34,17 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
 
     const outletFilter = searchParams.get("outletId") || null;
+    const search = String(searchParams.get("search") || "").trim();
+    const categoryId = String(searchParams.get("categoryId") || "").trim();
+    const pageRaw = searchParams.get("page");
+    const limitRaw = searchParams.get("limit");
+    const paginated = pageRaw !== null || limitRaw !== null;
+    const page = Math.max(1, Number.parseInt(pageRaw || "1", 10) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, Number.parseInt(limitRaw || "24", 10) || 24),
+    );
+    const offset = (page - 1) * limit;
 
     const enabledModules = await getTenantEnabledModules(user.tenantId);
     const hasProductBarcode =
@@ -43,94 +54,173 @@ export async function GET(request) {
         String(user.role || "").toLowerCase(),
       );
 
+    const where = [`"tenantId" = $1`];
+    const params = [user.tenantId];
+
+    params.push(outletFilter);
+    where.push(`($${params.length}::text IS NULL OR "outletId" = $${params.length}::text OR "outletId" IS NULL)`);
+
+    if (categoryId) {
+      params.push(categoryId);
+      where.push(`"categoryId" = $${params.length}`);
+    }
+
+    if (search) {
+      params.push(`%${search}%`);
+      where.push(`(name ILIKE $${params.length} OR COALESCE(description, '') ILIKE $${params.length} OR COALESCE(barcode, '') ILIKE $${params.length})`);
+    }
+
+    const whereSql = where.join(" AND ");
+
+    const categoryQuery = db.query(
+      `
+        SELECT
+          id,
+          "tenantId",
+          name,
+          "orderIndex" AS "order",
+          icon,
+          "outletId",
+          "customVariants",
+          "customAddons",
+          "customFlags"
+        FROM categories
+        WHERE "tenantId" = $1
+        ORDER BY "orderIndex"
+      `,
+      [user.tenantId],
+    );
+
+    const productQuery = paginated
+      ? (async () => {
+          const countResult = await db.query(
+            `SELECT COUNT(*)::int AS total FROM products WHERE ${whereSql}`,
+            params,
+          );
+          const total = Number(countResult.rows[0]?.total || 0);
+          const listParams = params.concat([limit, offset]);
+          const listResult = await db.query(
+            `
+              SELECT
+                id,
+                "tenantId",
+                "categoryId",
+                "outletId",
+                name,
+                slug,
+                description,
+                images,
+                price,
+                "discountPrice",
+                rating,
+                badges,
+                available,
+                diet,
+                "allowCakeMessage",
+                variants,
+                "variantCombinations",
+                "variantPricingMode",
+                addons,
+                "stockQty",
+                barcode,
+                "manufacturingDate",
+                "expiryDate",
+                "labelConfig"
+              FROM products
+              WHERE ${whereSql}
+              ORDER BY name
+              LIMIT $${listParams.length - 1} OFFSET $${listParams.length}
+            `,
+            listParams,
+          );
+          return { rows: listResult.rows, total };
+        })()
+      : (async () => {
+          const listResult = await db.query(
+            `
+              SELECT
+                id,
+                "tenantId",
+                "categoryId",
+                "outletId",
+                name,
+                slug,
+                description,
+                images,
+                price,
+                "discountPrice",
+                rating,
+                badges,
+                available,
+                diet,
+                "allowCakeMessage",
+                variants,
+                "variantCombinations",
+                "variantPricingMode",
+                addons,
+                "stockQty",
+                barcode,
+                "manufacturingDate",
+                "expiryDate",
+                "labelConfig"
+              FROM products
+              WHERE ${whereSql}
+              ORDER BY name
+            `,
+            params,
+          );
+          return { rows: listResult.rows, total: listResult.rows.length };
+        })();
+
     const [productResult, categoryResult] = await Promise.all([
-      db.query(
-        `
-          SELECT
-            id,
-            "tenantId",
-            "categoryId",
-            "outletId",
-            name,
-            slug,
-            description,
-            images,
-            price,
-            "discountPrice",
-            rating,
-            badges,
-            available,
-            diet,
-            "allowCakeMessage",
-            variants,
-            "variantCombinations",
-            "variantPricingMode",
-            addons,
-            "stockQty",
-            barcode,
-            "manufacturingDate",
-            "expiryDate",
-            "labelConfig"
-          FROM products
-          WHERE "tenantId" = $1
-            AND ($2::text IS NULL OR "outletId" = $2::text OR "outletId" IS NULL)
-          ORDER BY name
-        `,
-        [user.tenantId, outletFilter],
-      ),
-      db.query(
-        `
-          SELECT
-            id,
-            "tenantId",
-            name,
-            "orderIndex" AS "order",
-            icon,
-            "outletId",
-            "customVariants",
-            "customAddons",
-            "customFlags"
-          FROM categories
-          WHERE "tenantId" = $1
-          ORDER BY "orderIndex"
-        `,
-        [user.tenantId],
-      ),
+      productQuery,
+      categoryQuery,
     ]);
 
-    return json({
-      products: hasProductBarcode
-        ? productResult.rows.map((product) => {
-            const variants = sanitizeVariants(product.variants);
+    const products = hasProductBarcode
+      ? productResult.rows.map((product) => {
+          const variants = sanitizeVariants(product.variants);
 
-            return {
-              ...product,
+          return {
+            ...product,
+            variants,
+            variantCombinations: sanitizeVariantCombinations(
+              product.variantCombinations,
               variants,
-              variantCombinations: sanitizeVariantCombinations(
-                product.variantCombinations,
-                variants,
-              ),
-            };
-          })
-        : productResult.rows.map((product) => {
-            const variants = sanitizeVariants(product.variants);
-            const visibleProduct = {
-              ...product,
+            ),
+          };
+        })
+      : productResult.rows.map((product) => {
+          const variants = sanitizeVariants(product.variants);
+          const visibleProduct = {
+            ...product,
+            variants,
+            variantCombinations: sanitizeVariantCombinations(
+              product.variantCombinations,
               variants,
-              variantCombinations: sanitizeVariantCombinations(
-                product.variantCombinations,
-                variants,
-              ),
-            };
-            delete visibleProduct.barcode;
-            delete visibleProduct.labelConfig;
-            return visibleProduct;
-          }),
+            ),
+          };
+          delete visibleProduct.barcode;
+          delete visibleProduct.labelConfig;
+          return visibleProduct;
+        });
+
+    const response = {
+      products,
       categories: categoryResult.rows.map((category) => ({
         ...category,
         customVariants: sanitizeVariantDefinitions(category.customVariants),
       })),
-    });
+    };
+
+    if (paginated) {
+      response.total = productResult.total;
+      response.page = page;
+      response.limit = limit;
+      response.totalPages = Math.max(1, Math.ceil(productResult.total / limit));
+    }
+
+    return json(response);
   } catch (error) {
     console.error("Business products error:", error);
     return json({ error: "Failed to load products" }, 500);

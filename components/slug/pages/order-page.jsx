@@ -99,6 +99,8 @@ export default function OrderPage({
   const [activeCat, setActiveCat] = useState("all");
   const [dietFilter, setDietFilter] = useState("all");
   const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
+  const [expandedCats, setExpandedCats] = useState({});
+  const CATEGORY_LIMIT = 10;
   const router = useRouter();
 
   const catRefs = useRef({});
@@ -509,6 +511,11 @@ export default function OrderPage({
                 return null;
               }
 
+              const expanded = Boolean(expandedCats[category.id]);
+              const visibleProducts = expanded
+                ? categoryProducts
+                : categoryProducts.slice(0, CATEGORY_LIMIT);
+
               return (
                 <section
                   key={category.id}
@@ -529,7 +536,7 @@ export default function OrderPage({
 
                   <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
                     <AnimatePresence>
-                      {categoryProducts.map((product, index) => {
+                      {visibleProducts.map((product, index) => {
                         const discountPercent = getDiscountPercent(product);
 
                         /*
@@ -850,6 +857,26 @@ export default function OrderPage({
                       })}
                     </AnimatePresence>
                   </div>
+
+                  {categoryProducts.length > CATEGORY_LIMIT && (
+                    <div className="mt-4 flex justify-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="rounded-xl"
+                        onClick={() =>
+                          setExpandedCats((prev) => ({
+                            ...prev,
+                            [category.id]: !prev[category.id],
+                          }))
+                        }
+                      >
+                        {expanded
+                          ? "Show less"
+                          : `Show more (${categoryProducts.length - visibleProducts.length} more)`}
+                      </Button>
+                    </div>
+                  )}
                 </section>
               );
             })}
