@@ -8,6 +8,13 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { getTenantUrl } from "@/lib/navigation";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -33,6 +40,7 @@ export default function UpiPaymentPanel({
 }) {
   const [qr, setQr] = useState("");
   const [copiedField, setCopiedField] = useState("");
+  const [chooserOpen, setChooserOpen] = useState(false);
 
   useEffect(() => {
     if (!payment?.link) return undefined;
@@ -85,41 +93,80 @@ export default function UpiPaymentPanel({
     }
   };
 
-  const sharePayment = async () => {
-    // Share/copy only the UPI payment link (no extra name/order text).
-    const text = payment.link;
+  const upiQuery = payment.link.includes("?") ? payment.link.split("?")[1] : "";
+  const upiApps = [
+    {
+      name: "Google Pay",
+      short: "GPay",
+      color: "#4285F4",
+      logo: "https://upload.wikimedia.org/wikipedia/commons/f/f2/Google_Pay_Logo.svg",
+      href: upiQuery ? `tez://upi/pay?${upiQuery}` : payment.link,
+    },
+    {
+      name: "PhonePe",
+      short: "PhonePe",
+      color: "#5F259F",
+      logo: "https://upload.wikimedia.org/wikipedia/commons/7/71/PhonePe_Logo.svg",
+      href: upiQuery ? `phonepe://pay?${upiQuery}` : payment.link,
+    },
+    {
+      name: "Paytm",
+      short: "Paytm",
+      color: "#00BAF2",
+      logo: "https://upload.wikimedia.org/wikipedia/commons/2/24/Paytm_Logo_%28standalone%29.svg",
+      href: upiQuery ? `paytmmp://pay?${upiQuery}` : payment.link,
+    },
+    {
+      name: "BHIM",
+      short: "BHIM",
+      color: "#0E7A3F",
+      logo: "https://upload.wikimedia.org/wikipedia/commons/e/e1/BHIM_UPI_Logo.svg",
+      href: upiQuery ? `bhim://pay?${upiQuery}` : payment.link,
+    },
+    {
+      name: "Amazon Pay",
+      short: "Amazon",
+      color: "#FF9900",
+      logo: "https://upload.wikimedia.org/wikipedia/commons/2/29/Amazon_Pay_logo.svg",
+      href: upiQuery ? `amazonpay://pay?${upiQuery}` : payment.link,
+    },
+    {
+      name: "Other app",
+      short: "Share",
+      color: "#16A34A",
+      href: payment.link,
+      generic: true,
+    },
+  ];
 
-    // Copy first so the link is available even if share is unavailable.
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(payment.link);
-      } else {
-        const el = document.createElement("textarea");
-        el.value = payment.link;
-        el.style.position = "fixed";
-        el.style.opacity = "0";
-        document.body.appendChild(el);
-        el.focus();
-        el.select();
-        document.execCommand("copy");
-        document.body.removeChild(el);
+  const openUpiApp = async (app) => {
+    if (app.generic) {
+      // Share the UPI link so the device shows available apps for the user to choose.
+      try {
+        if (
+          typeof navigator !== "undefined" &&
+          typeof navigator.share === "function"
+        ) {
+          const payload = { title: "UPI Payment", text: payment.link };
+          if (!navigator.canShare || navigator.canShare(payload)) {
+            await navigator.share(payload);
+            return;
+          }
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+        // Fall through to copy fallback.
       }
-      setCopiedField("link");
-    } catch {
-      // Ignore copy failure here; share may still work.
+
+      await copy(
+        payment.link,
+        "UPI link copied. Open your UPI app and paste it to pay.",
+        "link",
+      );
+      return;
     }
 
-    try {
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        await navigator.share({ text });
-        return;
-      }
-    } catch (err) {
-      if (err?.name === "AbortError") return;
-    }
-
-    // Fallback when Web Share is unavailable: open UPI link (OS app chooser on mobile).
-    window.location.href = payment.link;
+    window.location.href = app.href;
   };
 
   return (
@@ -127,10 +174,10 @@ export default function UpiPaymentPanel({
       <div className="flex flex-col items-center gap-3">
         <button
           type="button"
-          onClick={sharePayment}
+          onClick={() => setChooserOpen(true)}
           className="flex h-[240px] w-[240px] items-center justify-center rounded-xl border bg-white p-2"
-          aria-label="Share UPI payment"
-          title="Share UPI payment"
+          aria-label="Open UPI app options"
+          title="Open UPI app options"
         >
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -139,6 +186,9 @@ export default function UpiPaymentPanel({
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           )}
         </button>
+        <p className="text-xs text-muted-foreground">
+          Scan QR or tap it to choose a UPI app
+        </p>
       </div>
 
       <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
@@ -171,7 +221,11 @@ export default function UpiPaymentPanel({
               aria-label="Copy amount"
               title="Copy amount"
               onClick={() =>
-                copy(String(Number(payment.amount || 0).toFixed(2)), "Amount copied", "amount")
+                copy(
+                  String(Number(payment.amount || 0).toFixed(2)),
+                  "Amount copied",
+                  "amount",
+                )
               }
               className="rounded p-1 text-muted-foreground transition hover:bg-background hover:text-foreground"
             >
@@ -187,7 +241,9 @@ export default function UpiPaymentPanel({
         {payment.note ? (
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">Reference</span>
-            <span className="text-right text-xs font-medium">{payment.note}</span>
+            <span className="text-right text-xs font-medium">
+              {payment.note}
+            </span>
           </div>
         ) : null}
       </div>
@@ -206,10 +262,10 @@ export default function UpiPaymentPanel({
         <Button
           type="button"
           className="flex-1 bg-green-600 text-white hover:bg-green-700"
-          onClick={sharePayment}
+          onClick={() => setChooserOpen(true)}
         >
           <ExternalLink />
-          Open UPI App
+          Pay using UPI App
         </Button>
       </div>
 
@@ -243,6 +299,73 @@ export default function UpiPaymentPanel({
           </Button>
         </div>
       ) : null}
+
+      <Dialog open={chooserOpen} onOpenChange={setChooserOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Choose UPI App</DialogTitle>
+            <DialogDescription>
+              Select your preferred UPI app to pay {inr(payment.amount)}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-3 gap-3">
+            {upiApps.map((app) => (
+              <button
+                key={app.name}
+                type="button"
+                onClick={() => openUpiApp(app)}
+                className="flex flex-col items-center gap-2 rounded-xl border bg-background p-3 text-center transition hover:bg-muted/50"
+              >
+                <span
+                  className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border bg-white"
+                  style={
+                    app.generic
+                      ? { backgroundColor: "#16A34A", borderColor: "#16A34A" }
+                      : undefined
+                  }
+                  aria-hidden="true"
+                >
+                  {app.logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={app.logo}
+                      alt=""
+                      className="h-8 w-8 object-contain"
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                        const fallback = e.currentTarget.nextElementSibling;
+                        if (fallback) fallback.style.display = "flex";
+                      }}
+                    />
+                  ) : null}
+                  <span
+                    className={
+                      app.logo
+                        ? "hidden h-full w-full items-center justify-center text-xs font-bold"
+                        : "flex h-full w-full items-center justify-center text-xs font-bold"
+                    }
+                    style={
+                      app.generic ? { color: "#fff" } : { color: app.color }
+                    }
+                  >
+                    {app.short}
+                  </span>
+                </span>
+                <span className="text-xs font-medium leading-tight">
+                  {app.name}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            Amount and UPI ID are already filled in. You can also scan the QR
+            code from any UPI app.
+          </p>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
