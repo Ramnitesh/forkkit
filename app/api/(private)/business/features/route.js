@@ -6,7 +6,7 @@ import { getTenantFeatureStates, deactivateFeature } from "@/lib/features";
 import {
   createFeatureRequest,
   getTenantFeaturePaymentHistory,
-  getTenantFeatureRequest,
+  getTenantPendingFeatureRequests,
   getFeatureBundlePrice,
 } from "@/lib/feature-payments";
 import { getCouponDiscount } from "@/lib/coupon-codes";
@@ -102,13 +102,14 @@ export async function GET(request) {
       return json({ error: "Business account is required." }, 403);
     }
 
-    const pendingRequest = await getTenantFeatureRequest(tenantId);
-
-    const pendingKeys = pendingRequest ? pendingRequest.featureKeys : [];
+    const pendingRequests = await getTenantPendingFeatureRequests(tenantId);
+    const pendingKeys = [
+      ...new Set(pendingRequests.flatMap((item) => item.featureKeys)),
+    ];
 
     const features = await getTenantFeatureStates(tenantId, pendingKeys);
 
-    return json({ features, pendingRequest });
+    return json({ features, pendingRequests });
   } catch (error) {
     console.error("BUSINESS FEATURES GET ERROR:", error);
 

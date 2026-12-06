@@ -96,6 +96,33 @@ export default function CashfreePayment({
     setStatus("loading");
 
     try {
+      const token = localStorage.getItem("indocia-token");
+      const featureRes = await fetch("/api/business/features", {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const featurePayload = await featureRes.json();
+
+      if (!featureRes.ok) {
+        throw new Error(
+          featurePayload.error ||
+            "Could not check your feature request status.",
+        );
+      }
+
+      const selectedPendingFeatures = (featurePayload.features || []).filter(
+        (feature) =>
+          featureKeys.includes(feature.key) && feature.state === "pending",
+      );
+
+      if (selectedPendingFeatures.length) {
+        throw new Error(
+          `${selectedPendingFeatures.map((feature) => feature.label).join(", ")} ${
+            selectedPendingFeatures.length === 1 ? "is" : "are"
+          } already awaiting confirmation.`,
+        );
+      }
+
       const customer = await getCustomer();
 
       const orderRes = await fetch("/api/cashfree/orders", {
@@ -218,10 +245,26 @@ export default function CashfreePayment({
         )}
       </Button>
 
-      <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-[11px] leading-5 text-slate-500">
-        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-600" />
-        Secured by Cashfree. We never see your card details or UPI PIN.
-      </p>
+      <div className="mt-4 flex flex-col items-center gap-3">
+        <div className="flex items-center gap-2 rounded-full border border-green-100 bg-green-50 px-3 py-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-green-600" />
+          <p className="text-[11px] font-medium leading-4 text-slate-600">
+            Secure payments. Your card details and UPI PIN stay private.
+          </p>
+        </div>
+
+        <div className="flex items-center justify-center gap-2 rounded-lg bg-slate-700 px-4 py-2.5 shadow-sm">
+          <span className="text-[11px] font-medium text-white">Powered by</span>
+
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="https://cashfreelogo.cashfree.com/cashfreepayments/logopng4x/Cashfree_Payments_Logo.png"
+            alt="Cashfree Payments"
+            className="h-6 w-auto object-contain"
+            loading="lazy"
+          />
+        </div>
+      </div>
     </div>
   );
 }

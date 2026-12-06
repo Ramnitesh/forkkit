@@ -81,6 +81,8 @@ import MembershipPanel from "@/components/business/MembershipPanel";
 import CouponPanel from "@/components/business/CouponPanel";
 import FeatureCheckout from "@/components/business/FeatureCheckout";
 
+const CHECKOUT_FEATURES_PARAM = "checkoutFeatures";
+
 const ICONS = {
   UserRound,
   Contact,
@@ -768,11 +770,14 @@ function daysLeft(expiresAt) {
 
 /*
  * "Purchased" = the tenant has an activation row for it (active, expired or
- * turned off) or it is the free base feature. An open first-payment request
- * has no activation row yet, so it stays in Discover with its awaiting badge.
+ * turned off) or it is the free base feature.
  */
 function isPurchasedFeature(feature) {
   return Boolean(feature.activation) || Boolean(feature.isBase);
+}
+
+function isDiscoverableFeature(feature) {
+  return !isPurchasedFeature(feature) && feature.state !== "pending";
 }
 
 /*
@@ -893,7 +898,12 @@ export default function FeaturesPage() {
   const [detailsConsumed, setDetailsConsumed] = useState(false);
   const [activeCategory, setActiveCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [checkoutMode, setCheckoutMode] = useState(false);
+  const checkoutFeaturesParam = searchParams.get(CHECKOUT_FEATURES_PARAM);
+  const [checkoutMode, setCheckoutMode] = useState(
+    searchParams.get("checkout") === "1" ||
+      searchParams.get(FEATURE_UPGRADE_CHECKOUT_PARAM) === "1" ||
+      Boolean(checkoutFeaturesParam?.split(",").some((key) => key.trim())),
+  );
 
   const upgradeKeysParam = searchParams.get(FEATURE_UPGRADE_KEYS_PARAM);
   const upgradeCheckout =
@@ -909,7 +919,18 @@ export default function FeaturesPage() {
   const [configKey, setConfigKey] = useState("");
 
   /* Selection cart */
-  const [selected, setSelected] = useState([]);
+  const [selected, setSelected] = useState(() => {
+    return checkoutFeaturesParam
+      ? [
+          ...new Set(
+            checkoutFeaturesParam
+              .split(",")
+              .map((key) => key.trim())
+              .filter(Boolean),
+          ),
+        ]
+      : [];
+  });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -933,6 +954,12 @@ export default function FeaturesPage() {
     }
 
     setDetailsFeature(feature);
+  }
+
+  function openAwaitingFeatures() {
+    setFeatureTab("awaiting");
+    setActiveCategory("all");
+    setSearchQuery("");
   }
 
   function closeDetails() {
@@ -970,12 +997,32 @@ export default function FeaturesPage() {
   function openCheckout() {
     if (checkoutMode) return;
 
-    pushBackLayer(() => setCheckoutMode(false), "features-checkout");
+    pushBackLayer(() => {
+      setCheckoutMode(false);
+      const params = new URLSearchParams(window.location.search);
+      params.delete("checkout");
+      params.delete(CHECKOUT_FEATURES_PARAM);
+      const q = params.toString();
+      router.replace(q ? `?${q}` : window.location.pathname, { scroll: false });
+    }, "features-checkout");
     setCheckoutMode(true);
+    const params = new URLSearchParams(window.location.search);
+    params.set("checkout", "1");
+    if (selected.length) {
+      params.set(CHECKOUT_FEATURES_PARAM, selected.join(","));
+    }
+    router.replace(`?${params.toString()}`, { scroll: false });
   }
 
   function closeCheckout() {
-    goBackWithinPage(() => setCheckoutMode(false));
+    goBackWithinPage(() => {
+      setCheckoutMode(false);
+      const params = new URLSearchParams(window.location.search);
+      params.delete("checkout");
+      params.delete(CHECKOUT_FEATURES_PARAM);
+      const q = params.toString();
+      router.replace(q ? `?${q}` : window.location.pathname, { scroll: false });
+    });
   }
 
   /*
@@ -999,7 +1046,36 @@ export default function FeaturesPage() {
       if (!res.ok) throw new Error(payload.error || "Failed to load features");
 
       setFeatures(Array.isArray(payload.features) ? payload.features : []);
-      setPendingRequest(payload.pendingRequest || null);
+      const pendingRequests = Array.isArray(payload.pendingRequests)
+        ? payload.pendingRequests
+        : payload.pendingRequest
+          ? [payload.pendingRequest]
+          : [];
+      const pendingFeatureMap = new Map();
+      pendingRequests.forEach((request) => {
+        (request.featureKeys || []).forEach((key, index) => {
+          pendingFeatureMap.set(
+            key,
+            request.featureLabels?.[index] || key,
+          );
+        });
+      });
+      setPendingRequest(
+        pendingRequests.length
+          ? {
+              id: pendingRequests.map((request) => request.id).join(","),
+              amount: pendingRequests.reduce(
+                (sum, request) => sum + Number(request.amount || 0),
+                0,
+              ),
+              featureKeys: [...pendingFeatureMap.keys()],
+              featureLabels: [...pendingFeatureMap.values()],
+              requestCount: pendingRequests.length,
+              submittedAt: pendingRequests[0].submittedAt,
+              status: "pending",
+            }
+          : null,
+      );
     } catch (error) {
       setFeatures([]);
       setPendingRequest(null);
@@ -1050,6 +1126,36 @@ export default function FeaturesPage() {
   );
 
   useEffect(() => {
+    if (loading) return;
+
+    setSelected((current) => {
+      const valid = current.filter(
+        (key) =>
+          byKey[key] &&
+          !byKey[key].isBase &&
+          byKey[key].state !== "pending",
+      );
+
+      return valid.length === current.length ? current : valid;
+    });
+  }, [loading, byKey]);
+
+  useEffect(() => {
+    if (!checkoutMode) return;
+
+    const params = new URLSearchParams(window.location.search);
+    params.set("checkout", "1");
+
+    if (selected.length) {
+      params.set(CHECKOUT_FEATURES_PARAM, selected.join(","));
+    } else {
+      params.delete(CHECKOUT_FEATURES_PARAM);
+    }
+
+    router.replace(`?${params.toString()}`, { scroll: false });
+  }, [checkoutMode, selected, router]);
+
+  useEffect(() => {
     if (upgradeConsumed || loading || !upgradeKeysParam) return;
 
     const activeKeys = Object.entries(byKey)
@@ -1084,7 +1190,14 @@ export default function FeaturesPage() {
 
     setUpgradeConsumed(true);
 
-    router.replace(consumeUpgradeParams(searchParams), { scroll: false });
+    const nextUrl = consumeUpgradeParams(searchParams);
+    if (upgradeCheckout) {
+      const nextParams = new URLSearchParams(nextUrl.split("?")[1] || "");
+      nextParams.set("checkout", "1");
+      router.replace(`?${nextParams.toString()}`, { scroll: false });
+    } else {
+      router.replace(nextUrl, { scroll: false });
+    }
   }, [
     upgradeConsumed,
     loading,
@@ -1125,11 +1238,65 @@ export default function FeaturesPage() {
     [selected, byKey],
   );
 
+  const checkoutRequestStatus = String(
+    pendingRequest?.status || "pending",
+  ).toLowerCase();
+  const checkoutRequestMeta = pendingRequest
+    ? checkoutRequestStatus === "approved"
+      ? {
+          title: "Your features are approved",
+          label: "Approved",
+          description:
+            "Your request has been approved. The features are being made available to your business.",
+          icon: Check,
+          palette: "border-emerald-200 bg-emerald-50 text-emerald-950",
+          iconPalette: "bg-emerald-100 text-emerald-700",
+          statusPalette: "bg-emerald-100 text-emerald-800",
+        }
+      : checkoutRequestStatus === "rejected"
+        ? {
+            title: "Your request needs attention",
+            label: "Request declined",
+            description:
+              pendingRequest.rejectionReason ||
+              "Your request was declined. Please contact support for help.",
+            icon: X,
+            palette: "border-rose-200 bg-rose-50 text-rose-950",
+            iconPalette: "bg-rose-100 text-rose-700",
+            statusPalette: "bg-rose-100 text-rose-800",
+          }
+        : {
+            title: "Payment received",
+            label: "Awaiting confirmation",
+            description:
+              "Your payment was verified. The features below will be activated after a quick review.",
+            icon: Clock3,
+            palette: "border-amber-200 bg-amber-50 text-amber-950",
+            iconPalette: "bg-amber-100 text-amber-700",
+            statusPalette: "bg-amber-100 text-amber-800",
+          }
+    : null;
+  const checkoutRequestFeatures = pendingRequest
+    ? pendingRequest.featureLabels?.length
+      ? pendingRequest.featureLabels
+      : pendingRequest.featureKeys || []
+    : [];
+
   /* Purchased = an activation row exists, or the free base feature. */
   const purchasedFeatures = useMemo(
     () => features.filter(isPurchasedFeature),
     [features],
   );
+  const pendingFeatures = useMemo(
+    () => features.filter((feature) => feature.state === "pending"),
+    [features],
+  );
+
+  useEffect(() => {
+    if (!loading && featureTab === "awaiting" && pendingFeatures.length === 0) {
+      setFeatureTab("discover");
+    }
+  }, [featureTab, loading, pendingFeatures.length]);
 
   /*
    * The tenant's industry comes from the business layout's tenant store.
@@ -1148,9 +1315,9 @@ export default function FeaturesPage() {
   );
 
   /*
-   * One list of sections drives both tabs so every card is rendered exactly
-   * the same way. Discover has three sections (industry recommendations win
-   * over the generic popular picks); Manage has just the tenant's features.
+   * One list of sections drives all views so every card is rendered exactly
+   * the same way. Discover has three sections, Awaiting shows pending
+   * requests, and Manage shows the tenant's purchased features.
    */
   const sections = useMemo(() => {
     const category = FEATURE_CATEGORIES.find(
@@ -1178,11 +1345,30 @@ export default function FeaturesPage() {
         : [];
     }
 
+    if (featureTab === "awaiting") {
+      const awaiting = pendingFeatures
+        .filter((feature) => featureMatchesQuery(feature, query))
+        .sort(byRank);
+
+      return awaiting.length
+        ? [
+            {
+              id: "awaiting",
+              title: "Awaiting confirmation",
+              description:
+                "Features included in your submitted payment requests.",
+              Icon: Clock3,
+              features: awaiting,
+            },
+          ]
+        : [];
+    }
+
     const matchesFilters = (feature) =>
       (!category?.featureKeys || category.featureKeys.includes(feature.key)) &&
       featureMatchesQuery(feature, query);
     const available = features.filter(
-      (feature) => !isPurchasedFeature(feature) && matchesFilters(feature),
+      (feature) => isDiscoverableFeature(feature) && matchesFilters(feature),
     );
 
     const industry = available.filter((feature) =>
@@ -1228,6 +1414,7 @@ export default function FeaturesPage() {
     featureTab,
     industryFeatureKeys,
     industryLabel,
+    pendingFeatures,
     purchasedFeatures,
     searchQuery,
   ]);
@@ -1425,9 +1612,9 @@ export default function FeaturesPage() {
       setSelected([]);
       setCouponCode("");
       setCoupon(null);
+      setFeatureTab("awaiting");
+      await load();
       closeCheckout();
-
-      load();
     } catch (error) {
       setFormError(error.message);
       toast.error(error.message);
@@ -1499,41 +1686,21 @@ export default function FeaturesPage() {
         </header>
       )}
 
-      {/* Awaiting approval banner */}
-      {!checkoutMode && pendingRequest && (
-        <Card className="mb-4 border-amber-300 bg-amber-50/60 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <Clock3 className="h-4 w-4 shrink-0 text-amber-600" />
-            <p className="min-w-0 flex-1 truncate text-xs font-semibold text-amber-900">
-              Payment awaiting confirmation ·{" "}
-              <span className="font-bold">{inr(pendingRequest.amount)}</span>{" "}
-              for{" "}
-              {pendingRequest.featureLabels?.length ||
-                pendingRequest.featureKeys?.length}{" "}
-              feature
-              {(pendingRequest.featureLabels?.length ||
-                pendingRequest.featureKeys?.length) === 1
-                ? ""
-                : "s"}{" "}
-              · {formatDate(pendingRequest.submittedAt)}
-            </p>
-          </div>
-        </Card>
-      )}
-
-      {/* Purchased features live on their own tab; everything else is Discover. */}
+      {/* Keep awaiting, discover, and purchased features in separate views. */}
       {!checkoutMode && (
         <div
           role="tablist"
           aria-label="Feature views"
-          className="inline-flex w-full gap-1 rounded-xl border bg-muted/40 p-1 sm:w-auto"
+          className="flex w-full max-w-full gap-1 overflow-x-auto rounded-xl border bg-muted/40 p-1 sm:inline-flex sm:w-auto"
         >
           <button
             type="button"
             role="tab"
             aria-selected={featureTab === "discover"}
-            onClick={() => setFeatureTab("discover")}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:flex-none sm:text-sm ${
+            onClick={() => {
+              setFeatureTab("discover");
+            }}
+            className={`flex shrink-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
               featureTab === "discover"
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
@@ -1543,17 +1710,37 @@ export default function FeaturesPage() {
             Discover Features
             <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold">
               {
-                features.filter((feature) => !isPurchasedFeature(feature))
-                  .length
+                features.filter(isDiscoverableFeature).length
               }
             </span>
           </button>
+          {pendingFeatures.length > 0 && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={featureTab === "awaiting"}
+              onClick={openAwaitingFeatures}
+              className={`flex shrink-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
+                featureTab === "awaiting"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Clock3 className="h-4 w-4" />
+              Awaiting confirmation
+              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                {pendingFeatures.length}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             role="tab"
             aria-selected={featureTab === "manage"}
-            onClick={() => setFeatureTab("manage")}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:flex-none sm:text-sm ${
+            onClick={() => {
+              setFeatureTab("manage");
+            }}
+            className={`flex shrink-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
               featureTab === "manage"
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
@@ -1581,12 +1768,14 @@ export default function FeaturesPage() {
               {featureTab === "discover" ? (
                 <section aria-labelledby="feature-finder-title">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <h2
-                      id="feature-finder-title"
-                      className="text-base font-bold sm:text-lg"
-                    >
-                      Browse by goal
-                    </h2>
+                    <div className="flex items-center gap-3">
+                      <h2
+                        id="feature-finder-title"
+                        className="text-base font-bold sm:text-lg"
+                      >
+                        Browse by goal
+                      </h2>
+                    </div>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                       <label className="relative block w-full sm:w-64">
                         <span className="sr-only">Search features</span>
@@ -1608,7 +1797,7 @@ export default function FeaturesPage() {
                     {FEATURE_CATEGORIES.map((category) => {
                       const count = features.filter(
                         (feature) =>
-                          !isPurchasedFeature(feature) &&
+                          isDiscoverableFeature(feature) &&
                           (!category.featureKeys ||
                             category.featureKeys.includes(feature.key)),
                       ).length;
@@ -1634,6 +1823,28 @@ export default function FeaturesPage() {
                       );
                     })}
                   </div>
+                </section>
+              ) : featureTab === "awaiting" ? (
+                <section className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-base font-bold sm:text-lg">
+                      Features awaiting confirmation
+                    </h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Track features from all your pending payment requests.
+                    </p>
+                  </div>
+                  <label className="relative block w-full sm:w-64">
+                    <span className="sr-only">Search awaiting features</span>
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder="Find an awaiting feature"
+                      className="h-10 w-full rounded-xl border bg-background pl-9 pr-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+                    />
+                  </label>
                 </section>
               ) : (
                 <section className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1866,6 +2077,18 @@ export default function FeaturesPage() {
                         return null;
                       };
 
+                      const handleFeatureClick = (event) => {
+                        if (
+                          event.target.closest(
+                            "button, a, input, select, textarea",
+                          )
+                        ) {
+                          return;
+                        }
+
+                        openDetails(feature);
+                      };
+
                       return (
                         <Card
                           key={feature.key}
@@ -1873,7 +2096,8 @@ export default function FeaturesPage() {
                             isActive || isPending || isSelected
                               ? statusPalette.card
                               : `border-slate-200 bg-white ${cardPalette.hover} hover:border-primary/30 hover:shadow-md`
-                          }`}
+                          } cursor-pointer`}
+                          onClick={handleFeatureClick}
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex min-w-0 items-center gap-3">
@@ -2171,12 +2395,16 @@ export default function FeaturesPage() {
                   <h3 className="mt-3 font-bold">
                     {featureTab === "manage"
                       ? "No purchased features yet"
-                      : "No matching features"}
+                      : featureTab === "awaiting"
+                        ? "No features awaiting confirmation"
+                        : "No matching features"}
                   </h3>
                   <p className="mt-1 max-w-sm text-sm text-muted-foreground">
                     {featureTab === "manage"
                       ? "Features you add will appear here, where you can manage and renew them."
-                      : "Try a different search, or view all features to explore the complete marketplace."}
+                      : featureTab === "awaiting"
+                        ? "Features from your pending payment requests will appear here."
+                        : "Try a different search, or view all features to explore the complete marketplace."}
                   </p>
                   <Button
                     className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
@@ -2184,10 +2412,10 @@ export default function FeaturesPage() {
                     onClick={() => {
                       setSearchQuery("");
                       setActiveCategory("all");
-                      if (featureTab === "manage") setFeatureTab("discover");
+                      setFeatureTab("discover");
                     }}
                   >
-                    {featureTab === "manage"
+                    {featureTab !== "discover"
                       ? "Browse features"
                       : "View all features"}
                   </Button>
@@ -2238,37 +2466,157 @@ export default function FeaturesPage() {
               PAYMENT PANEL
           ===================================================== */}
 
-          {selected.length > 0 && checkoutMode && (
-            <FeatureCheckout
-              features={selectedFeatures}
-              selectedCount={selected.length}
-              total={total}
-              payable={payable}
-              coupon={coupon}
-              couponCode={couponCode}
-              couponLoading={couponLoading}
-              formError={formError}
-              submitting={submitting}
-              formatMoney={inr}
-              onBack={closeCheckout}
-              onRemoveFeature={(feature) => {
-                toggleSelect(feature.key);
-                if (selected.length === 1) closeCheckout();
-              }}
-              onCouponCodeChange={(value) => {
-                setCouponCode(value);
-                setCoupon(null);
-                setFormError("");
-              }}
-              onApplyCoupon={applyCouponCode}
-              onCashfreeSuccess={handleCashfreeSuccess}
-              onClearOrder={() => {
-                setSelected([]);
-                setFormError("");
-                closeCheckout();
-              }}
-            />
-          )}
+          {checkoutMode &&
+            (selected.length > 0 ? (
+              <FeatureCheckout
+                features={selectedFeatures}
+                selectedCount={selected.length}
+                total={total}
+                payable={payable}
+                coupon={coupon}
+                couponCode={couponCode}
+                couponLoading={couponLoading}
+                formError={formError}
+                submitting={submitting}
+                formatMoney={inr}
+                onBack={closeCheckout}
+                onFeatureClick={openDetails}
+                onRemoveFeature={(feature) => {
+                  toggleSelect(feature.key);
+                  if (selected.length === 1) closeCheckout();
+                }}
+                onCouponCodeChange={(value) => {
+                  setCouponCode(value);
+                  setCoupon(null);
+                  setFormError("");
+                }}
+                onApplyCoupon={applyCouponCode}
+                onCashfreeSuccess={handleCashfreeSuccess}
+                onClearOrder={() => {
+                  setSelected([]);
+                  setFormError("");
+                  closeCheckout();
+                }}
+              />
+            ) : (
+              checkoutRequestMeta ? (
+                <Card
+                  className={`mx-auto w-full max-w-2xl overflow-hidden shadow-lg ${checkoutRequestMeta.palette}`}
+                >
+                  <div className="p-6 sm:p-8">
+                    <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+                      <span
+                        className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${checkoutRequestMeta.iconPalette}`}
+                      >
+                        <checkoutRequestMeta.icon className="h-7 w-7" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <span
+                          className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${checkoutRequestMeta.statusPalette}`}
+                        >
+                          {checkoutRequestMeta.label}
+                        </span>
+                        <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                          {checkoutRequestMeta.title}
+                        </h2>
+                        <p className="mt-2 text-sm leading-6 opacity-80">
+                          {checkoutRequestMeta.description}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl border border-current/10 bg-white/70 px-4 py-3 sm:text-right">
+                        <p className="text-xs font-medium opacity-70">
+                          Amount paid
+                        </p>
+                        <p className="mt-1 text-xl font-extrabold">
+                          {inr(pendingRequest.amount)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-7 rounded-2xl border border-current/10 bg-white/75 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <h3 className="text-sm font-bold">
+                          Features in this request
+                        </h3>
+                        <span className="text-xs font-medium opacity-70">
+                          {checkoutRequestFeatures.length}{" "}
+                          {checkoutRequestFeatures.length === 1
+                            ? "feature"
+                            : "features"}
+                        </span>
+                      </div>
+                      <ul className="mt-3 divide-y divide-current/10">
+                        {checkoutRequestFeatures.map((label) => (
+                          <li
+                            key={label}
+                            className="flex items-center gap-3 py-3 text-sm font-semibold"
+                          >
+                            <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+                            <span className="min-w-0 flex-1">{label}</span>
+                            <span
+                              className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${checkoutRequestMeta.statusPalette}`}
+                            >
+                              {checkoutRequestMeta.label}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-xs opacity-70">
+                        Submitted{" "}
+                        {formatDate(pendingRequest.submittedAt)}
+                      </p>
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setFeatureTab(
+                            checkoutRequestStatus === "pending"
+                              ? "awaiting"
+                              : "discover",
+                          );
+                          setActiveCategory("all");
+                          setSearchQuery("");
+                          closeCheckout();
+                        }}
+                      >
+                        {checkoutRequestStatus === "pending"
+                          ? "View awaiting features"
+                          : "Back to features"}
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              ) : (
+                <Card className="mx-auto w-full max-w-xl overflow-hidden border-slate-200 shadow-lg">
+                  <div className="bg-gradient-to-br from-primary/10 via-white to-amber-50 px-6 py-8 text-center sm:px-10">
+                    <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-primary shadow-sm ring-1 ring-primary/10">
+                      <ShoppingBag className="h-8 w-8" />
+                    </span>
+                    <p className="mt-5 text-xs font-bold uppercase tracking-[0.16em] text-primary">
+                      Feature checkout
+                    </p>
+                    <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">
+                      Your checkout is empty
+                    </h2>
+                    <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">
+                      Your selection is empty or no longer available. Browse
+                      the feature list and choose the tools your business needs.
+                    </p>
+                    <Button
+                      type="button"
+                      className="mt-6"
+                      onClick={closeCheckout}
+                    >
+                      Browse features
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
+                  </div>
+                </Card>
+              )
+            ))}
         </>
       )}
 
@@ -3537,6 +3885,8 @@ export default function FeaturesPage() {
                     ? "This feature is active on your account."
                     : detailsFeature.state === "pending"
                       ? "Your payment is awaiting confirmation."
+                      : pendingRequest
+                        ? "You can add this feature and pay for it while other features are awaiting confirmation."
                       : Number(detailsFeature.yearlyPrice || 0) <= 0
                         ? "Already included with your account."
                         : "You can review the total and payment details before submitting."}
@@ -3745,13 +4095,25 @@ export default function FeaturesPage() {
                 · yearly
               </p>
             </div>
-            <Button
-              className="shrink-0 rounded-xl font-bold shadow-sm"
-              onClick={openCheckout}
-            >
-              Go to checkout
-              <ArrowRight className="ml-1.5 h-4 w-4" />
-            </Button>
+            {pendingRequest && selected.length === 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0 rounded-xl font-bold"
+                onClick={openAwaitingFeatures}
+              >
+                <Clock3 className="mr-1.5 h-4 w-4" />
+                View awaiting features
+              </Button>
+            ) : (
+              <Button
+                className="shrink-0 rounded-xl font-bold shadow-sm"
+                onClick={openCheckout}
+              >
+                Go to checkout
+                <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
       )}
