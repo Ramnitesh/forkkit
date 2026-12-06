@@ -29,9 +29,11 @@ export async function GET(request) {
     const url = new URL(request.url);
 
     const limit = Math.min(
-      Math.max(Number(url.searchParams.get("limit")) || 50, 1),
-      200,
+      Math.max(Number(url.searchParams.get("limit")) || 10, 1),
+      100,
     );
+    const page = Math.max(Number(url.searchParams.get("page")) || 1, 1);
+    const offset = (page - 1) * limit;
 
     const q = String(url.searchParams.get("q") || "").trim();
 
@@ -69,8 +71,13 @@ export async function GET(request) {
         FROM invoices
         WHERE ${where}
         ORDER BY "issuedAt" DESC
-        LIMIT ${limit}
+        LIMIT $${params.length + 1} OFFSET $${params.length + 2}
       `,
+      [...params, limit, offset],
+    );
+
+    const { rows: countRows } = await db.query(
+      `SELECT COUNT(*)::int AS count FROM invoices WHERE ${where}`,
       params,
     );
 
@@ -85,9 +92,15 @@ export async function GET(request) {
       [user.tenantId],
     );
 
+    const total = Number(countRows[0]?.count || 0);
+
     return json({
       hasInvoices: true,
       invoices: rows,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
       summary: {
         count: Number(totals[0]?.count || 0),
         amount: Number(totals[0]?.amount || 0),

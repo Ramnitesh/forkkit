@@ -7,6 +7,8 @@ import {
   Car,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ImageIcon,
   ListFilter,
   Minus,
@@ -40,6 +42,27 @@ const RESOURCE_ICONS = {
   other: Armchair,
 };
 
+function usePosCatalogPageSize() {
+  const getSize = () => {
+    if (typeof window === "undefined") return 10;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    // rough grid: cols by breakpoint, rows by available height
+    const cols = w >= 1536 ? 5 : w >= 1024 ? 4 : w >= 640 ? 3 : 2;
+    const rows = h >= 1100 ? 5 : h >= 900 ? 4 : h >= 700 ? 3 : 2;
+    return Math.max(cols * rows, 8);
+  };
+  const [size, setSize] = useState(getSize);
+
+  useEffect(() => {
+    const onResize = () => setSize(getSize());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  return size;
+}
+
 export default function PosCatalog({
   products,
   categories,
@@ -62,6 +85,8 @@ export default function PosCatalog({
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");
   const categoryMenuRef = useRef(null);
+  const catalogPageSize = usePosCatalogPageSize();
+  const [catalogPage, setCatalogPage] = useState(1);
 
   useEffect(() => {
     if (!categoryOpen) return undefined;
@@ -167,6 +192,27 @@ export default function PosCatalog({
   const showProducts = !showTabs || catalogTab === "products";
   const showResourceGrid =
     showResources && (!showTabs || catalogTab === "resources");
+
+  useEffect(() => {
+    setCatalogPage(1);
+  }, [search, selectedCategories, catalogTab, catalogPageSize]);
+
+  const productTotalPages = Math.max(1, Math.ceil(filtered.length / catalogPageSize));
+  const resourceTotalPages = Math.max(
+    1,
+    Math.ceil(filteredResources.length / catalogPageSize),
+  );
+  const safeCatalogPage = showResourceGrid && !showProducts
+    ? Math.min(catalogPage, resourceTotalPages)
+    : Math.min(catalogPage, productTotalPages);
+  const pagedProducts = filtered.slice(
+    (safeCatalogPage - 1) * catalogPageSize,
+    safeCatalogPage * catalogPageSize,
+  );
+  const pagedResources = filteredResources.slice(
+    (safeCatalogPage - 1) * catalogPageSize,
+    safeCatalogPage * catalogPageSize,
+  );
 
   /*
    * The workspace owns the options sheet so every entry point - this card,
@@ -445,7 +491,7 @@ export default function PosCatalog({
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
-                {filtered.map((product) => (
+                {pagedProducts.map((product) => (
                   <ProductCard
                     key={product.id}
                     product={product}
@@ -455,6 +501,36 @@ export default function PosCatalog({
                     blinkAdd={blinkAdd}
                   />
                 ))}
+              </div>
+            )}
+            {filtered.length > 0 && productTotalPages > 1 && (
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
+                <span>
+                  Page <span className="font-semibold text-foreground">{safeCatalogPage}</span> of{" "}
+                  <span className="font-semibold text-foreground">{productTotalPages}</span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
+                    disabled={safeCatalogPage <= 1}
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCatalogPage((p) => Math.min(productTotalPages, p + 1))
+                    }
+                    disabled={safeCatalogPage >= productTotalPages}
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             )}
           </>
@@ -475,7 +551,7 @@ export default function PosCatalog({
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
-              {filteredResources.map((resource) => (
+              {pagedResources.map((resource) => (
                 <ResourceCard
                   key={resource.id}
                   resource={resource}
@@ -487,6 +563,36 @@ export default function PosCatalog({
                 />
               ))}
             </div>
+            {filteredResources.length > 0 && resourceTotalPages > 1 && (
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
+                <span>
+                  Page <span className="font-semibold text-foreground">{safeCatalogPage}</span> of{" "}
+                  <span className="font-semibold text-foreground">{resourceTotalPages}</span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
+                    disabled={safeCatalogPage <= 1}
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCatalogPage((p) => Math.min(resourceTotalPages, p + 1))
+                    }
+                    disabled={safeCatalogPage >= resourceTotalPages}
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ) : hasResources &&
           (!showTabs || catalogTab === "resources") ? (

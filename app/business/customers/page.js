@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ChevronLeft,
   ChevronRight,
   Clock3,
   Contact,
@@ -26,6 +25,7 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import Modal from "@/components/ui/modal";
+import AppPagination from "@/components/ui/app-pagination";
 import { FilterButton } from "@/components/business/filter-button";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
 import StatCard from "@/components/business/stat-card";
@@ -76,7 +76,7 @@ export default function BusinessCustomersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(10);
   const [statusFilter, setStatusFilter] = useState("");
   const [membershipFilter, setMembershipFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
@@ -463,26 +463,7 @@ export default function BusinessCustomersPage() {
                 </label>
               </div>
 
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Rows per page
-                </span>
-                <select
-                  aria-label="Rows per page"
-                  value={pageSize}
-                  onChange={(event) => {
-                    setPageSize(Number(event.target.value));
-                    setPage(1);
-                  }}
-                  className="h-9 w-28 rounded-lg border border-border bg-muted px-2 text-xs font-medium text-foreground"
-                >
-                  {PAGE_SIZES.map((size) => (
-                    <option key={size} value={size}>
-                      {size} / page
-                    </option>
-                  ))}
-                </select>
-              </div>
+
 
               <Button
                 type="button"
@@ -670,30 +651,20 @@ export default function BusinessCustomersPage() {
       )}
 
       {total > 0 && (
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 gap-1.5 px-3 text-xs sm:text-sm"
-            disabled={page <= 1}
-            onClick={() => changePage(page - 1)}
-          >
-            <ChevronLeft className="h-4 w-4" />
-            Prev
-          </Button>
-          <span className="text-center text-xs font-medium text-muted-foreground">
-            Page {page} of {totalPages}
-          </span>
-          <Button
-            type="button"
-            className="h-10 gap-1.5 px-3 text-xs sm:text-sm"
-            disabled={page >= totalPages}
-            onClick={() => changePage(page + 1)}
-          >
-            Next
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
+        <Card className="mt-4 overflow-hidden shadow-none">
+          <AppPagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={total}
+            pageSize={pageSize}
+            onPageChange={changePage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            itemLabel="customers"
+          />
+        </Card>
       )}
 
       <Modal

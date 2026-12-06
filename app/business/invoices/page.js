@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import AppPagination from "@/components/ui/app-pagination";
 import PrintInvoiceButton from "@/components/print/print-invoice-button";
 
 import { featureUpgradeHref } from "@/lib/feature-upgrade";
@@ -30,9 +31,11 @@ export default function BusinessInvoicesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const load = useCallback(
-    async (q = "", status = "") => {
+    async (q = "", status = "", nextPage = page, nextLimit = pageSize) => {
       const token = localStorage.getItem("indocia-token");
 
       try {
@@ -40,6 +43,8 @@ export default function BusinessInvoicesPage() {
 
         if (q) params.set("q", q);
         if (status) params.set("status", status);
+        params.set("page", String(nextPage));
+        params.set("limit", String(nextLimit));
 
         const res = await fetch(`/api/business/invoices?${params}`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -60,8 +65,8 @@ export default function BusinessInvoicesPage() {
   );
 
   useEffect(() => {
-    load();
-  }, [load]);
+    load(search, statusFilter, page, pageSize);
+  }, [load, search, statusFilter, page, pageSize]);
 
   if (loading) {
     return (
@@ -148,7 +153,7 @@ export default function BusinessInvoicesPage() {
           </p>
         </div>
 
-        <Button variant="outline" size="sm" onClick={() => load(search, statusFilter)}>
+        <Button variant="outline" size="sm" onClick={() => load(search, statusFilter, page, pageSize)}>
           <RefreshCcw className="mr-2 h-4 w-4" />
           Refresh
         </Button>
@@ -162,8 +167,11 @@ export default function BusinessInvoicesPage() {
             placeholder="Number or phone"
             className="pl-8"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && load(search, statusFilter)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && load(search, statusFilter, 1, pageSize)}
           />
         </div>
 
@@ -172,7 +180,7 @@ export default function BusinessInvoicesPage() {
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value);
-            load(search, e.target.value);
+            setPage(1);
           }}
         >
           <option value="">All statuses</option>
@@ -186,7 +194,7 @@ export default function BusinessInvoicesPage() {
           onClick={() => {
             setSearch("");
             setStatusFilter("");
-            load("", "");
+            setPage(1);
           }}
         >
           Clear
@@ -194,7 +202,7 @@ export default function BusinessInvoicesPage() {
       </div>
 
       {/* LIST */}
-      <Card className="p-5">
+      <Card className="overflow-hidden">
         {!invoices.length ? (
           <div className="py-10 text-center">
             <ReceiptText className="mx-auto h-10 w-10 text-muted-foreground/30" />
@@ -204,7 +212,7 @@ export default function BusinessInvoicesPage() {
             </p>
           </div>
         ) : (
-          <div className="divide-y">
+          <div className="divide-y px-5">
             {invoices.map((invoice) => (
               <div
                 key={invoice.id}
@@ -263,6 +271,20 @@ export default function BusinessInvoicesPage() {
               </div>
             ))}
           </div>
+        )}
+        {(data?.total || 0) > 0 && (
+          <AppPagination
+            page={data?.page || page}
+            totalPages={data?.totalPages || 1}
+            totalItems={data?.total || 0}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            itemLabel="invoices"
+          />
         )}
       </Card>
     </div>
