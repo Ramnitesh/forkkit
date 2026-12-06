@@ -809,21 +809,17 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   ctx.font = "bold italic 96px Georgia";
 
-  ctx.fillText("Scan Here", W / 2, 22);
+  ctx.fillText("Scan Here", W / 2, 55);
 
   ctx.font = "italic 64px Georgia";
-
-  ctx.fillText("for the Menu", W / 2, 130);
 
   /* =====================================================
      MENU QR
   ===================================================== */
 
   const menuQrSize = 760;
-
   const menuQrX = (W - menuQrSize) / 2;
-
-  const menuQrY = 220;
+  const menuQrY = 170;
 
   const framePadding = 20;
 
@@ -1036,36 +1032,26 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
      SLUG
   ===================================================== */
 
+  // SLUG
   const slug = tenant?.slug;
 
   if (slug) {
     ctx.fillStyle = backgroundColor;
-
     ctx.font = "bold 38px Arial";
-
     ctx.textAlign = "center";
-
     ctx.textBaseline = "top";
-
-    ctx.fillText(`/${slug}`, W / 2, 1030);
+    ctx.fillText(`/${slug}`, W / 2, 990);
   }
 
-  /* =====================================================
-     STORE NAME
-  ===================================================== */
-
+  // STORE NAME
   const storeName = tenant?.name;
 
   if (storeName) {
     ctx.fillStyle = backgroundColor;
-
     ctx.font = "bold 32px Arial";
-
     ctx.textAlign = "center";
-
     ctx.textBaseline = "top";
-
-    ctx.fillText(storeName, W / 2, 1074);
+    ctx.fillText(storeName, W / 2, 1035);
   }
 
   /* =====================================================
@@ -1080,11 +1066,10 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   ctx.font = "bold 28px Arial";
 
-  ctx.fillText("Scan to explore our menu", W / 2, 1110);
-
+  // Footer tagline
   ctx.font = "20px Arial";
 
-  ctx.fillText("Fresh • Delicious • Made with ❤️", W / 2, 1150);
+  ctx.fillText("Fresh • Delicious • Made with ❤️", W / 2, 1080);
 
   return canvas.toDataURL("image/png");
 };
@@ -1173,6 +1158,27 @@ export default function DownloadMenuQR({
     document.body.removeChild(link);
   };
 
+  const handleShare = async () => {
+    if (!storefrontUrl) return;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${tenant?.name || "Our Store"} - Menu`,
+          text: `Explore ${tenant?.name || "our store"} online`,
+          url: storefrontUrl,
+        });
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Sharing failed:", error);
+          window.open(storefrontUrl, "_blank", "noopener,noreferrer");
+        }
+      }
+    } else {
+      window.open(storefrontUrl, "_blank", "noopener,noreferrer");
+    }
+  };
+
   /* =======================================================
      UI
   ======================================================= */
@@ -1188,13 +1194,20 @@ export default function DownloadMenuQR({
           </div>
         ) : posterUrl ? (
           <div className="w-full max-w-[400px] overflow-hidden rounded-xl border bg-white shadow-sm">
-            <img
-              src={posterUrl}
-              alt={`QR ${
-                purpose === "review" ? "for Google reviews" : "menu"
-              } for ${tenant?.name || "store"}`}
-              className="block h-auto w-full"
-            />
+            <button
+              type="button"
+              onClick={handleShare}
+              className="block w-full cursor-pointer"
+              title="Click to share your store"
+            >
+              <img
+                src={posterUrl}
+                alt={`QR ${
+                  purpose === "review" ? "for Google reviews" : "menu"
+                } for ${tenant?.name || "store"}`}
+                className="block h-auto w-full"
+              />
+            </button>
           </div>
         ) : (
           <div className="flex aspect-square w-full max-w-[400px] items-center justify-center rounded-xl border bg-muted">
