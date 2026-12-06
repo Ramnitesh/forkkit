@@ -131,16 +131,12 @@ export default function OrderCheckoutPage() {
 
       <Card className="p-5 sm:p-6">
         <div className="mb-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-            Checkout
-          </p>
-          <h1 className="mt-1 text-xl font-bold">
-            {payment ? "Complete your UPI payment" : "Payment received"}
+          <h1 className="text-base font-bold">
+            Checkout for order #
+            {String(order.id || "")
+              .slice(0, 8)
+              .toUpperCase()}
           </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Order #{String(order.id || "").slice(0, 8).toUpperCase()} · ₹
-            {Number(order.total || 0).toLocaleString("en-IN")}
-          </p>
         </div>
 
         {payment ? (
@@ -153,6 +149,7 @@ export default function OrderCheckoutPage() {
             onProofChange={setProofValue}
             onProofUploaded={load}
             showOrderLinks
+            themeColor={tenant?.primaryColor || ""}
           />
         ) : (
           <div className="space-y-5">

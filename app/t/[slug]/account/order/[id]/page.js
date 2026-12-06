@@ -449,6 +449,9 @@ export default function CustomerOrderDetailPage() {
                   label="Pay Now"
                   size="sm"
                   className="border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+                  orderId={order.id}
+                  slug={slug}
+                  themeColor={tenant?.primaryColor || ""}
                 />
               </div>
             </div>

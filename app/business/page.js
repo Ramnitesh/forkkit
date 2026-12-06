@@ -336,7 +336,7 @@ export default function BusinessDashboard() {
 
     noRecent: isSalon ? "No appointments yet." : "No orders yet.",
 
-    shareTitle: isSalon ? "Share your salon" : "Share your storefront",
+    shareTitle: "Share your business",
 
     shareDescription: isSalon
       ? "Add your salon link to Instagram bio, Google profile, WhatsApp, or share it directly with customers."
@@ -615,8 +615,39 @@ export default function BusinessDashboard() {
 
   const hour = now.getHours();
 
-  const greeting =
-    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const getGreeting = (hour) => {
+    const greetings =
+      hour < 5
+        ? [
+            "Working late?",
+            "Burning the midnight oil?",
+            "Hope you had a great day",
+          ]
+        : hour < 12
+          ? [
+              "Good morning",
+              "Rise and shine",
+              "Have a great morning",
+              "Ready for a great day?",
+            ]
+          : hour < 17
+            ? [
+                "Good afternoon",
+                "Hope your day is going well",
+                "Keep up the great work",
+              ]
+            : hour < 21
+              ? [
+                  "Good evening",
+                  "Hope you're having a great evening",
+                  "Winding down the day?",
+                ]
+              : ["Good night", "Still going strong?", "Wrapping up the day?"];
+
+    return greetings[Math.floor(Math.random() * greetings.length)];
+  };
+
+  const greeting = getGreeting(new Date().getHours());
 
   const firstName = toDisplayName(currentUser?.name).split(" ")[0];
 
@@ -1173,19 +1204,39 @@ ${storefrontUrl}
 
       <Card className="mb-3 w-full rounded-xl p-2.5 shadow-none sm:p-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="truncate text-[11px] font-bold leading-4 text-neutral-700 sm:text-xs">
-            Overview • {revenuePeriodLabel}
+          <div className="min-w-0">
+            <div className="truncate text-[11px] font-bold leading-4 text-neutral-700 sm:text-xs">
+              Overview • {revenuePeriodLabel}
+            </div>
+            <div className="truncate text-[9px] leading-4 text-muted-foreground sm:text-[10px]">
+              {revenueComparison
+                ? `vs ${revenueComparison.label}`
+                : `${stats.orders} total ${labels.secondStat.toLowerCase()}`}
+            </div>
           </div>
 
-          <div className="truncate text-[9px] leading-4 text-muted-foreground sm:text-[10px]">
-            {revenueComparison
-              ? `vs ${revenueComparison.label}`
-              : `${stats.orders} total ${labels.secondStat.toLowerCase()}`}
+          <div className="flex shrink-0 items-center gap-1 rounded-lg bg-muted/40 p-0.5">
+            {revenuePeriods.map((period) => (
+              <button
+                key={period.key}
+                type="button"
+                onClick={() => setRevenuePeriod(period.key)}
+                className={`rounded-md px-2 py-1 text-[9px] font-semibold transition-colors sm:px-2.5 sm:text-[10px] ${
+                  revenuePeriod === period.key
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {period.label}
+              </button>
+            ))}
           </div>
         </div>
 
         <div
-          className={`mt-2 grid gap-1.5 sm:gap-2 ${revenueMetrics.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+          className={`mt-2 grid gap-1.5 sm:gap-2 ${
+            revenueMetrics.length === 2 ? "grid-cols-2" : "grid-cols-3"
+          }`}
         >
           {revenueMetrics.map(({ key, icon: Icon, label, value, delta }) => (
             <div
@@ -1207,7 +1258,11 @@ ${storefrontUrl}
                 </div>
               ) : (
                 <span
-                  className={`mt-0.5 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px] ${delta >= 0 ? "bg-success-surface text-success" : "bg-danger-surface text-danger"}`}
+                  className={`mt-0.5 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px] ${
+                    delta >= 0
+                      ? "bg-success-surface text-success"
+                      : "bg-danger-surface text-danger"
+                  }`}
                 >
                   {delta >= 0 ? (
                     <TrendingUp className="h-2.5 w-2.5" />
@@ -1218,19 +1273,6 @@ ${storefrontUrl}
                 </span>
               )}
             </div>
-          ))}
-        </div>
-
-        <div className="mt-2 flex gap-2 border-b sm:mt-2.5">
-          {revenuePeriods.map((period) => (
-            <button
-              key={period.key}
-              type="button"
-              onClick={() => setRevenuePeriod(period.key)}
-              className={`flex-1 border-b-2 px-1 pb-1 text-[9px] font-medium transition-colors sm:text-[10px] ${revenuePeriod === period.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-            >
-              {period.label}
-            </button>
           ))}
         </div>
       </Card>

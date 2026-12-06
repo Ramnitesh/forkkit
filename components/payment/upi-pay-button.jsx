@@ -1,62 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { Smartphone } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import UpiPaymentPanel from "@/components/payment/upi-payment-panel";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-
-/**
- * The UPI payment sheet shared by the Pay Now button and the account order
- * page. The store's own UPI ID from Settings -> Payments is the payee; no
- * gateway is involved. The same content is rendered on the standalone
- * /account/order/[id]/checkout route after a cart checkout.
- */
-export function UpiPaymentDialog({
-  payment,
-  open,
-  onOpenChange,
-  orderId,
-  slug,
-  phone,
-  proofValue,
-  onProofChange,
-  onProofUploaded,
-}) {
-  if (!payment?.link) return null;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Pay with UPI</DialogTitle>
-        </DialogHeader>
-
-        <UpiPaymentPanel
-          payment={payment}
-          orderId={orderId}
-          slug={slug}
-          phone={phone}
-          proofValue={proofValue}
-          onProofChange={onProofChange}
-          onProofUploaded={onProofUploaded}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
+import { getTenantUrl } from "@/lib/navigation";
 
 /**
  * Pay Now button for one unpaid order.
  *
- * Renders nothing when UPI is not configured or nothing is due, so callers can
- * place it on every row without their own guard.
+ * Sends the customer to the checkout page (same UPI payment flow used after cart checkout).
  */
 export default function UpiPayButton({
   payment,
@@ -64,28 +17,23 @@ export default function UpiPayButton({
   size = "sm",
   variant = "default",
   className = "",
+  orderId = "",
+  slug = "",
 }) {
-  const [open, setOpen] = useState(false);
-
-  if (!payment?.link) return null;
+  if (!payment?.link || !orderId || !slug) return null;
 
   return (
-    <>
-      <Button
-        type="button"
-        size={size}
-        variant={variant}
-        className={className}
-        onClick={(event) => {
-          event.stopPropagation();
-          setOpen(true);
-        }}
-      >
+    <Button
+      asChild
+      size={size}
+      variant={variant}
+      className={className}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <Link href={getTenantUrl(slug, `/account/order/${orderId}/checkout`)}>
         <Smartphone />
         {label}
-      </Button>
-
-      <UpiPaymentDialog payment={payment} open={open} onOpenChange={setOpen} />
-    </>
+      </Link>
+    </Button>
   );
 }

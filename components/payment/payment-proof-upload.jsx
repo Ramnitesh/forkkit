@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { getStoredCustomer } from "@/lib/customer-session";
+import { getReadableColor } from "@/lib/utils";
 
 /**
  * Attach a screenshot of the UPI payment confirmation to an order.
@@ -22,6 +23,7 @@ export function PaymentProofUpload({
   onChange,
   readOnly = false,
   compact = false,
+  themeColor = "",
 }) {
   const inputRef = useRef(null);
   const [url, setUrl] = useState(value);
@@ -123,11 +125,20 @@ export function PaymentProofUpload({
       {!readOnly && (
         <Button
           type="button"
-          variant="outline"
+          variant={themeColor ? "default" : "outline"}
           size="sm"
           disabled={!orderId || uploading}
           onClick={() => inputRef.current?.click()}
           className="w-full"
+          style={
+            themeColor
+              ? {
+                  backgroundColor: themeColor,
+                  borderColor: themeColor,
+                  color: getReadableColor(themeColor),
+                }
+              : undefined
+          }
         >
           {uploading ? (
             <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
