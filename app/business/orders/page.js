@@ -98,6 +98,7 @@ import {
   Receipt,
   RefreshCw,
   Search,
+  Trash2,
   Truck,
   UserCheck,
   UserRound,
@@ -3309,6 +3310,68 @@ function OrdersWorkspace() {
 
   const [recordResetOpen, setRecordResetOpen] = useState(false);
 
+  /* ============================================================
+     DELETE CONFIRMATION
+  ============================================================ */
+
+  const [confirmDelete, setConfirmDelete] = useState({
+    open: false,
+    order: null,
+  });
+
+  const [deleting, setDeleting] = useState(false);
+
+  // Guards against a double-click firing two deletes before the busy state
+  // has re-rendered the dialog's disabled buttons.
+  const deleteInFlight = useRef(false);
+
+  const closeConfirmDelete = () => {
+    if (deleting) return;
+
+    setConfirmDelete({ open: false, order: null });
+  };
+
+  const handleConfirmDelete = async (orderId) => {
+    if (!orderId || deleteInFlight.current) return;
+
+    deleteInFlight.current = true;
+    setDeleting(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(`/api/business/orders/${orderId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Delete failed");
+      }
+
+      const wasBooking = getRecordKind(confirmDelete.order) === "booking";
+
+      setConfirmDelete({ open: false, order: null });
+
+      if (selectedOrder?.id === orderId) {
+        setSelectedOrder(null);
+      }
+
+      toast.success(wasBooking ? "Booking deleted" : "Order deleted");
+      loadOrders(false);
+    } catch (error) {
+      console.error("Order delete error:", error);
+      toast.error(error.message || "Failed to delete order");
+    } finally {
+      deleteInFlight.current = false;
+      setDeleting(false);
+    }
+  };
+
   const closeRecordReset = () => setRecordResetOpen(false);
 
   const confirmRecordReset = async () => {
@@ -4841,6 +4904,27 @@ function OrdersWorkspace() {
 
       {typeFilter !== "resource" && (
         <>
+          {/* DELETE CONFIRMATION DIALOG */}
+          <ConfirmDialog
+            open={confirmDelete.open}
+            title={
+              getRecordKind(confirmDelete.order) === "booking"
+                ? "Delete Booking"
+                : "Delete Order"
+            }
+            message="Are you sure you want to delete this record? This action cannot be undone."
+            confirmText={deleting ? "Deleting…" : "Delete"}
+            cancelText="Cancel"
+            busy={deleting}
+            onCancel={closeConfirmDelete}
+            onConfirm={() => {
+              const order = confirmDelete.order;
+              if (order) {
+                handleConfirmDelete(order.id);
+              }
+            }}
+          />
+
           {/* WORKFLOW STEPPER TABS */}
           <section>
             <div
@@ -6086,6 +6170,21 @@ function OrdersWorkspace() {
                           Invoice
                         </button>
                       )}
+                      {canAccess(me?.permissions, "orders", "delete") && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Delete record"
+                          aria-label="Delete record"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setConfirmDelete({ open: true, order: o });
+                          }}
+                          className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );
@@ -6346,6 +6445,20 @@ function OrdersWorkspace() {
                                 className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground transition hover:border-primary hover:text-primary"
                               >
                                 <Receipt className="w-4 h-4" />
+                              </button>
+                            )}
+                            {canAccess(me?.permissions, "orders", "delete") && (
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setConfirmDelete({ open: true, order: o });
+                                }}
+                                className="p-1 rounded-lg transition bg-red-500 text-white hover:bg-red-600"
+                                title="Delete record"
+                                aria-label="Delete record"
+                              >
+                                <Trash2 className="h-4 w-4" />
                               </button>
                             )}
                             <button className="p-1 rounded-lg transition bg-primary text-primary-foreground hover:bg-primary/90">

@@ -413,6 +413,174 @@ export async function GET(request, { params }) {
 }
 
 /**
+ * DELETE /api/business/orders/:id - remove an order or booking appointment.
+ *
+ * A hard delete is only for records that have not become financial history.
+ * A record with a live invoice, a completed workflow, or money already
+ * applied is refused rather than silently cascading its invoice, ledger
+ * entries and stock adjustments out of existence. Resetting/cancelling the
+ * record first is the path that actually reverses those effects; deleting
+ * afterwards is then safe.
+ *
+ * When the record is a booking, its `bookings` row is removed too - but only
+ * if no other order still points at it, since several orders can share one
+ * booking. `booking_resources` follows via ON DELETE CASCADE. Without this
+ * the appointment would vanish from Orders while still holding a table/room.
+ */
+export async function DELETE(request, { params }) {
+  const db = getDb();
+
+  await ensureSchema();
+
+  const { user, error } = await requirePermission(request, "orders", "delete");
+
+  if (error) return error;
+
+  const { id: orderId } = await params;
+
+  if (!orderId) {
+    return err("Order id is required", 400);
+  }
+
+  const { rows: orderRows } = await db.query(
+    `
+      SELECT id, status, "bookingId", "assignedStaffId",
+             "walletApplied", "membershipWalletPaid"
+      FROM orders
+      WHERE id = $1 AND "tenantId" = $2
+      LIMIT 1
+    `,
+    [orderId, user.tenantId],
+  );
+
+  const order = orderRows[0];
+
+  if (!order) {
+    return err("Order not found", 404);
+  }
+
+  // Same visibility rule as GET/PATCH: a staff user cannot delete a record
+  // their list is not allowed to show. 404 avoids confirming it exists.
+  const staffScopeId = await getStaffRecordScope(user);
+
+  if (!staffScopeAllowsRecord(staffScopeId, order)) {
+    return err("Order not found", 404);
+  }
+
+  const status = normalizeOrderStatus(order.status);
+
+  /*
+   * An issued invoice is a financial document. `invoices.orderId` cascades,
+   * so a bare DELETE would remove it without a trace. Refuse and point at the
+   * cancellation path, which voids the invoice deliberately.
+   */
+  const { rows: invoiceRows } = await db.query(
+    `
+      SELECT number
+      FROM invoices
+      WHERE "orderId" = $1 AND "tenantId" = $2 AND status = 'issued'
+      LIMIT 1
+    `,
+    [orderId, user.tenantId],
+  );
+
+  if (invoiceRows.length) {
+    const number = invoiceRows[0].number ? ` (${invoiceRows[0].number})` : "";
+
+    return err(
+      `This record has an issued invoice${number}. Cancel or reset it before deleting.`,
+      409,
+    );
+  }
+
+  /*
+   * Completion has already moved stock, loyalty and lifetime spend. An
+   * invoice is normally created too, but that step is best-effort, so check
+   * the status as well rather than relying on the invoice guard alone.
+   */
+  if (status === "completed") {
+    return err(
+      "Completed records cannot be deleted. Reset the record to pending first.",
+      409,
+    );
+  }
+
+  /*
+   * A pending record can still hold a wallet advance from POST (walletDraw).
+   * Deleting it would erase the order while leaving the customer's money in
+   * the ledger. A cancelled record has already been refunded by the status
+   * transition, so only non-cancelled records are blocked here.
+   */
+  const moneyApplied =
+    Number(order.walletApplied || 0) > 0 ||
+    Number(order.membershipWalletPaid || 0) > 0;
+
+  if (moneyApplied && status !== "cancelled") {
+    return err(
+      "This record has wallet payments applied. Cancel or reset it before deleting.",
+      409,
+    );
+  }
+
+  /*
+   * Decide whether the booking row is exclusively owned by this order before
+   * the delete changes the sibling count.
+   */
+  const bookingId = order.bookingId || null;
+  let deleteBooking = false;
+
+  if (bookingId) {
+    const { rows: siblingRows } = await db.query(
+      `
+        SELECT COUNT(*)::int AS count
+        FROM orders
+        WHERE "tenantId" = $1 AND "bookingId" = $2 AND id <> $3
+      `,
+      [user.tenantId, bookingId, orderId],
+    );
+
+    deleteBooking = Number(siblingRows[0]?.count || 0) === 0;
+  }
+
+  /*
+   * Order + booking in one transaction so a failed booking cleanup cannot
+   * leave an orphaned reservation behind a deleted order.
+   */
+  const client = await db.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    await client.query(
+      `
+        DELETE FROM orders
+        WHERE id = $1 AND "tenantId" = $2
+      `,
+      [orderId, user.tenantId],
+    );
+
+    if (deleteBooking) {
+      await client.query(
+        `
+          DELETE FROM bookings
+          WHERE id = $1 AND "tenantId" = $2
+        `,
+        [bookingId, user.tenantId],
+      );
+    }
+
+    await client.query("COMMIT");
+  } catch (deleteError) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw deleteError;
+  } finally {
+    client.release();
+  }
+
+  return json({ success: true }, 200);
+}
+
+/**
  * PATCH /api/business/orders/:id - tenant edits an order/booking
  * (items & prices, status, payment type / amount / status).
  *

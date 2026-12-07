@@ -60,6 +60,7 @@ import {
   Trash2,
   Search,
   FolderTree,
+  Copy,
   X,
   Check,
   ChevronDown,
@@ -1073,6 +1074,48 @@ function ProductsInner() {
           ? ""
           : String(p.stockQty),
       barcode: p.barcode || "",
+      manufacturingDate: p.manufacturingDate
+        ? String(p.manufacturingDate).slice(0, 10)
+        : "",
+      expiryDate: p.expiryDate ? String(p.expiryDate).slice(0, 10) : "",
+      labelConfig: { ...BLANK.labelConfig, ...(p.labelConfig || {}) },
+    });
+
+    setOpen(true);
+  };
+
+  const openCopy = (p) => {
+    if (!canAddNewProduct()) {
+      return;
+    }
+
+    setMatrixUndoSnapshot(null);
+    // Prefill a new product from an existing one; keep editing null so save creates.
+    setEditing(null);
+
+    setPendingDeletedImages([]);
+    setPendingImageFiles([]);
+    setPendingImagePreviews([]);
+
+    setF({
+      name: `${String(p.name || "").trim()} (Copy)`,
+      description: p.description || "",
+      categoryId: p.categoryId,
+      price: p.price,
+      discountPrice: p.discountPrice || "",
+      images: (p.images || []).join(","),
+      available: p.available !== false,
+      badges: normalizeBadges(p.badges).join(", "),
+      diet: normalizeProductValue(p.diet, productLabel.kind),
+      ...applyCategoryTemplate(p.categoryId, cats, p),
+      variantPricingMode: resolveVariantPricingMode(p),
+      allowCakeMessage: !!p.allowCakeMessage,
+      stockQty:
+        p.stockQty === null || p.stockQty === undefined
+          ? ""
+          : String(p.stockQty),
+      // Barcodes identify a physical item; a copied product should get its own.
+      barcode: "",
       manufacturingDate: p.manufacturingDate
         ? String(p.manufacturingDate).slice(0, 10)
         : "",
@@ -3103,6 +3146,7 @@ function ProductsInner() {
                               p={p}
                               cats={cats}
                               onEdit={openEdit}
+                              onCopy={openCopy}
                               onDelete={del}
                               salonMode={salonMode}
                               hasProductBarcode={hasProductBarcode}
@@ -3158,6 +3202,7 @@ function ProductsInner() {
                         p={p}
                         cats={cats}
                         onEdit={openEdit}
+                        onCopy={openCopy}
                         onDelete={del}
                         salonMode={salonMode}
                         hasProductBarcode={hasProductBarcode}
@@ -4813,6 +4858,7 @@ function ProductsInner() {
 function ProductRow({
   p,
   onEdit,
+  onCopy,
   onDelete,
   salonMode,
   hasProductBarcode = false,
@@ -4829,7 +4875,7 @@ function ProductRow({
   const outOfStock = isTracked && qty <= 0;
   const lowStock = isTracked && qty > 0 && qty <= 3;
 
-  const copy = async (text) => {
+  const copyToClipboard = async (text) => {
     try {
       await navigator.clipboard.writeText(text);
       toast.success("Copied to clipboard");
@@ -4963,6 +5009,15 @@ function ProductRow({
                   )}
                   <button
                     type="button"
+                    onClick={() => onCopy?.(p)}
+                    className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+                    aria-label={`Copy ${p.name}`}
+                    title="Copy"
+                  >
+                    <Copy className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onEdit(p)}
                     className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
                     aria-label={`Edit ${p.name}`}
@@ -4989,7 +5044,7 @@ function ProductRow({
                   {hasProductBarcode && p.barcode ? (
                     <button
                       type="button"
-                      onClick={() => copy(p.barcode)}
+                      onClick={() => copyToClipboard(p.barcode)}
                       className="inline-flex max-w-full items-center gap-1 text-[10px] font-mono text-neutral-400 hover:text-neutral-700"
                       title="Copy barcode"
                     >
