@@ -9,6 +9,8 @@ import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { storePartnerSession } from "@/components/partner/partnerApi";
 import { DEFAULT_PARTNER_RATES } from "@/components/partner/commission-plan";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { Button } from "@/components/ui/button";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { normalizePhone } from "@/lib/phone";
 
 /**
@@ -214,7 +216,7 @@ export default function PartnerRegisterPage() {
           </div>
         </div>
 
-        <form onSubmit={submit} className="mt-6 space-y-4">
+        <AsyncSubmitForm onSubmit={submit} className="mt-6 space-y-4">
           <div>
             <label htmlFor="partner-register-name" className="text-sm font-medium text-slate-700">
               Your name
@@ -290,15 +292,14 @@ export default function PartnerRegisterPage() {
             </div>
           ) : null}
 
-          <button
+          <Button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
+            className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold"
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {otpSent ? "Verify & register" : "Send OTP"}
-          </button>
-        </form>
+          </Button>
+        </AsyncSubmitForm>
 
         <p className="mt-6 text-center text-sm text-slate-500">
           Already a partner?{" "}

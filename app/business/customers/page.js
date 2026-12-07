@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
@@ -678,7 +679,7 @@ export default function BusinessCustomersPage() {
         formId="add-customer-form"
         saveLabel="Add customer"
       >
-        <form id="add-customer-form" onSubmit={addCustomer} className="space-y-4">
+        <AsyncSubmitForm id="add-customer-form" onSubmit={addCustomer} className="space-y-4">
           <div>
             <Label>Name *</Label>
             <Input
@@ -699,7 +700,7 @@ export default function BusinessCustomersPage() {
             />
           </div>
           {/* Email input removed */}
-        </form>
+        </AsyncSubmitForm>
       </Modal>
     </div>
   );

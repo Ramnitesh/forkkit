@@ -17,6 +17,7 @@ import { getTenantUrl } from "@/lib/navigation";
 import { createId } from "@/lib/id";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 
 import { tokenKey } from "@/lib/customer-session";
 
@@ -694,7 +695,7 @@ export default function StorefrontMembershipPage() {
               Adds to your {data.myMembership.planName} contribution. Paid from
               your wallet balance.
             </p>
-            <form onSubmit={contribute} className="mt-4 space-y-4">
+            <AsyncSubmitForm onSubmit={contribute} className="mt-4 space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-neutral-700">
                   Amount ₹ *
@@ -731,7 +732,7 @@ export default function StorefrontMembershipPage() {
                   )}
                 </button>
               </div>
-            </form>
+            </AsyncSubmitForm>
           </div>
         </div>
       )}

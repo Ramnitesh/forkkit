@@ -1,6 +1,9 @@
+"use client";
+
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { cva } from "class-variance-authority";
+import { Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils"
 
@@ -40,15 +43,78 @@ const buttonVariants = cva(
   }
 )
 
-const Button = React.forwardRef(({ className, variant, size, asChild = false, ...props }, ref) => {
-  const Comp = asChild ? Slot : "button"
-  return (
-    <Comp
-      className={cn(buttonVariants({ variant, size, className }))}
-      ref={ref}
-      {...props} />
-  );
-})
+function containsSpinner(node) {
+  if (!node) return false;
+  if (Array.isArray(node)) return node.some(containsSpinner);
+
+  if (React.isValidElement(node)) {
+    const className = node.props?.className;
+    if (typeof className === "string" && className.includes("animate-spin")) {
+      return true;
+    }
+
+    if (node.props?.children) return containsSpinner(node.props.children);
+  }
+
+  return false;
+}
+
+const Button = React.forwardRef(
+  ({
+    className,
+    variant,
+    size,
+    asChild = false,
+    onClick,
+    disabled,
+    children,
+    loadingText = "Please wait...",
+    ...props
+  }, ref) => {
+    const Comp = asChild ? Slot : "button";
+    const [pending, setPending] = React.useState(false);
+    const pendingRef = React.useRef(false);
+
+    const handleClick = React.useCallback((event) => {
+      if (pendingRef.current || disabled) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+
+      const result = onClick?.(event);
+
+      if (!result || typeof result.then !== "function") return result;
+
+      pendingRef.current = true;
+      setPending(true);
+
+      return Promise.resolve(result).finally(() => {
+        pendingRef.current = false;
+        setPending(false);
+      });
+    }, [disabled, onClick]);
+
+    const showSpinner = pending && !asChild && !containsSpinner(children);
+
+    return (
+      <Comp
+        className={cn(buttonVariants({ variant, size, className }))}
+        ref={ref}
+        onClick={handleClick}
+        disabled={asChild ? undefined : disabled || pending}
+        aria-disabled={asChild && (disabled || pending) ? true : undefined}
+        aria-busy={pending || undefined}
+        {...props}
+      >
+        {showSpinner ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : null}
+        {showSpinner && loadingText ? loadingText : children}
+      </Comp>
+    );
+  },
+)
 Button.displayName = "Button"
 
 export { Button, buttonVariants }

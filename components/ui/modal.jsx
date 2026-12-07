@@ -62,12 +62,36 @@ export default function Modal({
     [closeDisabled, closeOnBackdrop, onClose],
   );
 
+  const savePendingRef = React.useRef(false);
+  const [savePending, setSavePending] = React.useState(false);
+  const isSaving = saving || savePending;
+
+  const handleSave = React.useCallback((event) => {
+    if (savePendingRef.current) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+
+    const result = onSave?.(event);
+
+    if (!result || typeof result.then !== "function") return result;
+
+    savePendingRef.current = true;
+    setSavePending(true);
+
+    return Promise.resolve(result).finally(() => {
+      savePendingRef.current = false;
+      setSavePending(false);
+    });
+  }, [onSave]);
+
   const defaultFooter = (
     <>
       <button
         type="button"
         onClick={onCancel || onClose}
-        disabled={saving}
+        disabled={isSaving}
         className="h-10 rounded-xl border border-input bg-secondary px-4 text-sm font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {cancelLabel}
@@ -76,11 +100,11 @@ export default function Modal({
       <button
         type={saveType}
         form={formId}
-        onClick={onSave}
-        disabled={saving || saveDisabled || (!onSave && saveType === "button")}
+        onClick={handleSave}
+        disabled={isSaving || saveDisabled || (!onSave && saveType === "button")}
         className="h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {saving ? "Saving..." : saveLabel}
+        {isSaving ? "Saving..." : saveLabel}
       </button>
     </>
   );
