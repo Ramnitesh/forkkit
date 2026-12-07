@@ -32,6 +32,7 @@ import { useStorefrontSession } from "@/components/slug/common/storefront-sessio
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { openExternalUrl } from "@/lib/phone";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import {
   getDayShifts,
   WEEK_DAYS,
@@ -2706,7 +2707,7 @@ export default function BookingPage({ data }) {
           )}
         </div>
 
-        <form id="booking-form" onSubmit={handleSubmit} className="space-y-5">
+        <AsyncSubmitForm id="booking-form" onSubmit={handleSubmit} className="space-y-5">
           {/* DATE */}
           <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -4066,7 +4067,7 @@ export default function BookingPage({ data }) {
             By continuing, you agree to share your booking details with{" "}
             {toDisplayName(t.name) || "this business"} for booking confirmation.
           </p>
-        </form>
+        </AsyncSubmitForm>
       </div>
 
       {/*

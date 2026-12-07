@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
@@ -594,7 +595,7 @@ export default function BusinessLogin() {
           </p>
         </div>
 
-        <form
+        <AsyncSubmitForm
           id="business-login-form"
           onSubmit={
             flow === "pin"
@@ -726,26 +727,28 @@ export default function BusinessLogin() {
             <div className="flex items-center justify-between text-xs">
               {/* ONLY SHOW WHEN NUMBER IS LOCKED */}
               {phoneLocked && (
-                <button
+                <Button
                   type="button"
-                  className="text-muted-foreground underline"
+                  variant="link"
+                  className="h-auto p-0 text-muted-foreground underline"
                   onClick={changeNumber}
                   disabled={loading}
                 >
                   Change number
-                </button>
+                </Button>
               )}
 
-              <button
+              <Button
                 type="button"
-                  className={`text-primary underline ${ !phoneLocked ? "ml-auto" : "" }`}
+                variant="link"
+                className={`h-auto p-0 text-primary underline ${ !phoneLocked ? "ml-auto" : "" }`}
                 onClick={resendOtp}
                 disabled={loading || timeLeft > 0}
               >
                 {timeLeft > 0
                   ? `Resend OTP in ${formatTime(timeLeft)}`
                   : "Resend OTP"}
-              </button>
+              </Button>
             </div>
           )}
 
@@ -756,7 +759,7 @@ export default function BusinessLogin() {
             </p>
           )}
 
-        </form>
+        </AsyncSubmitForm>
         {flow === "pin" && (
           <button
             type="button"

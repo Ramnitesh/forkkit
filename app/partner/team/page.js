@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { UserPlus, Loader2 } from "lucide-react";
+import { UserPlus } from "lucide-react";
 
 import { partnerApi, getStoredPartner } from "@/components/partner/partnerApi";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { Button } from "@/components/ui/button";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 
 const TYPE_LABELS = { partner: "Partner", manager: "Manager", agent: "Agent" };
 
@@ -93,7 +95,7 @@ export default function PartnerTeamPage() {
       </div>
 
       {canRecruit ? (
-        <form
+        <AsyncSubmitForm
           onSubmit={submit}
           className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-5"
         >
@@ -122,19 +124,15 @@ export default function PartnerTeamPage() {
 
           {/* Email input removed */}
 
-          <button
+          <Button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+            className="rounded-lg px-4 py-2 text-sm font-semibold"
           >
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <UserPlus className="h-4 w-4" />
-            )}
+            <UserPlus className="h-4 w-4" />
             Add
-          </button>
-        </form>
+          </Button>
+        </AsyncSubmitForm>
       ) : null}
 
       {notice ? (

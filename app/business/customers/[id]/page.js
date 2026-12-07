@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -781,7 +782,7 @@ export default function CustomerDetailsPage() {
           saving={membershipBusy === topup.id}
           saveLabel="Add credit"
         >
-          <form
+          <AsyncSubmitForm
             id="membership-topup-form"
             onSubmit={saveTopup}
             className="space-y-4"
@@ -816,7 +817,7 @@ export default function CustomerDetailsPage() {
                 </Button>
               </div>
             </div>
-          </form>
+          </AsyncSubmitForm>
         </Modal>
       )}
 

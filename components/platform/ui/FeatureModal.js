@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import Modal from "./Modal";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { platformApi } from "./platformApi";
 
 /**
@@ -82,7 +83,7 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
       saving={saving}
       saveLabel="Save Changes"
     >
-      <form onSubmit={handleSubmit}>
+      <AsyncSubmitForm onSubmit={handleSubmit}>
         {error && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
@@ -174,7 +175,7 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
           </div>
         </div>
 
-      </form>
+      </AsyncSubmitForm>
     </Modal>
   );
 }

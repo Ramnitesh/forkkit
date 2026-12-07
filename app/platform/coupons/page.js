@@ -5,6 +5,7 @@ import { Eye, Pencil, Trash2 } from "lucide-react";
 import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import LoadingState from "@/components/platform/ui/LoadingState";
 import Modal from "@/components/platform/ui/Modal";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import CouponCodeModal from "@/components/platform/ui/CouponCodeModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
 
@@ -126,7 +127,7 @@ export default function CouponCodesPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_1fr]">
-        <form
+        <AsyncSubmitForm
           onSubmit={createCode}
           className="rounded-xl border bg-card p-5 shadow-sm"
         >
@@ -185,7 +186,7 @@ export default function CouponCodesPage() {
               {saving ? "Creating..." : "Create coupon code"}
             </button>
           </div>
-        </form>
+        </AsyncSubmitForm>
 
         <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
           <div className="border-b px-5 py-4 font-semibold">

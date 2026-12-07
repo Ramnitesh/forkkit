@@ -30,6 +30,7 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import Modal from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { goBackWithinPage, pushBackLayer } from "@/lib/navigation";
 import { createId } from "@/lib/id";
 
@@ -1520,7 +1521,7 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel={editPlan ? "Save Changes" : "Create Plan"}
         >
-            <form
+            <AsyncSubmitForm
               id="membership-plan-form"
               onSubmit={savePlan}
               className="space-y-4"
@@ -1713,7 +1714,7 @@ export default function MembershipPanel({ embedded = false }) {
                 </div>
               )}
 
-            </form>
+            </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -1729,7 +1730,7 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel="Enroll"
         >
-            <form
+            <AsyncSubmitForm
               id="membership-enroll-form"
               onSubmit={enroll}
               className="space-y-4"
@@ -1844,7 +1845,7 @@ export default function MembershipPanel({ embedded = false }) {
                 </div>
               </div>
 
-            </form>
+            </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -1861,7 +1862,7 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel="Create shared membership"
         >
-            <form
+            <AsyncSubmitForm
               id="membership-shared-form"
               onSubmit={createShared}
               className="space-y-4"
@@ -2059,7 +2060,7 @@ export default function MembershipPanel({ embedded = false }) {
                 );
               })()}
 
-            </form>
+            </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -2076,7 +2077,7 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel="Add contribution"
         >
-            <form
+            <AsyncSubmitForm
               id="membership-contribution-form"
               onSubmit={saveTopup}
               className="space-y-4"
@@ -2113,7 +2114,7 @@ export default function MembershipPanel({ embedded = false }) {
                   </button>
                 </div>
               </div>
-            </form>
+            </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -2129,7 +2130,7 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel="Create group"
         >
-            <form
+            <AsyncSubmitForm
               id="membership-group-form"
               onSubmit={createGroup}
               className="space-y-4"
@@ -2155,7 +2156,7 @@ export default function MembershipPanel({ embedded = false }) {
                   placeholder="Optional"
                 />
               </div>
-            </form>
+            </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -2174,7 +2175,7 @@ export default function MembershipPanel({ embedded = false }) {
           saving={addingCustomer}
           saveLabel="Add customer"
         >
-            <form
+            <AsyncSubmitForm
               id="membership-customer-form"
               onSubmit={createCustomer}
               className="space-y-4"
@@ -2205,7 +2206,7 @@ export default function MembershipPanel({ embedded = false }) {
               </div>
               {/* Email input removed */}
 
-            </form>
+            </AsyncSubmitForm>
         </Modal>
       )}
 

@@ -34,6 +34,9 @@ export async function GET(request) {
       .toLowerCase();
 
     const status = RETURN_STATUSES.includes(requested) ? requested : null;
+    const limit = Math.min(Math.max(Number(searchParams.get("limit")) || 10, 1), 100);
+    const page = Math.max(Number(searchParams.get("page")) || 1, 1);
+    const offset = (page - 1) * limit;
 
     /*
      * Returns are order records. A scoped staff user sees only returns for
@@ -58,6 +61,20 @@ export async function GET(request) {
       staffClause = `AND o."assignedStaffId" = $${params.length}`;
     }
 
+    const where = `r."tenantId" = $1 ${statusClause} ${staffClause}`;
+
+    const { rows: countRows } = await db.query(
+      `
+        SELECT COUNT(*)::int AS count
+        FROM return_requests r
+        LEFT JOIN orders o
+          ON o.id = r."orderId"
+          AND o."tenantId" = r."tenantId"
+        WHERE ${where}
+      `,
+      params,
+    );
+
     const { rows } = await db.query(
       `
         SELECT
@@ -81,14 +98,14 @@ export async function GET(request) {
         LEFT JOIN orders o
           ON o.id = r."orderId"
           AND o."tenantId" = r."tenantId"
-        WHERE r."tenantId" = $1
-          ${statusClause}
-          ${staffClause}
+        WHERE ${where}
         ORDER BY r."createdAt" DESC
-        LIMIT 200
+        LIMIT $${params.length + 1} OFFSET $${params.length + 2}
       `,
-      params,
+      [...params, limit, offset],
     );
+
+    const total = Number(countRows[0]?.count || 0);
 
     return json({
       returns: rows.map((row) => ({
@@ -96,6 +113,10 @@ export async function GET(request) {
         orderTotal: row.orderTotal == null ? null : Number(row.orderTotal),
         items: normalizeOrderItems(row.items),
       })),
+      total,
+      page,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
     });
   } catch (e) {
     console.error("Business returns load error:", e);

@@ -28,6 +28,7 @@ export default function FeatureCheckout({
   formatMoney,
   onBack,
   onRemoveFeature,
+  onFeatureClick,
   onCouponCodeChange,
   onApplyCoupon,
   onClearOrder,
@@ -53,52 +54,6 @@ export default function FeatureCheckout({
           <ShieldCheck className="h-4 w-4" />
           Secure Cashfree checkout
         </span>
-      </div>
-
-      <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-900 px-5 py-6 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-8">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 -z-10 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-rose-300">
-              Feature checkout
-            </p>
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Complete your{" "}
-              <span className="bg-gradient-to-r from-rose-300 via-pink-200 to-rose-400 bg-clip-text text-transparent">
-                payment
-              </span>
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-white/75">
-              Pay securely online with Cashfree. We verify the payment with
-              Cashfree before submitting your feature request.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 px-5 py-3 backdrop-blur">
-            <p className="text-xs text-white/70">Your selection</p>
-            <p className="mt-0.5 text-base font-bold">
-              {selectedCount} feature{selectedCount === 1 ? "" : "s"}
-            </p>
-            <p className="mt-0.5 text-xs text-white/70">Yearly billing</p>
-          </div>
-        </div>
-        <div className="mt-6 grid max-w-3xl grid-cols-3 gap-2 sm:gap-4">
-          {[
-            ["1", "Review", true],
-            ["2", "Pay online", true],
-            ["3", "We verify", false],
-          ].map(([number, label, complete]) => (
-            <div key={number} className="flex items-center gap-2">
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${complete ? "bg-primary text-primary-foreground" : "border border-white/30 text-white/70"}`}
-              >
-                {complete ? <Check className="h-4 w-4" /> : number}
-              </span>
-              <span className="text-[11px] font-semibold text-white/85 sm:text-sm">
-                {label}
-              </span>
-            </div>
-          ))}
-        </div>
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(300px,0.85fr)_minmax(0,1.35fr)]">
@@ -137,17 +92,21 @@ export default function FeatureCheckout({
                   key={feature.key}
                   className="flex items-start justify-between gap-3"
                 >
-                  <div className="flex min-w-0 items-start gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onFeatureClick?.(feature)}
+                    className="flex min-w-0 items-start gap-2 text-left"
+                  >
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-800">
+                      <p className="truncate text-sm font-semibold text-slate-800 underline-offset-2 hover:underline">
                         {feature.label}
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-500">
                         1 year access
                       </p>
                     </div>
-                  </div>
+                  </button>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className="text-sm font-bold text-slate-900">
                       {formatMoney(feature.yearlyPrice)}

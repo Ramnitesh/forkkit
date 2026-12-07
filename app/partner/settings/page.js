@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-
 import { partnerApi, getStoredPartner } from "@/components/partner/partnerApi";
+import { Button } from "@/components/ui/button";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 
 export default function PartnerSettingsPage() {
   const [account, setAccount] = useState(getStoredPartner());
@@ -79,7 +79,7 @@ export default function PartnerSettingsPage() {
         </div>
       </div>
 
-      <form onSubmit={save} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <AsyncSubmitForm onSubmit={save} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold text-slate-900">Payout details</h2>
 
         <div className="flex gap-2">
@@ -144,15 +144,14 @@ export default function PartnerSettingsPage() {
           <div className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>
         ) : null}
 
-        <button
+        <Button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
+          className="rounded-lg px-5 py-2 text-sm font-semibold"
         >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Save details
-        </button>
-      </form>
+        </Button>
+      </AsyncSubmitForm>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
@@ -1470,12 +1471,12 @@ function SignupForm() {
                           </span>
                         </div>
 
-                        <form
+                        <AsyncSubmitForm
                           id="signup-phone-otp-form"
                           className="flex justify-center gap-2 sm:gap-3"
                           onSubmit={(event) => {
                             event.preventDefault();
-                            handlePhoneSignup();
+                            return handlePhoneSignup();
                           }}
                           onPaste={handleOtpPaste}
                         >
@@ -1501,7 +1502,7 @@ function SignupForm() {
                               aria-label={`OTP digit ${index + 1}`}
                             />
                           ))}
-                        </form>
+                        </AsyncSubmitForm>
 
                         <p className="text-center text-xs text-muted-foreground">
                           Enter the 6-digit code sent to{" "}

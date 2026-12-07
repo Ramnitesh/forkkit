@@ -193,6 +193,25 @@ export default function UpiPaymentPanel({
 
       <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
         <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">Payee Name</span>
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="break-all">{payment.name}</span>
+            <button
+              type="button"
+              aria-label="Copy Payee Name"
+              title="Copy Payee Name"
+              onClick={() => copy(payment.name, "Payee Name copied", "name")}
+              className="rounded p-1 text-muted-foreground transition hover:bg-background hover:text-foreground"
+            >
+              {copiedField === "upi" ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">UPI ID</span>
           <span className="flex items-center gap-1.5 font-medium">
             <span className="break-all">{payment.id}</span>
@@ -247,7 +266,7 @@ export default function UpiPaymentPanel({
           </div>
         ) : null}
       </div>
-
+      {/*
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button
           type="button"
@@ -267,7 +286,7 @@ export default function UpiPaymentPanel({
           <ExternalLink />
           Pay using UPI App
         </Button>
-      </div>
+      </div> */}
 
       {orderId ? (
         <div className="rounded-lg border bg-muted/20 p-3">

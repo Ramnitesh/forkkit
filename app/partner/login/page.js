@@ -10,6 +10,8 @@ import { storePartnerSession } from "@/components/partner/partnerApi";
 import { DEFAULT_PARTNER_RATES } from "@/components/partner/commission-plan";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { PinInput } from "@/components/ui/pin-input";
+import { Button } from "@/components/ui/button";
+import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { normalizePhone } from "@/lib/phone";
 
 const PIN_LENGTH = 4;
@@ -283,7 +285,7 @@ export default function PartnerLoginPage() {
           </div>
         </div>
 
-        <form
+        <AsyncSubmitForm
           onSubmit={
             flow === "pin" ? submitPin : flow === "set-pin" ? savePin : submitOtp
           }
@@ -355,13 +357,15 @@ export default function PartnerLoginPage() {
               />
               {fieldErrors.otp ? <p id="partner-login-otp-error" className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.otp}</p> : null}
 
-              <button
+              <Button
                 type="button"
                 onClick={sendOtp}
-                className="mt-1 text-xs hover:underline border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                variant="secondary"
+                size="sm"
+                className="mt-1 text-xs"
               >
                 Resend OTP
-              </button>
+              </Button>
             </div>
           ) : null}
 
@@ -371,7 +375,7 @@ export default function PartnerLoginPage() {
             </div>
           ) : null}
 
-          <button
+          <Button
             type="submit"
             disabled={
               loading ||
@@ -380,7 +384,7 @@ export default function PartnerLoginPage() {
                 (pin.length !== PIN_LENGTH || confirmPin.length !== PIN_LENGTH)) ||
               (flow === "otp" && otpSent && otp.length !== 6)
             }
-            className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
+            className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {flow === "pin"
@@ -390,8 +394,8 @@ export default function PartnerLoginPage() {
                 : otpSent
                   ? "Verify OTP"
                   : "Send OTP"}
-          </button>
-        </form>
+          </Button>
+        </AsyncSubmitForm>
 
         {flow === "pin" ? (
           <div className="mt-4 space-y-3">

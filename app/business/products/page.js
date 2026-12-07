@@ -60,6 +60,7 @@ import {
   Trash2,
   Search,
   FolderTree,
+  Copy,
   X,
   Check,
   ChevronDown,
@@ -1073,6 +1074,48 @@ function ProductsInner() {
           ? ""
           : String(p.stockQty),
       barcode: p.barcode || "",
+      manufacturingDate: p.manufacturingDate
+        ? String(p.manufacturingDate).slice(0, 10)
+        : "",
+      expiryDate: p.expiryDate ? String(p.expiryDate).slice(0, 10) : "",
+      labelConfig: { ...BLANK.labelConfig, ...(p.labelConfig || {}) },
+    });
+
+    setOpen(true);
+  };
+
+  const openCopy = (p) => {
+    if (!canAddNewProduct()) {
+      return;
+    }
+
+    setMatrixUndoSnapshot(null);
+    // Prefill a new product from an existing one; keep editing null so save creates.
+    setEditing(null);
+
+    setPendingDeletedImages([]);
+    setPendingImageFiles([]);
+    setPendingImagePreviews([]);
+
+    setF({
+      name: `${String(p.name || "").trim()} (Copy)`,
+      description: p.description || "",
+      categoryId: p.categoryId,
+      price: p.price,
+      discountPrice: p.discountPrice || "",
+      images: (p.images || []).join(","),
+      available: p.available !== false,
+      badges: normalizeBadges(p.badges).join(", "),
+      diet: normalizeProductValue(p.diet, productLabel.kind),
+      ...applyCategoryTemplate(p.categoryId, cats, p),
+      variantPricingMode: resolveVariantPricingMode(p),
+      allowCakeMessage: !!p.allowCakeMessage,
+      stockQty:
+        p.stockQty === null || p.stockQty === undefined
+          ? ""
+          : String(p.stockQty),
+      // Barcodes identify a physical item; a copied product should get its own.
+      barcode: "",
       manufacturingDate: p.manufacturingDate
         ? String(p.manufacturingDate).slice(0, 10)
         : "",
@@ -3103,6 +3146,7 @@ function ProductsInner() {
                               p={p}
                               cats={cats}
                               onEdit={openEdit}
+                              onCopy={openCopy}
                               onDelete={del}
                               salonMode={salonMode}
                               hasProductBarcode={hasProductBarcode}
@@ -3158,6 +3202,7 @@ function ProductsInner() {
                         p={p}
                         cats={cats}
                         onEdit={openEdit}
+                        onCopy={openCopy}
                         onDelete={del}
                         salonMode={salonMode}
                         hasProductBarcode={hasProductBarcode}
@@ -4813,6 +4858,7 @@ function ProductsInner() {
 function ProductRow({
   p,
   onEdit,
+  onCopy,
   onDelete,
   salonMode,
   hasProductBarcode = false,
@@ -4829,7 +4875,7 @@ function ProductRow({
   const outOfStock = isTracked && qty <= 0;
   const lowStock = isTracked && qty > 0 && qty <= 3;
 
-  const copy = async (text) => {
+  const copyToClipboard = async (text) => {
     try {
       await navigator.clipboard.writeText(text);
       toast.success("Copied to clipboard");
@@ -4876,69 +4922,83 @@ function ProductRow({
             )}
           </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-1">
-                  {p.veg === true ? (
-                    <span
-                      className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-emerald-600"
-                      title="Vegetarian"
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                    </span>
-                  ) : p.veg === false ? (
-                    <span
-                      className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-rose-600"
-                      title="Non-Vegetarian"
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
-                    </span>
-                  ) : null}
-                  <p
-                    className="truncate text-[13px] font-semibold leading-5 text-neutral-900"
-                    title={p.name}
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1">
+                {p.veg === true ? (
+                  <span
+                    className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-emerald-600"
+                    title="Vegetarian"
                   >
-                    {p.name}
-                  </p>
-                </div>
-
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-muted-foreground">
-                  <span className="font-mono text-[10px] text-neutral-500">
-                    {sku}
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
                   </span>
-                  {isTracked && (
-                    <span
-                      className={
-                        outOfStock
-                          ? "font-medium text-rose-600"
-                          : lowStock
-                            ? "font-medium text-amber-600"
-                            : "text-neutral-500"
-                      }
-                    >
-                      • {outOfStock ? "Out of stock" : `${qty} in stock`}
-                    </span>
-                  )}
-                  {p.available === false && (
-                    <span className="font-medium text-rose-600">
-                      • Unavailable
-                    </span>
-                  )}
-                  {p.variants?.length > 0 && (
-                    <span className="text-neutral-500">
-                      • {p.variants.length} var
-                    </span>
-                  )}
-                  {p.addons?.length > 0 && (
-                    <span className="text-neutral-500">
-                      • {p.addons.length} add-on
-                    </span>
-                  )}
-                </div>
+                ) : p.veg === false ? (
+                  <span
+                    className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-rose-600"
+                    title="Non-Vegetarian"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
+                  </span>
+                ) : null}
+                <p
+                  className="truncate text-[13px] font-semibold leading-5 text-neutral-900"
+                  title={p.name}
+                >
+                  {p.name}
+                </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2 self-start">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-muted-foreground">
+                <span className="font-mono text-[10px] text-neutral-500">
+                  {sku}
+                </span>
+                {isTracked && (
+                  <span
+                    className={
+                      outOfStock
+                        ? "font-medium text-rose-600"
+                        : lowStock
+                          ? "font-medium text-amber-600"
+                          : "text-neutral-500"
+                    }
+                  >
+                    • {outOfStock ? "Out of stock" : `${qty} in stock`}
+                  </span>
+                )}
+                {p.available === false && (
+                  <span className="font-medium text-rose-600">
+                    • Unavailable
+                  </span>
+                )}
+                {p.variants?.length > 0 && (
+                  <span className="text-neutral-500">
+                    • {p.variants.length} var
+                  </span>
+                )}
+                {p.addons?.length > 0 && (
+                  <span className="text-neutral-500">
+                    • {p.addons.length} add-on
+                  </span>
+                )}
+              </div>
+
+              {hasProductBarcode && p.barcode ? (
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard(p.barcode)}
+                  className="mt-0.5 inline-flex max-w-full items-center gap-1 text-[10px] font-mono text-neutral-400 hover:text-neutral-700"
+                  title="Copy barcode"
+                >
+                  <Barcode className="h-3 w-3 shrink-0" />
+                  <span className="truncate max-w-[140px] sm:max-w-[220px]">
+                    {p.barcode}
+                  </span>
+                </button>
+              ) : null}
+            </div>
+
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <div className="flex items-center gap-2">
                 <div className="shrink-0 text-right">
                   <div className="text-[13px] font-semibold leading-5 text-neutral-900">
                     {price}
@@ -4947,59 +5007,6 @@ function ProductRow({
                     <div className="text-[10px] leading-4 text-neutral-400 line-through">
                       {oldPrice}
                     </div>
-                  )}
-                </div>
-                <div className="flex items-center gap-0.5">
-                  {!salonMode && hasProductBarcode && (
-                    <button
-                      type="button"
-                      onClick={() => onPrint?.(p)}
-                      className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
-                      aria-label={`Print label for ${p.name}`}
-                      title="Print label"
-                    >
-                      <Printer className="h-4 w-4" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onEdit(p)}
-                    className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
-                    aria-label={`Edit ${p.name}`}
-                    title="Edit"
-                  >
-                    <Edit className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDelete(p)}
-                    className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-rose-50 hover:text-rose-600"
-                    aria-label={`Delete ${p.name}`}
-                    title="Delete"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {(isTracked || !salonMode) && (
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  {hasProductBarcode && p.barcode ? (
-                    <button
-                      type="button"
-                      onClick={() => copy(p.barcode)}
-                      className="inline-flex max-w-full items-center gap-1 text-[10px] font-mono text-neutral-400 hover:text-neutral-700"
-                      title="Copy barcode"
-                    >
-                      <Barcode className="h-3 w-3 shrink-0" />
-                      <span className="truncate max-w-[140px] sm:max-w-[220px]">
-                        {p.barcode}
-                      </span>
-                    </button>
-                  ) : (
-                    <span />
                   )}
                 </div>
 
@@ -5037,7 +5044,48 @@ function ProductRow({
                   </div>
                 )}
               </div>
-            )}
+
+              <div className="flex items-center gap-0.5">
+                {!salonMode && hasProductBarcode && (
+                  <button
+                    type="button"
+                    onClick={() => onPrint?.(p)}
+                    className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+                    aria-label={`Print label for ${p.name}`}
+                    title="Print label"
+                  >
+                    <Printer className="h-4 w-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onCopy?.(p)}
+                  className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+                  aria-label={`Copy ${p.name}`}
+                  title="Copy"
+                >
+                  <Copy className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onEdit(p)}
+                  className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+                  aria-label={`Edit ${p.name}`}
+                  title="Edit"
+                >
+                  <Edit className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete(p)}
+                  className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-rose-50 hover:text-rose-600"
+                  aria-label={`Delete ${p.name}`}
+                  title="Delete"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </Card>

@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import AppPagination from "@/components/ui/app-pagination";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -63,6 +64,10 @@ export default function BusinessReturnsPage() {
   const [returns, setReturns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   // The request currently being resolved, and the note typed for it.
   const [resolving, setResolving] = useState("");
@@ -79,10 +84,15 @@ export default function BusinessReturnsPage() {
     setLoading(true);
 
     try {
-      const res = await fetch(
-        `/api/business/returns${filter ? `?status=${filter}` : ""}`,
-        { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
-      );
+      const params = new URLSearchParams();
+      if (filter) params.set("status", filter);
+      params.set("page", String(page));
+      params.set("limit", String(pageSize));
+
+      const res = await fetch(`/api/business/returns?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
 
       const data = await res.json().catch(() => ({}));
 
@@ -91,12 +101,14 @@ export default function BusinessReturnsPage() {
       }
 
       setReturns(Array.isArray(data.returns) ? data.returns : []);
+      setTotal(Number(data.total || 0));
+      setTotalPages(Math.max(Number(data.totalPages || 1), 1));
     } catch (e) {
       toast.error(e.message || "Failed to load return requests");
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [filter, page, pageSize]);
 
   useEffect(() => {
     load();
@@ -169,7 +181,10 @@ export default function BusinessReturnsPage() {
           <button
             key={entry.key || "all"}
             type="button"
-            onClick={() => setFilter(entry.key)}
+            onClick={() => {
+              setFilter(entry.key);
+              setPage(1);
+            }}
             className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${ filter === entry.key ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted" }`}
           >
             {entry.label}
@@ -355,6 +370,23 @@ export default function BusinessReturnsPage() {
             );
           })}
         </div>
+      )}
+
+      {total > 0 && (
+        <Card className="mt-4 overflow-hidden shadow-none">
+          <AppPagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={total}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            itemLabel="requests"
+          />
+        </Card>
       )}
     </div>
   );
