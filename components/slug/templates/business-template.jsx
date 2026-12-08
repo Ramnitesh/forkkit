@@ -19,10 +19,7 @@ import {
 } from "lucide-react";
 import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
 import { productRef } from "@/lib/product-slug";
-import {
-  normalizePhone,
-  whatsappNumber as waNumber,
-} from "@/lib/phone";
+import { normalizePhone, whatsappNumber as waNumber } from "@/lib/phone";
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { canUseStorefrontBookings } from "@/lib/business-capabilities";
@@ -421,9 +418,7 @@ export default function BusinessTemplate({
 
                 {t.address && (
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      t.name && t.address ? `${t.name}, ${t.address}` : "",
-                    )}`}
+                    href={getGoogleMapsUrl(t.name, t.address)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block cursor-pointer"
@@ -813,7 +808,7 @@ export default function BusinessTemplate({
                   viewport={{
                     once: true,
                   }}
-                  className={`overflow-hidden rounded-3xl bg-neutral-100 ${ featured ? "col-span-2 row-span-2" : "col-span-1 row-span-1" }`}
+                  className={`overflow-hidden rounded-3xl bg-neutral-100 ${featured ? "col-span-2 row-span-2" : "col-span-1 row-span-1"}`}
                 >
                   <img
                     src={image}
@@ -891,9 +886,7 @@ export default function BusinessTemplate({
 
           <div className="rounded-3xl bg-white p-7 shadow-sm md:p-10">
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                t.name && t.address ? `${t.name}, ${t.address}` : "",
-              )}`}
+              href={getGoogleMapsUrl(t.name, t.address)}
               target="_blank"
               rel="noopener noreferrer"
               className="block cursor-pointer"
@@ -951,7 +944,11 @@ export default function BusinessTemplate({
                       {t.googleRating.rating}
                     </span>{" "}
                     <small className="text-neutral-400">
-                      ({t.googleRating.userRatingCount || 0} {t.googleRating.userRatingCount === 1 ? "review" : "reviews"})
+                      ({t.googleRating.userRatingCount || 0}{" "}
+                      {t.googleRating.userRatingCount === 1
+                        ? "review"
+                        : "reviews"}
+                      )
                     </small>
                   </p>
                   <a
@@ -970,9 +967,7 @@ export default function BusinessTemplate({
                     See what our customers say on Google.
                   </p>
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      t.name && t.address ? `${t.name}, ${t.address}` : "",
-                    )}`}
+                    href={getGoogleMapsUrl(t.name, t.address)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-3 inline-flex font-semibold underline underline-offset-2 hover:underline"
@@ -1029,7 +1024,7 @@ export default function BusinessTemplate({
             <div className="mt-4 space-y-3 text-sm text-neutral-500">
               {t.address && (
                 <a
-                  href={getGoogleMapsUrl(t.address)}
+                  href={getGoogleMapsUrl(t.name, t.address)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex gap-2 hover:underline"

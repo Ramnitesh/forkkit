@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -50,8 +50,8 @@ import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import { featureDetailsHref } from "@/lib/feature-upgrade";
 
 const PAYMENT_METHODS = [
-  { id: "cash", label: "Cash", icon: Banknote },
   { id: "upi", label: "UPI", icon: Smartphone },
+  { id: "cash", label: "Cash", icon: Banknote },
   { id: "card", label: "Card", icon: CreditCard },
   { id: "membership", label: "Membership", icon: Crown },
   { id: "wallet", label: "Wallet", icon: Wallet },
@@ -179,19 +179,55 @@ export default function PosCart({
   const membershipCredit = Number(membership?.remaining || 0);
   const [proofOpen, setProofOpen] = useState(false);
   const [itemsFullScreen, setItemsFullScreen] = useState(false);
-  const isUpiPaid =
-    chargedMode === "upi" || /upi/i.test(String(paymentType || ""));
-  const paidModeLabel = isUpiPaid
-    ? "UPI"
-    : chargedMode
-      ? paymentLabel(chargedMode)
-      : "";
-  const canShowProof = isUpiPaid || Boolean(paymentScreenshot);
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
 
   const isCancelledDraft =
     String(draftStatus || "")
       .trim()
       .toLowerCase() === "cancelled";
+
+  /*
+   * Payment selection:
+   *
+   * 1. Existing paid/cancelled order:
+   *    Select the actual payment method recorded on the order.
+   *
+   * 2. New order without a selected payment method:
+   *    Default to UPI.
+   *
+   * 3. Existing unpaid order with a selected payment method:
+   *    Preserve its current selection.
+   */
+  useEffect(() => {
+    if (alreadyPaid || isCancelledDraft) {
+      if (chargedMode && paymentMode !== chargedMode) {
+        onPaymentModeChange?.(chargedMode);
+      }
+
+      return;
+    }
+
+    if (!paymentMode) {
+      onPaymentModeChange?.("upi");
+    }
+  }, [
+    alreadyPaid,
+    isCancelledDraft,
+    chargedMode,
+    paymentMode,
+    onPaymentModeChange,
+  ]);
+
+  const isUpiPaid =
+    chargedMode === "upi" || /upi/i.test(String(paymentType || ""));
+
+  const paidModeLabel = isUpiPaid
+    ? "UPI"
+    : chargedMode
+      ? paymentLabel(chargedMode)
+      : "";
+
+  const canShowProof = isUpiPaid || Boolean(paymentScreenshot);
 
   const isCompletedDraft =
     String(draftStatus || "")
@@ -200,32 +236,36 @@ export default function PosCart({
 
   /*
    * The resolver's word is the only judge for what happened to a cancelled
-   * bill: "refunded" = the money went back (wallet ledger or the refunded
-   * flag), "nothing" = no payment was ever taken. Judging it here from the
-   * due figure instead is how "Payment refunded" ended up on a record the
-   * list called "Nothing to pay".
+   * bill: "refunded" = the money went back, "nothing" = no payment taken.
    */
   const cancelledTookMoney = isCancelledDraft && paymentStateKey === "refunded";
+
   const lockEdits = Boolean(editLocked);
   const hasSplit = splitPayments?.length > 0;
+
   const splitTotal = (splitPayments || []).reduce(
     (sum, payment) => sum + Number(payment.amount || 0),
     0,
   );
+
   const splitMismatch = hasSplit && Math.abs(splitTotal - pricing.total) > 0.01;
+
   const membershipShort =
     !hasSplit &&
     paymentMode === "membership" &&
     membershipCredit + 0.01 < pricing.total;
+
   const cashShort =
     !hasSplit &&
     paymentMode === "cash" &&
     tender !== "" &&
     Number(tender) + 0.01 < pricing.total;
+
   const walletShort =
     !hasSplit &&
     paymentMode === "wallet" &&
     Number(walletInfo?.balance || 0) + 0.01 < pricing.total;
+
   const canCharge =
     cart.length > 0 &&
     !alreadyPaid &&
@@ -283,6 +323,8 @@ export default function PosCart({
   const availableModes = posConfig?.modes?.length
     ? FULFILLMENT.filter((item) => posConfig.modes.includes(item.id))
     : FULFILLMENT;
+
+  const hasCustomerDetails = Boolean(posAddress || posSchedule || posNotes);
 
   if (itemsFullScreen) {
     return (
@@ -388,138 +430,137 @@ export default function PosCart({
           ) : null}
 
           {customer ? (
-            <div className="flex items-center gap-1.5 rounded-xl border border-primary/10 bg-primary/5/70 px-2 py-1 sm:gap-2 sm:px-2.5 sm:py-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground sm:h-8 sm:w-8 sm:text-[11px]">
-                {(customer.name || customer.phone || "C")
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] font-semibold text-foreground">
-                  {customer.name || "Customer"}
-                </p>
-                <p className="truncate text-[10px] text-muted-foreground">
-                  {customer.phone || "No phone"}
-                  {customer.points !== undefined
-                    ? ` · ${Number(customer.points || 0)} pts`
-                    : ""}
-                </p>
-
-                {(posAddress || posSchedule || posNotes) && (
-                  <div className="mt-1 space-y-0.5 border-t border-primary/20/70 pt-1">
-                    {posAddress && (
-                      <p className="flex items-start gap-1 text-[9px] text-muted-foreground">
-                        <MapPin className="mt-0.5 h-2.5 w-2.5 shrink-0 text-primary" />
-                        <span className="line-clamp-1 sm:line-clamp-2">
-                          {posAddress}
-                        </span>
-                      </p>
-                    )}
-
-                    {posSchedule && (
-                      <p className="flex items-center gap-1 text-[9px] text-muted-foreground">
-                        <CalendarClock className="h-2.5 w-2.5 shrink-0 text-primary" />
-                        <span className="truncate">
-                          {formatSchedule(posSchedule)}
-                        </span>
-                      </p>
-                    )}
-
-                    {posNotes && (
-                      <p className="flex items-start gap-1 text-[9px] text-muted-foreground">
-                        <StickyNote className="mt-0.5 h-2.5 w-2.5 shrink-0 text-primary" />
-                        <span className="line-clamp-1 sm:line-clamp-2">
-                          {posNotes}
-                        </span>
-                      </p>
-                    )}
+            <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2 transition-all">
+              <div className="flex items-center justify-between gap-2 sm:gap-3">
+                <div className="flex min-w-0 items-center gap-2.5 sm:shrink-0">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold tracking-wide text-primary-foreground">
+                    {(customer.name || customer.phone || "C")
+                      .slice(0, 2)
+                      .toUpperCase()}
                   </div>
-                )}
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-xs font-semibold leading-tight text-foreground">
+                        {customer.name || "Customer"} {" · "}
+                        {customer.name &&
+                          walletInfo &&
+                          Number(walletInfo.points || 0) + " pts"}
+                      </p>
+
+                      {customer.points !== undefined && (
+                        <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
+                          {Number(customer.points || 0)} pts
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
+                      {customer.phone || "No phone"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  {hasCustomerDetails && (
+                    <button
+                      type="button"
+                      onClick={() => setDetailsExpanded((prev) => !prev)}
+                      aria-label={
+                        detailsExpanded ? "Hide details" : "Show details"
+                      }
+                      aria-expanded={detailsExpanded}
+                      className={`flex h-7 w-7 items-center justify-center rounded-lg border transition active:scale-95 ${
+                        detailsExpanded
+                          ? "border-primary/30 bg-primary/10 text-primary"
+                          : "border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                      }`}
+                    >
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                          detailsExpanded ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={onPickCustomer}
+                    disabled={controlsDisabled}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-input bg-secondary text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+                    aria-label="Change customer"
+                  >
+                    <PencilLine className="h-3.5 w-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetailsExpanded(false);
+                      onClearCustomer();
+                    }}
+                    disabled={controlsDisabled}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-input bg-secondary text-secondary-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+                    aria-label="Remove customer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={onPickCustomer}
-                disabled={controlsDisabled}
-                className="rounded-lg border border-input bg-secondary p-1 text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50 sm:p-1.5"
-                aria-label="Change customer"
-              >
-                <PencilLine className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onClearCustomer}
-                disabled={controlsDisabled}
-                className="rounded-lg border border-input bg-secondary p-1 text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50 sm:p-1.5"
-                aria-label="Remove customer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+
+              {hasCustomerDetails && detailsExpanded && (
+                <div className="mt-2 space-y-1.5 border-t border-primary/15 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+                  {posAddress && (
+                    <p className="flex items-start gap-2">
+                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                      <span className="break-words">{posAddress}</span>
+                    </p>
+                  )}
+
+                  {posSchedule && (
+                    <p className="flex items-center gap-2">
+                      <CalendarClock className="h-3.5 w-3.5 shrink-0 text-primary" />
+                      <span>{formatSchedule(posSchedule)}</span>
+                    </p>
+                  )}
+
+                  {posNotes && (
+                    <p className="flex items-start gap-2">
+                      <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                      <span className="break-words">{posNotes}</span>
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <button
               type="button"
               onClick={onPickCustomer}
               disabled={controlsDisabled}
-              className="flex w-full items-center gap-2 rounded-xl border border-dashed border-input bg-secondary px-2 py-1 text-left text-secondary-foreground transition hover:border-primary/30 hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50 sm:px-2.5 sm:py-2"
+              className="group flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-input bg-secondary px-3 py-2 text-left text-secondary-foreground transition hover:border-primary/30 hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-muted-foreground/60 sm:h-8 sm:w-8">
-                <UserRound className="h-4 w-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] font-semibold leading-tight text-muted-foreground">
-                  Walk-in / Add customer
-                </p>
-                <p className="hidden text-[10px] text-muted-foreground/60 sm:block">
-                  optional
-                </p>
-              </div>
-              <Plus className="h-4 w-4 text-muted-foreground/60" />
-            </button>
-          )}
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground/70 transition group-hover:text-primary">
+                  <UserRound className="h-4 w-4" />
+                </div>
 
-          {membership && (
-            <button
-              type="button"
-              onClick={onToggleMembership}
-              disabled={controlsDisabled}
-              className={`flex w-full items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition disabled:cursor-not-allowed disabled:opacity-50 sm:px-2.5 ${
-                applyMembership
-                  ? "border-primary/30 bg-primary/10"
-                  : "border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-              }`}
-            >
-              <div
-                className={`flex h-6 w-6 items-center justify-center rounded-lg ${applyMembership ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground"}`}
-              >
-                <Crown className="h-3.5 w-3.5" />
+                <div className="flex min-w-0 items-center gap-2">
+                  <p className="truncate text-xs font-semibold text-foreground">
+                    Walk-in / Add customer
+                  </p>
+
+                  <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                    · optional
+                  </span>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[10px] font-semibold text-muted-foreground">
-                  {membership.planName || "Membership"} ·{" "}
-                  {inr(membership.remaining)} left
-                </p>
-                <p className="text-[9px] text-muted-foreground">
-                  {Number(membership.discountPercent || 0)}% off
-                </p>
+
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground ring-1 ring-border transition group-hover:bg-primary group-hover:text-primary-foreground group-hover:ring-primary">
+                <Plus className="h-3.5 w-3.5" />
               </div>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${applyMembership ? "bg-success text-success-foreground" : "bg-card text-muted-foreground"}`}
-              >
-                {applyMembership ? "Applied" : "Apply"}
-              </span>
             </button>
-          )}
-          {customer && walletInfo && Number(walletInfo.balance || 0) > 0 && (
-            <div className="flex items-center justify-between rounded-lg border border-info/20 bg-info-surface px-2 py-1 text-[9px]">
-              <span className="flex items-center gap-1 text-info">
-                <Wallet className="h-3 w-3" />
-                Wallet
-              </span>
-              <span className="font-semibold text-imfo">
-                {inr(walletInfo.balance || 0)} ·{" "}
-                {Number(walletInfo.points || 0)} pts
-              </span>
-            </div>
           )}
         </div>
 
@@ -546,7 +587,9 @@ export default function PosCart({
               size="sm"
               className="h-7 gap-1 rounded-lg px-2 text-[10px]"
               onClick={() => setItemsFullScreen((value) => !value)}
-              aria-label={itemsFullScreen ? "Exit full screen" : "Expand current order"}
+              aria-label={
+                itemsFullScreen ? "Exit full screen" : "Expand current order"
+              }
               title={itemsFullScreen ? "Exit full screen" : "Expand"}
             >
               <Maximize2 className="h-3 w-3" />
@@ -639,11 +682,6 @@ export default function PosCart({
         {cart.length > 0 ? (
           <div className="shrink-0 border-t border-border bg-card sm:max-h-none sm:overflow-visible">
             <div className="max-h-[56vh] overflow-y-auto overscroll-contain bg-muted/60 px-3 pb-1 pt-1 sm:max-h-none sm:overflow-visible sm:pb-1.5 sm:pt-1.5">
-              {/*
-                * One compact summary for every width. The previous desktop/mobile
-                * split stacked four rows and pushed Total below the fold; these
-                * figures share a single wrapped line and the Total stays tight.
-                */}
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-none sm:text-[11px]">
                 <span className="inline-flex items-center gap-1">
                   <span className="text-muted-foreground">Subtotal</span>
@@ -696,14 +734,14 @@ export default function PosCart({
                   <span className="font-medium text-muted-foreground">
                     {inr(pricing.taxAmount)}
                   </span>
-                  <span className="relative inline-flex h-3.5 items-center">
+                  <span className="relative inline-flex h-4 items-center">
                     <select
                       value={taxRate}
                       disabled={controlsDisabled}
                       onChange={(event) =>
                         onTaxRateChange(Number(event.target.value))
                       }
-                      className="h-3.5 min-h-0 appearance-none rounded border border-border bg-card pl-1 pr-3 text-[9px] font-semibold leading-none text-muted-foreground outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="h-5 min-h-0 appearance-none rounded border border-border bg-card pl-1 pr-3 text-[9px] font-semibold leading-none text-muted-foreground outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
                       aria-label="GST rate"
                     >
                       {[0, 5, 12, 18, 28].map((rate) => (
@@ -717,18 +755,18 @@ export default function PosCart({
                 </span>
               </div>
 
-              <div className="mt-0.5 flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-0.5 shadow-none sm:py-1">
-                <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+              <div className="mt-0.5 flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-0 shadow-none">
+                <span className="text-[9px] font-bold uppercase leading-4 tracking-wide text-muted-foreground">
                   Total
                 </span>
-                <span className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+                <span className="text-sm font-bold leading-5 tracking-tight text-foreground">
                   {inr(pricing.total)}
                 </span>
               </div>
             </div>
 
             <div
-              className={`border-t border-border px-3 ${alreadyPaid && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 pt-1.5 sm:space-y-2 sm:pb-3 sm:pt-2.5"}`}
+              className={`border-t border-border px-3 ${alreadyPaid && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 sm:space-y-2 sm:pb-3"}`}
             >
               {alreadyPaid && !isCancelledDraft ? (
                 <>
@@ -753,12 +791,7 @@ export default function PosCart({
                       {paidModeLabel ? ` • ${paidModeLabel}` : ""}
                     </p>
                   )}
-                  {/*
-                   * On short phones this summary scrolls. Pin the settlement
-                   * actions to the bottom of that scroll area so "Send Invoice"
-                   * stays above the charged state, with the menu shortcut
-                   * beside it - never pushed below the fold behind the nav.
-                   */}
+
                   <div className="sticky bottom-0 z-10 -mx-3 mt-1 space-y-1 border-t border-border bg-card px-3 pb-1 pt-1.5 shadow-none sm:static sm:mx-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
                     <Button
                       type="button"
@@ -769,11 +802,7 @@ export default function PosCart({
                       <MessageCircle className="mr-1.5 h-4 w-4" />
                       Send Invoice
                     </Button>
-                    {/*
-                     * The paid state is read-only, but returning to the menu
-                     * is navigation, not an edit: keep this button enabled so
-                     * a completed order never traps the operator in the bill.
-                     */}
+
                     <div className="flex items-stretch gap-2">
                       <button
                         type="button"
@@ -792,9 +821,6 @@ export default function PosCart({
               ) : (
                 <>
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
-                      Payment
-                    </p>
                     {splitPayments?.length > 0 &&
                     !alreadyPaid &&
                     !isCancelledDraft ? (
@@ -826,6 +852,7 @@ export default function PosCart({
                           </div>
                         ))}
                       </div>
+
                       {!alreadyPaid && !isCancelledDraft ? (
                         <>
                           <Button
@@ -857,6 +884,7 @@ export default function PosCart({
                           </Button>
                         </>
                       ) : null}
+
                       {splitMismatch && !alreadyPaid && !isCancelledDraft ? (
                         <p className="mt-1.5 rounded-lg bg-danger-surface px-2 py-1 text-[9px] font-medium text-danger">
                           Split totals {inr(splitTotal)}. Update it to{" "}
@@ -870,18 +898,13 @@ export default function PosCart({
                         {PAYMENT_METHODS.map((method) => {
                           const Icon = method.icon;
                           const help = FEATURE_HELP[method.id] || null;
+
                           const featureDisabled =
                             Boolean(help) &&
                             !(method.id === "membership"
                               ? membershipFeatureEnabled
                               : walletFeatureEnabled);
 
-                          /*
-                           * A disabled feature keeps its rail visible, but as a
-                           * clearly different box with a lock badge. Tapping it
-                           * opens that feature's "How it helps" panel instead of
-                           * silently doing nothing.
-                           */
                           if (featureDisabled) {
                             return (
                               <Link
@@ -904,14 +927,12 @@ export default function PosCart({
                           const walletBalance = Number(
                             walletInfo?.balance || 0,
                           );
+
                           const walletAvailable = walletBalance > 0;
-                          /*
-                           * The strip locks for a settled bill AND for a cancelled
-                           * one - the latter's money has gone back, so its rails
-                           * must not be editable either.
-                           */
+
                           const stripLocked =
                             alreadyPaid || isCancelledDraft || lockEdits;
+
                           const disabled =
                             stripLocked ||
                             (method.id === "membership"
@@ -919,10 +940,11 @@ export default function PosCart({
                               : method.id === "wallet"
                                 ? !walletAvailable
                                 : false);
+
                           /*
-                           * When the bill is already collected (or returned), the mode
-                           * strip turns into a readout: the rail the bill was paid on
-                           * is kept in the selected state and the others are inert.
+                           * For settled orders, highlight the method actually
+                           * recorded on the order. For new/unpaid orders, use
+                           * the currently selected paymentMode.
                            */
                           const active =
                             alreadyPaid || isCancelledDraft
@@ -935,12 +957,25 @@ export default function PosCart({
                               type="button"
                               disabled={disabled}
                               onClick={() => onPaymentModeChange(method.id)}
-                              className={`flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border text-[8px] font-semibold transition sm:text-[9px] ${active ? (isCancelledDraft ? "border-info/20 bg-info-surface text-info" : alreadyPaid ? "border-success/20 bg-success-surface text-success" : "border-primary/30 bg-primary/5 text-primary") : "border-border bg-card text-muted-foreground hover:border-primary/20"} ${stripLocked ? "disabled:opacity-35" : ""} disabled:cursor-not-allowed`}
+                              className={`flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg border text-[8px] font-semibold transition sm:text-[9px] ${
+                                active
+                                  ? isCancelledDraft
+                                    ? "border-info/20 bg-info-surface text-info"
+                                    : alreadyPaid
+                                      ? "border-success/20 bg-success-surface text-success"
+                                      : "border-primary/30 bg-primary/5 text-primary"
+                                  : "border-border bg-card text-muted-foreground hover:border-primary/20"
+                              } ${stripLocked ? "disabled:opacity-35" : ""} disabled:cursor-not-allowed`}
                             >
                               <Icon className="h-3.5 w-3.5" />
-                              <span className="w-full truncate text-center px-0.5">
+                              <span className="w-full truncate px-0.5 text-center">
                                 {method.label}
                               </span>
+                              {method.id === "membership" && membership
+                                ? inr(membership.remaining)
+                                : method.id === "wallet" && walletAvailable
+                                  ? inr(walletBalance)
+                                  : null}
                             </button>
                           );
                         })}
@@ -960,20 +995,21 @@ export default function PosCart({
 
                       {(chargedMode === "upi" || paymentScreenshot) &&
                       orderId ? (
-                        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2">
-                          <p className="mb-1.5 text-[10px] font-semibold text-emerald-800">
-                            UPI payment screenshot
-                          </p>
+                        <button
+                          type="button"
+                          onClick={() => setProofOpen(true)}
+                          className="flex w-full items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-2 text-left transition hover:bg-emerald-50"
+                        >
+                          <span className="flex items-center gap-2 text-[10px] font-semibold text-emerald-800">
+                            <ReceiptText className="h-3.5 w-3.5" />
+                            UPI payment proof
+                          </span>
 
-                          <PaymentProofUpload
-                            mode="business"
-                            orderId={orderId}
-                            value={paymentScreenshot}
-                            onChange={onProofUploaded}
-                            readOnly={readOnly}
-                            compact
-                          />
-                        </div>
+                          <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+                            {paymentScreenshot ? "View proof" : "Add proof"}
+                            <Maximize2 className="h-3 w-3" />
+                          </span>
+                        </button>
                       ) : null}
 
                       {paymentMode === "cash" && !isCancelledDraft ? (
@@ -984,12 +1020,18 @@ export default function PosCart({
                                 key={amount}
                                 type="button"
                                 onClick={() => onTenderChange(String(amount))}
-                                className={`flex-1 rounded-md border px-1 py-1 text-[9px] font-semibold transition ${Number(tender) === amount || (tender === "" && amount === exactCash) ? "border-primary/30 bg-primary/5 text-primary" : "border-border bg-card text-muted-foreground hover:border-primary/20"}`}
+                                className={`flex-1 rounded-md border px-1 py-1 text-[9px] font-semibold transition ${
+                                  Number(tender) === amount ||
+                                  (tender === "" && amount === exactCash)
+                                    ? "border-primary/30 bg-primary/5 text-primary"
+                                    : "border-border bg-card text-muted-foreground hover:border-primary/20"
+                                }`}
                               >
                                 {amount === exactCash ? "Exact" : `₹${amount}`}
                               </button>
                             ))}
                           </div>
+
                           <div className="flex items-center gap-1.5">
                             <Input
                               type="number"
@@ -1019,6 +1061,7 @@ export default function PosCart({
                           payment or another method.
                         </p>
                       ) : null}
+
                       {paymentMode === "wallet" && walletShort ? (
                         <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
                           Wallet balance is short by{" "}
@@ -1028,6 +1071,7 @@ export default function PosCart({
                           . Use split payment or another method.
                         </p>
                       ) : null}
+
                       {paymentMode === "membership" && membership ? (
                         <div className="rounded-lg border border-success/20 bg-success-surface px-2 py-1.5 text-[9px] text-success">
                           <div className="flex items-center justify-between">
@@ -1038,6 +1082,7 @@ export default function PosCart({
                           </div>
                         </div>
                       ) : null}
+
                       {paymentMode === "wallet" && walletInfo ? (
                         <div className="rounded-lg border border-info/20 bg-info-surface px-2 py-1.5 text-[9px] text-info">
                           <div className="flex items-center justify-between">
@@ -1071,11 +1116,14 @@ export default function PosCart({
               {!alreadyPaid && !isCancelledDraft ? (
                 <div className="hidden lg:block">{chargeButton}</div>
               ) : null}
+
               {isCancelledDraft ? (
                 <>
                   {chargeButton}
                   <p
-                    className={`text-center text-[9px] font-medium ${cancelledTookMoney ? "text-info" : "text-muted-foreground"}`}
+                    className={`text-center text-[9px] font-medium ${
+                      cancelledTookMoney ? "text-info" : "text-muted-foreground"
+                    }`}
                   >
                     {cancelledTookMoney
                       ? "This order was cancelled after its payment was taken - the money went back (payment refunded). Reopen its status to charge again."
@@ -1096,12 +1144,7 @@ export default function PosCart({
               <span>{inr(change)}</span>
             </div>
           )}
-          {/*
-            * Mobile settlement bar: the grid button jumps back to the catalog
-            * (same as "Add item" in the cart header), placed immediately to
-            * the left of Charge so the operator can leave the bill without
-            * losing it. It stays reachable on a locked/settled record too.
-            */}
+
           <div className="flex items-stretch gap-2">
             <button
               type="button"

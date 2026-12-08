@@ -29,10 +29,7 @@ import { supportsBookings, supportsOrders } from "@/lib/business-capabilities";
 import { BOOKINGS_KEY } from "@/lib/modules";
 import { badgeList } from "@/lib/badges";
 import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
-import {
-  normalizePhone,
-  whatsappNumber as waNumber,
-} from "@/lib/phone";
+import { normalizePhone, whatsappNumber as waNumber } from "@/lib/phone";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { formatInr } from "../../common/format-currency";
 
@@ -117,7 +114,7 @@ export function Hero({ t, fallback, children }) {
 
           {t.address && (
             <a
-              href={getGoogleMapsUrl(t.address)}
+              href={getGoogleMapsUrl(t.name, t.address)}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-3 flex items-start gap-2 text-xs text-white/75 hover:underline md:text-sm"
@@ -156,7 +153,7 @@ export function QuickActions({ t, actions }) {
                       : {}),
                   }
                 : { type: "button", onClick: a.onClick })}
-              className={`flex min-h-[76px] flex-col items-center justify-center rounded-2xl px-2 py-3 text-center transition hover:-translate-y-0.5 hover:shadow-md ${ active ? "" : "border border-slate-100 bg-white" }`}
+              className={`flex min-h-[76px] flex-col items-center justify-center rounded-2xl px-2 py-3 text-center transition hover:-translate-y-0.5 hover:shadow-md ${active ? "" : "border border-slate-100 bg-white"}`}
               style={
                 active
                   ? {
@@ -168,7 +165,7 @@ export function QuickActions({ t, actions }) {
             >
               <Icon className="h-6 w-6" />
               <span
-                className={`mt-1.5 text-xs font-bold md:text-sm ${ active ? "" : "text-slate-900" }`}
+                className={`mt-1.5 text-xs font-bold md:text-sm ${active ? "" : "text-slate-900"}`}
               >
                 {a.label}
               </span>
@@ -234,7 +231,7 @@ export function CategoryRail({ slug, categories, activeId, onSelect }) {
       <button
         type="button"
         onClick={() => onSelect?.("all")}
-        className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${ activeId === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200" }`}
+        className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${activeId === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
       >
         All
       </button>
@@ -244,7 +241,7 @@ export function CategoryRail({ slug, categories, activeId, onSelect }) {
           key={c.id}
           type="button"
           onClick={() => onSelect?.(c.id)}
-          className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${ activeId === c.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200" }`}
+          className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${activeId === c.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
         >
           {c.icon ? `${c.icon} ` : ""}
           {c.name}
@@ -335,7 +332,7 @@ export function ProductCard({
       aria-label={`View ${p.name}`}
       onClick={handleCardClick}
       onKeyDown={handleCardKeyDown}
-      className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl ${ outOfStock ? "opacity-90" : "" }`}
+      className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl ${outOfStock ? "opacity-90" : ""}`}
     >
       <button
         type="button"
@@ -347,7 +344,7 @@ export function ProductCard({
           <img
             src={p.images[0]}
             alt={p.name}
-            className={`h-full w-full object-contain ${ outOfStock ? "grayscale" : "" }`}
+            className={`h-full w-full object-contain ${outOfStock ? "grayscale" : ""}`}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-4xl">
@@ -389,7 +386,7 @@ export function ProductCard({
           className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:bg-white"
         >
           <Heart
-            className={`h-4 w-4 ${ wishlisted ? "fill-rose-500 text-rose-500" : "text-slate-500" }`}
+            className={`h-4 w-4 ${wishlisted ? "fill-rose-500 text-rose-500" : "text-slate-500"}`}
           />
         </button>
       )}
@@ -430,10 +427,15 @@ export function ProductCard({
                 >
                   {variant.name}
                   {variant.options.length > 0 && (
-                    <span className="font-normal">: {variant.options.slice(0, 3).join(", ")}</span>
+                    <span className="font-normal">
+                      : {variant.options.slice(0, 3).join(", ")}
+                    </span>
                   )}
                   {variant.options.length > 3 && (
-                    <span className="font-normal"> +{variant.options.length - 3}</span>
+                    <span className="font-normal">
+                      {" "}
+                      +{variant.options.length - 3}
+                    </span>
                   )}
                 </span>
               ))}
@@ -493,7 +495,6 @@ export function ProductCard({
             <Button
               size="sm"
               className="hidden h-8 px-3 text-[10px] font-bold md:inline-flex border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-
               onClick={() => onOpen(p)}
             >
               {outOfStock ? "View" : cta}
@@ -554,7 +555,7 @@ export function ContactCard({ t }) {
 
         {t.address && (
           <a
-            href={getGoogleMapsUrl(t.address)}
+            href={getGoogleMapsUrl(t.name, t.address)}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-start gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm hover:underline"

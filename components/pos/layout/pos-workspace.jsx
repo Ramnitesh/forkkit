@@ -233,17 +233,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const bookingsEnabled = modules.includes("bookings");
   const canOpenSale = Boolean(
     posConfig?.caps?.hasOrders ||
-      posConfig?.modes?.some(
-        (configuredMode) => !isResourceMode(configuredMode),
-      ),
+    posConfig?.modes?.some((configuredMode) => !isResourceMode(configuredMode)),
   );
   const canOpenBooking = bookingsEnabled;
   const showNewPosChoice = canOpenSale && canOpenBooking;
   const saleMode =
     posConfig?.modes?.find(
       (configuredMode) => !isResourceMode(configuredMode),
-    ) ||
-    "pickup";
+    ) || "pickup";
   const bookingMode =
     posConfig?.modes?.find(isResourceMode) ||
     (posConfig?.allowAppointments ? "appointment" : "booking");
@@ -267,7 +264,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [walletInfo, setWalletInfo] = useState(null);
   const [manualDiscount, setManualDiscount] = useState(0);
   const [taxRate, setTaxRate] = useState(DEFAULT_TAX_RATE);
-  const [paymentMode, setPaymentMode] = useState("cash");
+  const [paymentMode, setPaymentMode] = useState("upi");
   const [tender, setTender] = useState("");
   const [splitPayments, setSplitPayments] = useState([]);
   const [draft, setDraft] = useState(null);
@@ -1046,35 +1043,38 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [busy, charging],
   );
 
-  const clearCart = useCallback((nextMode = mode) => {
-    customerRequest.current += 1;
-    setMode(nextMode);
-    setCart([]);
-    setSuccess(null);
-    setCustomer(null);
-    setMembership(null);
-    setWalletInfo(null);
-    setManualDiscount(0);
-    setTaxRate(DEFAULT_TAX_RATE);
-    setTender("");
-    setSplitPayments([]);
-    setPaymentMode("cash");
-    saveGeneration.current += 1;
-    cartRef.current = [];
-    draftRef.current = null;
-    setDraft(null);
-    setAssignedStaffId("");
-    setPosAddress("");
-    setPosSchedule("");
-    setPosNotes("");
-    setStatusNote("");
-    setPendingStatus("");
-    setQuote(null);
-    markSavedEditSnapshot(
-      orderEditSnapshot({ taxRate: DEFAULT_TAX_RATE, mode: nextMode }),
-    );
-    markSavedCartSnapshot(cartSnapshot([]));
-  }, [markSavedCartSnapshot, markSavedEditSnapshot, mode]);
+  const clearCart = useCallback(
+    (nextMode = mode) => {
+      customerRequest.current += 1;
+      setMode(nextMode);
+      setCart([]);
+      setSuccess(null);
+      setCustomer(null);
+      setMembership(null);
+      setWalletInfo(null);
+      setManualDiscount(0);
+      setTaxRate(DEFAULT_TAX_RATE);
+      setTender("");
+      setSplitPayments([]);
+      setPaymentMode("cash");
+      saveGeneration.current += 1;
+      cartRef.current = [];
+      draftRef.current = null;
+      setDraft(null);
+      setAssignedStaffId("");
+      setPosAddress("");
+      setPosSchedule("");
+      setPosNotes("");
+      setStatusNote("");
+      setPendingStatus("");
+      setQuote(null);
+      markSavedEditSnapshot(
+        orderEditSnapshot({ taxRate: DEFAULT_TAX_RATE, mode: nextMode }),
+      );
+      markSavedCartSnapshot(cartSnapshot([]));
+    },
+    [markSavedCartSnapshot, markSavedEditSnapshot, mode],
+  );
 
   const previousOutlet = useRef(outletId);
 
@@ -2066,9 +2066,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           ? {
               ...drawUpdate,
               order:
-                (
-                  await updateOrder(order.id, { status: statusRule.status })
-                ).order || drawUpdate.order || order,
+                (await updateOrder(order.id, { status: statusRule.status }))
+                  .order ||
+                drawUpdate.order ||
+                order,
             }
           : drawUpdate;
       } else {
@@ -2630,25 +2631,31 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [products, addProduct],
   );
 
-  const performNewOrder = useCallback((nextMode = saleMode) => {
-    clearCart(nextMode);
+  const performNewOrder = useCallback(
+    (nextMode = saleMode) => {
+      clearCart(nextMode);
 
-    /*
-     * While the URL still carries ?orderId=, a reload would resurrect the
-     * opened order into what the user just cleared. Drop the param so the
-     * register behaves like a genuinely new ticket.
-     */
-    if (loadOrderId) {
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete("orderId");
+      /*
+       * While the URL still carries ?orderId=, a reload would resurrect the
+       * opened order into what the user just cleared. Drop the param so the
+       * register behaves like a genuinely new ticket.
+       */
+      if (loadOrderId) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("orderId");
 
-      const query = params.toString();
+        const query = params.toString();
 
-      router.replace(query ? `/business/orders?${query}` : "/business/orders", {
-        scroll: false,
-      });
-    }
-  }, [clearCart, loadOrderId, router, saleMode, searchParams]);
+        router.replace(
+          query ? `/business/orders?${query}` : "/business/orders",
+          {
+            scroll: false,
+          },
+        );
+      }
+    },
+    [clearCart, loadOrderId, router, saleMode, searchParams],
+  );
 
   const startNewPos = useCallback(
     (nextMode) => {
@@ -2666,13 +2673,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
 
     startNewPos(canOpenBooking ? bookingMode : saleMode);
-  }, [
-    bookingMode,
-    canOpenBooking,
-    saleMode,
-    showNewPosChoice,
-    startNewPos,
-  ]);
+  }, [bookingMode, canOpenBooking, saleMode, showNewPosChoice, startNewPos]);
 
   const handleNewOrder = useCallback(() => {
     if (charging) return;
@@ -2693,31 +2694,26 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
 
     beginNewPos();
-  }, [
-    beginNewPos,
-    cart.length,
-    charging,
-    hasUnsavedChanges,
-  ]);
+  }, [beginNewPos, cart.length, charging, hasUnsavedChanges]);
 
   /*
    * Arriving via the header's "New POS" link: wait for bootstrap so the
-    * tenant's POS capabilities and bookings entitlement are known before
-    * choosing the initial dialog.
+   * tenant's POS capabilities and bookings entitlement are known before
+   * choosing the initial dialog.
    * Removing the query prevents a refresh from reopening either dialog.
    */
   const freshEntry = searchParams.get("newOrder") === "1";
   const freshEntryHandled = useRef(false);
 
   useEffect(() => {
-     if (!freshEntry) {
-       freshEntryHandled.current = false;
-       return;
-     }
+    if (!freshEntry) {
+      freshEntryHandled.current = false;
+      return;
+    }
 
-     if (freshEntryHandled.current || loadOrderId || loading) return;
-     freshEntryHandled.current = true;
-     beginNewPos();
+    if (freshEntryHandled.current || loadOrderId || loading) return;
+    freshEntryHandled.current = true;
+    beginNewPos();
 
     const params = new URLSearchParams(searchParams.toString());
     params.delete("newOrder");
@@ -2727,14 +2723,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     router.replace(query ? `/business/orders?${query}` : "/business/orders", {
       scroll: false,
     });
-  }, [
-    beginNewPos,
-    freshEntry,
-    loadOrderId,
-    loading,
-    router,
-    searchParams,
-  ]);
+  }, [beginNewPos, freshEntry, loadOrderId, loading, router, searchParams]);
 
   const handleClearCart = useCallback(() => {
     if (charging) return;
@@ -2775,13 +2764,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    * on the way out, so the controls never linger on unrelated pages.
    */
   useEffect(() => {
-     if (readOnlyOrderView) {
-       window.__forkkitPosActions = null;
-       window.dispatchEvent(
-         new CustomEvent("forkkit:pos-actions", { detail: null }),
-       );
-       return;
-     }
+    if (readOnlyOrderView) {
+      window.__forkkitPosActions = null;
+      window.dispatchEvent(
+        new CustomEvent("forkkit:pos-actions", { detail: null }),
+      );
+      return;
+    }
 
     const actions = {
       heldCount: visibleHeldOrders.length,
@@ -3264,7 +3253,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         activityEnabled={Boolean(draft?.id)}
         invoiceAvailable={
           !readOnlyOrderView &&
-          !draft && cart.length === 0 && Boolean(success?.invoiceId)
+          !draft &&
+          cart.length === 0 &&
+          Boolean(success?.invoiceId)
         }
         onOpenInvoice={readOnlyOrderView ? null : handleOpenInvoice}
         onExit={exit}
@@ -3273,7 +3264,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       {readOnlyOrderView && (
         <div className="border-b border-border bg-card px-3 py-2 text-center text-xs text-muted-foreground">
-          Viewing this assigned order. Orders &amp; Appointments edit access is required to make changes.
+          Viewing this assigned order. Orders &amp; Appointments edit access is
+          required to make changes.
         </div>
       )}
 
@@ -3349,12 +3341,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onOpenSplit={handleOpenSplit}
             onClearSplit={() => setSplitPayments([])}
             onCharge={handleCharge}
-            onOpenInvoice={
-              readOnlyOrderView ? null : handleOpenInvoice
-            }
-            onSendInvoice={
-              readOnlyOrderView ? null : handleSendInvoice
-            }
+            onOpenInvoice={readOnlyOrderView ? null : handleOpenInvoice}
+            onSendInvoice={readOnlyOrderView ? null : handleSendInvoice}
             busy={busy}
             charging={charging}
             alreadyPaid={showingPaidBill || alreadyPaid}
@@ -3369,9 +3357,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             paymentScreenshot={
               draft?.paymentScreenshot || paidBill?.paymentScreenshot || ""
             }
-            onProofUploaded={
-              readOnlyOrderView ? null : handleProofUploaded
-            }
+            onProofUploaded={readOnlyOrderView ? null : handleProofUploaded}
             draftStatus={draft?.status || ""}
             paymentStateKey={draftPaymentStateKey}
             posAddress={posAddress}
@@ -3380,9 +3366,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             editLocked={registerEditLocked}
             readOnly={readOnlyOrderView}
             canUnlockEdit={
-              !readOnlyOrderView &&
-              isCompletedDraft &&
-              !completedEditUnlocked
+              !readOnlyOrderView && isCompletedDraft && !completedEditUnlocked
             }
             onUnlockEdit={() => setCompletedEditUnlocked(true)}
           />
@@ -3496,10 +3480,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             >
               Open sale
             </Button>
-            <Button
-              type="button"
-              onClick={() => startNewPos(bookingMode)}
-            >
+            <Button type="button" onClick={() => startNewPos(bookingMode)}>
               Open {bookingTypeLabel.toLowerCase()}
             </Button>
           </DialogFooter>
