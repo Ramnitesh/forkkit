@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import LoadingScreen from "@/components/loading-screen";
 import { toast } from "sonner";
-import { ArrowLeft, Check, LogIn, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { normalizePhone } from "@/lib/phone";
 import { PinInput } from "@/components/ui/pin-input";
@@ -37,6 +37,8 @@ export default function BusinessLogin() {
 
   const [otpPhone, setOtpPhone] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendingOtp, setResendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(false);
 
   const [timeLeft, setTimeLeft] = useState(0);
@@ -153,6 +155,7 @@ export default function BusinessLogin() {
     }
 
     setLoading(true);
+    setVerifyingOtp(true);
 
     try {
       const accessToken = await verifyLoginOtp(phone, code);
@@ -200,6 +203,7 @@ export default function BusinessLogin() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Login failed");
     } finally {
+      setVerifyingOtp(false);
       setLoading(false);
     }
   };
@@ -442,7 +446,7 @@ export default function BusinessLogin() {
       return;
     }
 
-    setLoading(true);
+    setResendingOtp(true);
 
     try {
       await requestLoginOtp(phone, {
@@ -463,7 +467,7 @@ export default function BusinessLogin() {
         error instanceof Error ? error.message : "Unable to resend OTP",
       );
     } finally {
-      setLoading(false);
+      setResendingOtp(false);
     }
   };
 
@@ -640,21 +644,7 @@ export default function BusinessLogin() {
           {/* OTP */}
           {flow === "otp" && otpSent && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label>Enter OTP</Label>
-
-                <span
-                  className={
-                    timeLeft > 0
-                      ? "text-sm font-medium text-muted-foreground"
-                      : "text-sm font-medium text-destructive"
-                  }
-                >
-                  {timeLeft > 0
-                    ? `Expires in ${formatTime(timeLeft)}`
-                    : "OTP expired"}
-                </span>
-              </div>
+              <Label>Enter OTP</Label>
 
               {/* 6 OTP BOXES */}
               <div
@@ -674,10 +664,10 @@ export default function BusinessLogin() {
                     autoComplete={index === 0 ? "one-time-code" : "off"}
                     maxLength={1}
                     value={code[index] || ""}
-                    disabled={loading}
+                    disabled={loading || resendingOtp}
                     onChange={(e) => handleOtpChange(index, e.target.value)}
                     onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                    className="h-12 w-11 text-center text-lg font-semibold sm:h-14 sm:w-12"
+                    className="h-12 min-w-0 flex-1 max-w-[44px] px-0 text-center text-lg font-semibold sm:h-14 sm:max-w-[48px]"
                     aria-label={`OTP digit ${index + 1}`}
                   />
                 ))}
@@ -695,16 +685,27 @@ export default function BusinessLogin() {
             type="submit"
             disabled={
               loading ||
+              resendingOtp ||
               (flow === "pin" && pin.length !== PIN_LENGTH) ||
               (flow === "set-pin" &&
                 (pin.length !== PIN_LENGTH || confirmPin.length !== PIN_LENGTH)) ||
               (flow === "otp" && otpSent && code.length !== OTP_LENGTH)
             }
             variant="primary"
-            className="w-full"
+            className="h-11 w-full"
           >
             {loading ? (
-              "Please wait..."
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
+
+                {flow === "pin"
+                  ? "Signing in..."
+                  : flow === "set-pin"
+                    ? "Saving PIN..."
+                    : verifyingOtp
+                      ? "Verifying OTP..."
+                      : "Sending OTP..."}
+              </>
             ) : (
               <>
                 <LogIn className="h-4 w-4 mr-2" />
@@ -732,7 +733,7 @@ export default function BusinessLogin() {
                   variant="link"
                   className="h-auto p-0 text-muted-foreground underline"
                   onClick={changeNumber}
-                  disabled={loading}
+                  disabled={loading || resendingOtp}
                 >
                   Change number
                 </Button>
@@ -743,7 +744,8 @@ export default function BusinessLogin() {
                 variant="link"
                 className={`h-auto p-0 text-primary underline ${ !phoneLocked ? "ml-auto" : "" }`}
                 onClick={resendOtp}
-                disabled={loading || timeLeft > 0}
+                disabled={loading || resendingOtp || timeLeft > 0}
+                loadingText="Sending..."
               >
                 {timeLeft > 0
                   ? `Resend OTP in ${formatTime(timeLeft)}`
@@ -763,7 +765,7 @@ export default function BusinessLogin() {
         {flow === "pin" && (
           <button
             type="button"
-            className="mt-4 w-full rounded-lg border border-primary px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary/5"
+            className="mt-4 h-11 w-full rounded-lg border border-primary px-4 text-sm font-semibold text-primary transition hover:bg-primary/5"
             onClick={() => { setPinMessage(""); setSignupAfterPin(false); setOtpSent(false); setFlow("otp"); }}
           >
             Sign in with OTP
@@ -775,7 +777,7 @@ export default function BusinessLogin() {
           </button>
         )}
         {flow === "otp" && otpSent && (
-          <button type="button" className="mt-4 w-full text-center text-sm font-medium text-primary underline" onClick={backToPin} disabled={loading}>
+          <button type="button" className="mt-4 w-full text-center text-sm font-medium text-primary underline" onClick={backToPin} disabled={loading || resendingOtp}>
             Back to PIN sign-in
           </button>
         )}

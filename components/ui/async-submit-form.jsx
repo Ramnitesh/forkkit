@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Loader2 } from "lucide-react";
 
-export function AsyncSubmitForm({ onSubmit, children, ...props }) {
+export function AsyncSubmitForm({ onSubmit, children, className, ...props }) {
   const [pending, setPending] = React.useState(false);
   const pendingRef = React.useRef(false);
 
@@ -34,16 +33,22 @@ export function AsyncSubmitForm({ onSubmit, children, ...props }) {
   }, [onSubmit]);
 
   return (
-    <form {...props} onSubmit={handleSubmit} aria-busy={pending || undefined}>
-      <fieldset disabled={pending} className="contents">
+    <form
+      {...props}
+      className={className}
+      onSubmit={handleSubmit}
+      aria-busy={pending || undefined}
+    >
+      {/* The fieldset shares the form's classes because `display: contents`
+          removes its box from the layout — spacing utilities such as
+          `space-y-*` must live on the fieldset to reach its children. */}
+      <fieldset
+        disabled={pending}
+        className={`contents ${className ?? ""}`}
+        style={{ display: "contents" }}
+      >
         {children}
       </fieldset>
-      {pending && (
-        <p role="status" className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          Submitting...
-        </p>
-      )}
     </form>
   );
 }
