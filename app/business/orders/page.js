@@ -3350,7 +3350,9 @@ function OrdersWorkspace() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data?.error || "Delete failed");
+        // Surface the specific API error so the user knows why deletion failed
+        const apiError = data?.error || "Delete failed";
+        throw new Error(apiError);
       }
 
       const wasBooking = getRecordKind(confirmDelete.order) === "booking";
@@ -3365,6 +3367,8 @@ function OrdersWorkspace() {
       loadOrders(false);
     } catch (error) {
       console.error("Order delete error:", error);
+      // Show the specific API error message to help the user understand why
+      // deletion may have failed (e.g., issued invoice, completed status, wallet payments)
       toast.error(error.message || "Failed to delete order");
     } finally {
       deleteInFlight.current = false;
