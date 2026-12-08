@@ -1840,8 +1840,23 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
     const freeOrder = chargeTotal <= 0;
 
-    let payments =
-      splitPayments.length > 0
+    /*
+     * Membership and wallet are stored pots, not external rails. They settle
+     * the bill by drawing from the customer's balance - the server records
+     * that through `walletDraw` + `walletPot`, not through a `payments` row.
+     * Writing them as payment rows is why the rail never reached the business
+     * side: "wallet" is not an external method (the save was rejected), and a
+     * "membership" row marked the bill paid without touching the member's
+     * credit. Only cash / UPI / card / other use the rows below.
+     */
+    const drawsFromPot =
+      !collectingOnCompleted &&
+      splitPayments.length === 0 &&
+      ["membership", "wallet"].includes(paymentMode);
+
+    let payments = drawsFromPot
+      ? []
+      : splitPayments.length > 0
         ? splitPayments
         : freeOrder
           ? []
@@ -1858,40 +1873,51 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               },
             ];
 
-    const allocated = payments.reduce(
-      (sum, payment) => sum + Number(payment.amount || 0),
-      0,
-    );
+    if (!drawsFromPot) {
+      const allocated = payments.reduce(
+        (sum, payment) => sum + Number(payment.amount || 0),
+        0,
+      );
 
-    if (Math.abs(allocated - chargeTotal) > 0.01) {
-      toast.error("Payments do not add up to the total");
-      return;
+      if (Math.abs(allocated - chargeTotal) > 0.01) {
+        toast.error("Payments do not add up to the total");
+        return;
+      }
+
+      if (
+        payments.some((payment) => payment.method === "membership") &&
+        splitPayments.length > 0
+      ) {
+        toast.error("Membership cannot be mixed into a split payment");
+        return;
+      }
+
+      if (
+        paymentMode === "cash" &&
+        splitPayments.length === 0 &&
+        tender !== "" &&
+        Number(tender) + 0.01 < chargeTotal
+      ) {
+        toast.error("Cash received is less than the total");
+        return;
+      }
     }
 
     if (
-      payments.some((payment) => payment.method === "membership") &&
-      splitPayments.length > 0
-    ) {
-      toast.error("Membership cannot be mixed into a split payment");
-      return;
-    }
-
-    if (
-      paymentMode === "cash" &&
-      splitPayments.length === 0 &&
-      tender !== "" &&
-      Number(tender) + 0.01 < chargeTotal
-    ) {
-      toast.error("Cash received is less than the total");
-      return;
-    }
-
-    if (
+      drawsFromPot &&
       paymentMode === "membership" &&
-      splitPayments.length === 0 &&
       Number(membership?.remaining || 0) + 0.01 < chargeTotal
     ) {
       toast.error("Membership credit is not enough for this bill");
+      return;
+    }
+
+    if (
+      drawsFromPot &&
+      paymentMode === "wallet" &&
+      Number(walletInfo?.balance || 0) + 0.01 < chargeTotal
+    ) {
+      toast.error("Wallet balance is not enough for this bill");
       return;
     }
 
@@ -1908,6 +1934,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         : await ensureDraft({ tokenize: true });
       const serverTotal = Number(order.total ?? chargeTotal);
 
+      /*
+       * A pot settlement draws against the server's total, not the stale
+       * quote; `moveOrderWallet` caps the draw at what is still outstanding.
+       */
+      const potDraw = drawsFromPot && serverTotal > 0;
+
       if (Math.abs(serverTotal - chargeTotal) > 0.01) {
         if (splitPayments.length > 0) {
           toast.error(
@@ -1916,42 +1948,57 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           return;
         }
 
-        if (
-          paymentMode === "cash" &&
-          tender !== "" &&
-          Number(tender) + 0.01 < serverTotal
-        ) {
-          toast.error(
-            `Cash received is less than the updated total of ${inr(serverTotal)}`,
-          );
-          return;
-        }
+        if (drawsFromPot) {
+          if (
+            paymentMode === "membership" &&
+            Number(membership?.remaining || 0) + 0.01 < serverTotal
+          ) {
+            toast.error(
+              `Membership credit is not enough for the updated bill of ${inr(serverTotal)}`,
+            );
+            return;
+          }
 
-        if (
-          paymentMode === "membership" &&
-          Number(membership?.remaining || 0) + 0.01 < serverTotal
-        ) {
-          toast.error(
-            `Membership credit is not enough for the updated bill of ${inr(serverTotal)}`,
-          );
-          return;
-        }
+          if (
+            paymentMode === "wallet" &&
+            Number(walletInfo?.balance || 0) + 0.01 < serverTotal
+          ) {
+            toast.error(
+              `Wallet balance is not enough for the updated bill of ${inr(serverTotal)}`,
+            );
+            return;
+          }
+        } else {
+          if (
+            paymentMode === "cash" &&
+            tender !== "" &&
+            Number(tender) + 0.01 < serverTotal
+          ) {
+            toast.error(
+              `Cash received is less than the updated total of ${inr(serverTotal)}`,
+            );
+            return;
+          }
 
-        payments =
-          serverTotal <= 0
-            ? []
-            : [
-                {
-                  method: paymentMode,
-                  amount: serverTotal,
-                  ...(paymentMode === "cash"
-                    ? {
-                        tendered: Number(tender || serverTotal),
-                        change: Math.max(0, Number(tender || 0) - serverTotal),
-                      }
-                    : {}),
-                },
-              ];
+          payments =
+            serverTotal <= 0
+              ? []
+              : [
+                  {
+                    method: paymentMode,
+                    amount: serverTotal,
+                    ...(paymentMode === "cash"
+                      ? {
+                          tendered: Number(tender || serverTotal),
+                          change: Math.max(
+                            0,
+                            Number(tender || 0) - serverTotal,
+                          ),
+                        }
+                      : {}),
+                  },
+                ];
+        }
       }
 
       const externalPaid = payments
@@ -1979,22 +2026,59 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         );
       }
 
-      const paymentWrite = {
-        payments,
-        paymentType: splitPayments.length > 0 ? "split" : paymentMode,
-        paymentAmount: Math.round(externalPaid * 100) / 100,
-        paymentStatus: "paid",
-        paymentSource:
-          paymentMode === "membership" && splitPayments.length === 0
-            ? "membership"
-            : "external",
-      };
+      const paymentWrite = potDraw
+        ? {
+            /*
+             * The draw is the whole payment record for a stored pot: the
+             * server moves the money, folds it into walletApplied /
+             * membershipWalletPaid, derives the paid status and keeps the
+             * rail in `paymentSource` so the business side reads it back as
+             * Wallet / Membership instead of a generic "Paid".
+             */
+            walletDraw: serverTotal,
+            walletPot: paymentMode,
+            paymentSource: paymentMode,
+            paymentType: paymentMode,
+          }
+        : {
+            payments,
+            paymentType: splitPayments.length > 0 ? "split" : paymentMode,
+            paymentAmount: Math.round(externalPaid * 100) / 100,
+            paymentStatus: "paid",
+            paymentSource:
+              paymentMode === "membership" && splitPayments.length === 0
+                ? "membership"
+                : "external",
+          };
 
-      if (statusRule.status) {
-        paymentWrite.status = statusRule.status;
+      let paidUpdate;
+
+      if (potDraw) {
+        /*
+         * A draw and a status move cannot share one request: the server
+         * settles the wallet against the pre-update snapshot, so the money
+         * is collected first and the status (if the owner configured a move)
+         * is applied to the now-settled record in a second write.
+         */
+        const drawUpdate = await updateOrder(order.id, paymentWrite);
+
+        paidUpdate = statusRule.status
+          ? {
+              ...drawUpdate,
+              order:
+                (
+                  await updateOrder(order.id, { status: statusRule.status })
+                ).order || drawUpdate.order || order,
+            }
+          : drawUpdate;
+      } else {
+        if (statusRule.status) {
+          paymentWrite.status = statusRule.status;
+        }
+
+        paidUpdate = await updateOrder(order.id, paymentWrite);
       }
 
-      const paidUpdate = await updateOrder(order.id, paymentWrite);
       const paidOrder = paidUpdate.order || order;
       const successOrder = {
         ...paidOrder,
@@ -2057,6 +2141,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     pricing.total,
     tender,
     membership?.remaining,
+    walletInfo?.balance,
     draft,
     draft?.status,
     mode,

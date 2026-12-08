@@ -222,6 +222,10 @@ export default function PosCart({
     paymentMode === "cash" &&
     tender !== "" &&
     Number(tender) + 0.01 < pricing.total;
+  const walletShort =
+    !hasSplit &&
+    paymentMode === "wallet" &&
+    Number(walletInfo?.balance || 0) + 0.01 < pricing.total;
   const canCharge =
     cart.length > 0 &&
     !alreadyPaid &&
@@ -232,6 +236,7 @@ export default function PosCart({
     !splitMismatch &&
     !membershipShort &&
     !cashShort &&
+    !walletShort &&
     (hasSplit || paymentMode !== "membership" || membershipAvailable);
 
   const controlsDisabled = busy || charging || lockEdits;
@@ -1012,6 +1017,15 @@ export default function PosCart({
                           Membership credit is short by{" "}
                           {inr(pricing.total - membershipCredit)}. Use split
                           payment or another method.
+                        </p>
+                      ) : null}
+                      {paymentMode === "wallet" && walletShort ? (
+                        <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
+                          Wallet balance is short by{" "}
+                          {inr(
+                            pricing.total - Number(walletInfo?.balance || 0),
+                          )}
+                          . Use split payment or another method.
                         </p>
                       ) : null}
                       {paymentMode === "membership" && membership ? (
