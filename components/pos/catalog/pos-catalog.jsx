@@ -115,7 +115,10 @@ export default function PosCatalog({
 
     return products.filter((product) => {
       if (product.available === false) return false;
-      if (selected.size > 0 && !selected.has(product.categoryId || "uncategorised")) {
+      if (
+        selected.size > 0 &&
+        !selected.has(product.categoryId || "uncategorised")
+      ) {
         return false;
       }
       if (!query) return true;
@@ -197,14 +200,18 @@ export default function PosCatalog({
     setCatalogPage(1);
   }, [search, selectedCategories, catalogTab, catalogPageSize]);
 
-  const productTotalPages = Math.max(1, Math.ceil(filtered.length / catalogPageSize));
+  const productTotalPages = Math.max(
+    1,
+    Math.ceil(filtered.length / catalogPageSize),
+  );
   const resourceTotalPages = Math.max(
     1,
     Math.ceil(filteredResources.length / catalogPageSize),
   );
-  const safeCatalogPage = showResourceGrid && !showProducts
-    ? Math.min(catalogPage, resourceTotalPages)
-    : Math.min(catalogPage, productTotalPages);
+  const safeCatalogPage =
+    showResourceGrid && !showProducts
+      ? Math.min(catalogPage, resourceTotalPages)
+      : Math.min(catalogPage, productTotalPages);
   const pagedProducts = filtered.slice(
     (safeCatalogPage - 1) * catalogPageSize,
     safeCatalogPage * catalogPageSize,
@@ -245,7 +252,7 @@ export default function PosCatalog({
 
   return (
     <section className="flex h-full min-h-0 flex-col bg-muted lg:h-auto lg:flex-1">
-      <div className="space-y-2 border-b border-border bg-muted px-3 pb-2 pt-2 sm:px-4">
+      <div className="space-y-2 border-border bg-muted px-3 pb-2 pt-2 sm:px-4">
         <div className="flex items-start justify-between gap-2">
           {showTabs ? (
             <div className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5">
@@ -281,6 +288,9 @@ export default function PosCatalog({
           ) : (
             <span className="rounded-lg border border-border bg-card px-2.5 py-1 text-[10px] font-bold text-muted-foreground">
               {bookingRecord ? "Services" : "Products"}
+              <span className="ml-1 text-[9px] opacity-70">
+                {filtered.length}
+              </span>
             </span>
           )}
 
@@ -329,7 +339,9 @@ export default function PosCatalog({
 
                     {visibleCategories.length ? (
                       visibleCategories.map((category) => {
-                        const checked = selectedCategories.includes(category.id);
+                        const checked = selectedCategories.includes(
+                          category.id,
+                        );
 
                         return (
                           <button
@@ -346,9 +358,7 @@ export default function PosCatalog({
                                     : "border-border"
                                 }`}
                               >
-                                {checked ? (
-                                  <Check className="h-2 w-2" />
-                                ) : null}
+                                {checked ? <Check className="h-2 w-2" /> : null}
                               </span>
                               <span className="truncate">{category.name}</span>
                             </span>
@@ -460,23 +470,6 @@ export default function PosCatalog({
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
         {showProducts && (
           <>
-            <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>
-                <strong className="font-semibold text-muted-foreground">
-                  {filtered.length}
-                </strong>{" "}
-                {itemPluralLabel}
-              </span>
-              <button
-                type="button"
-                onClick={onOpenScanner}
-                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-medium transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-              >
-                <ScanLine className="h-3.5 w-3.5" />
-                Camera scan
-              </button>
-            </div>
-
             {filtered.length === 0 ? (
               <div
                 className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 text-center ${showTabs ? "h-40" : showResources ? "h-28" : "h-[45vh]"}`}
@@ -486,7 +479,8 @@ export default function PosCatalog({
                   No {itemPluralLabel} found
                 </p>
                 <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                  Try another category or search term, or add a custom {itemLabel}.
+                  Try another category or search term, or add a custom{" "}
+                  {itemLabel}.
                 </p>
               </div>
             ) : (
@@ -506,8 +500,14 @@ export default function PosCatalog({
             {filtered.length > 0 && productTotalPages > 1 && (
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
                 <span>
-                  Page <span className="font-semibold text-foreground">{safeCatalogPage}</span> of{" "}
-                  <span className="font-semibold text-foreground">{productTotalPages}</span>
+                  Page{" "}
+                  <span className="font-semibold text-foreground">
+                    {safeCatalogPage}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-semibold text-foreground">
+                    {productTotalPages}
+                  </span>
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -537,7 +537,9 @@ export default function PosCatalog({
         )}
 
         {showResourceGrid ? (
-          <div className={showProducts ? "mt-5 border-t border-border pt-4" : ""}>
+          <div
+            className={showProducts ? "mt-5 border-t border-border pt-4" : ""}
+          >
             <div className="mb-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
               <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 Resources
@@ -566,8 +568,14 @@ export default function PosCatalog({
             {filteredResources.length > 0 && resourceTotalPages > 1 && (
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
                 <span>
-                  Page <span className="font-semibold text-foreground">{safeCatalogPage}</span> of{" "}
-                  <span className="font-semibold text-foreground">{resourceTotalPages}</span>
+                  Page{" "}
+                  <span className="font-semibold text-foreground">
+                    {safeCatalogPage}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-semibold text-foreground">
+                    {resourceTotalPages}
+                  </span>
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -594,8 +602,7 @@ export default function PosCatalog({
               </div>
             )}
           </div>
-        ) : hasResources &&
-          (!showTabs || catalogTab === "resources") ? (
+        ) : hasResources && (!showTabs || catalogTab === "resources") ? (
           <div className="flex h-40 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 text-center">
             <Armchair className="h-8 w-8 text-muted-foreground/40" />
             <p className="mt-2 text-sm font-semibold text-muted-foreground">
@@ -703,7 +710,9 @@ function ResourceCard({
               )}
             </div>
             {quantity === 0 && !outOfStock && (
-              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90 ${blinkAdd ? "animate-pulse ring-2 ring-primary/40 ring-offset-1" : ""}`}>
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90 ${blinkAdd ? "animate-pulse ring-2 ring-primary/40 ring-offset-1" : ""}`}
+              >
                 <Plus className="h-3.5 w-3.5" />
               </span>
             )}

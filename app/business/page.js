@@ -178,7 +178,7 @@ export default function BusinessDashboard() {
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  const [revenuePeriod, setRevenuePeriod] = useState("today");
+  const [revenuePeriod, setRevenuePeriod] = useState("all");
   const [hideExpiredBanner, setHideExpiredBanner] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [showDemoNotice, setShowDemoNotice] = useState(false);

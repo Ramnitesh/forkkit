@@ -233,17 +233,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const bookingsEnabled = modules.includes("bookings");
   const canOpenSale = Boolean(
     posConfig?.caps?.hasOrders ||
-      posConfig?.modes?.some(
-        (configuredMode) => !isResourceMode(configuredMode),
-      ),
+    posConfig?.modes?.some((configuredMode) => !isResourceMode(configuredMode)),
   );
   const canOpenBooking = bookingsEnabled;
   const showNewPosChoice = canOpenSale && canOpenBooking;
   const saleMode =
     posConfig?.modes?.find(
       (configuredMode) => !isResourceMode(configuredMode),
-    ) ||
-    "pickup";
+    ) || "pickup";
   const bookingMode =
     posConfig?.modes?.find(isResourceMode) ||
     (posConfig?.allowAppointments ? "appointment" : "booking");
@@ -267,7 +264,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [walletInfo, setWalletInfo] = useState(null);
   const [manualDiscount, setManualDiscount] = useState(0);
   const [taxRate, setTaxRate] = useState(DEFAULT_TAX_RATE);
-  const [paymentMode, setPaymentMode] = useState("cash");
+  const [paymentMode, setPaymentMode] = useState("upi");
   const [tender, setTender] = useState("");
   const [splitPayments, setSplitPayments] = useState([]);
   const [draft, setDraft] = useState(null);
@@ -1046,35 +1043,38 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [busy, charging],
   );
 
-  const clearCart = useCallback((nextMode = mode) => {
-    customerRequest.current += 1;
-    setMode(nextMode);
-    setCart([]);
-    setSuccess(null);
-    setCustomer(null);
-    setMembership(null);
-    setWalletInfo(null);
-    setManualDiscount(0);
-    setTaxRate(DEFAULT_TAX_RATE);
-    setTender("");
-    setSplitPayments([]);
-    setPaymentMode("cash");
-    saveGeneration.current += 1;
-    cartRef.current = [];
-    draftRef.current = null;
-    setDraft(null);
-    setAssignedStaffId("");
-    setPosAddress("");
-    setPosSchedule("");
-    setPosNotes("");
-    setStatusNote("");
-    setPendingStatus("");
-    setQuote(null);
-    markSavedEditSnapshot(
-      orderEditSnapshot({ taxRate: DEFAULT_TAX_RATE, mode: nextMode }),
-    );
-    markSavedCartSnapshot(cartSnapshot([]));
-  }, [markSavedCartSnapshot, markSavedEditSnapshot, mode]);
+  const clearCart = useCallback(
+    (nextMode = mode) => {
+      customerRequest.current += 1;
+      setMode(nextMode);
+      setCart([]);
+      setSuccess(null);
+      setCustomer(null);
+      setMembership(null);
+      setWalletInfo(null);
+      setManualDiscount(0);
+      setTaxRate(DEFAULT_TAX_RATE);
+      setTender("");
+      setSplitPayments([]);
+      setPaymentMode("cash");
+      saveGeneration.current += 1;
+      cartRef.current = [];
+      draftRef.current = null;
+      setDraft(null);
+      setAssignedStaffId("");
+      setPosAddress("");
+      setPosSchedule("");
+      setPosNotes("");
+      setStatusNote("");
+      setPendingStatus("");
+      setQuote(null);
+      markSavedEditSnapshot(
+        orderEditSnapshot({ taxRate: DEFAULT_TAX_RATE, mode: nextMode }),
+      );
+      markSavedCartSnapshot(cartSnapshot([]));
+    },
+    [markSavedCartSnapshot, markSavedEditSnapshot, mode],
+  );
 
   const previousOutlet = useRef(outletId);
 
@@ -1840,8 +1840,23 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
     const freeOrder = chargeTotal <= 0;
 
-    let payments =
-      splitPayments.length > 0
+    /*
+     * Membership and wallet are stored pots, not external rails. They settle
+     * the bill by drawing from the customer's balance - the server records
+     * that through `walletDraw` + `walletPot`, not through a `payments` row.
+     * Writing them as payment rows is why the rail never reached the business
+     * side: "wallet" is not an external method (the save was rejected), and a
+     * "membership" row marked the bill paid without touching the member's
+     * credit. Only cash / UPI / card / other use the rows below.
+     */
+    const drawsFromPot =
+      !collectingOnCompleted &&
+      splitPayments.length === 0 &&
+      ["membership", "wallet"].includes(paymentMode);
+
+    let payments = drawsFromPot
+      ? []
+      : splitPayments.length > 0
         ? splitPayments
         : freeOrder
           ? []
@@ -1858,40 +1873,51 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               },
             ];
 
-    const allocated = payments.reduce(
-      (sum, payment) => sum + Number(payment.amount || 0),
-      0,
-    );
+    if (!drawsFromPot) {
+      const allocated = payments.reduce(
+        (sum, payment) => sum + Number(payment.amount || 0),
+        0,
+      );
 
-    if (Math.abs(allocated - chargeTotal) > 0.01) {
-      toast.error("Payments do not add up to the total");
-      return;
+      if (Math.abs(allocated - chargeTotal) > 0.01) {
+        toast.error("Payments do not add up to the total");
+        return;
+      }
+
+      if (
+        payments.some((payment) => payment.method === "membership") &&
+        splitPayments.length > 0
+      ) {
+        toast.error("Membership cannot be mixed into a split payment");
+        return;
+      }
+
+      if (
+        paymentMode === "cash" &&
+        splitPayments.length === 0 &&
+        tender !== "" &&
+        Number(tender) + 0.01 < chargeTotal
+      ) {
+        toast.error("Cash received is less than the total");
+        return;
+      }
     }
 
     if (
-      payments.some((payment) => payment.method === "membership") &&
-      splitPayments.length > 0
-    ) {
-      toast.error("Membership cannot be mixed into a split payment");
-      return;
-    }
-
-    if (
-      paymentMode === "cash" &&
-      splitPayments.length === 0 &&
-      tender !== "" &&
-      Number(tender) + 0.01 < chargeTotal
-    ) {
-      toast.error("Cash received is less than the total");
-      return;
-    }
-
-    if (
+      drawsFromPot &&
       paymentMode === "membership" &&
-      splitPayments.length === 0 &&
       Number(membership?.remaining || 0) + 0.01 < chargeTotal
     ) {
       toast.error("Membership credit is not enough for this bill");
+      return;
+    }
+
+    if (
+      drawsFromPot &&
+      paymentMode === "wallet" &&
+      Number(walletInfo?.balance || 0) + 0.01 < chargeTotal
+    ) {
+      toast.error("Wallet balance is not enough for this bill");
       return;
     }
 
@@ -1908,6 +1934,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         : await ensureDraft({ tokenize: true });
       const serverTotal = Number(order.total ?? chargeTotal);
 
+      /*
+       * A pot settlement draws against the server's total, not the stale
+       * quote; `moveOrderWallet` caps the draw at what is still outstanding.
+       */
+      const potDraw = drawsFromPot && serverTotal > 0;
+
       if (Math.abs(serverTotal - chargeTotal) > 0.01) {
         if (splitPayments.length > 0) {
           toast.error(
@@ -1916,42 +1948,57 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           return;
         }
 
-        if (
-          paymentMode === "cash" &&
-          tender !== "" &&
-          Number(tender) + 0.01 < serverTotal
-        ) {
-          toast.error(
-            `Cash received is less than the updated total of ${inr(serverTotal)}`,
-          );
-          return;
-        }
+        if (drawsFromPot) {
+          if (
+            paymentMode === "membership" &&
+            Number(membership?.remaining || 0) + 0.01 < serverTotal
+          ) {
+            toast.error(
+              `Membership credit is not enough for the updated bill of ${inr(serverTotal)}`,
+            );
+            return;
+          }
 
-        if (
-          paymentMode === "membership" &&
-          Number(membership?.remaining || 0) + 0.01 < serverTotal
-        ) {
-          toast.error(
-            `Membership credit is not enough for the updated bill of ${inr(serverTotal)}`,
-          );
-          return;
-        }
+          if (
+            paymentMode === "wallet" &&
+            Number(walletInfo?.balance || 0) + 0.01 < serverTotal
+          ) {
+            toast.error(
+              `Wallet balance is not enough for the updated bill of ${inr(serverTotal)}`,
+            );
+            return;
+          }
+        } else {
+          if (
+            paymentMode === "cash" &&
+            tender !== "" &&
+            Number(tender) + 0.01 < serverTotal
+          ) {
+            toast.error(
+              `Cash received is less than the updated total of ${inr(serverTotal)}`,
+            );
+            return;
+          }
 
-        payments =
-          serverTotal <= 0
-            ? []
-            : [
-                {
-                  method: paymentMode,
-                  amount: serverTotal,
-                  ...(paymentMode === "cash"
-                    ? {
-                        tendered: Number(tender || serverTotal),
-                        change: Math.max(0, Number(tender || 0) - serverTotal),
-                      }
-                    : {}),
-                },
-              ];
+          payments =
+            serverTotal <= 0
+              ? []
+              : [
+                  {
+                    method: paymentMode,
+                    amount: serverTotal,
+                    ...(paymentMode === "cash"
+                      ? {
+                          tendered: Number(tender || serverTotal),
+                          change: Math.max(
+                            0,
+                            Number(tender || 0) - serverTotal,
+                          ),
+                        }
+                      : {}),
+                  },
+                ];
+        }
       }
 
       const externalPaid = payments
@@ -1979,22 +2026,60 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         );
       }
 
-      const paymentWrite = {
-        payments,
-        paymentType: splitPayments.length > 0 ? "split" : paymentMode,
-        paymentAmount: Math.round(externalPaid * 100) / 100,
-        paymentStatus: "paid",
-        paymentSource:
-          paymentMode === "membership" && splitPayments.length === 0
-            ? "membership"
-            : "external",
-      };
+      const paymentWrite = potDraw
+        ? {
+            /*
+             * The draw is the whole payment record for a stored pot: the
+             * server moves the money, folds it into walletApplied /
+             * membershipWalletPaid, derives the paid status and keeps the
+             * rail in `paymentSource` so the business side reads it back as
+             * Wallet / Membership instead of a generic "Paid".
+             */
+            walletDraw: serverTotal,
+            walletPot: paymentMode,
+            paymentSource: paymentMode,
+            paymentType: paymentMode,
+          }
+        : {
+            payments,
+            paymentType: splitPayments.length > 0 ? "split" : paymentMode,
+            paymentAmount: Math.round(externalPaid * 100) / 100,
+            paymentStatus: "paid",
+            paymentSource:
+              paymentMode === "membership" && splitPayments.length === 0
+                ? "membership"
+                : "external",
+          };
 
-      if (statusRule.status) {
-        paymentWrite.status = statusRule.status;
+      let paidUpdate;
+
+      if (potDraw) {
+        /*
+         * A draw and a status move cannot share one request: the server
+         * settles the wallet against the pre-update snapshot, so the money
+         * is collected first and the status (if the owner configured a move)
+         * is applied to the now-settled record in a second write.
+         */
+        const drawUpdate = await updateOrder(order.id, paymentWrite);
+
+        paidUpdate = statusRule.status
+          ? {
+              ...drawUpdate,
+              order:
+                (await updateOrder(order.id, { status: statusRule.status }))
+                  .order ||
+                drawUpdate.order ||
+                order,
+            }
+          : drawUpdate;
+      } else {
+        if (statusRule.status) {
+          paymentWrite.status = statusRule.status;
+        }
+
+        paidUpdate = await updateOrder(order.id, paymentWrite);
       }
 
-      const paidUpdate = await updateOrder(order.id, paymentWrite);
       const paidOrder = paidUpdate.order || order;
       const successOrder = {
         ...paidOrder,
@@ -2057,6 +2142,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     pricing.total,
     tender,
     membership?.remaining,
+    walletInfo?.balance,
     draft,
     draft?.status,
     mode,
@@ -2545,25 +2631,31 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [products, addProduct],
   );
 
-  const performNewOrder = useCallback((nextMode = saleMode) => {
-    clearCart(nextMode);
+  const performNewOrder = useCallback(
+    (nextMode = saleMode) => {
+      clearCart(nextMode);
 
-    /*
-     * While the URL still carries ?orderId=, a reload would resurrect the
-     * opened order into what the user just cleared. Drop the param so the
-     * register behaves like a genuinely new ticket.
-     */
-    if (loadOrderId) {
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete("orderId");
+      /*
+       * While the URL still carries ?orderId=, a reload would resurrect the
+       * opened order into what the user just cleared. Drop the param so the
+       * register behaves like a genuinely new ticket.
+       */
+      if (loadOrderId) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("orderId");
 
-      const query = params.toString();
+        const query = params.toString();
 
-      router.replace(query ? `/business/orders?${query}` : "/business/orders", {
-        scroll: false,
-      });
-    }
-  }, [clearCart, loadOrderId, router, saleMode, searchParams]);
+        router.replace(
+          query ? `/business/orders?${query}` : "/business/orders",
+          {
+            scroll: false,
+          },
+        );
+      }
+    },
+    [clearCart, loadOrderId, router, saleMode, searchParams],
+  );
 
   const startNewPos = useCallback(
     (nextMode) => {
@@ -2581,13 +2673,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
 
     startNewPos(canOpenBooking ? bookingMode : saleMode);
-  }, [
-    bookingMode,
-    canOpenBooking,
-    saleMode,
-    showNewPosChoice,
-    startNewPos,
-  ]);
+  }, [bookingMode, canOpenBooking, saleMode, showNewPosChoice, startNewPos]);
 
   const handleNewOrder = useCallback(() => {
     if (charging) return;
@@ -2608,31 +2694,26 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
 
     beginNewPos();
-  }, [
-    beginNewPos,
-    cart.length,
-    charging,
-    hasUnsavedChanges,
-  ]);
+  }, [beginNewPos, cart.length, charging, hasUnsavedChanges]);
 
   /*
    * Arriving via the header's "New POS" link: wait for bootstrap so the
-    * tenant's POS capabilities and bookings entitlement are known before
-    * choosing the initial dialog.
+   * tenant's POS capabilities and bookings entitlement are known before
+   * choosing the initial dialog.
    * Removing the query prevents a refresh from reopening either dialog.
    */
   const freshEntry = searchParams.get("newOrder") === "1";
   const freshEntryHandled = useRef(false);
 
   useEffect(() => {
-     if (!freshEntry) {
-       freshEntryHandled.current = false;
-       return;
-     }
+    if (!freshEntry) {
+      freshEntryHandled.current = false;
+      return;
+    }
 
-     if (freshEntryHandled.current || loadOrderId || loading) return;
-     freshEntryHandled.current = true;
-     beginNewPos();
+    if (freshEntryHandled.current || loadOrderId || loading) return;
+    freshEntryHandled.current = true;
+    beginNewPos();
 
     const params = new URLSearchParams(searchParams.toString());
     params.delete("newOrder");
@@ -2642,14 +2723,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     router.replace(query ? `/business/orders?${query}` : "/business/orders", {
       scroll: false,
     });
-  }, [
-    beginNewPos,
-    freshEntry,
-    loadOrderId,
-    loading,
-    router,
-    searchParams,
-  ]);
+  }, [beginNewPos, freshEntry, loadOrderId, loading, router, searchParams]);
 
   const handleClearCart = useCallback(() => {
     if (charging) return;
@@ -2690,13 +2764,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    * on the way out, so the controls never linger on unrelated pages.
    */
   useEffect(() => {
-     if (readOnlyOrderView) {
-       window.__forkkitPosActions = null;
-       window.dispatchEvent(
-         new CustomEvent("forkkit:pos-actions", { detail: null }),
-       );
-       return;
-     }
+    if (readOnlyOrderView) {
+      window.__forkkitPosActions = null;
+      window.dispatchEvent(
+        new CustomEvent("forkkit:pos-actions", { detail: null }),
+      );
+      return;
+    }
 
     const actions = {
       heldCount: visibleHeldOrders.length,
@@ -3179,7 +3253,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         activityEnabled={Boolean(draft?.id)}
         invoiceAvailable={
           !readOnlyOrderView &&
-          !draft && cart.length === 0 && Boolean(success?.invoiceId)
+          !draft &&
+          cart.length === 0 &&
+          Boolean(success?.invoiceId)
         }
         onOpenInvoice={readOnlyOrderView ? null : handleOpenInvoice}
         onExit={exit}
@@ -3188,7 +3264,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       {readOnlyOrderView && (
         <div className="border-b border-border bg-card px-3 py-2 text-center text-xs text-muted-foreground">
-          Viewing this assigned order. Orders &amp; Appointments edit access is required to make changes.
+          Viewing this assigned order. Orders &amp; Appointments edit access is
+          required to make changes.
         </div>
       )}
 
@@ -3264,12 +3341,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onOpenSplit={handleOpenSplit}
             onClearSplit={() => setSplitPayments([])}
             onCharge={handleCharge}
-            onOpenInvoice={
-              readOnlyOrderView ? null : handleOpenInvoice
-            }
-            onSendInvoice={
-              readOnlyOrderView ? null : handleSendInvoice
-            }
+            onOpenInvoice={readOnlyOrderView ? null : handleOpenInvoice}
+            onSendInvoice={readOnlyOrderView ? null : handleSendInvoice}
             busy={busy}
             charging={charging}
             alreadyPaid={showingPaidBill || alreadyPaid}
@@ -3284,9 +3357,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             paymentScreenshot={
               draft?.paymentScreenshot || paidBill?.paymentScreenshot || ""
             }
-            onProofUploaded={
-              readOnlyOrderView ? null : handleProofUploaded
-            }
+            onProofUploaded={readOnlyOrderView ? null : handleProofUploaded}
             draftStatus={draft?.status || ""}
             paymentStateKey={draftPaymentStateKey}
             posAddress={posAddress}
@@ -3295,9 +3366,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             editLocked={registerEditLocked}
             readOnly={readOnlyOrderView}
             canUnlockEdit={
-              !readOnlyOrderView &&
-              isCompletedDraft &&
-              !completedEditUnlocked
+              !readOnlyOrderView && isCompletedDraft && !completedEditUnlocked
             }
             onUnlockEdit={() => setCompletedEditUnlocked(true)}
           />
@@ -3411,10 +3480,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             >
               Open sale
             </Button>
-            <Button
-              type="button"
-              onClick={() => startNewPos(bookingMode)}
-            >
+            <Button type="button" onClick={() => startNewPos(bookingMode)}>
               Open {bookingTypeLabel.toLowerCase()}
             </Button>
           </DialogFooter>

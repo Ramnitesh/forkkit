@@ -108,9 +108,13 @@ const Button = React.forwardRef(
         {...props}
       >
         {showSpinner ? (
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        ) : null}
-        {showSpinner && loadingText ? loadingText : children}
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            {loadingText || children}
+          </>
+        ) : (
+          children
+        )}
       </Comp>
     );
   },

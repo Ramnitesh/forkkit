@@ -111,10 +111,15 @@ export default function OrderCheckoutPage() {
           <p className="text-sm font-semibold">
             {error || "This order could not be found."}
           </p>
-          <Button asChild variant="outline" className="mt-4">
-            <Link href={getTenantUrl(slug, "/account?tab=orders")}>
-              Back to orders
-            </Link>
+          <Button
+            variant="outline"
+            className="mt-4"
+            onClick={() => {
+              const url = getTenantUrl(slug, "/account?tab=orders");
+              window.location.href = url;
+            }}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to orders
           </Button>
         </Card>
       </main>

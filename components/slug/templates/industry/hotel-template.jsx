@@ -32,10 +32,7 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-import {
-  formatTimeShort,
-  resolveStayTimes,
-} from "@/lib/business-hours";
+import { formatTimeShort, resolveStayTimes } from "@/lib/business-hours";
 import {
   CalendarDays,
   Car,
@@ -62,10 +59,7 @@ import {
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { useCart } from "@/lib/cart-store";
 import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
-import {
-  openExternalUrl,
-  whatsappNumber as waNumber,
-} from "@/lib/phone";
+import { openExternalUrl, whatsappNumber as waNumber } from "@/lib/phone";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
   BookingButton,
@@ -131,7 +125,10 @@ export function HotelTemplate({
   const ent = useEntitlements(t);
 
   /* One property-wide pair of times, configured in Business settings. */
-  const stayTimes = useMemo(() => resolveStayTimes(t.businessHours), [t.businessHours]);
+  const stayTimes = useMemo(
+    () => resolveStayTimes(t.businessHours),
+    [t.businessHours],
+  );
 
   /*
    * Common amenities are kept in tenant settings and merged into every room by
@@ -436,7 +433,7 @@ export function HotelTemplate({
     { id: "contact", label: "Contact" },
   ].filter(Boolean);
 
-  const mapsUrl = getGoogleMapsUrl(t.address) || null;
+  const mapsUrl = getGoogleMapsUrl(t.name, t.address) || null;
 
   return (
     <main className="min-h-screen overflow-x-clip bg-stone-50 pb-24 text-slate-900 md:pb-0">
@@ -795,8 +792,8 @@ export function HotelTemplate({
 
                         <p className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-400">
                           <Clock className="h-3.5 w-3.5" />
-                          Check-in {formatTimeShort(stayTimes.checkIn)} · Check-out{" "}
-                          {formatTimeShort(stayTimes.checkOut)}
+                          Check-in {formatTimeShort(stayTimes.checkIn)} ·
+                          Check-out {formatTimeShort(stayTimes.checkOut)}
                         </p>
 
                         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
@@ -813,9 +810,7 @@ export function HotelTemplate({
                                 {nights > 1 && (
                                   <p className="mt-0.5 text-[11px] font-medium text-slate-500">
                                     {formatInr(total)} for {nights} nights
-                                    {quantity > 1
-                                      ? ` · ${quantity} rooms`
-                                      : ""}
+                                    {quantity > 1 ? ` · ${quantity} rooms` : ""}
                                   </p>
                                 )}
                               </>
@@ -915,19 +910,19 @@ export function HotelTemplate({
               {filterByProductLabel(t, menuProducts, dietFilter)
                 .slice(0, 8)
                 .map((p) => (
-                <ProductCard
-                  key={p.id}
-                  p={p}
-                  t={t}
-                  cta="View"
-                  onOpen={openMenu}
-                  onAdd={addMenu}
-                  emoji="🍽️"
-                  qty={counts[p.id] || 0}
-                  onIncrement={bumpMenu}
-                  onDecrement={(product) => decrement(product.id)}
-                />
-              ))}
+                  <ProductCard
+                    key={p.id}
+                    p={p}
+                    t={t}
+                    cta="View"
+                    onOpen={openMenu}
+                    onAdd={addMenu}
+                    emoji="🍽️"
+                    qty={counts[p.id] || 0}
+                    onIncrement={bumpMenu}
+                    onDecrement={(product) => decrement(product.id)}
+                  />
+                ))}
             </div>
 
             <div className="mt-8 text-center">
@@ -997,7 +992,11 @@ export function HotelTemplate({
                   </a>
 
                   {mapsUrl && (
-                    <Button asChild variant="outline" className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    >
                       <a
                         href={mapsUrl}
                         target="_blank"
@@ -1125,7 +1124,6 @@ export function HotelTemplate({
             type="button"
             className="h-11 w-full text-sm font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={scrollToRooms}
-
           >
             <CalendarDays className="h-4 w-4" />
             Check availability
@@ -1329,7 +1327,10 @@ function StaySearch({
         />
       </label>
 
-      <Button type="submit" className="col-span-2 h-[42px] md:col-span-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+      <Button
+        type="submit"
+        className="col-span-2 h-[42px] md:col-span-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+      >
         <CalendarDays className="h-4 w-4" />
         Check availability
       </Button>
@@ -1512,7 +1513,6 @@ function HotelFoodMenuSheet({
           <Button
             asChild
             className="h-11 w-full text-sm font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-
           >
             <a href={getTenantUrl(slug, "/cart")}>
               {cartCount > 0
@@ -1641,7 +1641,6 @@ function MenuCard({
               type="button"
               size="sm"
               className="h-8 px-3 text-[10px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-
               onClick={() => onAdd(product)}
             >
               ADD

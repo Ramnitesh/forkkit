@@ -310,11 +310,16 @@ export default function UpiPaymentPanel({
 
       {showOrderLinks && orderId && slug ? (
         <div className="border-t pt-4">
-          <Button asChild variant="outline" className="w-full">
-            <Link href={getTenantUrl(slug, `/account/order/${orderId}`)}>
-              Go to order
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          <Button
+            variant="outline"
+            className="w-full flex items-center justify-center gap-2"
+            onClick={() => {
+              const url = getTenantUrl(slug, `/account/order/${orderId}`);
+              window.location.href = url;
+            }}
+          >
+            <ArrowRight className="h-4 w-4" />
+            Go to order
           </Button>
         </div>
       ) : null}

@@ -11,10 +11,7 @@ import {
   tenantHasWallet,
   getTenantEnabledModules,
 } from "@/lib/wallet";
-import {
-  createInvoiceForOrder,
-  cancelInvoiceForOrder,
-} from "@/lib/invoices";
+import { createInvoiceForOrder, cancelInvoiceForOrder } from "@/lib/invoices";
 import {
   deductProductStockForOrder,
   deductStockForOrder,
@@ -427,6 +424,7 @@ export async function GET(request, { params }) {
  * booking. `booking_resources` follows via ON DELETE CASCADE. Without this
  * the appointment would vanish from Orders while still holding a table/room.
  */
+
 export async function DELETE(request, { params }) {
   const db = getDb();
 
@@ -444,8 +442,14 @@ export async function DELETE(request, { params }) {
 
   const { rows: orderRows } = await db.query(
     `
-      SELECT id, status, "bookingId", "assignedStaffId",
-             "walletApplied", "membershipWalletPaid"
+      SELECT
+        id,
+        status,
+        "paymentStatus",
+        "bookingId",
+        "assignedStaffId",
+        "walletApplied",
+        "membershipWalletPaid"
       FROM orders
       WHERE id = $1 AND "tenantId" = $2
       LIMIT 1
@@ -459,26 +463,24 @@ export async function DELETE(request, { params }) {
     return err("Order not found", 404);
   }
 
-  // Same visibility rule as GET/PATCH: a staff user cannot delete a record
-  // their list is not allowed to show. 404 avoids confirming it exists.
+  // Enforce the same staff visibility rule as GET/PATCH.
   const staffScopeId = await getStaffRecordScope(user);
 
   if (!staffScopeAllowsRecord(staffScopeId, order)) {
     return err("Order not found", 404);
   }
 
-  const status = normalizeOrderStatus(order.status);
-
   /*
-   * An issued invoice is a financial document. `invoices.orderId` cascades,
-   * so a bare DELETE would remove it without a trace. Refuse and point at the
-   * cancellation path, which voids the invoice deliberately.
+   * An issued invoice is a financial document.
+   * Do not delete an order while an issued invoice exists.
    */
   const { rows: invoiceRows } = await db.query(
     `
       SELECT number
       FROM invoices
-      WHERE "orderId" = $1 AND "tenantId" = $2 AND status = 'issued'
+      WHERE "orderId" = $1
+        AND "tenantId" = $2
+        AND status = 'issued'
       LIMIT 1
     `,
     [orderId, user.tenantId],
@@ -488,43 +490,13 @@ export async function DELETE(request, { params }) {
     const number = invoiceRows[0].number ? ` (${invoiceRows[0].number})` : "";
 
     return err(
-      `This record has an issued invoice${number}. Cancel or reset it before deleting.`,
+      `This record has an issued invoice${number}. This record cannot be deleted while an invoice exists. Cancel the invoice first or contact support.`,
       409,
     );
   }
 
   /*
-   * Completion has already moved stock, loyalty and lifetime spend. An
-   * invoice is normally created too, but that step is best-effort, so check
-   * the status as well rather than relying on the invoice guard alone.
-   */
-  if (status === "completed") {
-    return err(
-      "Completed records cannot be deleted. Reset the record to pending first.",
-      409,
-    );
-  }
-
-  /*
-   * A pending record can still hold a wallet advance from POST (walletDraw).
-   * Deleting it would erase the order while leaving the customer's money in
-   * the ledger. A cancelled record has already been refunded by the status
-   * transition, so only non-cancelled records are blocked here.
-   */
-  const moneyApplied =
-    Number(order.walletApplied || 0) > 0 ||
-    Number(order.membershipWalletPaid || 0) > 0;
-
-  if (moneyApplied && status !== "cancelled") {
-    return err(
-      "This record has wallet payments applied. Cancel or reset it before deleting.",
-      409,
-    );
-  }
-
-  /*
-   * Decide whether the booking row is exclusively owned by this order before
-   * the delete changes the sibling count.
+   * Determine whether this booking belongs exclusively to this order.
    */
   const bookingId = order.bookingId || null;
   let deleteBooking = false;
@@ -534,7 +506,9 @@ export async function DELETE(request, { params }) {
       `
         SELECT COUNT(*)::int AS count
         FROM orders
-        WHERE "tenantId" = $1 AND "bookingId" = $2 AND id <> $3
+        WHERE "tenantId" = $1
+          AND "bookingId" = $2
+          AND id <> $3
       `,
       [user.tenantId, bookingId, orderId],
     );
@@ -543,21 +517,28 @@ export async function DELETE(request, { params }) {
   }
 
   /*
-   * Order + booking in one transaction so a failed booking cleanup cannot
-   * leave an orphaned reservation behind a deleted order.
+   * Delete order and its exclusively owned booking in one transaction.
+   *
+   * Paid/completed warnings are handled by the frontend confirmation
+   * dialog. They do not automatically block deletion here.
    */
   const client = await db.connect();
 
   try {
     await client.query("BEGIN");
 
-    await client.query(
+    const deleteResult = await client.query(
       `
         DELETE FROM orders
         WHERE id = $1 AND "tenantId" = $2
       `,
       [orderId, user.tenantId],
     );
+
+    if (deleteResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return err("Order not found or already deleted", 404);
+    }
 
     if (deleteBooking) {
       await client.query(
@@ -748,8 +729,7 @@ export async function PATCH(request, { params }) {
     newlyLinkedCustomerId = await ensureCustomerRecord({
       tenantId: user.tenantId,
       phone: requestedPhone,
-      name:
-        body.customer?.name || beforeSnapshot.customer?.name || null,
+      name: body.customer?.name || beforeSnapshot.customer?.name || null,
       source: "walkin",
     });
 
@@ -927,7 +907,8 @@ export async function PATCH(request, { params }) {
       beforeSnapshot.items.length > 0 &&
       Math.max(
         0,
-        Number(beforeSnapshot.total || 0) - Number(beforeSnapshot.walletApplied || 0),
+        Number(beforeSnapshot.total || 0) -
+          Number(beforeSnapshot.walletApplied || 0),
       ) <= 0;
 
     if (!isTerminalStatus(beforeSnapshot) && !hasMoneyOut && !settledBill) {
@@ -1043,7 +1024,8 @@ export async function PATCH(request, { params }) {
    */
   const consentChanged =
     consentProvided &&
-    (beforeSnapshot.membershipApplied === true) !== (body.applyMembership === true);
+    (beforeSnapshot.membershipApplied === true) !==
+      (body.applyMembership === true);
 
   if (consentChanged) {
     /*
@@ -1165,7 +1147,9 @@ export async function PATCH(request, { params }) {
    */
   const membershipDrawRequested =
     body.walletDraw !== undefined &&
-    String(body.walletPot || "wallet").trim().toLowerCase() === "membership";
+    String(body.walletPot || "wallet")
+      .trim()
+      .toLowerCase() === "membership";
 
   /*
    * Hoisted out of the block below because the wallet draw needs it, and the
@@ -1394,9 +1378,7 @@ export async function PATCH(request, { params }) {
            * one - the kind of history that cannot be reconciled with the
            * screen it was produced by.
            */
-          ...(consentChanged
-            ? {}
-            : { impliedBy: "membership_wallet_draw" }),
+          ...(consentChanged ? {} : { impliedBy: "membership_wallet_draw" }),
         },
       });
     }
@@ -1452,7 +1434,7 @@ export async function PATCH(request, { params }) {
       guests:
         gets("guests", existing.guests) === null ||
         gets("guests", existing.guests) === undefined
-          ? existing.guests ?? null
+          ? (existing.guests ?? null)
           : Number(gets("guests", existing.guests)),
       /*
        * Keep the shared stay snapshot when a generic edit touches the
@@ -1577,7 +1559,9 @@ export async function PATCH(request, { params }) {
   ------------------------------------------------------- */
 
   if (body.status !== undefined) {
-    const requestedStatus = String(body.status || "").trim().toLowerCase();
+    const requestedStatus = String(body.status || "")
+      .trim()
+      .toLowerCase();
 
     const { rows: statusTenantRows } = await db.query(
       `
@@ -1791,7 +1775,9 @@ export async function PATCH(request, { params }) {
   ------------------------------------------------------- */
 
   if (body.paymentSource !== undefined) {
-    const source = String(body.paymentSource || "").trim().toLowerCase();
+    const source = String(body.paymentSource || "")
+      .trim()
+      .toLowerCase();
 
     if (!PAYMENT_SOURCES.includes(source)) {
       return err("Invalid payment source", 400);
@@ -1815,11 +1801,7 @@ export async function PATCH(request, { params }) {
         Number(beforeSnapshot.membershipWalletPaid || 0),
     );
 
-    if (
-      current === "wallet" &&
-      source !== "wallet" &&
-      generalPortion > 0
-    ) {
+    if (current === "wallet" && source !== "wallet" && generalPortion > 0) {
       return err(
         "Return the wallet payment to this customer's balance before changing how this record is paid",
         400,
@@ -1911,17 +1893,19 @@ export async function PATCH(request, { params }) {
   let walletResult = null;
 
   if (body.walletDraw !== undefined || body.walletReturn !== undefined) {
-    if (
-      body.walletDraw !== undefined &&
-      body.walletReturn !== undefined
-    ) {
-      return err("Take from wallet and return to wallet cannot be combined", 400);
+    if (body.walletDraw !== undefined && body.walletReturn !== undefined) {
+      return err(
+        "Take from wallet and return to wallet cannot be combined",
+        400,
+      );
     }
 
     const isReturn = body.walletReturn !== undefined;
 
     const pot =
-      String(body.walletPot || "wallet").trim().toLowerCase() === "membership"
+      String(body.walletPot || "wallet")
+        .trim()
+        .toLowerCase() === "membership"
         ? "membership"
         : "wallet";
 
@@ -1942,8 +1926,9 @@ export async function PATCH(request, { params }) {
 
     if (
       body.status !== undefined &&
-      String(body.status || "").trim().toLowerCase() !==
-        String(beforeSnapshot.status || "").toLowerCase()
+      String(body.status || "")
+        .trim()
+        .toLowerCase() !== String(beforeSnapshot.status || "").toLowerCase()
     ) {
       return err(
         "Change the status separately from taking wallet payment",
@@ -2214,7 +2199,9 @@ export async function PATCH(request, { params }) {
     if (nextOutletId !== beforeSnapshot.outletId) {
       events.push({
         eventType: "outlet_changed",
-        summary: nextOutletId ? "Assigned to a different outlet" : "Outlet removed",
+        summary: nextOutletId
+          ? "Assigned to a different outlet"
+          : "Outlet removed",
         detail: {
           before: beforeSnapshot.outletId || null,
           after: nextOutletId,
@@ -2265,7 +2252,12 @@ export async function PATCH(request, { params }) {
           SET "resourceId" = $1, "updatedAt" = $2
           WHERE id = $3 AND "tenantId" = $4
         `,
-        [nextResourceId, new Date().toISOString(), nextBookingId, user.tenantId],
+        [
+          nextResourceId,
+          new Date().toISOString(),
+          nextBookingId,
+          user.tenantId,
+        ],
       );
     } else if (isBookingMode(beforeSnapshot.mode)) {
       nextBookingId = `booking_${orderId}`;
@@ -2282,8 +2274,7 @@ export async function PATCH(request, { params }) {
         scheduledAt: beforeSnapshot.scheduledAt,
         status: beforeSnapshot.status,
         source: "manual",
-        bookingType:
-          normalizeBookingType(beforeSnapshot.mode) || "booking",
+        bookingType: normalizeBookingType(beforeSnapshot.mode) || "booking",
         notes: beforeSnapshot.notes,
         createdBy: user.userId,
       });
@@ -2294,13 +2285,9 @@ export async function PATCH(request, { params }) {
 
     bookingRecordId = nextBookingId;
 
-    const beforeResourceIds = normalizeResourceIds([
-      beforeSnapshot.resourceId,
-    ]);
+    const beforeResourceIds = normalizeResourceIds([beforeSnapshot.resourceId]);
 
-    if (
-      nextResourceIds.join(",") !== beforeResourceIds.join(",")
-    ) {
+    if (nextResourceIds.join(",") !== beforeResourceIds.join(",")) {
       events.push({
         eventType: "resource_changed",
         summary: nextResourceIds.length
@@ -2431,7 +2418,9 @@ export async function PATCH(request, { params }) {
     if (nowCompleted && !wasCompleted) {
       const customerId = before.customerId;
 
-      const hasWallet = customerId ? await tenantHasWallet(user.tenantId) : false;
+      const hasWallet = customerId
+        ? await tenantHasWallet(user.tenantId)
+        : false;
 
       if (normalizedNext === "completed" && customerId && hasWallet) {
         /*
@@ -2677,8 +2666,7 @@ export async function PATCH(request, { params }) {
           const due = Math.max(
             0,
             Math.round(
-              (Number(settledNow.total || 0) -
-                orderPaidTotal(settledNow)) *
+              (Number(settledNow.total || 0) - orderPaidTotal(settledNow)) *
                 100,
             ) / 100,
           );
@@ -2693,12 +2681,16 @@ export async function PATCH(request, { params }) {
                   "paymentSource" = 'external'
                 WHERE id = $2 AND "tenantId" = $3
               `,
-              [Number(settledNow.paymentAmount || 0) + due, orderId, user.tenantId],
+              [
+                Number(settledNow.paymentAmount || 0) + due,
+                orderId,
+                user.tenantId,
+              ],
             );
 
             events.push({
               eventType: "payment_changed",
-              summary: `Bill collected on completion (₹${ Number(
+              summary: `Bill collected on completion (₹${Number(
                 due.toFixed(2),
               )})`,
               detail: {
@@ -3083,69 +3075,52 @@ export async function PATCH(request, { params }) {
   if (updatedOrder?.customerId) {
     const customerLink = `/account/order/${orderId}`;
     const recordName = isBookingMode(updatedOrder.mode) ? "Booking" : "Order";
-    const orderRef =
-      updatedOrder.token || orderId.slice(0, 8).toUpperCase();
+    const orderRef = updatedOrder.token || orderId.slice(0, 8).toUpperCase();
 
     if (statusChanged) {
       const nextLabel = getOrderStatusLabel(updatedOrder.status);
 
-      await createCustomerNotification(
-        user.tenantId,
-        updatedOrder.customerId,
-        {
-          orderId,
-          type: updatedOrder.status === "cancelled" ? "cancellation" : "order",
-          title: `${recordName} ${nextLabel.toLowerCase()}`,
-          body: `${recordName} #${orderRef} is now ${nextLabel}.`,
-          link: customerLink,
-        },
-      );
+      await createCustomerNotification(user.tenantId, updatedOrder.customerId, {
+        orderId,
+        type: updatedOrder.status === "cancelled" ? "cancellation" : "order",
+        title: `${recordName} ${nextLabel.toLowerCase()}`,
+        body: `${recordName} #${orderRef} is now ${nextLabel}.`,
+        link: customerLink,
+      });
     }
 
     if (
       updatedOrder.trackingNote &&
       updatedOrder.trackingNote !== (before?.trackingNote || null)
     ) {
-      await createCustomerNotification(
-        user.tenantId,
-        updatedOrder.customerId,
-        {
-          orderId,
-          type: "order",
-          title: "Delivery tracking updated",
-          body: updatedOrder.trackingNote,
-          link: customerLink,
-        },
-      );
+      await createCustomerNotification(user.tenantId, updatedOrder.customerId, {
+        orderId,
+        type: "order",
+        title: "Delivery tracking updated",
+        body: updatedOrder.trackingNote,
+        link: customerLink,
+      });
     }
 
     if (paidDelta > 0.005) {
-      await createCustomerNotification(
-        user.tenantId,
-        updatedOrder.customerId,
-        {
-          orderId,
-          type: "payment",
-          title: "Payment received",
-          body: `₹${paidDelta.toFixed(0)} received for ${recordName.toLowerCase()} #${orderRef}.`,
-          link: customerLink,
-        },
-      );
+      await createCustomerNotification(user.tenantId, updatedOrder.customerId, {
+        orderId,
+        type: "payment",
+        title: "Payment received",
+        body: `₹${paidDelta.toFixed(0)} received for ${recordName.toLowerCase()} #${orderRef}.`,
+        link: customerLink,
+      });
     } else if (
       paidDelta < -0.005 &&
       String(updatedOrder.paymentStatus || "").toLowerCase() === "refunded"
     ) {
-      await createCustomerNotification(
-        user.tenantId,
-        updatedOrder.customerId,
-        {
-          orderId,
-          type: "payment",
-          title: "Payment refunded",
-          body: `₹${Math.abs(paidDelta).toFixed(0)} refunded for ${recordName.toLowerCase()} #${orderRef}.`,
-          link: customerLink,
-        },
-      );
+      await createCustomerNotification(user.tenantId, updatedOrder.customerId, {
+        orderId,
+        type: "payment",
+        title: "Payment refunded",
+        body: `₹${Math.abs(paidDelta).toFixed(0)} refunded for ${recordName.toLowerCase()} #${orderRef}.`,
+        link: customerLink,
+      });
     }
   }
 

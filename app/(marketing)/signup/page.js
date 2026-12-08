@@ -106,6 +106,7 @@ function SignupForm() {
 
   const [step, setStep] = useState(isIndustrySignup ? 2 : 1);
   const [loading, setLoading] = useState(false);
+  const [resendingOtp, setResendingOtp] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
   const [otpPhone, setOtpPhone] = useState("");
@@ -122,6 +123,7 @@ function SignupForm() {
   const slugAvailableRef = useRef(null);
   const slugCheckSeqRef = useRef(0);
   const slugInputRef = useRef(null);
+  const signupInFlightRef = useRef(false);
 
   // Form state: industry + template + shared business details + setup answers.
   const [f, setF] = useState(() => {
@@ -587,6 +589,12 @@ function SignupForm() {
       return;
     }
 
+    // Ignore extra clicks while the signup request is already running.
+    if (signupInFlightRef.current) {
+      return;
+    }
+
+    signupInFlightRef.current = true;
     setLoading(true);
 
     try {
@@ -668,6 +676,7 @@ function SignupForm() {
 
       toast.error(error instanceof Error ? error.message : "Signup failed");
     } finally {
+      signupInFlightRef.current = false;
       setLoading(false);
     }
   };
@@ -680,7 +689,7 @@ function SignupForm() {
       return;
     }
 
-    setLoading(true);
+    setResendingOtp(true);
 
     try {
       await requestLoginOtp(cleanPhone, { requireUserExists: false });
@@ -693,7 +702,7 @@ function SignupForm() {
         error instanceof Error ? error.message : "Unable to resend OTP",
       );
     } finally {
-      setLoading(false);
+      setResendingOtp(false);
     }
   };
 
@@ -704,7 +713,8 @@ function SignupForm() {
   const canPhoneSignup =
     f.ownerName.trim().length > 0 &&
     Boolean(normalizePhone(f.phone)) &&
-    !loading;
+    !loading &&
+    !resendingOtp;
 
   // ============================================================
   // RESTORE SAVED FORM AFTER REFRESH
@@ -1498,7 +1508,7 @@ function SignupForm() {
                                 handleOtpChange(index, e.target.value)
                               }
                               onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                              className="h-12 w-11 text-center text-lg font-semibold sm:h-14 sm:w-12"
+                              className="h-12 min-w-0 flex-1 max-w-[44px] px-0 text-center text-lg font-semibold sm:h-14 sm:max-w-[48px]"
                               aria-label={`OTP digit ${index + 1}`}
                             />
                           ))}
@@ -1539,21 +1549,30 @@ function SignupForm() {
               {step < 3 && (
                 <Button
                   type="button"
-                  disabled={!canNext()}
+                  disabled={loading || !canNext()}
                   onClick={() => {
                     if (verifiedSignup && step === 2) {
-                      handlePhoneSignup();
-                      return;
+                      return handlePhoneSignup();
                     }
                     setStep(step + 1);
                   }}
                   className="bg-primary text-primary-foreground"
+                  loadingText="Creating your business..."
                 >
-                  {verifiedSignup && step === 2
-                    ? "Create your business"
-                    : "Continue"}
-                  {!(verifiedSignup && step === 2) && (
-                    <ArrowRight className="h-4 w-4 ml-2" />
+                  {verifiedSignup && step === 2 ? (
+                    loading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Creating your business...
+                      </>
+                    ) : (
+                      "Create your business"
+                    )
+                  ) : (
+                    <>
+                      Continue
+                      <ArrowRight className="h-4 w-4 ml-2" />
+                    </>
                   )}
                 </Button>
               )}
@@ -1569,14 +1588,27 @@ function SignupForm() {
                       type="button"
                       disabled={!canPhoneSignup}
                       onClick={handlePhoneSignup}
+                      loadingText={
+                        otpSent ? "Creating your business..." : "Sending OTP..."
+                      }
                     >
-                      {loading
-                        ? "Please wait..."
-                        : verifiedSignup
-                          ? "Create your business"
-                          : otpSent
-                            ? "Verify and create business"
-                            : "Send OTP"}
+                      {loading ? (
+                        <>
+                          <Loader2
+                            className="h-4 w-4 mr-2 animate-spin"
+                            aria-hidden="true"
+                          />
+                          {otpSent
+                            ? "Creating your business..."
+                            : "Sending OTP..."}
+                        </>
+                      ) : verifiedSignup ? (
+                        "Create your business"
+                      ) : otpSent ? (
+                        "Verify and create business"
+                      ) : (
+                        "Send OTP"
+                      )}
                     </Button>
 
                     {!canPhoneSignup && (
@@ -1602,9 +1634,13 @@ function SignupForm() {
                         type="button"
                         className="text-primary underline hover:text-primary/80"
                         onClick={resendSignupOtp}
-                        disabled={loading || !normalizePhone(f.phone)}
+                        disabled={
+                          loading ||
+                          resendingOtp ||
+                          !normalizePhone(f.phone)
+                        }
                       >
-                        Resend OTP
+                        {resendingOtp ? "Sending..." : "Resend OTP"}
                       </button>
                     </div>
                   )}

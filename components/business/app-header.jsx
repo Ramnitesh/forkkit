@@ -61,25 +61,6 @@ function applicationServerKeyBytes(value) {
   );
 }
 
-/*
- * The one header every business page shares.
- *
- * Left: the page's icon and name - the icon is the same one the sidebar
- * shows for that route, so the page announces itself twice as loudly as
- * before without saying anything new. On small screens the hamburger
- * (which opens the sidebar) leads the row, because the old mobile logo
- * bar merged into this one.
- *
- * Right: the notification bell - a live feed, polled every 30 seconds,
- * of the things that happen to a business: orders taken, payments
- * collected, bookings landing from the storefront. Each row carries who
- * ordered, what they ordered and what it came to, and tapping it opens
- * that record in full. Next to it, the profile chip.
- *
- * The POS register keeps its own chrome; the layout skips this header
- * there.
- */
-
 const PAGE_ITEMS = [
   { match: /^\/business\/?$/, name: "Dashboard", icon: LayoutDashboard },
   { match: /^\/business\/categories/, name: "Categories", icon: FolderTree },
@@ -183,7 +164,9 @@ function BookingNotificationDetails({ meta, customerName }) {
     ["Table", meta?.tableNumber],
     ["Occasion", meta?.occasion],
     ["Note", meta?.notes],
-  ].filter(([, value]) => value !== null && value !== undefined && value !== "");
+  ].filter(
+    ([, value]) => value !== null && value !== undefined && value !== "",
+  );
 
   return (
     <span className="mt-2 grid gap-1 rounded-lg bg-violet-50/70 px-2.5 py-2 text-[10px] leading-snug text-neutral-600">
@@ -217,16 +200,14 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const bellRef = useRef(null);
   const profileRef = useRef(null);
 
-  /*
-   * New-arrival alerts. The feed is polled, so "new" means: unread rows
-   * whose ids were not in the previous poll. The very first load only
-   * seeds the baseline - a page that just opened must not greet its
-   * owner with dings for notifications that arrived while they were
-   * away; the badge already tells that story.
-   */
   const seenIdsRef = useRef(null);
   const baseTitleRef = useRef(null);
   const audioCtxRef = useRef(null);
+
+  // Ringtone timers and active sounds.
+  const ringTimerRef = useRef(null);
+  const ringTimeoutRef = useRef(null);
+  const activeOscillatorsRef = useRef(new Set());
 
   const serviceTemplate = isServiceTemplate(tenant?.template);
   const page = getBusinessPageMeta(pathname || "");
@@ -236,12 +217,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const isOrdersPage = /^\/business\/orders\/?$/.test(pathname || "");
   const isSettingsPage = /^\/business\/settings(?:\/|$)/.test(pathname || "");
 
-  /*
-   * The bell and background push both expose order/customer activity, so
-   * they follow the same grant as the API. A staff member whose role does
-   * not include either module must not see the bell (or trigger its setup
-   * requests), otherwise the header produces a 403 on every login.
-   */
   const canViewNotifications =
     canAccess(user?.permissions, "orders", "read") ||
     canAccess(user?.permissions, "customers", "read");
@@ -303,11 +278,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         });
         const data = await response.json().catch(() => ({}));
 
-        /*
-         * A grant revoked after the profile was loaded is an expected auth
-         * outcome, not an application failure. Leave the bell quiet instead
-         * of logging the API's 403 into the console.
-         */
         if (response.status === 403) {
           if (!cancelled) setPushState("unavailable");
           return;
@@ -421,10 +391,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   };
 
   /*
-   * A page can publish a one-line subtitle under its title. The page sets
-   * `window.__forkkitSubtitle`
-   * and fires a `forkkit:subtitle` event; the header mirrors it under
-   * the title and forgets it the moment the page navigates away.
+   * Page subtitle.
    */
   const [subtitle, setSubtitle] = useState(null);
 
@@ -439,9 +406,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   }, []);
 
   /*
-   * The POS register publishes its Held / fullscreen callbacks here so the
-   * shared header can carry those controls. It clears them on unmount, which
-   * keeps them off every other business page.
+   * POS actions.
    */
   const [posActions, setPosActions] = useState(null);
 
@@ -452,13 +417,12 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
 
     window.addEventListener("forkkit:pos-actions", onPosActions);
 
-    return () => window.removeEventListener("forkkit:pos-actions", onPosActions);
+    return () =>
+      window.removeEventListener("forkkit:pos-actions", onPosActions);
   }, []);
 
   /*
-   * Catalog pages publish their primary create action here so the shared
-   * header can carry an icon-only Add button. It clears on unmount, keeping
-   * the control off every other business page.
+   * Header create action.
    */
   const [headerAction, setHeaderAction] = useState(null);
 
@@ -474,8 +438,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   }, []);
 
   /*
-   * Same POS entitlement the Orders screen uses: read + create + edit orders
-   * and read products, with the owner/manager roles always allowed.
+   * POS permissions.
    */
   const privilegedRole = ["owner", "manager", "super_admin"].includes(
     String(user?.role || "").toLowerCase(),
@@ -489,12 +452,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       canAccess(user?.permissions, "products", "read"));
 
   /*
-   * One shared AudioContext, woken up by the first tap anywhere on the
-   * page. A context created inside a poll callback starts "suspended" -
-   * the browser silences anything made without a user gesture - so the
-   * chime borrows the gesture instead: the context is created (and
-   * resumed) the moment the owner first clicks, and every later ding
-   * rides on that already-running context.
+   * Shared AudioContext.
    */
   const ensureAudio = () => {
     try {
@@ -525,44 +483,134 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* A three-note chime on the shared context. */
+  /*
+   * STOP RINGTONE
+   *
+   * Stops the repeating timer, the 60-second timeout and every
+   * currently playing oscillator.
+   */
+  const stopRing = useCallback(() => {
+    if (ringTimerRef.current) {
+      clearTimeout(ringTimerRef.current);
+      ringTimerRef.current = null;
+    }
+
+    if (ringTimeoutRef.current) {
+      clearTimeout(ringTimeoutRef.current);
+      ringTimeoutRef.current = null;
+    }
+
+    activeOscillatorsRef.current.forEach((oscillator) => {
+      try {
+        oscillator.stop();
+        oscillator.disconnect();
+      } catch {
+        // Oscillator may already be stopped.
+      }
+    });
+
+    activeOscillatorsRef.current.clear();
+  }, []);
+
+  /*
+   * DING
+   *
+   * Plays the ringtone repeatedly until:
+   * 1. Notification bell is opened.
+   * 2. A notification is clicked.
+   * 3. Dashboard is opened.
+   * 4. 60 seconds have passed.
+   */
   const ding = () => {
     try {
-      const ctx = ensureAudio();
+      const context = ensureAudio();
 
-      if (!ctx) return;
+      if (!context) return;
 
-      const note = (freq, start, dur) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+      // Prevent multiple ringtone loops.
+      if (ringTimerRef.current || ringTimeoutRef.current) return;
 
-        osc.type = "sine";
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.0001, ctx.currentTime + start);
-        gain.gain.exponentialRampToValueAtTime(
-          0.16,
-          ctx.currentTime + start + 0.02,
-        );
-        gain.gain.exponentialRampToValueAtTime(
-          0.0001,
-          ctx.currentTime + start + dur,
-        );
+      const pattern = [
+        { frequency: 1046, start: 0, duration: 0.22 },
+        { frequency: 1318, start: 0.28, duration: 0.22 },
+        { frequency: 1568, start: 0.56, duration: 0.35 },
+        { frequency: 1318, start: 1.15, duration: 0.48 },
+        { frequency: 1046, start: 1.75, duration: 0.48 },
+      ];
 
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + start);
-        osc.stop(ctx.currentTime + start + dur + 0.05);
+      const playRingBurst = () => {
+        if (context.state !== "running") {
+          stopRing();
+          return;
+        }
+
+        pattern.forEach(({ frequency, start, duration }) => {
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+
+          const playAt = context.currentTime + start;
+
+          oscillator.type = "triangle";
+          oscillator.frequency.value = frequency;
+
+          gain.gain.setValueAtTime(0.0001, playAt);
+          gain.gain.exponentialRampToValueAtTime(0.22, playAt + 0.025);
+          gain.gain.setValueAtTime(0.22, playAt + duration - 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.0001, playAt + duration);
+
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+
+          activeOscillatorsRef.current.add(oscillator);
+
+          oscillator.onended = () => {
+            activeOscillatorsRef.current.delete(oscillator);
+            oscillator.disconnect();
+            gain.disconnect();
+          };
+
+          oscillator.start(playAt);
+          oscillator.stop(playAt + duration);
+        });
+
+        // Repeat the complete ringtone every 2.5 seconds.
+        ringTimerRef.current = setTimeout(() => {
+          ringTimerRef.current = null;
+          playRingBurst();
+        }, 2500);
       };
 
-      note(784, 0, 0.16);
-      note(1046.5, 0.14, 0.2);
-      note(1318.5, 0.28, 0.35);
+      // Start ringtone immediately.
+      playRingBurst();
+
+      // Automatically stop after 60 seconds.
+      ringTimeoutRef.current = setTimeout(() => {
+        stopRing();
+      }, 60000);
     } catch {
-      /* silence is an acceptable fallback for a chime */
+      // Silence is an acceptable fallback.
     }
   };
 
-  /* The OS-level popup, for when the tab is in the background. */
+  /*
+   * Stop ringtone when dashboard opens.
+   */
+  useEffect(() => {
+    if (isDashboard) {
+      stopRing();
+    }
+  }, [isDashboard, stopRing]);
+
+  /*
+   * Clean up ringtone when the header unmounts.
+   */
+  useEffect(() => {
+    return () => stopRing();
+  }, [stopRing]);
+
+  /*
+   * OS-level notification.
+   */
   const systemAlert = (notification) => {
     try {
       if (
@@ -580,6 +628,8 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       });
 
       popup.onclick = () => {
+        stopRing();
+
         window.focus();
 
         if (notification.link) router.push(notification.link);
@@ -592,14 +642,12 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   };
 
   /*
-   * Follow a notification's deep link. A push lands on the record via the
-   * orders screen's `?id=` handling - but if THIS link is already the
-   * current URL (the owner tapped the same notification twice, or came
-   * back to the toast twice), a push is a no-op as far as React can tell
-   * and the record would seem dead. Reloading remounts the screen and
-   * re-runs its deep-link effect.
+   * Follow notification deep links.
    */
   const goToLink = (target) => {
+    // Stop ringtone immediately when a notification is opened.
+    stopRing();
+
     if (!target) return;
 
     const [targetPath, targetQuery] = target.split("?");
@@ -609,13 +657,15 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       window.location.search === (targetQuery ? `?${targetQuery}` : "")
     ) {
       window.location.reload();
-
       return;
     }
 
     router.push(target);
   };
 
+  /*
+   * Notification toast styles.
+   */
   const toastStyles = (type) =>
     type === "cancellation"
       ? {
@@ -627,20 +677,20 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         }
       : type === "payment"
         ? {
-          chip: "bg-emerald-100 text-emerald-600",
-          bar: "from-emerald-500 to-teal-500",
-          icon: ReceiptText,
-          kicker: "Payment received",
-          kickerText: "text-emerald-600",
-        }
+            chip: "bg-emerald-100 text-emerald-600",
+            bar: "from-emerald-500 to-teal-500",
+            icon: ReceiptText,
+            kicker: "Payment received",
+            kickerText: "text-emerald-600",
+          }
         : type === "booking"
           ? {
-            chip: "bg-violet-100 text-violet-600",
-            bar: "from-violet-500 to-fuchsia-500",
-            icon: Sparkles,
-            kicker: "New booking",
-            kickerText: "text-violet-600",
-          }
+              chip: "bg-violet-100 text-violet-600",
+              bar: "from-violet-500 to-fuchsia-500",
+              icon: Sparkles,
+              kicker: "New booking",
+              kickerText: "text-violet-600",
+            }
           : {
               chip: "bg-primary/10 text-primary",
               bar: "from-orange-500 to-rose-500",
@@ -649,11 +699,10 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
               kickerText: "text-primary",
             };
 
+  /*
+   * Announce fresh notifications.
+   */
   const announce = (fresh) => {
-    /*
-     * Only meaningful customer activity wakes the owner: new orders,
-     * bookings, cancellations and payments.
-     */
     const loud = fresh.filter((notification) =>
       ["order", "payment", "booking", "cancellation"].includes(
         notification.type,
@@ -676,10 +725,12 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
             ? notification.title.replace(`${customerName} · `, "")
             : notification.type === "booking"
               ? `${meta.bookingType || "Booking"}${meta.bookingRef ? ` · #${meta.bookingRef}` : ""}`
-            : notificationBody(notification);
+              : notificationBody(notification);
+
       const items = Array.isArray(meta.items)
         ? meta.items.slice(0, notification.type === "booking" ? 4 : 2)
         : [];
+
       const extraItems = Math.max(
         0,
         Number(meta.itemsCount ?? meta.items?.length ?? 0) - items.length,
@@ -711,7 +762,9 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
               aria-label={`Open notification: ${notification.title}`}
             >
               <span className="flex items-center gap-2">
-                <span className={`text-[9px] font-bold uppercase tracking-[0.12em] ${styles.kickerText}`}>
+                <span
+                  className={`text-[9px] font-bold uppercase tracking-[0.12em] ${styles.kickerText}`}
+                >
                   {styles.kicker}
                 </span>
                 <span className="ml-auto shrink-0 text-[10px] font-medium text-neutral-400">
@@ -757,9 +810,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                       {item.duration && (
                         <span className="pl-4">
                           Duration: {item.duration}
-                          {Number.isFinite(Number(item.duration))
-                            ? " min"
-                            : ""}
+                          {Number.isFinite(Number(item.duration)) ? " min" : ""}
                         </span>
                       )}
                       {item.addons?.length > 0 && (
@@ -827,6 +878,9 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     });
   };
 
+  /*
+   * Load notifications.
+   */
   const load = useCallback(async () => {
     if (!canViewNotifications) return;
 
@@ -843,16 +897,13 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
 
       const data = await res.json();
 
-      const list = Array.isArray(data.notifications)
-        ? data.notifications
-        : [];
+      const list = Array.isArray(data.notifications) ? data.notifications : [];
 
       setFeed({
         notifications: list,
         unread: Number(data.unread || 0),
       });
 
-      /* Which of these rows the previous poll had not seen yet. */
       const unreadIds = list
         .filter((notification) => !notification.read)
         .map((notification) => notification.id);
@@ -882,7 +933,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
 
     const timer = window.setInterval(load, 20000);
 
-    /* Coming back to the tab is the moment the owner wants fresh news. */
     window.addEventListener("focus", load);
 
     return () => {
@@ -891,11 +941,12 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     };
   }, [canViewNotifications, load, pathname]);
 
-  /* The unread count rides along in the tab title, so it stays visible
-     even when the header itself is scrolled away or the tab is parked. */
+  /*
+   * Browser tab title.
+   */
   useEffect(() => {
     if (baseTitleRef.current === null) {
-      baseTitleRef.current = document.title || "ForkKit";
+      baseTitleRef.current = document.title || "Indocia";
     }
 
     document.title =
@@ -904,7 +955,9 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         : baseTitleRef.current;
   }, [feed.unread]);
 
-  /* Close either dropdown on any outside click. */
+  /*
+   * Close dropdowns on outside click.
+   */
   useEffect(() => {
     const onDocClick = (event) => {
       if (bellRef.current && !bellRef.current.contains(event.target)) {
@@ -921,7 +974,12 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
+  /*
+   * Opening the notification bell immediately stops the ringtone.
+   */
   const openBell = () => {
+    stopRing();
+
     setBellOpen((open) => !open);
     setProfileOpen(false);
   };
@@ -931,13 +989,17 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     setBellOpen(false);
   };
 
+  /*
+   * Logout and push subscription cleanup.
+   */
   const logout = async () => {
     let cleanupError = null;
 
     try {
-      const registration = "serviceWorker" in navigator
-        ? await navigator.serviceWorker.getRegistration("/")
-        : null;
+      const registration =
+        "serviceWorker" in navigator
+          ? await navigator.serviceWorker.getRegistration("/")
+          : null;
       const subscription = await registration?.pushManager.getSubscription();
 
       if (subscription) {
@@ -956,7 +1018,8 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           if (!response.ok) {
             const data = await response.json();
             throw new Error(
-              data.error || "Could not remove this device's notification subscription",
+              data.error ||
+                "Could not remove this device's notification subscription",
             );
           }
         }
@@ -976,11 +1039,12 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   };
 
   /*
-   * Tapping a row reads it (and only it) and follows its link - the link
-   * is the record's own deep link, so the full order opens, not a list.
-   * Navigation leads; the badge refresh trails it.
+   * Open notification.
    */
   const openNotification = async (notification) => {
+    // Stop ringtone immediately when a notification is clicked.
+    stopRing();
+
     const target = notification.link;
 
     try {
@@ -1012,12 +1076,10 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     await load();
   };
 
+  /*
+   * Mark all notifications as read.
+   */
   const markAllRead = async () => {
-    /*
-     * Clear the dropdown in place first, so the tap looks instant - the
-     * server round-trip then confirms or restores. A silent failure here
-     * used to make the button feel dead, so any failure is now announced.
-     */
     setFeed((prev) => ({
       notifications: prev.notifications.map((n) => ({ ...n, read: true })),
       unread: 0,
@@ -1045,10 +1107,12 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       }
     }
 
-    /* Either way, re-sync: restores the badge on failure, confirms on success. */
     await load();
   };
 
+  /*
+   * Notification item details.
+   */
   const metaItems = (meta, notificationType) => {
     const list = Array.isArray(meta?.items) ? meta.items : [];
 
@@ -1074,9 +1138,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
               </span>
               <span className="font-medium text-neutral-800">{item.name}</span>
             </p>
-            {item.variantLabel && (
-              <p className="pl-4">{item.variantLabel}</p>
-            )}
+            {item.variantLabel && <p className="pl-4">{item.variantLabel}</p>}
             {item.duration && (
               <p className="pl-4">
                 Duration: {item.duration}
@@ -1125,11 +1187,15 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           <Menu className="h-5 w-5" />
         </button>
 
-        <span className={`${isDashboard ? "hidden sm:flex" : "flex"} h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm`}>
+        <span
+          className={`${isDashboard ? "hidden sm:flex" : "flex"} h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm`}
+        >
           <PageIcon className="h-4 w-4" />
         </span>
 
-        <span className={`${isDashboard ? "hidden sm:block" : "block"} min-w-0`}>
+        <span
+          className={`${isDashboard ? "hidden sm:block" : "block"} min-w-0`}
+        >
           <span className="flex items-center gap-2">
             <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-neutral-900 sm:text-[15px]">
               {title}
@@ -1145,7 +1211,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
-        {/* Primary create action published by catalog / customer pages. */}
+        {/* Primary create action */}
         {headerAction && (
           <>
             <button
@@ -1167,7 +1233,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           </>
         )}
 
-        {/* POS-only controls, published by the register while it is mounted. */}
+        {/* POS-only controls */}
         {posActions && (
           <>
             <button
@@ -1206,7 +1272,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           </>
         )}
 
-        {/* NEW POS - the Orders page only */}
+        {/* NEW POS */}
         {canUsePos && isOrdersPage && (
           <>
             <Link
@@ -1233,249 +1299,247 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
 
         {/* NOTIFICATIONS */}
         {canViewNotifications && (
-        <div className="relative" ref={bellRef}>
-          <button
-            type="button"
-            onClick={openBell}
-            className={`relative flex h-9 w-9 items-center justify-center rounded-full transition ${
-              bellOpen
-                ? "bg-neutral-100 text-neutral-900"
-                : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-            }`}
-            aria-label={`Notifications${
-              feed.unread ? ` (${feed.unread} unread)` : ""
-            }`}
-          >
-            <Bell className="h-[18px] w-[18px]" />
+          <div className="relative" ref={bellRef}>
+            <button
+              type="button"
+              onClick={openBell}
+              className={`relative flex h-9 w-9 items-center justify-center rounded-full transition ${
+                bellOpen
+                  ? "bg-neutral-100 text-neutral-900"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+              }`}
+              aria-label={`Notifications${
+                feed.unread ? ` (${feed.unread} unread)` : ""
+              }`}
+            >
+              <Bell className="h-[18px] w-[18px]" />
 
-            {feed.unread > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] animate-pulse items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
-                {feed.unread > 99 ? "99+" : feed.unread}
-              </span>
-            )}
-          </button>
+              {feed.unread > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] animate-pulse items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                  {feed.unread > 99 ? "99+" : feed.unread}
+                </span>
+              )}
+            </button>
 
-          {bellOpen && (
-            <div className="fixed left-3 right-3 top-[3.75rem] z-50 max-h-[calc(100dvh-4.5rem)] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:max-h-none sm:w-[400px]">
-              <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl shadow-neutral-900/10">
-                <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <p className="text-xs font-bold text-neutral-900">
-                      Notifications
-                    </p>
+            {bellOpen && (
+              <div className="fixed left-3 right-3 top-[3.75rem] z-50 max-h-[calc(100dvh-4.5rem)] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:max-h-none sm:w-[400px]">
+                <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl shadow-neutral-900/10">
+                  <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-bold text-neutral-900">
+                        Notifications
+                      </p>
 
-                    {feed.unread > 0 && (
-                      <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
-                        {feed.unread} new
-                      </span>
-                    )}
-                  </div>
+                      {feed.unread > 0 && (
+                        <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                          {feed.unread} new
+                        </span>
+                      )}
+                    </div>
 
-                  {feed.notifications.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={markAllRead}
-                      className="flex items-center gap-1 rounded-md border border-input bg-secondary px-1.5 py-1 text-[10px] font-semibold text-secondary-foreground transition hover:bg-secondary/80"
-                    >
-                      <CheckCheck className="h-3 w-3" />
-                      Mark all read
-                    </button>
-                  )}
-                </div>
-
-                {pushState !== "enabled" && (
-                  <div className="flex items-center justify-between gap-3 border-b border-neutral-100 bg-violet-50/70 px-4 py-2.5">
-                    <p className="text-[11px] leading-snug text-violet-900">
-                      {pushState === "unconfigured"
-                        ? "Background notifications need server push setup."
-                        : pushState === "denied"
-                          ? "Notifications are blocked. Allow them in browser or device settings."
-                          : pushState === "unsupported"
-                              ? "Background alerts are unsupported here. On iPhone, use the Home Screen app on iOS 16.4+."
-                            : "Get new order and booking alerts when this page is closed."}
-                    </p>
-                    {pushState === "default" && pushPublicKey && (
+                    {feed.notifications.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setPushPromptOpen(true)}
-                        className="shrink-0 rounded-md bg-primary px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-violet-700"
+                        onClick={markAllRead}
+                        className="flex items-center gap-1 rounded-md border border-input bg-secondary px-1.5 py-1 text-[10px] font-semibold text-secondary-foreground transition hover:bg-secondary/80"
                       >
-                        Enable
+                        <CheckCheck className="h-3 w-3" />
+                        Mark all read
                       </button>
                     )}
                   </div>
-                )}
 
-                {pushState === "enabled" && (
-                  <div className="border-b border-neutral-100 px-4 py-2.5">
-                    <button
-                      type="button"
-                      onClick={sendPushTest}
-                      disabled={pushBusy}
-                      className="text-xs font-semibold disabled:opacity-60 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                    >
-                      {pushBusy
-                        ? "Sending test…"
-                        : "Send test notification"}
-                    </button>
-                    <p
-                      role="status"
-                      className="mt-1 text-[11px] text-neutral-500"
-                    >
-                      {pushTestMessage ||
-                        "A test-only alert will arrive in about 12 seconds. No order or regular notification is created."}
-                    </p>
-                  </div>
-                )}
-
-                <div className="max-h-[calc(100dvh-11.5rem)] overflow-y-auto sm:max-h-[420px]">
-                  {feed.notifications.length === 0 ? (
-                    <div className="flex flex-col items-center py-10 text-center">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100">
-                        <Bell className="h-5 w-5 text-neutral-300" />
-                      </span>
-
-                      <p className="mt-2 text-xs font-semibold text-neutral-700">
-                        No notifications yet
+                  {pushState !== "enabled" && (
+                    <div className="flex items-center justify-between gap-3 border-b border-neutral-100 bg-violet-50/70 px-4 py-2.5">
+                      <p className="text-[11px] leading-snug text-violet-900">
+                        {pushState === "unconfigured"
+                          ? "Background notifications need server push setup."
+                          : pushState === "denied"
+                            ? "Notifications are blocked. Allow them in browser or device settings."
+                            : pushState === "unsupported"
+                              ? "Background alerts are unsupported here. On iPhone, use the Home Screen app on iOS 16.4+."
+                              : "Get new order and booking alerts when this page is closed."}
                       </p>
+                      {pushState === "default" && pushPublicKey && (
+                        <button
+                          type="button"
+                          onClick={() => setPushPromptOpen(true)}
+                          className="shrink-0 rounded-md bg-primary px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-violet-700"
+                        >
+                          Enable
+                        </button>
+                      )}
+                    </div>
+                  )}
 
-                      <p className="mt-1 max-w-[220px] text-[10px] leading-relaxed text-neutral-400">
-                        New orders, payments collected and online bookings
-                        land here the moment they happen
+                  {pushState === "enabled" && (
+                    <div className="border-b border-neutral-100 px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={sendPushTest}
+                        disabled={pushBusy}
+                        className="text-xs font-semibold disabled:opacity-60 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                      >
+                        {pushBusy ? "Sending test…" : "Send test notification"}
+                      </button>
+                      <p
+                        role="status"
+                        className="mt-1 text-[11px] text-neutral-500"
+                      >
+                        {pushTestMessage ||
+                          "A test-only alert will arrive in about 12 seconds. No order or regular notification is created."}
                       </p>
                     </div>
-                  ) : (
-                    feed.notifications.map((notification) => {
-                      const meta = notification.meta || null;
+                  )}
 
-                      return (
-                        <button
-                          key={notification.id}
-                          type="button"
-                          onClick={() => openNotification(notification)}
-                          className={`group relative flex w-full items-start gap-2.5 border-b border-neutral-50 px-3.5 py-3 text-left transition last:border-0 ${
-                            notification.read
-                              ? "bg-white hover:bg-neutral-50"
-                              : notification.type === "cancellation"
-                                ? "bg-gradient-to-r from-rose-50 via-primary/5 to-white hover:from-rose-100/80 hover:to-white"
-                                : "bg-gradient-to-r from-orange-50 via-orange-50/70 to-white hover:from-orange-100/80 hover:to-white"
-                          }`}
-                        >
-                          {/* unread accent bar on the left edge */}
-                          {!notification.read && (
-                            <span
-                              className={`absolute inset-y-0 left-0 w-1 rounded-r ${
-                                notification.type === "cancellation"
-                                  ? "bg-gradient-to-b from-rose-500 to-red-600"
-                                  : "bg-gradient-to-b from-orange-500 to-rose-500"
-                              }`}
-                            />
-                          )}
+                  <div className="max-h-[calc(100dvh-11.5rem)] overflow-y-auto sm:max-h-[420px]">
+                    {feed.notifications.length === 0 ? (
+                      <div className="flex flex-col items-center py-10 text-center">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100">
+                          <Bell className="h-5 w-5 text-neutral-300" />
+                        </span>
 
-                          <span
-                            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                        <p className="mt-2 text-xs font-semibold text-neutral-700">
+                          No notifications yet
+                        </p>
+
+                        <p className="mt-1 max-w-[220px] text-[10px] leading-relaxed text-neutral-400">
+                          New orders, payments collected and online bookings
+                          land here the moment they happen
+                        </p>
+                      </div>
+                    ) : (
+                      feed.notifications.map((notification) => {
+                        const meta = notification.meta || null;
+
+                        return (
+                          <button
+                            key={notification.id}
+                            type="button"
+                            onClick={() => openNotification(notification)}
+                            className={`group relative flex w-full items-start gap-2.5 border-b border-neutral-50 px-3.5 py-3 text-left transition last:border-0 ${
                               notification.read
-                                ? "bg-neutral-100 text-neutral-400"
-                                : notification.type === "payment"
-                                  ? "bg-emerald-100 text-emerald-600"
-                                  : notification.type === "booking"
-                                    ? "bg-violet-100 text-violet-600"
-                                    : notification.type === "cancellation"
-                                      ? "bg-rose-100 text-rose-600"
-                                      : "bg-primary/10 text-primary"
+                                ? "bg-white hover:bg-neutral-50"
+                                : notification.type === "cancellation"
+                                  ? "bg-gradient-to-r from-rose-50 via-primary/5 to-white hover:from-rose-100/80 hover:to-white"
+                                  : "bg-gradient-to-r from-orange-50 via-orange-50/70 to-white hover:from-orange-100/80 hover:to-white"
                             }`}
                           >
-                            {notification.type === "payment" ? (
-                              <ReceiptText className="h-4 w-4" />
-                            ) : notification.type === "booking" ? (
-                              <Sparkles className="h-4 w-4" />
-                            ) : notification.type === "cancellation" ? (
-                              <XCircle className="h-4 w-4" />
-                            ) : (
-                              <ClipboardList className="h-4 w-4" />
-                            )}
-                          </span>
-
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-2">
+                            {!notification.read && (
                               <span
-                                className={`min-w-0 flex-1 truncate ${notification.read ? "text-xs font-semibold text-neutral-600" : "text-xs font-bold text-neutral-900"}`}
-                              >
-                                {meta?.customer || notification.title}
-                              </span>
-
-                              {!notification.read && (
-                                <span className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-primary-foreground">
-                                  New
-                                </span>
-                              )}
-
-                              <span className="shrink-0 text-[10px] text-neutral-400">
-                                {timeAgo(notification.createdAt)}
-                              </span>
-                            </span>
-
-                            <span className="mt-0.5 block truncate text-[11px] text-neutral-500">
-                              {meta
-                                ? notification.title.replace(
-                                    `${meta.customer} · `,
-                                    "",
-                                  )
-                                : notificationBody(notification)}
-                            </span>
-
-                            {notification.type === "booking" && (
-                              <BookingNotificationDetails
-                                meta={meta}
-                                customerName={meta?.customer}
+                                className={`absolute inset-y-0 left-0 w-1 rounded-r ${
+                                  notification.type === "cancellation"
+                                    ? "bg-gradient-to-b from-rose-500 to-red-600"
+                                    : "bg-gradient-to-b from-orange-500 to-rose-500"
+                                }`}
                               />
                             )}
 
-                            {metaItems(meta, notification.type)}
+                            <span
+                              className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                                notification.read
+                                  ? "bg-neutral-100 text-neutral-400"
+                                  : notification.type === "payment"
+                                    ? "bg-emerald-100 text-emerald-600"
+                                    : notification.type === "booking"
+                                      ? "bg-violet-100 text-violet-600"
+                                      : notification.type === "cancellation"
+                                        ? "bg-rose-100 text-rose-600"
+                                        : "bg-primary/10 text-primary"
+                              }`}
+                            >
+                              {notification.type === "payment" ? (
+                                <ReceiptText className="h-4 w-4" />
+                              ) : notification.type === "booking" ? (
+                                <Sparkles className="h-4 w-4" />
+                              ) : notification.type === "cancellation" ? (
+                                <XCircle className="h-4 w-4" />
+                              ) : (
+                                <ClipboardList className="h-4 w-4" />
+                              )}
+                            </span>
 
-                            {meta && (
-                              <span className="mt-1.5 flex items-center gap-2">
-                                {meta.total !== undefined && (
-                                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-700">
-                                    {inr(meta.total)}
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center gap-2">
+                                <span
+                                  className={`min-w-0 flex-1 truncate ${notification.read ? "text-xs font-semibold text-neutral-600" : "text-xs font-bold text-neutral-900"}`}
+                                >
+                                  {meta?.customer || notification.title}
+                                </span>
+
+                                {!notification.read && (
+                                  <span className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-primary-foreground">
+                                    New
                                   </span>
                                 )}
 
-                                {meta.mode && (
-                                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-500">
-                                    {String(meta.mode).replace("-", " ")}
-                                  </span>
-                                )}
-
-                                {meta.status && (
-                                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-500">
-                                    {String(meta.status)}
-                                  </span>
-                                )}
-
-                                {meta.amount !== undefined && (
-                                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                                    {inr(meta.amount)} received
-                                  </span>
-                                )}
+                                <span className="shrink-0 text-[10px] text-neutral-400">
+                                  {timeAgo(notification.createdAt)}
+                                </span>
                               </span>
-                            )}
-                          </span>
 
-                          {!notification.read && (
-                            <span className="mt-2.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" />
-                          )}
-                        </button>
-                      );
-                    })
-                  )}
+                              <span className="mt-0.5 block truncate text-[11px] text-neutral-500">
+                                {meta
+                                  ? notification.title.replace(
+                                      `${meta.customer} · `,
+                                      "",
+                                    )
+                                  : notificationBody(notification)}
+                              </span>
+
+                              {notification.type === "booking" && (
+                                <BookingNotificationDetails
+                                  meta={meta}
+                                  customerName={meta?.customer}
+                                />
+                              )}
+
+                              {metaItems(meta, notification.type)}
+
+                              {meta && (
+                                <span className="mt-1.5 flex items-center gap-2">
+                                  {meta.total !== undefined && (
+                                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-700">
+                                      {inr(meta.total)}
+                                    </span>
+                                  )}
+
+                                  {meta.mode && (
+                                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-500">
+                                      {String(meta.mode).replace("-", " ")}
+                                    </span>
+                                  )}
+
+                                  {meta.status && (
+                                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-500">
+                                      {String(meta.status)}
+                                    </span>
+                                  )}
+
+                                  {meta.amount !== undefined && (
+                                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                      {inr(meta.amount)} received
+                                    </span>
+                                  )}
+                                </span>
+                              )}
+                            </span>
+
+                            {!notification.read && (
+                              <span className="mt-2.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" />
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
         )}
 
+        {/* SETTINGS */}
         {!isSettingsPage && (
           <Link
             href="/business/settings"
@@ -1513,7 +1577,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           {profileOpen && (
             <div className="fixed right-2 top-16 z-50 sm:absolute sm:right-0 sm:top-auto sm:mt-2 sm:w-64">
               <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl shadow-neutral-900/10">
-                {/* identity card */}
                 <div className="border-b border-neutral-100 bg-gradient-to-br from-orange-50 via-rose-50 to-fuchsia-50 px-4 py-3.5">
                   <div className="flex items-center gap-2.5">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold text-white ring-2 ring-white">
@@ -1530,7 +1593,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                       </span>
                     </div>
                   </div>
-
                 </div>
 
                 <div className="p-1.5">
@@ -1554,6 +1616,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         </div>
       </div>
 
+      {/* DASHBOARD LOGO */}
       {isDashboard && (
         <Link
           href="/business"
@@ -1570,8 +1633,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         </Link>
       )}
 
-
-
+      {/* PUSH NOTIFICATION PROMPT */}
       <Dialog
         open={pushPromptOpen}
         onOpenChange={(open) => {
@@ -1592,11 +1654,11 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
             </DialogTitle>
             <DialogDescription className="text-center sm:text-left">
               Receive new order, booking and payment notifications even when
-              this page is in the background. Your browser will ask you to
-              allow notifications.
+              this page is in the background. Your browser will ask you to allow
+              notifications.
               <span className="mt-2 block text-xs">
-                On iPhone, add this website to your Home Screen first to
-                receive background alerts.
+                On iPhone, add this website to your Home Screen first to receive
+                background alerts.
               </span>
             </DialogDescription>
           </DialogHeader>

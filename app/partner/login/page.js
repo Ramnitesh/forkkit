@@ -34,6 +34,8 @@ export default function PartnerLoginPage() {
   const [verifiedAccessToken, setVerifiedAccessToken] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resendingOtp, setResendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -87,7 +89,7 @@ export default function PartnerLoginPage() {
     setError("");
   };
 
-  const sendOtp = async () => {
+  const sendOtp = async ({ resend = false } = {}) => {
     setError("");
     setFieldErrors({});
 
@@ -96,7 +98,8 @@ export default function PartnerLoginPage() {
       return;
     }
 
-    setLoading(true);
+    if (resend) setResendingOtp(true);
+    else setLoading(true);
 
     try {
       await requestLoginOtp(cleanPhone, { forPartner: true });
@@ -104,7 +107,8 @@ export default function PartnerLoginPage() {
     } catch (err) {
       setError(err?.message || "Could not send the OTP.");
     } finally {
-      setLoading(false);
+      if (resend) setResendingOtp(false);
+      else setLoading(false);
     }
   };
 
@@ -129,6 +133,7 @@ export default function PartnerLoginPage() {
     }
 
     setLoading(true);
+    setVerifyingOtp(true);
 
     try {
       const accessToken = await verifyLoginOtp(cleanPhone, otp);
@@ -161,6 +166,7 @@ export default function PartnerLoginPage() {
     } catch (err) {
       setError(err?.message || "Sign in failed.");
     } finally {
+      setVerifyingOtp(false);
       setLoading(false);
     }
   };
@@ -359,10 +365,12 @@ export default function PartnerLoginPage() {
 
               <Button
                 type="button"
-                onClick={sendOtp}
+                onClick={() => sendOtp({ resend: true })}
                 variant="secondary"
                 size="sm"
                 className="mt-1 text-xs"
+                disabled={loading || resendingOtp}
+                loadingText="Sending..."
               >
                 Resend OTP
               </Button>
@@ -379,21 +387,30 @@ export default function PartnerLoginPage() {
             type="submit"
             disabled={
               loading ||
+              resendingOtp ||
               (flow === "pin" && pin.length !== PIN_LENGTH) ||
               (flow === "set-pin" &&
                 (pin.length !== PIN_LENGTH || confirmPin.length !== PIN_LENGTH)) ||
               (flow === "otp" && otpSent && otp.length !== 6)
             }
-            className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold"
+            className="h-11 w-full rounded-lg px-4 text-sm font-semibold"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {flow === "pin"
-              ? "Sign in with PIN"
-              : flow === "set-pin"
-                ? "Save PIN & sign in"
-                : otpSent
-                  ? "Verify OTP"
-                  : "Send OTP"}
+            {loading
+              ? flow === "pin"
+                ? "Signing in..."
+                : flow === "set-pin"
+                  ? "Saving PIN..."
+                  : verifyingOtp
+                    ? "Verifying OTP..."
+                    : "Sending OTP..."
+              : flow === "pin"
+                ? "Sign in with PIN"
+                : flow === "set-pin"
+                  ? "Save PIN & sign in"
+                  : otpSent
+                    ? "Verify OTP"
+                    : "Send OTP"}
           </Button>
         </AsyncSubmitForm>
 
@@ -401,7 +418,7 @@ export default function PartnerLoginPage() {
           <div className="mt-4 space-y-3">
             <button
               type="button"
-              className="w-full rounded-lg border border-emerald-700 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+              className="h-11 w-full rounded-lg border border-emerald-700 px-4 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
               onClick={() => { setError(""); setResetPin(false); setOtpSent(false); setFlow("otp"); }}
             >
               First time? Sign in with OTP
@@ -429,10 +446,10 @@ export default function PartnerLoginPage() {
         ) : null}
         {flow === "otp" && otpSent ? (
           <div className="mt-4 flex justify-between text-sm">
-            <button type="button" className="text-emerald-700 underline" onClick={changeOtpPhone} disabled={loading}>
+            <button type="button" className="text-emerald-700 underline" onClick={changeOtpPhone} disabled={loading || resendingOtp}>
               Change number
             </button>
-            <button type="button" className="text-emerald-700 underline" onClick={backToPin} disabled={loading}>
+            <button type="button" className="text-emerald-700 underline" onClick={backToPin} disabled={loading || resendingOtp}>
               Back to PIN sign-in
             </button>
           </div>

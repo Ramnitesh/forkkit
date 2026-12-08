@@ -295,9 +295,18 @@ export default function PartnerRegisterPage() {
           <Button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold"
+            className="h-11 w-full rounded-lg px-4 text-sm font-semibold"
           >
-            {otpSent ? "Verify & register" : "Send OTP"}
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                {otpSent ? "Verifying OTP..." : "Sending OTP..."}
+              </>
+            ) : otpSent ? (
+              "Verify & register"
+            ) : (
+              "Send OTP"
+            )}
           </Button>
         </AsyncSubmitForm>
 

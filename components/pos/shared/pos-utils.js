@@ -280,6 +280,7 @@ export function paymentLabel(method) {
   if (method === "upi") return "UPI";
   if (method === "card") return "Card";
   if (method === "membership") return "Membership";
+  if (method === "wallet") return "Wallet";
   if (method === "cash") return "Cash";
 
   return "Other";
