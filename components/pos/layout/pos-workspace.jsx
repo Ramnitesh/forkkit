@@ -60,7 +60,11 @@ import {
 } from "@/lib/pos/print";
 import { supportsDelivery } from "@/lib/business-capabilities";
 import { hasPermission } from "@/lib/permissions";
-import { orderBalanceDue } from "@/lib/order-payments";
+import {
+  orderBalanceDue,
+  orderLinePaymentStates,
+  orderPaidTotal,
+} from "@/lib/order-payments";
 import { getOrderPaymentState } from "@/lib/order-payment-state";
 import { hasSavedPrinter } from "@/lib/printer-transport";
 import { useOutletStore } from "@/lib/outlet-context";
@@ -176,6 +180,30 @@ const orderEditSnapshot = (fields = {}) =>
  */
 const cartSnapshot = (cart = []) =>
   JSON.stringify(orderItemsFromCart(Array.isArray(cart) ? cart : []));
+
+/*
+ * Identity used to line a live cart back up with the record it was loaded
+ * from. Only price-affecting choices are included (product, variant, add-ons)
+ * so editing a line's note does not make it look like a brand new, unpaid
+ * line. The register merges by the same product + option shape, so it is
+ * stable across add / quantity changes.
+ */
+const orderLineMatchKey = (line) => {
+  const productId = String(
+    line?.productId || line?.catalogId || line?.resourceId || line?.id || "",
+  ).trim();
+
+  if (!productId) return "";
+
+  const variant =
+    line?.variantKey || line?.variantLabel || line?.variantId || "";
+  const addons = (Array.isArray(line?.addons) ? line.addons : [])
+    .map((addon) => `${addon?.name || ""}:${Number(addon?.price || 0)}`)
+    .sort()
+    .join(",");
+
+  return `${productId}::${variant}::${addons}`;
+};
 
 export default function PosWorkspace({ orderIdOverride } = {}) {
   const router = useRouter();
@@ -1003,7 +1031,20 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         applyMembership: membershipTender,
         businessDate: localBusinessDate(),
         outletId: outletId && outletId !== "all" ? outletId : null,
-        paymentSource: membershipTender ? "membership" : "external",
+        /*
+         * Keep the pot a record already settled with. Re-labelling a
+         * wallet-paid record "external" on an ordinary item save would trip
+         * the server's "return the wallet money first" guard and make the
+         * record un-editable. A record with no pot money keeps the old
+         * membership/external answer.
+         */
+        paymentSource:
+          Number(currentRecord?.walletApplied || 0) > 0.01 ||
+          Number(currentRecord?.membershipWalletPaid || 0) > 0.01
+            ? String(currentRecord?.paymentSource || "membership")
+            : membershipTender
+              ? "membership"
+              : "external",
         resourceId: resourceIds[0] || null,
         resourceIds,
         resourceQuantities,
@@ -1646,6 +1687,156 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   }, [draft]);
 
   /*
+   * What the record has already collected. A settled bill that takes new
+   * lines only needs to collect the difference - the earlier collection is
+   * not repeated. Measured with the same helper the server uses, so the
+   * register's "new items" figure cannot drift from the balance it writes.
+   */
+  const paidAmount = useMemo(() => orderPaidTotal(draft), [draft]);
+
+  /*
+   * The added-lines charge. Meaningful when the saved record has already
+   * collected some money and still owes for lines added afterwards; before
+   * that the whole bill is collected as usual. When the cart has unsaved
+   * changes the live quote previews the new total, otherwise the saved
+   * record's total is authoritative (so a full member discount can never
+   * masquerade as an extra charge). Clamped at zero so a removal (or a
+   * rounding wobble) never shows a negative top-up.
+   */
+  const topUpDue = useMemo(() => {
+    if (!draft?.id || paidAmount <= 0.01) return 0;
+
+    const total = cartDirty
+      ? Number(pricing.total || 0)
+      : Number(draft.total || 0);
+
+    return Math.max(
+      0,
+      Math.round((total - paidAmount) * 100) / 100,
+    );
+  }, [draft, cartDirty, pricing.total, paidAmount]);
+
+  /*
+   * A bill that already holds money and still owes - the register collects
+   * only the difference for the lines added after the earlier collection.
+   */
+  const topUpActive =
+    !isCompletedDraft && topUpDue > 0.01 && paidAmount > 0.01;
+
+  /*
+   * How the money already collected maps onto the current ticket. A paid
+   * record that takes new lines must keep the old lines marked paid and
+   * show the newly added line as unpaid (or partial, when only some of it
+   * was collected).
+   *
+   * A collection writes `paidItems` on the record: the lines that were
+   * fully settled, and how much each carried. New lines and raised
+   * quantities are simply not in that snapshot, so they stay unpaid /
+   * partial even after the cart is saved. Records that predate the
+   * snapshot (or were settled outside the register) fall back to splitting
+   * the collected total against each line's saved amount first, then any
+   * amount added since - which still stops an increase on one line from
+   * stealing the paid badge from another.
+   */
+  const linePayments = useMemo(() => {
+    if (isCancelledDraft || paidAmount <= 0.01 || !draft?.id || !cart.length) {
+      return null;
+    }
+
+    const lineAmount = (line) =>
+      Number(line.unitPrice || 0) * Number(line.qty || 0);
+
+    const liveTotal = cartDirty ? pricing.total : Number(draft.total || 0);
+
+    /*
+     * Nothing is left owing on the current ticket, so every line is
+     * covered. This also settles a bill that was collected outside the
+     * register after the snapshot was last written.
+     */
+    if (liveTotal - paidAmount <= 0.01) {
+      return new Map(
+        cart.map((line) => {
+          const amount = lineAmount(line);
+
+          return [line.lineId, { status: "paid", due: amount, paid: amount }];
+        }),
+      );
+    }
+
+    if (Array.isArray(draft.paidItems)) {
+      const settledByKey = new Map();
+
+      for (const entry of draft.paidItems) {
+        const key = String(entry?.key || "").trim();
+        const amount = Number(entry?.amount || 0);
+
+        if (!key || !(amount > 0)) continue;
+
+        settledByKey.set(key, (settledByKey.get(key) || 0) + amount);
+      }
+
+      return new Map(
+        cart.map((line) => {
+          const amount = lineAmount(line);
+          const key = orderLineMatchKey(line);
+          const settled = key ? settledByKey.get(key) || 0 : 0;
+          const paid = Math.min(amount, settled);
+
+          if (key) settledByKey.set(key, settled - paid);
+
+          const status =
+            amount <= 0 || paid >= amount - 0.009
+              ? "paid"
+              : paid > 0.009
+                ? "partial"
+                : "unpaid";
+
+          return [line.lineId, { status, due: amount, paid }];
+        }),
+      );
+    }
+
+    const savedByKey = new Map();
+
+    for (const item of Array.isArray(draft.items) ? draft.items : []) {
+      const key = orderLineMatchKey(item);
+      if (!key) continue;
+
+      const amount = Number(item.unitPrice || 0) * Number(item.qty || 0);
+      savedByKey.set(key, (savedByKey.get(key) || 0) + amount);
+    }
+
+    return orderLinePaymentStates({
+      lines: cart.map((line) => {
+        const amount = lineAmount(line);
+        const key = orderLineMatchKey(line);
+        const saved = key ? savedByKey.get(key) || 0 : 0;
+        const baselineAmount = Math.min(amount, saved);
+
+        if (key) savedByKey.set(key, saved - baselineAmount);
+
+        return {
+          lineId: line.lineId,
+          amount,
+          baselineAmount,
+        };
+      }),
+      total: liveTotal,
+      deliveryFee: cartDirty
+        ? pricing.deliveryFee
+        : Number(draft.deliveryFee || 0),
+      paidAmount,
+    });
+  }, [
+    isCancelledDraft,
+    paidAmount,
+    draft,
+    cart,
+    cartDirty,
+    pricing,
+  ]);
+
+  /*
    * Paid order kept for the mobile menu's right-hand Bill action. A fresh
    * payment clears the cart but keeps `success`, while a paid order opened by
    * deep link keeps its lines in `draft`. Either way the menu can reopen the
@@ -1745,15 +1936,22 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     if (!cart.length || charging || busy) return;
 
     /*
-     * A settled bill cannot take another charge - the PAID state is not an
-     * invitation to re-collect. The cart already communicates this by
-     * swapping the charge button for "Payment charged"; this guard keeps
-     * the Ctrl+Enter keyboard path from bypassing the disabled button.
+     * A bill that has already collected money can still take NEW items.
+     * Rather than refusing the charge (or re-collecting the old amount),
+     * the register keeps the lines that were already paid as they are and
+     * collects only the difference for the lines added afterwards - whether
+     * those lines are still in the cart or were already saved on their own.
+     * Completed records keep their own balance-collection flow below.
      */
-    if (alreadyPaid) {
-      toast.error("This bill has already been paid");
-      return;
-    }
+    const draftStatusForCharge = String(draft?.status || "")
+      .trim()
+      .toLowerCase();
+
+    const topUp =
+      Boolean(draft?.id) &&
+      draftStatusForCharge !== "completed" &&
+      draftStatusForCharge !== "cancelled" &&
+      orderPaidTotal(draft) > 0.01;
 
     /*
      * A cancelled order's bill was returned - charging it again would be
@@ -1829,14 +2027,52 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
 
     /*
+     * A top-up persists the added lines first: the server then owns the new
+     * total, and the balance still owing on that saved record is exactly the
+     * value of the new lines. Doing it here (rather than folding items into
+     * the payment write) keeps the charge request to money only. When the
+     * cart is already saved there is nothing to write - charge the saved
+     * record's remaining balance as it stands.
+     */
+    let topUpOrder = null;
+
+    if (topUp) {
+      if (cartDirty) {
+        try {
+          topUpOrder = await ensureDraft({ tokenize: true });
+        } catch (error) {
+          toast.error(error.message || "Could not save the added items");
+          return;
+        }
+      } else {
+        topUpOrder = draft;
+      }
+    }
+
+    const topUpPaidBefore = topUp ? orderPaidTotal(topUpOrder) : 0;
+
+    /*
      * The figure this charge has to cover. A completed record's stored total
      * is final (its items are locked), and it is the number the server will
      * measure the payment rows against - so use it rather than the live
-     * cart quote, which can lag or omit the stored membership discount.
+     * cart quote, which can lag or omit the stored membership discount. A
+     * top-up covers only the balance left on the freshly saved record.
      */
-    const chargeTotal = collectingOnCompleted
-      ? Number(draft?.total || 0)
-      : pricing.total;
+    const chargeTotal = topUp
+      ? Math.max(
+          0,
+          Math.round(
+            (Number(topUpOrder?.total || 0) - topUpPaidBefore) * 100,
+          ) / 100,
+        )
+      : collectingOnCompleted
+        ? Number(draft?.total || 0)
+        : pricing.total;
+
+    if (topUp && chargeTotal <= 0.01) {
+      toast.info("Nothing to charge - the existing items are already paid");
+      return;
+    }
 
     const freeOrder = chargeTotal <= 0;
 
@@ -1853,6 +2089,24 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       !collectingOnCompleted &&
       splitPayments.length === 0 &&
       ["membership", "wallet"].includes(paymentMode);
+
+    /*
+     * A pot draw increases `walletApplied`, and the business side reads a
+     * record with wallet money as pot-paid. That is right when the earlier
+     * collection also came from a pot, but a record already settled in cash
+     * would lose its external figure once the source flips to the wallet.
+     * In that one case the new lines must be collected on an external rail.
+     */
+    if (
+      topUp &&
+      drawsFromPot &&
+      Math.max(0, Number(topUpOrder?.paymentAmount || 0)) > 0.01
+    ) {
+      toast.error(
+        "The new items must be paid with cash, UPI or card - this bill was settled on an external method",
+      );
+      return;
+    }
 
     let payments = drawsFromPot
       ? []
@@ -1921,17 +2175,63 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       return;
     }
 
+    /*
+     * A top-up extends the payment history rather than replacing it. The
+     * server measures `payments` against the whole bill minus wallet money,
+     * so a bill settled earlier in cash needs its earlier rows repeated
+     * here; a bill settled from a pot needs only the new external rows.
+     */
+    if (topUp && !drawsFromPot) {
+      const walletCovered = Math.max(
+        0,
+        Number(topUpOrder?.walletApplied || 0),
+      );
+      const existingRows = Array.isArray(topUpOrder?.payments)
+        ? topUpOrder.payments
+        : [];
+      const existingRowTotal = existingRows.reduce(
+        (sum, payment) => sum + Number(payment?.amount || 0),
+        0,
+      );
+      const alreadyExternal =
+        Math.round(
+          (Number(topUpOrder?.total || 0) - walletCovered - chargeTotal) * 100,
+        ) / 100;
+
+      if (alreadyExternal > 0.01) {
+        const missingRows = Math.max(0, alreadyExternal - existingRowTotal);
+        const priorType = String(topUpOrder?.paymentType || "").toLowerCase();
+        const priorRows =
+          missingRows > 0.01
+            ? [
+                {
+                  method: ["cash", "upi", "card", "other"].includes(priorType)
+                    ? priorType
+                    : "other",
+                  amount: Math.round(missingRows * 100) / 100,
+                },
+                ...existingRows,
+              ]
+            : existingRows;
+
+        payments = [...priorRows, ...payments];
+      }
+    }
+
     setCharging(true);
 
     try {
       /*
        * A completed record is read-only apart from the payment fields, so
        * `ensureDraft`'s item write would be refused. Its stored items and
-       * total are already final - charge against that snapshot.
+       * total are already final - charge against that snapshot. A top-up
+       * already saved its lines above, so reuse that record.
        */
-      const order = collectingOnCompleted
-        ? draft
-        : await ensureDraft({ tokenize: true });
+      const order = topUp
+        ? topUpOrder
+        : collectingOnCompleted
+          ? draft
+          : await ensureDraft({ tokenize: true });
       const serverTotal = Number(order.total ?? chargeTotal);
 
       /*
@@ -1940,7 +2240,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
        */
       const potDraw = drawsFromPot && serverTotal > 0;
 
-      if (Math.abs(serverTotal - chargeTotal) > 0.01) {
+      /*
+       * Top-ups already measured the charge against the saved record, and a
+       * completed record's total is final, so only a fresh save can move the
+       * figure under this check.
+       */
+      if (!topUp && !collectingOnCompleted && Math.abs(serverTotal - chargeTotal) > 0.01) {
         if (splitPayments.length > 0) {
           toast.error(
             `The order total changed to ${inr(serverTotal)}. Review the split payment.`,
@@ -2134,9 +2439,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
   }, [
     cart.length,
+    cartDirty,
     charging,
     busy,
     alreadyPaid,
+    isCancelledDraft,
     splitPayments,
     paymentMode,
     pricing.total,
@@ -3346,6 +3653,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             busy={busy}
             charging={charging}
             alreadyPaid={showingPaidBill || alreadyPaid}
+            topUpDue={showingPaidBill ? 0 : topUpDue}
+            collectedAmount={showingPaidBill ? 0 : paidAmount}
+            linePayments={showingPaidBill ? null : linePayments}
             chargedMode={chargedMode}
             paymentType={
               draft?.paymentType ||
@@ -3534,7 +3844,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       <SplitPaymentDialog
         open={splitOpen}
         onOpenChange={setSplitOpen}
-        total={pricing.total}
+        total={
+          !showingPaidBill && topUpActive ? topUpDue : pricing.total
+        }
         initial={splitPayments}
         onSave={setSplitPayments}
       />
