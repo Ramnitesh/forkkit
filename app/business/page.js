@@ -183,6 +183,7 @@ export default function BusinessDashboard() {
   const [showWelcome, setShowWelcome] = useState(false);
   const [showDemoNotice, setShowDemoNotice] = useState(false);
   const [showGoogleReview, setShowGoogleReview] = useState(false);
+  const [showStorefrontQR, setShowStorefrontQR] = useState(false);
   const [googleReviewUrl, setGoogleReviewUrl] = useState("");
   const [generatedGoogleReviewUrl, setGeneratedGoogleReviewUrl] = useState("");
 
@@ -338,13 +339,9 @@ export default function BusinessDashboard() {
 
     shareTitle: "Share your business",
 
-    shareDescription: isSalon
-      ? "Add your salon link to Instagram bio, Google profile, WhatsApp, or share it directly with customers."
-      : "Add to Instagram bio, Google profile, or share directly with customers.",
+    shareDescription: "Print or Share this QR for your business counter",
 
-    qrDescription: isSalon
-      ? "Print this QR for your salon counter"
-      : "Print this QR for your shop counter",
+    qrDescription: "Print or Share this QR for your business counter",
 
     openStorefront: isSalon ? "View salon" : "View storefront",
 
@@ -720,53 +717,6 @@ export default function BusinessDashboard() {
     window.open(storefrontUrl, "_blank", "noopener,noreferrer");
   };
 
-  const copyLink = async () => {
-    if (!storefrontUrl) return;
-
-    try {
-      await navigator.clipboard.writeText(storefrontUrl);
-      toast.success(isSalon ? "Salon link copied" : "Link copied");
-    } catch (error) {
-      console.error("Copy failed:", error);
-      toast.error("Unable to copy link");
-    }
-  };
-
-  /*
-   * =========================================================
-   * WHATSAPP SHARE
-   * =========================================================
-   */
-
-  const shareWA = () => {
-    if (!tenant || !storefrontUrl) return;
-
-    const message = isSalon
-      ? `✨ Looking for a fresh new look?
-
-💇 ${tenant.name} is here to help you look and feel your best!
-
-✂️ Explore our services
-📅 Book your appointment online
-❤️ Professional service, made for you
-
-👉 Book now:
-${storefrontUrl}
-
-✨ Treat yourself today!`
-      : `😋 Craving something delicious?
-
-🍰 ${tenant.name} has got you covered!
-Fresh, delicious & made to satisfy your cravings. ❤️
-
-👉 Order now:
-${storefrontUrl}
-
-✨ Treat yourself today - you deserve it! 😍`;
-
-    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank");
-  };
-
   return (
     <div className="w-full">
       {/* =====================================================
@@ -1006,6 +956,18 @@ ${storefrontUrl}
           </div>
 
           <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap lg:max-w-[320px] lg:justify-end">
+            {tenant && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full sm:w-auto"
+                onClick={() => setShowStorefrontQR(true)}
+              >
+                <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                Share QR
+              </Button>
+            )}
+
             <Button
               variant="secondary"
               size="sm"
@@ -1015,39 +977,6 @@ ${storefrontUrl}
               <Star className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
               Google reviews
             </Button>
-
-            {canManageFeatures && (
-              <Link href="/business/features" className="block">
-                {planIsExpired ? (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    className="w-full sm:w-auto"
-                  >
-                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                    Renew plan
-                  </Button>
-                ) : planIsFree ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="w-full sm:w-auto"
-                  >
-                    <Crown className="mr-1.5 h-3.5 w-3.5" />
-                    Browse features
-                  </Button>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="w-full sm:w-auto"
-                  >
-                    <Settings2 className="mr-1.5 h-3.5 w-3.5" />
-                    Manage features
-                  </Button>
-                )}
-              </Link>
-            )}
           </div>
         </div>
       </Card>
@@ -1194,6 +1123,42 @@ ${storefrontUrl}
             >
               Close
             </Button>
+          </div>
+        </div>
+      )}
+
+      {/* STOREFRONT QR MODAL */}
+      {showStorefrontQR && tenant && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm"
+          onClick={() => setShowStorefrontQR(false)}
+        >
+          <div
+            className="relative max-h-[90vh] w-full max-w-[340px] overflow-auto rounded-2xl bg-card p-3 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close */}
+            <button
+              type="button"
+              onClick={() => setShowStorefrontQR(false)}
+              className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label="Close"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            {/* Header */}
+            <div className="mb-2 pr-9">
+              <h2 className="text-base font-bold">{labels.shareTitle}</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {labels.shareDescription}
+              </p>
+            </div>
+
+            {/* QR — unchanged */}
+            <div className="mx-auto w-full max-w-[240px]">
+              <DownloadMenuQR storefrontUrl={storefrontUrl} tenant={tenant} />
+            </div>
           </div>
         </div>
       )}
@@ -1444,57 +1409,6 @@ ${storefrontUrl}
       ====================================================== */}
 
       <div className="mb-4 grid gap-3 lg:grid-cols-12">
-        {tenant && (
-          <Card className="order-1 flex h-full flex-col overflow-hidden rounded-2xl p-3 shadow-none sm:p-3.5 lg:col-span-6">
-            <div className="flex flex-1 items-start gap-2.5 sm:gap-4">
-              <div className="w-[136px] shrink-0 sm:w-[280px] lg:w-[300px] xl:w-[320px]">
-                <DownloadMenuQR storefrontUrl={storefrontUrl} tenant={tenant} />
-              </div>
-
-              <div className="flex min-w-0 flex-1 flex-col">
-                <h3 className="flex items-center gap-1.5 text-[13px] font-bold sm:text-sm">
-                  <Share2 className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{labels.shareTitle}</span>
-                </h3>
-
-                <p className="mt-1 hidden text-[11px] leading-snug text-muted-foreground sm:block">
-                  {labels.shareDescription}
-                </p>
-
-                <div className="mt-1.5 break-all rounded-md border bg-muted px-1.5 py-1 font-mono text-[9px] leading-snug sm:mt-2 sm:px-2 sm:py-1.5 sm:text-[10px]">
-                  {storefrontUrl}
-                </div>
-
-                <div className="mt-1.5 flex flex-wrap gap-1 sm:mt-2 sm:gap-1.5">
-                  <Button
-                    size="sm"
-                    onClick={copyLink}
-                    variant="secondary"
-                    aria-label="Copy business link"
-                    className="h-8 w-8 shrink-0 px-0 sm:w-auto sm:px-3"
-                  >
-                    <Copy className="h-3.5 w-3.5 sm:mr-1" />
-                    <span className="hidden sm:inline">Copy link</span>
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    onClick={shareWA}
-                    className="bg-whatsapp px-1 text-whatsapp-foreground hover:bg-whatsapp/90 sm:px-3"
-                  >
-                    <MessageCircle className="mr-1 h-3.5 w-3.5" />
-                    WhatsApp
-                  </Button>
-                </div>
-
-                <p className="mt-2 hidden text-[10px] leading-snug text-muted-foreground sm:block">
-                  {labels.qrDescription}
-                </p>
-              </div>
-            </div>
-          </Card>
-        )}
-
         {showScheduleCard && (
           <Card className="rounded-2xl p-3 shadow-none sm:p-3.5 lg:col-span-12">
             <div className="mb-2.5 flex items-start justify-between gap-3">
