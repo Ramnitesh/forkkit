@@ -69,6 +69,46 @@ function formatDate(value) {
   });
 }
 
+function formatTimeAgo(value) {
+  if (!value) return "-";
+
+  const timestamp = new Date(value).getTime();
+
+  if (Number.isNaN(timestamp)) return "-";
+
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+
+  if (seconds < 60) return "Just now";
+
+  const minutes = Math.floor(seconds / 60);
+
+  if (minutes < 60) {
+    return `${minutes} min ago`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) {
+    return `${hours} hr ago`;
+  }
+
+  const days = Math.floor(hours / 24);
+
+  if (days < 30) {
+    return `${days} day${days === 1 ? "" : "s"} ago`;
+  }
+
+  const months = Math.floor(days / 30);
+
+  if (months < 12) {
+    return `${months} month${months === 1 ? "" : "s"} ago`;
+  }
+
+  const years = Math.floor(days / 365);
+
+  return `${years} yr${years === 1 ? "" : "s"} ago`;
+}
+
 export default function BusinessCustomersPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -93,7 +133,11 @@ export default function BusinessCustomersPage() {
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", email: "", phone: "" });
+  const [editForm, setEditForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+  });
   const [saving, setSaving] = useState(false);
 
   /* Membership management inside the detail dialog */
@@ -106,17 +150,12 @@ export default function BusinessCustomersPage() {
   const [couponCode, setCouponCode] = useState("");
   const [applyingCoupon, setApplyingCoupon] = useState(false);
 
-  /*
-   * Both dialog actions (membership renew/cancel, applying a coupon code)
-   * POST to endpoints that gate on a module. Read the module list off the
-   * tenant the business layout already stored, and load this user's grants
-   * so a read-only staff member never sees buttons that would 403.
-   */
   const enabledModules = useTenantStore((state) =>
     Array.isArray(state.tenant?.enabledModules)
       ? state.tenant.enabledModules
       : [],
   );
+
   const [permissions, setPermissions] = useState(null);
 
   const openAddRef = useRef(() => setShowAdd(true));
@@ -130,6 +169,7 @@ export default function BusinessCustomersPage() {
     };
 
     window.__forkkitHeaderAction = action;
+
     window.dispatchEvent(
       new CustomEvent("forkkit:header-action", { detail: action }),
     );
@@ -138,6 +178,7 @@ export default function BusinessCustomersPage() {
       if (window.__forkkitHeaderAction === action) {
         window.__forkkitHeaderAction = null;
       }
+
       window.dispatchEvent(
         new CustomEvent("forkkit:header-action", { detail: null }),
       );
@@ -147,7 +188,9 @@ export default function BusinessCustomersPage() {
   useEffect(() => {
     const token = localStorage.getItem("indocia-token");
 
-    fetch("/api/business/me", { headers: { Authorization: `Bearer ${token}` } })
+    fetch("/api/business/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
         if (!payload?.user) return;
@@ -164,12 +207,7 @@ export default function BusinessCustomersPage() {
   }, []);
 
   /*
-   * Consume `?add=1` once, then take it back out of the URL.
-   *
-   * Reading it into state rather than deriving `showAdd` from the param each
-   * render is what makes closing the dialog stick: a derived value would
-   * re-open on the next keystroke anywhere on the page, and clearing the URL
-   * without the guard would race the dialog's own close.
+   * Consume ?add=1 once, then remove it from the URL.
    */
   useEffect(() => {
     if (!wantsAdd || addConsumed) return;
@@ -200,7 +238,9 @@ export default function BusinessCustomersPage() {
 
       if (statusFilter) params.set("status", statusFilter);
 
-      if (membershipFilter) params.set("membership", membershipFilter);
+      if (membershipFilter) {
+        params.set("membership", membershipFilter);
+      }
 
       if (sourceFilter) params.set("source", sourceFilter);
 
@@ -219,7 +259,9 @@ export default function BusinessCustomersPage() {
 
       const payload = await res.json();
 
-      if (!res.ok) throw new Error(payload.error || "Failed to load");
+      if (!res.ok) {
+        throw new Error(payload.error || "Failed to load");
+      }
 
       setData(payload);
       setTotal(Number(payload.total) || 0);
@@ -279,7 +321,9 @@ export default function BusinessCustomersPage() {
 
       const payload = await res.json();
 
-      if (!res.ok) throw new Error(payload.error || "Failed to add");
+      if (!res.ok) {
+        throw new Error(payload.error || "Failed to add");
+      }
 
       toast.success("Customer added");
 
@@ -300,14 +344,19 @@ export default function BusinessCustomersPage() {
     try {
       const token = localStorage.getItem("indocia-token");
 
-      const res = await fetch(`/api/business/customers?${customerQuery(false)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch(
+        `/api/business/customers?${customerQuery(false)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
 
       if (res.ok) {
         const payload = await res.json();
 
-        if (Array.isArray(payload.customers)) rows = payload.customers;
+        if (Array.isArray(payload.customers)) {
+          rows = payload.customers;
+        }
       }
     } catch {
       rows = visibleCustomers;
@@ -327,21 +376,28 @@ export default function BusinessCustomersPage() {
       ["Wallet balance", (customer) => customer.walletBalance || 0],
       ["Points", (customer) => customer.points || 0],
     ];
+
     const escapeCsv = (value) => `"${String(value).replaceAll('"', '""')}"`;
+
     const csv = [
       columns.map(([label]) => escapeCsv(label)).join(","),
       ...rows.map((customer) =>
         columns.map(([, value]) => escapeCsv(value(customer))).join(","),
       ),
     ].join("\r\n");
+
     const url = URL.createObjectURL(
-      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+      new Blob(["\uFEFF", csv], {
+        type: "text/csv;charset=utf-8",
+      }),
     );
+
     const link = document.createElement("a");
 
     link.href = url;
     link.download = "customers.csv";
     link.click();
+
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
@@ -355,14 +411,17 @@ export default function BusinessCustomersPage() {
 
   const stats = data?.stats || {};
   const visibleCustomers = data?.customers || [];
+
   const hasFilters = Boolean(
     search || statusFilter || membershipFilter || sourceFilter,
   );
+
   const activeFilterCount = [
     statusFilter,
     membershipFilter,
     sourceFilter,
   ].filter(Boolean).length;
+
   const from = total ? (page - 1) * pageSize + 1 : 0;
   const to = Math.min(page * pageSize, total);
 
@@ -371,22 +430,22 @@ export default function BusinessCustomersPage() {
       {/* Stats */}
       <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-5 sm:gap-3">
         <StatCard icon={UserRound} label="Total" value={stats.total || 0} />
+
         <StatCard
           icon={Wallet}
           label="Wallets"
           value={stats.walletHolders || 0}
         />
-        <StatCard
-          icon={Crown}
-          label="Gold club"
-          value={stats.members || 0}
-        />
+
+        <StatCard icon={Crown} label="Gold club" value={stats.members || 0} />
       </div>
 
+      {/* Search and filters */}
       <div className="mb-4 sm:mb-5">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
+
             <Input
               value={search}
               onChange={resetPage(setSearch)}
@@ -395,85 +454,90 @@ export default function BusinessCustomersPage() {
               className="h-11 border-border bg-muted pl-9 pr-3 text-sm shadow-none placeholder:text-muted-foreground/60 focus-visible:bg-card"
             />
           </div>
+
           <FilterButton
             open={showFilters}
             onOpenChange={setShowFilters}
             activeCount={activeFilterCount}
           >
             <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-foreground">Filters</p>
-                {hasFilters && (
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                  >
-                    <X className="h-3 w-3" />
-                    Clear
-                  </button>
-                )}
-              </div>
+              <p className="text-sm font-semibold text-foreground">Filters</p>
 
-              <div className="mt-3 space-y-3">
-                <label className="block">
-                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Status
-                  </span>
-                  <select
-                    aria-label="Filter by status"
-                    value={statusFilter}
-                    onChange={resetPage(setStatusFilter)}
-                    className={`${FILTER_SELECT} sm:w-full`}
-                  >
-                    <option value="">All statuses</option>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Membership
-                  </span>
-                  <select
-                    aria-label="Filter by membership"
-                    value={membershipFilter}
-                    onChange={resetPage(setMembershipFilter)}
-                    className={`${FILTER_SELECT} sm:w-full`}
-                  >
-                    <option value="">All memberships</option>
-                    <option value="member">Members</option>
-                    <option value="none">Non-members</option>
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Source
-                  </span>
-                  <select
-                    aria-label="Filter by source"
-                    value={sourceFilter}
-                    onChange={resetPage(setSourceFilter)}
-                    className={`${FILTER_SELECT} sm:w-full`}
-                  >
-                    <option value="">All sources</option>
-                    <option value="order">Orders</option>
-                    <option value="booking">Bookings</option>
-                    <option value="signup">Signed up</option>
-                    <option value="walkin">Added manually</option>
-                  </select>
-                </label>
-              </div>
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                >
+                  <X className="h-3 w-3" />
+                  Clear
+                </button>
+              )}
+            </div>
 
+            <div className="mt-3 space-y-3">
+              <label className="block">
+                <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Status
+                </span>
 
+                <select
+                  aria-label="Filter by status"
+                  value={statusFilter}
+                  onChange={resetPage(setStatusFilter)}
+                  className={`${FILTER_SELECT} sm:w-full`}
+                >
+                  <option value="">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </label>
 
-              <Button
-                type="button"
-                variant="ghost"
-                className="mt-4 h-10 w-full bg-rose-600 text-white hover:bg-rose-700 hover:text-white"
-                onClick={() => setShowFilters(false)}
-              >
-                Done
-              </Button>
+              <label className="block">
+                <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Membership
+                </span>
+
+                <select
+                  aria-label="Filter by membership"
+                  value={membershipFilter}
+                  onChange={resetPage(setMembershipFilter)}
+                  className={`${FILTER_SELECT} sm:w-full`}
+                >
+                  <option value="">All memberships</option>
+                  <option value="member">Members</option>
+                  <option value="none">Non-members</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Source
+                </span>
+
+                <select
+                  aria-label="Filter by source"
+                  value={sourceFilter}
+                  onChange={resetPage(setSourceFilter)}
+                  className={`${FILTER_SELECT} sm:w-full`}
+                >
+                  <option value="">All sources</option>
+                  <option value="order">Orders</option>
+                  <option value="booking">Bookings</option>
+                  <option value="signup">Signed up</option>
+                  <option value="walkin">Added manually</option>
+                </select>
+              </label>
+            </div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              className="mt-4 h-10 w-full bg-rose-600 text-white hover:bg-rose-700 hover:text-white"
+              onClick={() => setShowFilters(false)}
+            >
+              Done
+            </Button>
           </FilterButton>
 
           <Button
@@ -489,6 +553,7 @@ export default function BusinessCustomersPage() {
         </div>
       </div>
 
+      {/* Pagination summary */}
       {total > 0 && (
         <div className="mb-2 flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
           <span>
@@ -496,18 +561,22 @@ export default function BusinessCustomersPage() {
             <b className="font-semibold text-foreground">{to}</b> of{" "}
             <b className="font-semibold text-foreground">{total}</b> customers
           </span>
+
           <span className="shrink-0 font-medium text-foreground">
             Page {page} of {totalPages}
           </span>
         </div>
       )}
 
+      {/* Customer list */}
       {!visibleCustomers.length ? (
         <Card className="p-8 text-center shadow-none sm:p-10">
           <Contact className="mx-auto h-10 w-10 text-muted-foreground/40" />
+
           <h3 className="mt-3 font-semibold text-foreground">
             {hasFilters ? "No matching customers" : "No customers yet"}
           </h3>
+
           <p className="mt-1 text-sm text-muted-foreground">
             {hasFilters
               ? "Try a different search or clear the filters."
@@ -516,6 +585,7 @@ export default function BusinessCustomersPage() {
         </Card>
       ) : (
         <div className="space-y-3 md:space-y-0 md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-card md:shadow-none">
+          {/* Desktop headings */}
           <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,.8fr)_minmax(0,.8fr)] gap-4 border-b border-border bg-muted px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:grid">
             <span>Customer profile</span>
             <span>Activity &amp; timeline</span>
@@ -523,134 +593,164 @@ export default function BusinessCustomersPage() {
             <span className="text-right">Wallet &amp; loyalty</span>
           </div>
 
-          {visibleCustomers.map((customer) => (
-            <div
-              key={customer.id}
-              role="link"
-              tabIndex={0}
-              onClick={() => router.push(`/business/customers/${customer.id}`)}
-              onKeyDown={(event) => {
-                if (
-                  event.target === event.currentTarget &&
-                  (event.key === "Enter" || event.key === " ")
-                ) {
-                  event.preventDefault();
-                  router.push(`/business/customers/${customer.id}`);
+          {visibleCustomers.map((customer) => {
+            const lastSeen = customer.lastSeenAt || customer.createdAt;
+
+            return (
+              <div
+                key={customer.id}
+                role="link"
+                tabIndex={0}
+                onClick={() =>
+                  router.push(`/business/customers/${customer.id}`)
                 }
-              }}
-              className="cursor-pointer rounded-xl border border-border bg-card p-3.5 shadow-none transition-colors hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,.8fr)_minmax(0,.8fr)] md:items-center md:gap-4 md:rounded-none md:border-x-0 md:border-t-0 md:border-b md:bg-transparent md:p-0 md:px-5 md:py-4"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <ProfileCircle
-                  name={customer.name}
-                  phone={customer.phone}
-                  className="h-11 w-11 shrink-0 rounded-2xl text-base"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <p className="max-w-full truncate text-sm font-bold text-foreground sm:text-base">
-                      {customer.name || "Unnamed"}
+                onKeyDown={(event) => {
+                  if (
+                    event.target === event.currentTarget &&
+                    (event.key === "Enter" || event.key === " ")
+                  ) {
+                    event.preventDefault();
+                    router.push(`/business/customers/${customer.id}`);
+                  }
+                }}
+                className="flex min-w-0 items-center gap-2.5 cursor-pointer rounded-xl border border-border bg-card p-3 shadow-none transition-colors hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,.8fr)_minmax(0,.8fr)] md:items-center md:gap-4 md:rounded-none md:border-x-0 md:border-t-0 md:border-b md:bg-transparent md:p-0 md:px-5 md:py-4"
+              >
+                {/* Customer profile */}
+                <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
+                  <ProfileCircle
+                    name={customer.name}
+                    phone={customer.phone}
+                    className="h-10 w-10 shrink-0 rounded-2xl text-base sm:h-11 sm:w-11"
+                  />
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <p className="max-w-full truncate text-sm font-bold text-foreground sm:text-base">
+                        {customer.name || "Unnamed"}
+                      </p>
+
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          SOURCE_STYLES[customer.source] || SOURCE_STYLES.walkin
+                        }`}
+                      >
+                        {SOURCE_LABELS[customer.source] || "Customer"}
+                      </span>
+
+                      {customer.membershipName && (
+                        <span className="hidden items-center gap-1 rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[10px] font-semibold text-success-foreground md:inline-flex">
+                          <Crown className="h-3 w-3 shrink-0" />
+
+                          <span className="truncate">
+                            {customer.membershipName}
+                            {customer.membershipExpiresAt &&
+                              ` till ${formatDate(customer.membershipExpiresAt)}`}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-1 truncate text-xs text-muted-foreground sm:text-sm">
+                      {customer.phone || "No phone"}
                     </p>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${SOURCE_STYLES[customer.source] || SOURCE_STYLES.walkin}`}
-                    >
-                      {SOURCE_LABELS[customer.source] || "Customer"}
-                    </span>
-                    {customer.membershipName && (
-                      <span className="hidden items-center gap-1 rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[10px] font-semibold text-success-foreground md:inline-flex">
-                        <Crown className="h-3 w-3 shrink-0" />
-                        <span className="truncate">
-                          {customer.membershipName}
-                          {customer.membershipExpiresAt &&
-                            ` till ${formatDate(customer.membershipExpiresAt)}`}
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 truncate text-xs text-muted-foreground sm:text-sm">
-                    {customer.phone || "No phone"}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 md:hidden">
-                    {customer.membershipName && (
+
+                    {/* Mobile membership and last seen */}
+                    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 md:hidden">
+                      {customer.membershipName && (
                         <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[10px] font-semibold text-success-foreground">
-                        <Crown className="h-3 w-3 shrink-0" />
-                        <span className="truncate">
-                          {customer.membershipName}
-                          {customer.membershipExpiresAt &&
-                            ` · till ${formatDate(customer.membershipExpiresAt)}`}
+                          <Crown className="h-3 w-3 shrink-0" />
+
+                          <span className="truncate">
+                            {customer.membershipName}
+                            {customer.membershipExpiresAt &&
+                              ` · till ${formatDate(customer.membershipExpiresAt)}`}
+                          </span>
                         </span>
+                      )}
+
+                      <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                        <Clock3 className="h-3 w-3 shrink-0" />
+                        Last seen {formatTimeAgo(lastSeen)}
                       </span>
-                    )}
-                    <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                      <Clock3 className="h-3 w-3 shrink-0" />
-                      {formatDate(customer.lastSeenAt || customer.createdAt)}
-                    </span>
+                    </div>
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50 md:hidden" />
-              </div>
 
-              <div className="hidden min-w-0 text-xs text-muted-foreground md:block">
-                <p className="inline-flex items-center gap-1">
-                  <Clock3 className="h-3 w-3 shrink-0 text-muted-foreground/60" />
-                  Last seen{" "}
-                  {formatDate(customer.lastSeenAt || customer.createdAt)}
-                </p>
-                {customer.lastLoginAt && (
-                  <p className="mt-1 truncate pl-4 text-[11px] text-muted-foreground/60">
-                    Logged in {formatDate(customer.lastLoginAt)}
+                {/* Desktop activity */}
+                <div className="hidden min-w-0 text-xs text-muted-foreground md:block">
+                  <p className="inline-flex items-center gap-1">
+                    <Clock3 className="h-3 w-3 shrink-0 text-muted-foreground/60" />
+                    Last seen {formatTimeAgo(lastSeen)}
                   </p>
-                )}
-              </div>
 
-              <div className="hidden min-w-0 md:block">
-                <p className="text-sm font-semibold text-foreground">
-                  {customer.ordersCount || 0} orders
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {inr(customer.lifetimeSpend)} spent
-                </p>
-              </div>
+                  {customer.lastLoginAt && (
+                    <p className="mt-1 truncate pl-4 text-[11px] text-muted-foreground/60">
+                      Logged in {formatDate(customer.lastLoginAt)}
+                    </p>
+                  )}
+                </div>
 
-              <div className="hidden min-w-0 items-center justify-end gap-2 text-right md:flex">
-                <CreditCard className="h-3.5 w-3.5 shrink-0 text-primary" />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-primary">
-                    {inr(customer.walletBalance)}
+                {/* Desktop orders and spend */}
+                <div className="hidden min-w-0 md:block">
+                  <p className="text-sm font-semibold text-foreground">
+                    {customer.ordersCount || 0} orders
                   </p>
-                  <p className="text-xs text-primary">
-                    {customer.points || 0} pts
+
+                  <p className="truncate text-xs text-muted-foreground">
+                    {inr(customer.lifetimeSpend)} spent
                   </p>
                 </div>
-              </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-3 md:hidden">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Orders &amp; spend
-                  </p>
-                  <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
-                    {customer.ordersCount || 0} orders ·{" "}
-                    {inr(customer.lifetimeSpend)}
-                  </p>
-                </div>
-                <div className="min-w-0 text-right">
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Wallet &amp; points
-                  </p>
-                  <div className="mt-0.5 flex items-center justify-end gap-1">
-                    <CreditCard className="h-3 w-3 shrink-0 text-primary" />
-                    <span className="truncate text-xs font-semibold text-primary">
-                      {inr(customer.walletBalance)} · {customer.points || 0} pts
-                    </span>
+                {/* Desktop wallet and points */}
+                <div className="hidden min-w-0 items-center justify-end gap-2 text-right md:flex">
+                  <CreditCard className="h-3.5 w-3.5 shrink-0 text-primary" />
+
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-primary">
+                      {inr(customer.walletBalance)}
+                    </p>
+
+                    <p className="text-xs text-primary">
+                      {customer.points || 0} pts
+                    </p>
                   </div>
                 </div>
+
+                {/* Mobile right-side metrics and arrow */}
+                <div className="ml-auto flex shrink-0 items-center gap-1.5 md:hidden">
+                  <div className="flex min-w-0 flex-col items-end gap-1">
+                    <div className="text-right">
+                      <p className="whitespace-nowrap text-xs font-bold text-foreground">
+                        {customer.ordersCount || 0} orders
+                      </p>
+
+                      <p className="whitespace-nowrap text-[10px] text-muted-foreground">
+                        {inr(customer.lifetimeSpend)} spent
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                      <CreditCard className="h-3 w-3 shrink-0 text-primary" />
+
+                      <span className="text-xs font-bold text-primary">
+                        {inr(customer.walletBalance)}
+                      </span>
+
+                      <span className="text-[10px] text-muted-foreground">
+                        · {customer.points || 0} pts
+                      </span>
+                    </div>
+                  </div>
+
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
+      {/* Pagination */}
       {total > 0 && (
         <Card className="mt-4 overflow-hidden shadow-none">
           <AppPagination
@@ -668,6 +768,7 @@ export default function BusinessCustomersPage() {
         </Card>
       )}
 
+      {/* Add customer dialog */}
       <Modal
         open={showAdd}
         onClose={() => setShowAdd(false)}
@@ -679,9 +780,14 @@ export default function BusinessCustomersPage() {
         formId="add-customer-form"
         saveLabel="Add customer"
       >
-        <AsyncSubmitForm id="add-customer-form" onSubmit={addCustomer} className="space-y-4">
+        <AsyncSubmitForm
+          id="add-customer-form"
+          onSubmit={addCustomer}
+          className="space-y-4"
+        >
           <div>
             <Label>Name *</Label>
+
             <Input
               value={form.name}
               onChange={(event) =>
@@ -691,15 +797,16 @@ export default function BusinessCustomersPage() {
               required
             />
           </div>
+
           <div>
             <Label>Phone *</Label>
+
             <PhoneInput
               value={form.phone}
               onChange={(phone) => setForm({ ...form, phone })}
               required
             />
           </div>
-          {/* Email input removed */}
         </AsyncSubmitForm>
       </Modal>
     </div>
