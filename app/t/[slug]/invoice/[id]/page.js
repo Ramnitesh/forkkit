@@ -2,13 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Loader2,
-  Printer,
-  Share2,
-  XCircle,
-} from "lucide-react";
+import { ArrowLeft, Loader2, Printer, Share2, XCircle } from "lucide-react";
 import html2canvas from "html2canvas";
 import { toast } from "sonner";
 
@@ -253,8 +247,11 @@ export default function CustomerInvoicePage() {
         scale: 4,
         useCORS: true,
       });
-      ({ rgb: imageData, width: imageWidth, height: imageHeight } =
-        validateCapture(canvas));
+      ({
+        rgb: imageData,
+        width: imageWidth,
+        height: imageHeight,
+      } = validateCapture(canvas));
 
       const pdf = await makePdfFromRgb(imageData, imageWidth, imageHeight);
       const invoiceNumber = String(data?.invoice?.number || "invoice").replace(
@@ -316,9 +313,10 @@ export default function CustomerInvoicePage() {
 
     const key = url.searchParams.get("key") || "";
 
-    const stored = typeof window !== "undefined"
-      ? localStorage.getItem(`indocia-customer-token-${slug}`)
-      : null;
+    const stored =
+      typeof window !== "undefined"
+        ? localStorage.getItem(`indocia-customer-token-${slug}`)
+        : null;
 
     fetch(`/api/tenant/${slug}/invoice/${id}?key=${encodeURIComponent(key)}`, {
       headers: stored ? { Authorization: `Bearer ${stored}` } : {},
@@ -369,7 +367,9 @@ export default function CustomerInvoicePage() {
         {backButton}
         <div className="rounded-2xl bg-white p-8 text-center shadow">
           <XCircle className="mx-auto h-10 w-10 text-red-400" />
-          <p className="mt-3 text-sm font-medium">{error || "Invoice not found"}</p>
+          <p className="mt-3 text-sm font-medium">
+            {error || "Invoice not found"}
+          </p>
         </div>
       </main>
     );
@@ -505,12 +505,11 @@ export default function CustomerInvoicePage() {
               Phone: {tenant.phone}
             </p>
           )}
-          {tenant?.whatsappNumber &&
-            tenant.whatsappNumber !== tenant.phone && (
-              <p className="text-[10px] text-neutral-700">
-                WhatsApp: {tenant.whatsappNumber}
-              </p>
-            )}
+          {tenant?.whatsappNumber && tenant.whatsappNumber !== tenant.phone && (
+            <p className="text-[10px] text-neutral-700">
+              WhatsApp: {tenant.whatsappNumber}
+            </p>
+          )}
           {/* {tenant?.email && (
             <p className="text-[10px] text-neutral-700">{tenant.email}</p>
           }) */}
@@ -523,7 +522,9 @@ export default function CustomerInvoicePage() {
         <section className="space-y-1 border-b-2 border-dashed border-neutral-800 py-2 font-mono text-[10px]">
           <div className="flex justify-between gap-3">
             <span className="text-neutral-600">INVOICE NO:</span>
-            <span className="text-right font-bold text-neutral-950">{invoice.number}</span>
+            <span className="text-right font-bold text-neutral-950">
+              {invoice.number}
+            </span>
           </div>
           <div className="flex justify-between gap-3">
             <span className="text-neutral-600">DATE:</span>
@@ -594,9 +595,7 @@ export default function CustomerInvoicePage() {
                     <ProductLabelMarker t={tenant} value={item.diet} />
                   </span>
                 </td>
-                <td className="py-2 text-center font-semibold">
-                  {item.qty}
-                </td>
+                <td className="py-2 text-center font-semibold">{item.qty}</td>
                 <td className="py-2 text-right text-neutral-700">
                   {inr(item.unitPrice)}
                 </td>
@@ -654,7 +653,9 @@ export default function CustomerInvoicePage() {
               Total
             </div>
             <div className="font-mono text-[9px] text-neutral-600">
-              {invoice.status === "issued" ? "INVOICE ISSUED" : "INVOICE CANCELLED"}
+              {invoice.status === "issued"
+                ? "INVOICE ISSUED"
+                : "INVOICE CANCELLED"}
             </div>
           </div>
           <div className="text-right font-sans text-2xl font-black tracking-tight text-neutral-950">
@@ -669,7 +670,10 @@ export default function CustomerInvoicePage() {
           <div className="flex justify-between gap-2 text-neutral-700">
             <span>PAYMENT SOURCE:</span>
             <span className="text-right font-bold uppercase text-neutral-950">
-              {String(settlement?.paymentSource || "external").replaceAll("_", " ")}
+              {String(settlement?.paymentSource || "external").replaceAll(
+                "_",
+                " ",
+              )}
             </span>
           </div>
           {settlement?.paymentType && (
@@ -714,7 +718,7 @@ export default function CustomerInvoicePage() {
               </div>
             ) : null,
           )}
-          {walletDeducted > 0 && (
+          {walletDeducted > 0 &&
             settlement?.wallet?.previousBalance !== null &&
             settlement?.wallet?.previousBalance !== undefined && (
               <div className="flex justify-between gap-2 text-neutral-700">
@@ -723,8 +727,7 @@ export default function CustomerInvoicePage() {
                   {inr(settlement.wallet.previousBalance)}
                 </span>
               </div>
-            )
-          )}
+            )}
           {walletDeducted > 0 && (
             <div className="flex justify-between gap-2 text-neutral-700">
               <span>DEDUCTED FROM WALLET:</span>
@@ -830,7 +833,7 @@ export default function CustomerInvoicePage() {
         <footer className="mt-3 text-center font-mono text-[10px] text-neutral-700">
           <div className="mt-2 space-y-1 border-t-2 border-dashed border-neutral-900 pt-2">
             <p className="font-sans text-[10px] font-black uppercase tracking-wide text-neutral-950">
-              Thank you for visiting {tenant?.name || "our business"}!
+              Thank you for choosing {tenant?.name || "our business"}!
             </p>
             <p className="text-[9px] text-neutral-800">
               Have a wonderful day &amp; see you soon.
@@ -846,7 +849,8 @@ export default function CustomerInvoicePage() {
               NO PHYSICAL SIGNATURE REQUIRED
             </p>
             <p className="pt-1 text-[8px] text-neutral-400">
-              Invoice {invoice.number} &bull; Printed: {formatDateTime(new Date())}
+              Invoice {invoice.number} &bull; Printed:{" "}
+              {formatDateTime(new Date())}
             </p>
           </div>
         </footer>
