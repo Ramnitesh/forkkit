@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   CircleDollarSign,
   CreditCard,
   Crown,
@@ -104,18 +105,21 @@ function LockedMetric({ label, icon: Icon, featureKey }) {
       href={featureDetailsHref(featureKey)}
       title={description || `See how ${label} helps`}
       aria-label={`Enable ${label}${description ? ` - ${description}` : ""}`}
-      className="min-w-0 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-3.5 transition hover:border-amber-400 hover:bg-amber-100 sm:p-4"
+      className="min-w-0 rounded-xl border border-dashed border-amber-300/80 bg-gradient-to-br from-amber-50 to-orange-50/60 p-3.5 transition-all duration-200 hover:border-amber-400 hover:bg-amber-100/70 hover:shadow-sm sm:p-4"
     >
-      <div className="flex items-center gap-2 text-xs font-medium text-amber-700">
+      <div className="flex items-center gap-2 text-xs font-semibold text-amber-700">
         <span className="relative flex items-center justify-center">
-          <Icon className="h-3.5 w-3.5 shrink-0 opacity-50" />
-          <Lock className="absolute -bottom-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-amber-50" />
+          <Icon className="h-3.5 w-3.5 shrink-0 opacity-60" />
+          <Lock className="absolute -bottom-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-amber-50 text-amber-600" />
         </span>
         <span className="truncate">{label}</span>
       </div>
+
       <p className="mt-2 flex items-center gap-1.5 text-xl font-bold tracking-tight text-amber-700">
-        <Lock className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 truncate">Click to Enable</span>
+        <Lock className="h-4 w-4 shrink-0 opacity-80" />
+        <span className="min-w-0 select-none truncate blur-[4px]">
+          ₹12,450.00
+        </span>
       </p>
     </Link>
   );
@@ -182,6 +186,34 @@ export default function CustomerDetailsPage() {
       setLoading(false);
     }
   }, [id]);
+
+  // Relative time ONLY for record creation.
+  const getTimeAgo = (date) => {
+    if (!date) return "-";
+
+    const timestamp = new Date(date).getTime();
+    if (!Number.isFinite(timestamp)) return "-";
+
+    const diff = Math.max(0, Date.now() - timestamp);
+    const seconds = Math.floor(diff / 1000);
+
+    if (seconds < 60) return "Just now";
+
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes} min ago`;
+
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} hr ago`;
+
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days} day${days > 1 ? "s" : ""} ago`;
+
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months} month${months > 1 ? "s" : ""} ago`;
+
+    const years = Math.floor(days / 365);
+    return `${years} yr${years > 1 ? "s" : ""} ago`;
+  };
 
   useEffect(() => {
     if (id) load();
@@ -446,7 +478,6 @@ export default function CustomerDetailsPage() {
                 />
               </div>
               {/* Email input removed */}
-
             </div>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button
@@ -561,7 +592,7 @@ export default function CustomerDetailsPage() {
                 <span className="flex items-baseline gap-1.5">
                   <span className="text-muted-foreground">Last seen</span>
                   <span className="font-semibold text-foreground">
-                    {date(customer.lastSeenAt)}
+                    {getTimeAgo(customer.lastSeenAt)}
                   </span>
                 </span>
               </div>
@@ -631,9 +662,7 @@ export default function CustomerDetailsPage() {
             <Card className="border-border p-4 shadow-none sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h2 className="font-semibold text-foreground">
-                    Memberships
-                  </h2>
+                  <h2 className="font-semibold text-foreground">Memberships</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     Plan benefits and membership credit.
                   </p>
@@ -687,7 +716,9 @@ export default function CustomerDetailsPage() {
                               type="button"
                               onClick={() =>
                                 setExpandedCancelledMembershipId((value) =>
-                                  value === membership.id ? null : membership.id,
+                                  value === membership.id
+                                    ? null
+                                    : membership.id,
                                 )
                               }
                               className="flex w-full items-center justify-between gap-2 rounded-xl border border-border px-3 py-2.5 text-left text-xs hover:bg-muted"
@@ -734,9 +765,6 @@ export default function CustomerDetailsPage() {
           <Card className="border-border p-4 shadow-none sm:p-5">
             <div>
               <h2 className="font-semibold text-foreground">Recent orders</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Items, payment, balance and status for the latest 25 orders.
-              </p>
             </div>
             {detail.orders?.length ? (
               <div className="mt-3 divide-y border-t border-border">
@@ -750,9 +778,11 @@ export default function CustomerDetailsPage() {
                    * rule (wallet draws + collected cash/UPI/card), the same
                    * one the register uses.
                    */
-                  const balanceDue = ["cancelled", "canceled", "refunded"].includes(
-                    status,
-                  )
+                  const balanceDue = [
+                    "cancelled",
+                    "canceled",
+                    "refunded",
+                  ].includes(status)
                     ? null
                     : orderBalanceDue(order);
 
@@ -763,94 +793,88 @@ export default function CustomerDetailsPage() {
                         `/business/orders?view=pos&orderId=${encodeURIComponent(order.id)}`,
                         `/business/customers/${encodeURIComponent(id)}`,
                       )}
-                      className="block py-3.5 transition hover:bg-muted"
+                      className="group block border-b border-border/60 py-3.5 transition-colors last:border-0 hover:bg-muted/40"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                      <div className="flex items-center gap-3">
+                        {/* Left: Order details */}
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-semibold text-foreground">
+                            <p className="text-sm font-bold tracking-tight text-foreground">
                               #{String(order.id).slice(0, 8)}
                             </p>
+
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${orderStatusTone(order.status)}`}
                             >
                               {order.status || "pending"}
                             </span>
                           </div>
+
                           <p className="mt-1 text-xs text-muted-foreground">
                             <span className="capitalize">
                               {order.mode || "order"}
-                            </span>{" "}
-                            · {date(order.createdAt)}
+                            </span>
+                            {" · "}
+                            {date(order.createdAt)}
                             {order.scheduledAt &&
                               ` · Scheduled ${date(order.scheduledAt)}`}
                           </p>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <p className="text-sm font-bold text-foreground">
-                            {inr(order.total)}
-                          </p>
-                          {balanceDue !== null && (
-                            <span
-                              className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                balanceDue > 0
-                                  ? "bg-danger-surface text-danger-foreground"
-                                  : "bg-success-surface text-success-foreground"
-                              }`}
-                            >
-                              {balanceDue > 0
-                                ? `Due ${inr(balanceDue)}`
-                                : "Paid"}
-                            </span>
+
+                          {items.length > 0 && (
+                            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5">
+                              {items.slice(0, 4).map((item, index) => (
+                                <span
+                                  key={`${item.name || "item"}-${index}`}
+                                  className="text-xs text-muted-foreground"
+                                >
+                                  <b className="font-semibold text-foreground">
+                                    {item.qty || 1}×
+                                  </b>{" "}
+                                  {item.name || "Item"}
+                                </span>
+                              ))}
+
+                              {items.length > 4 && (
+                                <span className="text-xs font-semibold text-primary">
+                                  +{items.length - 4} more
+                                </span>
+                              )}
+                            </div>
                           )}
                         </div>
-                      </div>
 
-                      {items.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-                          {items.slice(0, 4).map((item, index) => (
-                            <span
-                              key={`${item.name || "item"}-${index}`}
-                              className="text-xs text-muted-foreground"
-                            >
-                              <b className="font-semibold text-foreground">
-                                {item.qty || 1}×
-                              </b>{" "}
-                              {item.name || "Item"}{" "}
-                              <span className="text-muted-foreground/70">
-                                ({inr((item.unitPrice || 0) * (item.qty || 1))})
+                        {/* Right: Amounts and arrow */}
+                        <div className="flex shrink-0 items-center gap-2">
+                          <div className="flex flex-col items-end text-right">
+                            <p className="text-sm font-bold tabular-nums text-foreground">
+                              {inr(order.total)}
+                            </p>
+
+                            {order.paymentStatus && (
+                              <span
+                                className={`mt-1 rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${
+                                  String(order.paymentStatus).toLowerCase() ===
+                                  "paid"
+                                    ? "bg-success-surface text-success-foreground"
+                                    : "bg-danger-surface text-danger-foreground"
+                                }`}
+                              >
+                                {order.paymentStatus}
                               </span>
-                            </span>
-                          ))}
-                          {items.length > 4 && (
-                            <span className="text-xs font-medium text-muted-foreground">
-                              +{items.length - 4} more
-                            </span>
-                          )}
-                        </div>
-                      )}
+                            )}
 
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                        <span>
-                          Payment:{" "}
-                          <b className="font-semibold capitalize text-foreground">
-                            {order.paymentType || "—"}
-                          </b>
-                          {order.paymentStatus && ` · ${order.paymentStatus}`}
-                        </span>
-                        <span>
-                          Subtotal {inr(order.subtotal)}
-                          {Number(order.deliveryFee) > 0 &&
-                            ` + ${inr(order.deliveryFee)} delivery`}
-                        </span>
-                        {order.notes && (
-                          <span className="min-w-0 truncate" title={order.notes}>
-                            Note: {order.notes}
-                          </span>
-                        )}
-                        <span className="ml-auto font-semibold text-primary">
-                          View details →
-                        </span>
+                            <div className="mt-2 space-y-1 text-[10px] text-muted-foreground">
+                              <p className="tabular-nums">
+                                Subtotal: {inr(order.subtotal)}{" "}
+                                {Number(order.deliveryFee) > 0 && (
+                                  <> + Delivery: {inr(order.deliveryFee)}</>
+                                )}
+                              </p>
+                            </div>
+                          </div>
+
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
+                        </div>
                       </div>
                     </Link>
                   );
@@ -1056,7 +1080,10 @@ function MembershipDetail({
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(event) => {
-        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+        if (
+          event.target === event.currentTarget &&
+          (event.key === "Enter" || event.key === " ")
+        ) {
           event.preventDefault();
           onOpen();
         }
@@ -1099,7 +1126,8 @@ function MembershipDetail({
             Order #{String(m.lastUsage.orderId).slice(-8)}
           </Link>
           <span className="text-muted-foreground">
-            · {date(m.lastUsage.createdAt)} · {inr(m.lastUsage.discountAmount)} saved
+            · {date(m.lastUsage.createdAt)} · {inr(m.lastUsage.discountAmount)}{" "}
+            saved
           </span>
         </div>
       ) : (
@@ -1146,12 +1174,7 @@ function MembershipDetail({
           className="mt-3 flex flex-wrap gap-2"
           onClick={(event) => event.stopPropagation()}
         >
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={onRenew}
-          >
+          <Button size="sm" variant="outline" disabled={busy} onClick={onRenew}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" />
             Renew
           </Button>
