@@ -22,7 +22,33 @@ import {
   ChevronUp,
   Settings,
   MoreVertical,
+  Check,
+  Eye,
+  X,
+  LockKeyhole,
+  ShoppingBag,
+  Palette,
+  UserRound,
+  ReceiptText,
+  Wallet,
+  Crown,
+  Boxes,
+  Gift,
 } from "lucide-react";
+
+const PERMISSION_ICONS = {
+  orders: ShoppingBag,
+  products: Palette,
+  customers: UserRound,
+  invoices: ReceiptText,
+  wallet: Wallet,
+  membership: Crown,
+  staff: Users,
+  outlets: Building2,
+  inventory: Boxes,
+  resources: Briefcase,
+  coupons: Gift,
+};
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -164,113 +190,150 @@ function statusChip(status) {
 }
 
 /* ------------------------------------------------------------------ */
-/* permission matrix widget                                            */
+/* permission matrix                                                   */
 /* ------------------------------------------------------------------ */
 
 function PermissionMatrix({ perms, onToggle, compact = false }) {
-  const actionDescriptions = {
-    read: "View and access this feature",
-    create: "Create new records",
-    edit: "Edit existing records",
-    delete: "Delete records",
+  const actionConfig = {
+    read: {
+      label: "View",
+      description: "View and access",
+      icon: Eye,
+    },
+    create: {
+      label: "Add",
+      description: "Create new",
+      icon: Plus,
+    },
+    edit: {
+      label: "Edit",
+      description: "Modify existing",
+      icon: Pencil,
+    },
+    delete: {
+      label: "Delete",
+      description: "Remove records",
+      icon: Trash2,
+    },
   };
 
-  const actionShortLabels = {
-    read: "View",
-    create: "Add",
-    edit: "Edit",
-    delete: "Delete",
-  };
+  /* Feature icon component (from permissions catalog) */
+  const FeatureIcon = PERMISSION_ICONS;
 
   return (
-    <div className="mt-2 overflow-hidden rounded-lg border border-border bg-muted/70 sm:mt-3">
-      {/* Desktop and mobile responsive matrix */}
-      <div>
-        <div
-          className={`grid grid-cols-[minmax(0,1fr)_repeat(4,38px)] items-center gap-0.5 border-b bg-card px-2 sm:grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] sm:gap-1 sm:px-3 ${
-            compact ? "py-1.5 sm:py-2" : "py-2 sm:py-2.5"
-          }`}
-        >
-          <div>
-            <span className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground sm:text-[10px]">
-              Feature
-            </span>
+    <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      {/* Matrix heading */}
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-foreground sm:text-sm">
+              Feature permissions
+            </p>
+            <p className="hidden text-[10px] text-muted-foreground sm:block">
+              Choose what this team member can view, add, edit, and delete.
+            </p>
           </div>
-
-          {PERMISSION_ACTIONS.map((action) => (
-            <div key={action} className="text-center">
-              <div className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground sm:text-[10px]">
-                {actionShortLabels[action]}
-              </div>
-            </div>
-          ))}
         </div>
 
-        <div className="divide-y divide-border">
-          {GRANTABLE.map((mod) => (
-            <div
-              key={mod.key}
-              className={`grid grid-cols-[minmax(0,1fr)_repeat(4,38px)] items-center gap-0.5 px-2 sm:grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] sm:gap-1 sm:px-3 ${
-                compact ? "py-1 sm:py-1.5" : "py-1.5 sm:py-2"
-              }`}
-            >
-              <div className="min-w-0 pr-1.5">
-                <div
-                  className="truncate text-[10px] font-semibold leading-tight text-foreground sm:text-xs"
-                  title={mod.description}
-                >
-                  {mod.label}
-                </div>
+        <span className="shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-2 py-1 text-[9px] font-semibold text-muted-foreground sm:text-[10px]">
+          {grantedModuleCount(perms)} of {GRANTABLE.length} enabled
+        </span>
+      </div>
 
-                {mod.description ? (
-                  <div
-                    className="hidden mt-0.5 line-clamp-2 text-[10px] leading-tight text-muted-foreground sm:block"
-                    title={mod.description}
-                  >
-                    {mod.description}
-                  </div>
-                ) : null}
-              </div>
+      {/* Feature rows */}
+      <div className="divide-y divide-border">
+        {GRANTABLE.map((mod) => (
+          <div
+            key={mod.key}
+            className="flex min-w-0 items-center gap-2 px-2.5 py-2.5 transition-colors hover:bg-muted/20 sm:gap-3 sm:px-4 sm:py-3"
+          >
+            {/* Feature information */}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              {(() => {
+                const Icon = PERMISSION_ICONS[mod.key];
+                return Icon ? (
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                ) : null;
+              })()}
+              <p
+                className="min-w-0 flex-1 truncate text-[11px] font-semibold text-foreground sm:text-xs"
+                title={mod.label}
+              >
+                {mod.label}
+              </p>
 
+              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold text-muted-foreground">
+                {
+                  PERMISSION_ACTIONS.filter((action) =>
+                    hasGrant(perms, mod.key, action),
+                  ).length
+                }
+                /4
+              </span>
+            </div>
+
+            {/* Four compact horizontal permission buttons */}
+            <div className="grid w-[176px] shrink-0 grid-cols-4 gap-1 sm:w-[240px] sm:gap-1.5">
               {PERMISSION_ACTIONS.map((action) => {
                 const checked = hasGrant(perms, mod.key, action);
-                const isRead = action === "read";
+                const config = actionConfig[action];
+                const Icon = config?.icon || Check;
+                const isDelete = action === "delete";
 
                 return (
-                  <div
+                  <button
                     key={action}
-                    className="flex flex-col items-center justify-center"
+                    type="button"
+                    aria-label={`${config?.label || action} ${mod.label}`}
+                    aria-pressed={checked}
+                    title={`${mod.label}: ${config?.description || action}`}
+                    onClick={() => onToggle(mod.key, action)}
+                    className={`
+                      flex h-8 min-w-0 items-center justify-center gap-0.5
+                      rounded-md border px-0.5 text-[9px] font-semibold
+                      transition-all duration-150
+                      focus-visible:outline-none focus-visible:ring-2
+                      focus-visible:ring-primary focus-visible:ring-offset-1
+                      active:scale-95
+                      sm:h-9 sm:gap-1 sm:px-1.5 sm:text-[10px]
+                      ${
+                        checked
+                          ? isDelete
+                            ? "border-danger/30 bg-danger-surface text-danger-foreground"
+                            : "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-primary/5 hover:text-foreground"
+                      }
+                    `}
                   >
-                    <label
-                      className="flex cursor-pointer items-center justify-center"
-                      title={`${mod.label}: ${actionDescriptions[action]}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => onToggle(mod.key, action)}
-                        className="h-3 w-3 cursor-pointer rounded border-border accent-primary sm:h-4 sm:w-4"
-                      />
-                    </label>
-
-                    {isRead && (
-                      <span className="hidden mt-0.5 text-[8px] text-muted-foreground sm:block">
-                        base
-                      </span>
+                    {checked ? (
+                      <Check className="h-3 w-3 shrink-0" strokeWidth={3} />
+                    ) : (
+                      <Icon className="h-3 w-3 shrink-0" />
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
+      </div>
 
-        <div className="border-t bg-card px-2 py-1.5 sm:px-3 sm:py-2">
-          <p className="text-[9px] leading-relaxed text-muted-foreground sm:text-[10px]">
-            <strong>View</strong> allows access. <strong>Add</strong> creates
-            records. <strong>Edit</strong> changes records.{" "}
-            <strong>Delete</strong> removes records.
-          </p>
+      {/* Permission legend */}
+      <div className="border-t border-border bg-muted/30 px-3 py-2 sm:px-4">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+          {Object.entries(actionConfig).map(([action, config]) => {
+            const Icon = config.icon;
+
+            return (
+              <div key={action} className="flex min-w-0 items-center gap-1">
+                <Icon className="h-3 w-3 shrink-0 text-muted-foreground" />
+                <span className="truncate text-[9px] text-muted-foreground sm:text-[10px]">
+                  {config.label}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -304,6 +367,7 @@ export default function BusinessTeamPage() {
   const [newPerms, setNewPerms] = useState([...DEFAULT_STAFF_PERMISSIONS]);
   const [editFor, setEditFor] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [editPerms, setEditPerms] = useState([]);
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [expandedId, setExpandedId] = useState(null);
@@ -526,6 +590,16 @@ export default function BusinessTeamPage() {
   /* ---------------- members tab actions ---------------- */
 
   const addMember = async () => {
+    if (!form.name.trim()) {
+      toast.error("Please enter the member name");
+      return;
+    }
+
+    if (!form.phone.trim()) {
+      toast.error("Please enter the phone number");
+      return;
+    }
+
     setAdding(true);
 
     try {
@@ -615,11 +689,22 @@ export default function BusinessTeamPage() {
       responsibility: member.responsibility || "",
     });
 
+    setEditPerms(
+      Array.isArray(member.permissions)
+        ? [...member.permissions]
+        : [...DEFAULT_STAFF_PERMISSIONS],
+    );
+
     setEditFor(member);
   };
 
   const saveEdit = async () => {
     if (!editFor) return;
+
+    if (!editForm.name?.trim()) {
+      toast.error("Please enter the member name");
+      return;
+    }
 
     if (
       editForm.role !== editFor.role &&
@@ -652,6 +737,7 @@ export default function BusinessTeamPage() {
           role: editForm.role,
           outletId: editForm.outletId || undefined,
           responsibility: editForm.responsibility.trim() || undefined,
+          permissions: editForm.role === "manager" ? [] : editPerms,
         }),
       });
 
@@ -965,7 +1051,7 @@ export default function BusinessTeamPage() {
       {tab === "members" && (
         <div className="space-y-3 sm:space-y-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-center justify-between text-[11px] text-muted-foreground sm:block sm:text-sm sm:text-muted-foreground">
+            <p className="flex items-center justify-between text-[11px] text-muted-foreground sm:block sm:text-sm">
               {members.filter((m) => m.role === "staff").length} staff ·{" "}
               {members.filter((m) => m.role === "manager").length} managers
               <span className="sm:hidden">
@@ -1068,12 +1154,12 @@ export default function BusinessTeamPage() {
                           </div>
                         </div>
 
-                        {/* MOBILE THREE-DOT ACTION MENU */}
+                        {/* MOBILE ACTION MENU */}
                         {member.role !== "owner" &&
                           member.role !== "super_admin" && (
-                            <details className="group relative z-60 ml-auto shrink-0 sm:hidden">
+                            <details className="group relative z-[60] ml-auto shrink-0 sm:hidden">
                               <summary
-                                className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground transition hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden"
+                                className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground transition hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden"
                                 aria-label={`Actions for ${
                                   member.name || "member"
                                 }`}
@@ -1180,52 +1266,6 @@ export default function BusinessTeamPage() {
                           )}
                       </div>
 
-                      {/* PERMISSION MATRIX */}
-                      {member.role === "staff" && (
-                        <div className="mt-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-muted-foreground">
-                              {grantedModuleCount(member.permissions)} features
-                              granted
-                            </span>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedId(
-                                  expandedId === member.id ? null : member.id,
-                                )
-                              }
-                              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground"
-                            >
-                              {expandedId === member.id ? (
-                                <>
-                                  <ChevronUp className="h-3.5 w-3.5" />
-                                  Hide access
-                                </>
-                              ) : (
-                                <>
-                                  <ShieldCheck className="h-3.5 w-3.5" />
-                                  Give access
-                                  <ChevronDown className="h-3.5 w-3.5" />
-                                </>
-                              )}
-                            </button>
-                          </div>
-
-                          {expandedId === member.id && (
-                            <PermissionMatrix
-                              perms={member.permissions}
-                              onToggle={(key, action) =>
-                                savePermission(
-                                  member,
-                                  toggleGrant(member.permissions, key, action),
-                                )
-                              }
-                            />
-                          )}
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -1677,93 +1717,126 @@ export default function BusinessTeamPage() {
           open={showAdd}
           onClose={adding ? undefined : () => setShowAdd(false)}
           closeDisabled={adding}
-          maxWidth="max-w-md"
+          maxWidth="max-w-3xl"
           title="Add team member"
           onSave={addMember}
           saving={adding}
-          saveLabel="Add"
-          bodyClassName="space-y-3"
+          saveLabel="Add member"
+          bodyClassName="max-h-[min(72vh,720px)] space-y-4 overflow-y-auto overscroll-contain px-1"
         >
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="add-role">Role</Label>
-              <select
-                id="add-role"
-                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-              >
-                <option value="staff">
-                  Staff - grant specific permissions
-                </option>
-                <option value="manager">Manager - full access</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="add-name">Name</Label>
-              <Input
-                id="add-name"
-                placeholder="Priya Sharma"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="add-phone">Phone (login)</Label>
-              <PhoneInput
-                id="add-phone"
-                value={form.phone}
-                onChange={(phone) => setForm({ ...form, phone })}
-              />
-            </div>
-
-            {outlets.length > 0 && (
-              <div className="space-y-2">
-                <Label htmlFor="add-outlet">Outlet</Label>
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="add-role">Role</Label>
                 <select
-                  id="add-outlet"
-                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                  value={form.outletId}
-                  onChange={(e) =>
-                    setForm({ ...form, outletId: e.target.value })
-                  }
+                  id="add-role"
+                  className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value })}
                 >
-                  <option value="">Any / all outlets</option>
-                  {outlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
+                  <option value="staff">
+                    Staff - grant specific permissions
+                  </option>
+                  <option value="manager">Manager - full access</option>
                 </select>
               </div>
-            )}
 
-            <div className="space-y-2">
-              <Label htmlFor="add-resp">Responsibility (optional)</Label>
-              <Input
-                id="add-resp"
-                placeholder="e.g. hair stylist, kitchen, front desk"
-                value={form.responsibility}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    responsibility: e.target.value,
-                  })
-                }
-              />
+              <div className="space-y-2">
+                <Label htmlFor="add-name">Name</Label>
+                <Input
+                  id="add-name"
+                  placeholder="Priya Sharma"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="h-10"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="add-phone">Phone (login)</Label>
+                <PhoneInput
+                  id="add-phone"
+                  value={form.phone}
+                  onChange={(phone) => setForm({ ...form, phone })}
+                />
+              </div>
+
+              {outlets.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="add-outlet">Outlet</Label>
+                  <select
+                    id="add-outlet"
+                    className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    value={form.outletId}
+                    onChange={(e) =>
+                      setForm({ ...form, outletId: e.target.value })
+                    }
+                  >
+                    <option value="">Any / all outlets</option>
+                    {outlets.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="add-resp">Responsibility (optional)</Label>
+                <Input
+                  id="add-resp"
+                  placeholder="e.g. hair stylist, kitchen, front desk"
+                  value={form.responsibility}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      responsibility: e.target.value,
+                    })
+                  }
+                  className="h-10"
+                />
+              </div>
             </div>
 
             {form.role === "staff" && (
-              <div className="space-y-2">
-                <Label>Permissions</Label>
+              <div className="border-t border-border pt-4">
+                <div className="mb-2 flex items-start gap-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <ShieldCheck className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-foreground">
+                      Set feature access
+                    </h3>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      Select the actions this staff member can perform. You can
+                      change these permissions later.
+                    </p>
+                  </div>
+                </div>
+
                 <PermissionMatrix
                   perms={newPerms}
                   onToggle={(key, action) =>
                     setNewPerms((p) => toggleGrant(p, key, action))
                   }
                 />
+              </div>
+            )}
+
+            {form.role === "manager" && (
+              <div className="flex items-start gap-3 rounded-xl border border-info/20 bg-info-surface/50 p-3">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-info" />
+                <div>
+                  <p className="text-xs font-bold text-foreground">
+                    Manager access
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    Managers automatically get access to all business features
+                    except team management.
+                  </p>
+                </div>
               </div>
             )}
           </div>
@@ -1776,98 +1849,144 @@ export default function BusinessTeamPage() {
           open={Boolean(editFor)}
           onClose={savingEdit ? undefined : () => setEditFor(null)}
           closeDisabled={savingEdit}
-          maxWidth="max-w-md"
-          title="Edit member"
+          maxWidth="max-w-3xl"
+          title="Edit team member"
           onSave={saveEdit}
           saving={savingEdit}
-          saveLabel="Save Changes"
-          bodyClassName="space-y-3"
+          saveLabel="Save changes"
+          bodyClassName="max-h-[min(72vh,720px)] space-y-4 overflow-y-auto overscroll-contain px-1"
         >
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="edit-role">Role</Label>
-              <select
-                id="edit-role"
-                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                value={editForm.role}
-                onChange={(e) =>
-                  setEditForm({
-                    ...editForm,
-                    role: e.target.value,
-                  })
-                }
-              >
-                <option value="staff">Staff</option>
-                <option value="manager">Manager</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-name">Name</Label>
-              <Input
-                id="edit-name"
-                value={editForm.name}
-                onChange={(e) =>
-                  setEditForm({
-                    ...editForm,
-                    name: e.target.value,
-                  })
-                }
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-phone">Phone Number</Label>
-              <PhoneInput
-                id="edit-phone"
-                value={editForm.phone}
-                onChange={(phone) =>
-                  setEditForm({
-                    ...editForm,
-                    phone,
-                  })
-                }
-              />
-            </div>
-
-            {outlets.length > 0 && (
-              <div className="space-y-2">
-                <Label htmlFor="edit-outlet">Outlet</Label>
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="edit-role">Role</Label>
                 <select
-                  id="edit-outlet"
-                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                  value={editForm.outletId}
+                  id="edit-role"
+                  className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  value={editForm.role}
                   onChange={(e) =>
                     setEditForm({
                       ...editForm,
-                      outletId: e.target.value,
+                      role: e.target.value,
                     })
                   }
                 >
-                  <option value="">Any / all outlets</option>
-                  {outlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
+                  <option value="staff">Staff</option>
+                  <option value="manager">Manager</option>
                 </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-name">Name</Label>
+                <Input
+                  id="edit-name"
+                  value={editForm.name || ""}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      name: e.target.value,
+                    })
+                  }
+                  className="h-10"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-phone">Phone Number</Label>
+                <PhoneInput
+                  id="edit-phone"
+                  value={editForm.phone || ""}
+                  onChange={(phone) =>
+                    setEditForm({
+                      ...editForm,
+                      phone,
+                    })
+                  }
+                />
+              </div>
+
+              {outlets.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="edit-outlet">Outlet</Label>
+                  <select
+                    id="edit-outlet"
+                    className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    value={editForm.outletId || ""}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        outletId: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Any / all outlets</option>
+                    {outlets.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-resp">Responsibility</Label>
+                <Input
+                  id="edit-resp"
+                  placeholder="e.g. hair stylist, kitchen, front desk"
+                  value={editForm.responsibility || ""}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      responsibility: e.target.value,
+                    })
+                  }
+                  className="h-10"
+                />
+              </div>
+            </div>
+
+            {editForm.role === "staff" && (
+              <div className="border-t border-border pt-4">
+                <div className="mb-2 flex items-start gap-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <ShieldCheck className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-foreground">
+                      Manage feature access
+                    </h3>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      Update what this staff member can view, add, edit, and
+                      delete.
+                    </p>
+                  </div>
+                </div>
+
+                <PermissionMatrix
+                  perms={editPerms}
+                  onToggle={(key, action) =>
+                    setEditPerms((p) => toggleGrant(p, key, action))
+                  }
+                />
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="edit-resp">Responsibility</Label>
-              <Input
-                id="edit-resp"
-                placeholder="e.g. hair stylist, kitchen, front desk"
-                value={editForm.responsibility}
-                onChange={(e) =>
-                  setEditForm({
-                    ...editForm,
-                    responsibility: e.target.value,
-                  })
-                }
-              />
-            </div>
+            {editForm.role === "manager" && (
+              <div className="flex items-start gap-3 rounded-xl border border-info/20 bg-info-surface/50 p-3">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-info" />
+                <div>
+                  <p className="text-xs font-bold text-foreground">
+                    Manager access
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    Managers automatically get access to all business features
+                    except team management. Individual permissions are not
+                    required.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </Modal>
       )}
