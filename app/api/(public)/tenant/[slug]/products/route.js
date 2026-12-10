@@ -117,7 +117,7 @@ export async function GET(request, { params }) {
     if (term) {
       values.push(`%${term}%`);
       conditions.push(
-        `(p.name ILIKE $${values.length} OR p.description ILIKE $${values.length})`,
+        `(p.name ILIKE $${values.length} OR p.description ILIKE $${values.length} OR p.sku ILIKE $${values.length})`,
       );
     }
 
