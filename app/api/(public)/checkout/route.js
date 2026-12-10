@@ -892,6 +892,7 @@ export async function POST(request) {
   if (orderCustomerId) {
     await createNotification(tenant.id, {
       type: "order",
+      orderId,
       title: `${customerDetails.name} · New online order · ₹${Number(
         total,
       ).toFixed(0)}`,

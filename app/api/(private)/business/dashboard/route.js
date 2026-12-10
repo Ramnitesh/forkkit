@@ -482,7 +482,11 @@ export async function GET(request) {
           `,
         [user.tenantId, staffScopeId],
       ),
-      listNotifications(user.tenantId, 1),
+      listNotifications(
+        user.tenantId,
+        1,
+        user.role === "staff" ? user.userId : null,
+      ),
     ]);
 
     const loggedInUser = userResult.rows[0];

@@ -278,6 +278,7 @@ export async function PATCH(request, { params }) {
 
     await createNotification(customer.tenantId, {
       type: "cancellation",
+      orderId: id,
       title: `${customerName} cancelled ${recordType} #${orderRef}`,
       body: `A customer cancelled their pending ${recordType}.`,
       link: `/business/orders?view=pos&orderId=${id}`,
