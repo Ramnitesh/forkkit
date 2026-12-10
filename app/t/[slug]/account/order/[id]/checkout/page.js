@@ -188,6 +188,44 @@ export default function OrderCheckoutPage() {
   const activeQrKind = qrOrder[qrIndex] || qrOrder[0] || "";
   const amountDue = payment?.amount ?? uploadedQr?.amount ?? 0;
 
+  /* ---------------------------------------------------------------
+   * Click handler for QR images - opens device share menu
+   * with all available apps (UPI apps, share targets, etc.).
+   * Falls back to copy link if sharing is not supported.
+   * --------------------------------------------------------------- */
+  const handleQrImageClick = async (e, url, type) => {
+    e.stopPropagation();
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "Pay with UPI",
+          text: "Scan this QR code to pay via UPI",
+          url,
+        });
+        return;
+      } catch {
+        /* navigator.share failed or not supported */
+      }
+    }
+
+    /* Fallback: copy link to clipboard */
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      const el = document.createElement("textarea");
+      el.value = url;
+      el.style.position = "fixed";
+      el.style.opacity = "0";
+      document.body.appendChild(el);
+      el.focus();
+      el.select();
+      document.execCommand("copy");
+      document.body.removeChild(el);
+    }
+    toast.success(`${type} QR link copied to clipboard`);
+  };
+
   if (loading) {
     return (
       <main className="flex min-h-[60vh] items-center justify-center">
@@ -260,7 +298,7 @@ export default function OrderCheckoutPage() {
               <div
                 ref={qrTrackRef}
                 onScroll={syncQrIndex}
-                className="mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1"
+                className="mt-4 w-full flex snap-x snap-mandatory overflow-x-auto pb-1"
                 role="group"
                 aria-label="Payment QR options"
                 tabIndex={qrOrder.length > 1 ? 0 : undefined}
@@ -268,11 +306,7 @@ export default function OrderCheckoutPage() {
                 {qrOrder.map((kind) => (
                   <div
                     key={kind}
-                    className={`flex shrink-0 snap-start flex-col items-center gap-3 ${
-                      qrOrder.length > 1
-                        ? "w-[70%] min-w-[min(16.5rem,100%)]"
-                        : "w-full"
-                    }`}
+                    className={`w-full flex shrink-0 snap-start flex-col items-center`}
                   >
                     {kind === "generated" ? (
                       <button
@@ -280,7 +314,7 @@ export default function OrderCheckoutPage() {
                         onClick={() => panelRef.current?.openChooser()}
                         aria-label="Open UPI app options"
                         title="Open UPI app options"
-                        className="flex aspect-square w-[240px] max-w-full items-center justify-center rounded-xl border bg-white p-2"
+                        className="flex aspect-square w-full max-w-xs items-center justify-center rounded-xl border bg-white p-2"
                       >
                         {generatedQr ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -294,7 +328,9 @@ export default function OrderCheckoutPage() {
                         )}
                       </button>
                     ) : (
-                      <div className="flex aspect-square w-[240px] max-w-full items-center justify-center rounded-xl border bg-white p-2">
+                      <div className="flex aspect-square w-full max-w-xs items-center justify-center rounded-xl border bg-white p-2"
+                         onClick={handleQrImageClick}
+                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={uploadedQr.url}
