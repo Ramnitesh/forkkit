@@ -143,6 +143,9 @@ export default function PosCart({
    * that method as the selected one while blocking edits.
    */
   alreadyPaid = false,
+  topUpDue = 0,
+  collectedAmount = 0,
+  linePayments = null,
   chargedMode = null,
   paymentType = "",
   orderId = null,
@@ -186,6 +189,26 @@ export default function PosCart({
       .trim()
       .toLowerCase() === "cancelled";
 
+  const isCompletedDraft =
+    String(draftStatus || "")
+      .trim()
+      .toLowerCase() === "completed";
+
+  /*
+   * A bill that has already collected money and still owes for lines added
+   * afterwards: keep the collected amount as it is and collect only the
+   * difference. This is true both when the saved record was fully settled
+   * before the new lines (the common case) and when those lines were saved
+   * on their own and left a balance - either way the old money stays put.
+   * Completed records are excluded: their payment is handled by the
+   * completed-balance flow, not as a register top-up.
+   */
+  const isTopUp =
+    !isCompletedDraft &&
+    !isCancelledDraft &&
+    Number(collectedAmount || 0) > 0.01 &&
+    Number(topUpDue || 0) > 0.01;
+
   /*
    * Payment selection:
    *
@@ -199,7 +222,7 @@ export default function PosCart({
    *    Preserve its current selection.
    */
   useEffect(() => {
-    if (alreadyPaid || isCancelledDraft) {
+    if ((alreadyPaid && !isTopUp) || isCancelledDraft) {
       if (chargedMode && paymentMode !== chargedMode) {
         onPaymentModeChange?.(chargedMode);
       }
@@ -212,6 +235,7 @@ export default function PosCart({
     }
   }, [
     alreadyPaid,
+    isTopUp,
     isCancelledDraft,
     chargedMode,
     paymentMode,
@@ -229,11 +253,6 @@ export default function PosCart({
 
   const canShowProof = isUpiPaid || Boolean(paymentScreenshot);
 
-  const isCompletedDraft =
-    String(draftStatus || "")
-      .trim()
-      .toLowerCase() === "completed";
-
   /*
    * The resolver's word is the only judge for what happened to a cancelled
    * bill: "refunded" = the money went back, "nothing" = no payment taken.
@@ -243,32 +262,34 @@ export default function PosCart({
   const lockEdits = Boolean(editLocked);
   const hasSplit = splitPayments?.length > 0;
 
+  const chargeAmount = isTopUp ? Number(topUpDue || 0) : pricing.total;
+
   const splitTotal = (splitPayments || []).reduce(
     (sum, payment) => sum + Number(payment.amount || 0),
     0,
   );
 
-  const splitMismatch = hasSplit && Math.abs(splitTotal - pricing.total) > 0.01;
+  const splitMismatch = hasSplit && Math.abs(splitTotal - chargeAmount) > 0.01;
 
   const membershipShort =
     !hasSplit &&
     paymentMode === "membership" &&
-    membershipCredit + 0.01 < pricing.total;
+    membershipCredit + 0.01 < chargeAmount;
 
   const cashShort =
     !hasSplit &&
     paymentMode === "cash" &&
     tender !== "" &&
-    Number(tender) + 0.01 < pricing.total;
+    Number(tender) + 0.01 < chargeAmount;
 
   const walletShort =
     !hasSplit &&
     paymentMode === "wallet" &&
-    Number(walletInfo?.balance || 0) + 0.01 < pricing.total;
+    Number(walletInfo?.balance || 0) + 0.01 < chargeAmount;
 
   const canCharge =
     cart.length > 0 &&
-    !alreadyPaid &&
+    (!alreadyPaid || isTopUp) &&
     !isCancelledDraft &&
     !lockEdits &&
     !busy &&
@@ -281,10 +302,10 @@ export default function PosCart({
 
   const controlsDisabled = busy || charging || lockEdits;
 
-  const change = Math.max(0, Number(tender || 0) - pricing.total);
+  const change = Math.max(0, Number(tender || 0) - chargeAmount);
 
-  const exactCash = Math.max(0, Math.round(pricing.total * 100) / 100);
-  const suggestions = buildCashSuggestions(pricing.total);
+  const exactCash = Math.max(0, Math.round(chargeAmount * 100) / 100);
+  const suggestions = buildCashSuggestions(chargeAmount);
 
   const chargeButton = (
     <Button
@@ -309,13 +330,15 @@ export default function PosCart({
           <XCircle className="h-4 w-4" />
           {"Nothing to pay · Cancelled"}
         </span>
-      ) : alreadyPaid ? (
+      ) : alreadyPaid && !isTopUp ? (
         <span className="flex items-center gap-1.5">
           <CheckCircle2 className="h-4 w-4" />
           {`Payment charged ${inr(pricing.total)}`}
         </span>
+      ) : isTopUp ? (
+        `Charge ${inr(chargeAmount)} for new items`
       ) : (
-        `Charge ${inr(pricing.total)}`
+        `Charge ${inr(chargeAmount)}`
       )}
     </Button>
   );
@@ -398,6 +421,7 @@ export default function PosCart({
                   onNotes={onNotes}
                   onSaveNotes={onSaveNotes}
                   disabled={controlsDisabled}
+                  payment={linePayments ? linePayments.get(item.lineId) : null}
                 />
               ))}
             </div>
@@ -673,6 +697,7 @@ export default function PosCart({
                   onNotes={onNotes}
                   onSaveNotes={onSaveNotes}
                   disabled={controlsDisabled}
+                  payment={linePayments ? linePayments.get(item.lineId) : null}
                 />
               ))}
             </div>
@@ -755,20 +780,39 @@ export default function PosCart({
                 </span>
               </div>
 
-              <div className="mt-0.5 flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-0 shadow-none">
-                <span className="text-[9px] font-bold uppercase leading-4 tracking-wide text-muted-foreground">
-                  Total
-                </span>
-                <span className="text-sm font-bold leading-5 tracking-tight text-foreground">
+              <div className="mt-0.5 flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1">
+                <div className="flex min-w-0 items-center gap-2.5 text-[9px]">
+                  <span className="shrink-0 font-bold uppercase tracking-wide text-muted-foreground">
+                    Total
+                  </span>
+
+                  {Number(collectedAmount || 0) > 0 && (
+                    <span className="shrink-0 text-success">
+                      Paid{" "}
+                      <span className="font-bold">{inr(collectedAmount)}</span>
+                    </span>
+                  )}
+
+                  <span className="shrink-0 text-primary">
+                    New payment{" "}
+                    <span className="font-bold">
+                      {inr(
+                        isTopUp ? topUpDue : alreadyPaid ? 0 : pricing.total,
+                      )}
+                    </span>
+                  </span>
+                </div>
+
+                <span className="shrink-0 text-sm font-bold leading-5 tracking-tight text-foreground">
                   {inr(pricing.total)}
                 </span>
               </div>
             </div>
 
             <div
-              className={`border-t border-border px-3 ${alreadyPaid && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 sm:space-y-2 sm:pb-3"}`}
+              className={`border-t border-border px-3 ${alreadyPaid && !isTopUp && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 sm:space-y-2 sm:pb-3"}`}
             >
-              {alreadyPaid && !isCancelledDraft ? (
+              {alreadyPaid && !isTopUp && !isCancelledDraft ? (
                 <>
                   {canShowProof ? (
                     <button
@@ -822,16 +866,18 @@ export default function PosCart({
                 <>
                   <div className="flex items-center justify-between">
                     {splitPayments?.length > 0 &&
-                    !alreadyPaid &&
+                    (!alreadyPaid || isTopUp) &&
                     !isCancelledDraft ? (
-                      <button
-                        type="button"
-                        onClick={onClearSplit}
-                        disabled={controlsDisabled}
-                        className="rounded-md border border-input bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Clear split
-                      </button>
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={onClearSplit}
+                          disabled={controlsDisabled}
+                          className="rounded-md border border-input bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Clear split
+                        </button>
+                      </div>
                     ) : null}
                   </div>
 
@@ -853,7 +899,7 @@ export default function PosCart({
                         ))}
                       </div>
 
-                      {!alreadyPaid && !isCancelledDraft ? (
+                      {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
                         <>
                           <Button
                             type="button"
@@ -885,10 +931,12 @@ export default function PosCart({
                         </>
                       ) : null}
 
-                      {splitMismatch && !alreadyPaid && !isCancelledDraft ? (
+                      {splitMismatch &&
+                      (!alreadyPaid || isTopUp) &&
+                      !isCancelledDraft ? (
                         <p className="mt-1.5 rounded-lg bg-danger-surface px-2 py-1 text-[9px] font-medium text-danger">
                           Split totals {inr(splitTotal)}. Update it to{" "}
-                          {inr(pricing.total)}.
+                          {inr(chargeAmount)}.
                         </p>
                       ) : null}
                     </div>
@@ -931,7 +979,9 @@ export default function PosCart({
                           const walletAvailable = walletBalance > 0;
 
                           const stripLocked =
-                            alreadyPaid || isCancelledDraft || lockEdits;
+                            (alreadyPaid && !isTopUp) ||
+                            isCancelledDraft ||
+                            lockEdits;
 
                           const disabled =
                             stripLocked ||
@@ -943,11 +993,13 @@ export default function PosCart({
 
                           /*
                            * For settled orders, highlight the method actually
-                           * recorded on the order. For new/unpaid orders, use
-                           * the currently selected paymentMode.
+                           * recorded on the order. A top-up is unsettled again
+                           * (the operator is choosing how to collect the new
+                           * lines), so it follows the live selection just like
+                           * any other collectable bill.
                            */
                           const active =
-                            alreadyPaid || isCancelledDraft
+                            (alreadyPaid && !isTopUp) || isCancelledDraft
                               ? chargedMode === method.id
                               : paymentMode === method.id;
 
@@ -1057,7 +1109,7 @@ export default function PosCart({
                       {paymentMode === "membership" && membershipShort ? (
                         <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
                           Membership credit is short by{" "}
-                          {inr(pricing.total - membershipCredit)}. Use split
+                          {inr(chargeAmount - membershipCredit)}. Use split
                           payment or another method.
                         </p>
                       ) : null}
@@ -1065,9 +1117,7 @@ export default function PosCart({
                       {paymentMode === "wallet" && walletShort ? (
                         <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
                           Wallet balance is short by{" "}
-                          {inr(
-                            pricing.total - Number(walletInfo?.balance || 0),
-                          )}
+                          {inr(chargeAmount - Number(walletInfo?.balance || 0))}
                           . Use split payment or another method.
                         </p>
                       ) : null}
@@ -1099,7 +1149,7 @@ export default function PosCart({
                     </>
                   )}
 
-                  {!alreadyPaid && !isCancelledDraft ? (
+                  {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
                     <button
                       type="button"
                       onClick={onOpenSplit}
@@ -1113,7 +1163,7 @@ export default function PosCart({
                 </>
               )}
 
-              {!alreadyPaid && !isCancelledDraft ? (
+              {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
                 <div className="hidden lg:block">{chargeButton}</div>
               ) : null}
 
@@ -1136,7 +1186,7 @@ export default function PosCart({
         ) : null}
       </div>
 
-      {cart.length > 0 && !alreadyPaid && !isCancelledDraft ? (
+      {cart.length > 0 && (!alreadyPaid || isTopUp) && !isCancelledDraft ? (
         <div className="shrink-0 border-t border-border bg-card px-3 pb-2 pt-2 shadow-none lg:hidden">
           {change > 0 && (
             <div className="mb-1.5 flex items-center justify-between rounded-lg bg-success-surface px-2 py-1 text-[10px] font-bold text-success">
@@ -1217,9 +1267,15 @@ function CartLine({
   onNotes,
   onSaveNotes,
   disabled = false,
+  payment = null,
 }) {
   const editingNotes = item._editingNotes || false;
   const [savingNotes, setSavingNotes] = useState(false);
+  const paidStatus = payment?.status || null;
+  const partialTitle =
+    paidStatus === "partial"
+      ? `${inr(payment.paid)} of ${inr(payment.due)} paid`
+      : undefined;
 
   const saveNotes = async () => {
     if (savingNotes) return;
@@ -1243,9 +1299,27 @@ function CartLine({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="line-clamp-1 text-[11px] font-semibold leading-tight text-foreground">
-              {item.name}
-            </p>
+            <div className="flex min-w-0 items-center gap-1">
+              <p className="line-clamp-1 text-[11px] font-semibold leading-tight text-foreground">
+                {item.name}
+              </p>
+              {paidStatus === "paid" ? (
+                <span className="shrink-0 rounded-full bg-success-surface px-1.5 py-0.5 text-[8px] font-bold uppercase leading-none text-success">
+                  Paid
+                </span>
+              ) : paidStatus === "partial" ? (
+                <span
+                  className="shrink-0 rounded-full bg-warning-surface px-1.5 py-0.5 text-[8px] font-bold uppercase leading-none text-warning-foreground"
+                  title={partialTitle}
+                >
+                  Partial
+                </span>
+              ) : paidStatus === "unpaid" ? (
+                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[8px] font-bold uppercase leading-none text-muted-foreground">
+                  Unpaid
+                </span>
+              ) : null}
+            </div>
             <span className="shrink-0 text-[11px] font-black text-foreground">
               {inr(Number(item.unitPrice || 0) * Number(item.qty || 0))}
             </span>

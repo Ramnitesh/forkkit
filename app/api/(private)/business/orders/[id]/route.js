@@ -193,6 +193,7 @@ const ORDER_PROJECTION = `
     "taxRate",
     "taxAmount",
     "payments",
+    "paidItems",
     "token",
     "tokenDate",
     "tokenNumber",
@@ -1712,7 +1713,22 @@ export async function PATCH(request, { params }) {
       recomputedTotal === null ? beforeSnapshot.total || 0 : recomputedTotal,
     );
 
-    if (payments.length && Math.abs(allocated - targetTotal) > 0.01) {
+    /*
+     * A record may already carry wallet money (a pot draw) before this
+     * write. The external rows then only need to cover what the pot has NOT
+     * settled - e.g. new items added to a wallet-paid bill are collected on
+     * cash / UPI / card. With no wallet money this is exactly the old
+     * "rows must add up to the total" rule.
+     */
+    const walletCovered = Math.max(
+      0,
+      Number(beforeSnapshot.walletApplied || 0),
+    );
+
+    const externalTarget =
+      Math.max(0, Math.round((targetTotal - walletCovered) * 100) / 100);
+
+    if (payments.length && Math.abs(allocated - externalTarget) > 0.01) {
       return err("Payment rows must add up to the order total", 400);
     }
 
@@ -1759,6 +1775,28 @@ export async function PATCH(request, { params }) {
     }
   }
 
+  /*
+   * Which lines the money settled. Written by the register at the moment
+   * a bill is collected; an item save never touches it, so adding lines or
+   * raising a quantity afterwards leaves the earlier paid lines alone.
+   */
+  if (body.paidItems !== undefined) {
+    const rawPaidItems = Array.isArray(body.paidItems) ? body.paidItems : [];
+    const paidItems = rawPaidItems
+      .map((entry) => ({
+        key: String(entry?.key || "").trim().slice(0, 400),
+        amount: Math.max(
+          0,
+          Math.round(Number(entry?.amount || 0) * 100) / 100,
+        ),
+      }))
+      .filter((entry) => entry.key && entry.amount > 0)
+      .slice(0, 200);
+
+    setParts.push(`"paidItems"=$${index++}::jsonb`);
+    values.push(JSON.stringify(paidItems));
+  }
+
   if (body.paymentType !== undefined) {
     const nextType = String(body.paymentType || "").trim();
 
@@ -1801,7 +1839,26 @@ export async function PATCH(request, { params }) {
         Number(beforeSnapshot.membershipWalletPaid || 0),
     );
 
-    if (current === "wallet" && source !== "wallet" && generalPortion > 0) {
+    /*
+     * Adding external money on top of a live wallet draw is not a
+     * re-labelling: the wallet money stays applied (and is still read from
+     * `walletApplied`), while new cash / UPI / card rows settle the extra
+     * lines. The guard above exists to stop the wallet money being hidden,
+     * which cannot happen when the same request also records the external
+     * collection. A source flip with no external rows still needs the wallet
+     * returned first.
+     */
+    const addingExternalPayment =
+      body.payments !== undefined &&
+      Array.isArray(body.payments) &&
+      body.payments.length > 0;
+
+    if (
+      current === "wallet" &&
+      source !== "wallet" &&
+      generalPortion > 0 &&
+      !addingExternalPayment
+    ) {
       return err(
         "Return the wallet payment to this customer's balance before changing how this record is paid",
         400,
@@ -2919,7 +2976,8 @@ export async function PATCH(request, { params }) {
             "pointsRedeemed" = 0,
             "refundProcessed" = false,
             "paymentAmount" = 0,
-            "paymentStatus" = 'unpaid'
+            "paymentStatus" = 'unpaid',
+            "paidItems" = NULL
           WHERE id = $1 AND "tenantId" = $2
         `,
         [orderId, user.tenantId],
@@ -2954,7 +3012,8 @@ export async function PATCH(request, { params }) {
           UPDATE orders
           SET
             "paymentAmount" = 0,
-            "paymentStatus" = 'refunded'
+            "paymentStatus" = 'refunded',
+            "paidItems" = NULL
           WHERE id = $1 AND "tenantId" = $2
         `,
         [orderId, user.tenantId],

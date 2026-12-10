@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Download } from "lucide-react";
+import { Download, Share, Copy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useCallback } from "react";
 import { getReadableTextColor } from "@/lib/utils";
 
 /* =========================================================
@@ -773,6 +774,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     ctx.beginPath();
 
     ctx.moveTo(x, 0);
+
     ctx.lineTo(x, H);
 
     ctx.stroke();
@@ -782,6 +784,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     ctx.beginPath();
 
     ctx.moveTo(0, y);
+
     ctx.lineTo(W, y);
 
     ctx.stroke();
@@ -1133,6 +1136,18 @@ export default function DownloadMenuQR({
   }, [storefrontUrl, tenant, purpose]);
 
   /* =======================================================
+     COPY TO CLIPBOARD
+  ======================================================= */
+
+  const handleCopyToClipboard = useCallback(() => {
+    if (!storefrontUrl) return;
+
+    navigator.clipboard.writeText(storefrontUrl).then(() => {
+      // Optional: could add visual feedback
+    });
+  }, [storefrontUrl]);
+
+  /* =======================================================
      DOWNLOAD
   ======================================================= */
 
@@ -1158,7 +1173,11 @@ export default function DownloadMenuQR({
     document.body.removeChild(link);
   };
 
-  const handleShare = async () => {
+  /* =======================================================
+     SHARE
+  ======================================================= */
+
+  const handleShare = useCallback(async () => {
     if (!storefrontUrl) return;
 
     if (navigator.share) {
@@ -1177,7 +1196,7 @@ export default function DownloadMenuQR({
     } else {
       window.open(storefrontUrl, "_blank", "noopener,noreferrer");
     }
-  };
+  }, [storefrontUrl, tenant]);
 
   /* =======================================================
      UI
@@ -1194,11 +1213,12 @@ export default function DownloadMenuQR({
           </div>
         ) : posterUrl ? (
           <div className="w-full max-w-[400px] overflow-hidden rounded-xl border bg-white shadow-sm">
+            {/* QR Code - clickable to share */}
             <button
               type="button"
               onClick={handleShare}
-              className="block w-full cursor-pointer"
-              title="Click to share your store"
+              className="block w-full cursor-pointer rounded-full hover:opacity-90 transition-opacity"
+              title="Share QR on social media"
             >
               <img
                 src={posterUrl}
@@ -1218,16 +1238,28 @@ export default function DownloadMenuQR({
         )}
       </div>
 
-      <Button
-        type="button"
-        onClick={handleDownload}
-        disabled={!posterUrl || loading}
-        className="w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-      >
-        <Download className="mr-2 h-4 w-4" />
+      {/* Icon-only horizontal action buttons: Download, Share, Close */}
+      <div className="flex gap-2">
+        {/* Download button - icon only, square, full width */}
+        <Button
+          type="button"
+          onClick={handleDownload}
+          disabled={!posterUrl || loading}
+          className="flex-1 rounded-full bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Download className="h-5 w-5" />
+        </Button>
 
-        {loading ? "Generating..." : "Download QR"}
-      </Button>
+        {/* Share button - icon only, square, full width */}
+        <Button
+          type="button"
+          onClick={handleShare}
+          disabled={!storefrontUrl}
+          className="flex-1 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Share className="h-5 w-5" />
+        </Button>
+      </div>
     </div>
   );
 }

@@ -383,8 +383,7 @@ export default function BusinessCategories() {
         limitDescription:
           "You have used all of the categories included in your plan.",
 
-        limitUpgrade:
-          "Enable a catalog feature to create more categories.",
+        limitUpgrade: "Enable a catalog feature to create more categories.",
       };
 
   /* =========================================================
@@ -402,25 +401,27 @@ export default function BusinessCategories() {
         return;
       }
 
-      const [categoryResponse, productResponse, meResponse] = await Promise.all([
-        fetch("/api/business/categories", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }),
+      const [categoryResponse, productResponse, meResponse] = await Promise.all(
+        [
+          fetch("/api/business/categories", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
 
-        fetch("/api/business/products", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }),
+          fetch("/api/business/products", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
 
-        fetch("/api/business/me", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }),
-      ]);
+          fetch("/api/business/me", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+        ],
+      );
 
       const categoryData = await categoryResponse.json();
 
@@ -457,10 +458,7 @@ export default function BusinessCategories() {
       const entitlement = meTenant?.catalogEntitlement || null;
 
       const detectedTenant =
-        categoryData?.tenant ||
-        productData?.tenant ||
-        meTenant ||
-        null;
+        categoryData?.tenant || productData?.tenant || meTenant || null;
 
       setTenant(
         detectedTenant && entitlement && !detectedTenant.catalogEntitlement
@@ -592,7 +590,8 @@ export default function BusinessCategories() {
         body: JSON.stringify({ order }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || data?.message || "Failed to reorder");
+      if (!res.ok)
+        throw new Error(data?.error || data?.message || "Failed to reorder");
       toast.success("Category order updated");
     } catch (error) {
       console.error("Category reorder error:", error);
@@ -648,10 +647,14 @@ export default function BusinessCategories() {
     }
 
     /*
-   * Only block NEW category creation.
-   * Editing existing categories is always allowed.
-   */
-   if (!editing && isFreePlan && cats.length >= categoryLimitForTenant(tenant)) {
+     * Only block NEW category creation.
+     * Editing existing categories is always allowed.
+     */
+    if (
+      !editing &&
+      isFreePlan &&
+      cats.length >= categoryLimitForTenant(tenant)
+    ) {
       toast.error(labels.limitTitle, {
         description: `${labels.limitDescription} ` + labels.limitUpgrade,
       });
@@ -857,7 +860,11 @@ export default function BusinessCategories() {
   const filteredCats = cats.filter((c) => {
     const q = search.trim().toLowerCase();
 
-    const matchesSearch = !q || String(c.name || "").toLowerCase().includes(q);
+    const matchesSearch =
+      !q ||
+      String(c.name || "")
+        .toLowerCase()
+        .includes(q);
 
     const matchesSelection =
       selectedCategoryIds.length === 0 || selectedCategoryIds.includes(c.id);
@@ -1231,56 +1238,78 @@ export default function BusinessCategories() {
                       CATEGORY HEADER
                   ================================================= */}
 
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`flex h-12 w-12 items-center justify-center rounded-xl text-2xl bg-muted`}
-                      >
-                        {c.icon || (isSalon ? "💇" : "🍽️")}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {/* REORDER BUTTONS - LEFT SIDE */}
+                      <div className="flex shrink-0 flex-col gap-0.5">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6"
+                          onClick={() => moveCategory(c.id, -1)}
+                          disabled={
+                            isFiltering ||
+                            reorderingId !== null ||
+                            cats[0]?.id === c.id
+                          }
+                          title={
+                            isFiltering ? "Clear filters to reorder" : "Move up"
+                          }
+                        >
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        </Button>
+
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6"
+                          onClick={() => moveCategory(c.id, 1)}
+                          disabled={
+                            isFiltering ||
+                            reorderingId !== null ||
+                            cats[cats.length - 1]?.id === c.id
+                          }
+                          title={
+                            isFiltering
+                              ? "Clear filters to reorder"
+                              : "Move down"
+                          }
+                        >
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
 
-                      <div>
-                        <div className="font-bold">{c.name}</div>
+                      {/* CATEGORY ICON AND NAME */}
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-muted text-2xl">
+                          {c.icon || (isSalon ? "💇" : "🍽️")}
+                        </div>
 
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          {isSalon ? (
-                            <Scissors className="h-3 w-3" />
-                          ) : (
-                            <Package className="h-3 w-3" />
-                          )}
-                          {count}{" "}
-                          {count === 1
-                            ? labels.countSingular
-                            : labels.countPlural}
+                        <div className="min-w-0">
+                          <div className="truncate font-bold">{c.name}</div>
+
+                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            {isSalon ? (
+                              <Scissors className="h-3 w-3" />
+                            ) : (
+                              <Package className="h-3 w-3" />
+                            )}
+                            {count}{" "}
+                            {count === 1
+                              ? labels.countSingular
+                              : labels.countPlural}
+                          </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* ACTIONS */}
-
-                    <div className="flex gap-1 opacity-70 transition group-hover:opacity-100">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => moveCategory(c.id, -1)}
-                        disabled={isFiltering || reorderingId === c.id || filteredCats[0]?.id === c.id}
-                        title={isFiltering ? "Clear filters to reorder" : "Move up"}
-                      >
-                        <ChevronUp className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => moveCategory(c.id, 1)}
-                        disabled={isFiltering || reorderingId === c.id || filteredCats[filteredCats.length - 1]?.id === c.id}
-                        title={isFiltering ? "Clear filters to reorder" : "Move down"}
-                      >
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      </Button>
+                    {/* EDIT AND DELETE - RIGHT SIDE */}
+                    <div className="flex shrink-0 gap-1 opacity-70 transition group-hover:opacity-100">
                       <Button
                         size="icon"
                         variant="ghost"
                         onClick={() => openEdit(c)}
+                        title="Edit category"
                       >
                         <Edit className="h-3.5 w-3.5" />
                       </Button>
@@ -1289,6 +1318,7 @@ export default function BusinessCategories() {
                         size="icon"
                         variant="ghost"
                         onClick={() => del(c)}
+                        title="Delete category"
                       >
                         <Trash2 className="h-3.5 w-3.5 text-danger" />
                       </Button>
@@ -1359,7 +1389,11 @@ export default function BusinessCategories() {
                       href={`/business/products?new=1&category=${c.id}`}
                       className="flex-1"
                     >
-                      <Button size="sm" variant="secondary" className="h-8 w-full">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-8 w-full"
+                      >
                         <Plus className="mr-1.5 h-3 w-3" />
 
                         {labels.addProductButton}
@@ -1390,320 +1424,319 @@ export default function BusinessCategories() {
         }
         onSave={save}
         saving={saving}
-        saveLabel={
-          editing ? labels.saveEdit : labels.saveNew
-        }
+        saveLabel={editing ? labels.saveEdit : labels.saveNew}
         bodyClassName="space-y-5"
       >
-          <div className="space-y-5">
-            {/* =================================================
+        <div className="space-y-5">
+          {/* =================================================
                 BASICS
             ================================================== */}
 
-            <div className="grid grid-cols-[1fr,auto] gap-3">
-              <div>
-                <Label>{isSalon ? "Service category name *" : "Name *"}</Label>
+          <div className="grid grid-cols-[1fr,auto] gap-3">
+            <div>
+              <Label>{isSalon ? "Service category name *" : "Name *"}</Label>
 
-                <Input
-                  placeholder={labels.namePlaceholder}
-                  value={f.name}
-                  onChange={(e) =>
-                    setF({
-                      ...f,
-                      name: e.target.value,
-                    })
-                  }
-                  autoFocus
-                  maxLength={50}
-                />
-              </div>
-
-              <div>
-                <Label>Icon</Label>
-
-                <Input
-                  value={f.icon}
-                  onChange={(e) =>
-                    setF({
-                      ...f,
-                      icon: e.target.value,
-                    })
-                  }
-                  className="w-20 text-center text-lg"
-                  maxLength={4}
-                />
-              </div>
+              <Input
+                placeholder={labels.namePlaceholder}
+                value={f.name}
+                onChange={(e) =>
+                  setF({
+                    ...f,
+                    name: e.target.value,
+                  })
+                }
+                autoFocus
+                maxLength={50}
+              />
             </div>
 
-            {/* =================================================
+            <div>
+              <Label>Icon</Label>
+
+              <Input
+                value={f.icon}
+                onChange={(e) =>
+                  setF({
+                    ...f,
+                    icon: e.target.value,
+                  })
+                }
+                className="w-20 text-center text-lg"
+                maxLength={4}
+              />
+            </div>
+          </div>
+
+          {/* =================================================
                 ICONS
             ================================================== */}
 
-            <div className="flex flex-wrap gap-1">
-              {categoryIconList.map((i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() =>
-                    setF({
-                      ...f,
-                      icon: i,
-                    })
-                  }
-                  className={`h-8 w-8 rounded-lg text-lg hover:bg-muted ${ f.icon === i ? "bg-primary text-primary-foreground hover:bg-primary/90" : "" }`}
+          <div className="flex flex-wrap gap-1">
+            {categoryIconList.map((i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() =>
+                  setF({
+                    ...f,
+                    icon: i,
+                  })
+                }
+                className={`h-8 w-8 rounded-lg text-lg hover:bg-muted ${f.icon === i ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`}
+              >
+                {i}
+              </button>
+            ))}
+          </div>
+
+          {/* =================================================
+                CUSTOMIZATION TEMPLATE
+            ================================================== */}
+
+          <div className="rounded-xl border bg-muted p-4">
+            <div className="mb-1 flex items-center gap-2">
+              {isSalon ? (
+                <Sparkles className="h-4 w-4 text-primary" />
+              ) : (
+                <Sparkles className="h-4 w-4 text-primary" />
+              )}
+
+              <div className="text-sm font-semibold">
+                {labels.customizationTitle}
+              </div>
+            </div>
+
+            <p className="mb-4 text-xs text-muted-foreground">
+              {labels.customizationDescription}
+            </p>
+
+            {/* =================================================
+                  BOOLEAN FLAGS
+              ================================================== */}
+
+            <div className="mb-5 space-y-2">
+              {flagDefs.map((fd) => (
+                <label
+                  key={fd.key}
+                  className="flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-card"
                 >
-                  {i}
-                </button>
+                  <Switch
+                    checked={!!f.customFlags?.[fd.key]}
+                    onCheckedChange={(v) =>
+                      setF({
+                        ...f,
+
+                        customFlags: {
+                          ...(f.customFlags || {}),
+                          [fd.key]: v,
+                        },
+                      })
+                    }
+                  />
+
+                  <div>
+                    <div className="text-sm font-medium">{fd.label}</div>
+
+                    <div className="text-xs text-muted-foreground">
+                      {fd.hint}
+                    </div>
+                  </div>
+                </label>
               ))}
             </div>
 
             {/* =================================================
-                CUSTOMIZATION TEMPLATE
-            ================================================== */}
-
-            <div className="rounded-xl border bg-muted p-4">
-              <div className="mb-1 flex items-center gap-2">
-                {isSalon ? (
-                  <Sparkles className="h-4 w-4 text-primary" />
-                ) : (
-                  <Sparkles className="h-4 w-4 text-primary" />
-                )}
-
-                <div className="text-sm font-semibold">
-                  {labels.customizationTitle}
-                </div>
-              </div>
-
-              <p className="mb-4 text-xs text-muted-foreground">
-                {labels.customizationDescription}
-              </p>
-
-              {/* =================================================
-                  BOOLEAN FLAGS
-              ================================================== */}
-
-              <div className="mb-5 space-y-2">
-                {flagDefs.map((fd) => (
-                  <label
-                    key={fd.key}
-                    className="flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-card"
-                  >
-                    <Switch
-                      checked={!!f.customFlags?.[fd.key]}
-                      onCheckedChange={(v) =>
-                        setF({
-                          ...f,
-
-                          customFlags: {
-                            ...(f.customFlags || {}),
-                            [fd.key]: v,
-                          },
-                        })
-                      }
-                    />
-
-                    <div>
-                      <div className="text-sm font-medium">{fd.label}</div>
-
-                      <div className="text-xs text-muted-foreground">
-                        {fd.hint}
-                      </div>
-                    </div>
-                  </label>
-                ))}
-              </div>
-
-              {/* =================================================
                   VARIANTS / SERVICE OPTIONS
               ================================================== */}
 
-              <div className="mb-5">
-                <div className="mb-2 flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Label className="text-sm">{labels.variantsLabel}</Label>
+            <div className="mb-5">
+              <div className="mb-2 flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-sm">{labels.variantsLabel}</Label>
 
-                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                        {(f.customVariants || []).length}
-                      </span>
-                    </div>
-
-                    {isSalon && (
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {labels.variantsDescription ||
-                          "Examples: Duration, Style, Package, Hair Length"}
-                      </p>
-                    )}
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                      {(f.customVariants || []).length}
+                    </span>
                   </div>
 
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={addVariant}
-                    className="h-7"
-                    disabled={(f.customVariants || []).length >= MAX_VARIANT_GROUPS}
-                  >
-                    <Plus className="mr-1 h-3 w-3" />
-
-                    {isSalon ? "Add option" : "Add variant"}
-                  </Button>
-                </div>
-
-                <div className="space-y-3">
-                  {(f.customVariants || []).map((v, vi) => (
-                    <Card key={vi} className="bg-card p-3">
-                      <div className="mb-2 flex items-center gap-2">
-                        <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">
-                          #{vi + 1}
-                        </span>
-
-                        <Input
-                          placeholder={labels.variantNamePlaceholder}
-                          value={v.name}
-                          maxLength={30}
-                          onChange={(e) =>
-                            updateVariant(vi, {
-                              name: e.target.value,
-                            })
-                          }
-                          className="h-8 flex-1 text-sm"
-                        />
-
-                        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-                          {v.options?.length || 0}{" "}
-                          {v.options?.length === 1 ? "option" : "options"}
-                        </span>
-
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => removeVariant(vi)}
-                          className="h-8 w-8"
-                        >
-                          <X className="h-3.5 w-3.5 text-danger" />
-                        </Button>
-                      </div>
-
-                      <div className="space-y-1.5 border-l-2 border-border pl-2">
-                        {v.options.map((o, oi) => (
-                          <div key={oi} className="flex items-center gap-2">
-                            <Input
-                              placeholder={labels.variantOptionPlaceholder}
-                              value={o.label}
-                              maxLength={30}
-                              onChange={(e) =>
-                                updateOption(vi, oi, {
-                                  label: e.target.value,
-                                })
-                              }
-                              className="h-8 flex-1 text-sm"
-                            />
-
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => removeOption(vi, oi)}
-                              className="h-7 w-7"
-                            >
-                              <X className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        ))}
-
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => addOption(vi)}
-                          className="h-6 text-xs"
-                        >
-                          <Plus className="mr-1 h-3 w-3" />
-                          Add option
-                        </Button>
-                      </div>
-                    </Card>
-                  ))}
-
-                  {(f.customVariants || []).length === 0 && (
-                    <p className="text-xs italic text-muted-foreground">
-                      {labels.noVariants}
+                  {isSalon && (
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {labels.variantsDescription ||
+                        "Examples: Duration, Style, Package, Hair Length"}
                     </p>
                   )}
                 </div>
 
-                {variantCombinationCount(f.customVariants) > 0 && (
-                  <p
-                    className={`mt-2 text-xs ${
-                      variantCombinationCount(f.customVariants) >
-                      VARIANT_COMBINATION_WARNING_THRESHOLD
-                        ? "text-amber-700"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {variantCombinationCount(f.customVariants).toLocaleString()}{" "}
-                    possible combinations. Configure prices per product.
-                    {variantCombinationCount(f.customVariants) >
-                      VARIANT_COMBINATION_WARNING_THRESHOLD &&
-                      ` This exceeds the ${VARIANT_COMBINATION_WARNING_THRESHOLD} combination warning threshold.`}
-                  </p>
-                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={addVariant}
+                  className="h-7"
+                  disabled={
+                    (f.customVariants || []).length >= MAX_VARIANT_GROUPS
+                  }
+                >
+                  <Plus className="mr-1 h-3 w-3" />
+
+                  {isSalon ? "Add option" : "Add variant"}
+                </Button>
               </div>
 
-              {/* =================================================
-                  ADDONS / EXTRAS
-              ================================================== */}
+              <div className="space-y-3">
+                {(f.customVariants || []).map((v, vi) => (
+                  <Card key={vi} className="bg-card p-3">
+                    <div className="mb-2 flex items-center gap-2">
+                      <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">
+                        #{vi + 1}
+                      </span>
 
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <Label className="text-sm">{labels.addonsLabel}</Label>
-
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={addAddon}
-                    className="h-7"
-                  >
-                    <Plus className="mr-1 h-3 w-3" />
-
-                    {labels.addonButton}
-                  </Button>
-                </div>
-
-                <div className="space-y-1.5">
-                  {(f.customAddons || []).map((a, i) => (
-                    <div key={i} className="flex items-center gap-2">
                       <Input
-                        placeholder={labels.addonPlaceholder}
-                        value={a.name}
+                        placeholder={labels.variantNamePlaceholder}
+                        value={v.name}
                         maxLength={30}
                         onChange={(e) =>
-                          updateAddon(i, {
+                          updateVariant(vi, {
                             name: e.target.value,
                           })
                         }
                         className="h-8 flex-1 text-sm"
                       />
 
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                        {v.options?.length || 0}{" "}
+                        {v.options?.length === 1 ? "option" : "options"}
+                      </span>
+
                       <Button
                         size="icon"
                         variant="ghost"
-                        onClick={() => removeAddon(i)}
-                        className="h-7 w-7"
+                        onClick={() => removeVariant(vi)}
+                        className="h-8 w-8"
                       >
-                        <X className="h-3 w-3" />
+                        <X className="h-3.5 w-3.5 text-danger" />
                       </Button>
                     </div>
-                  ))}
 
-                  {(f.customAddons || []).length === 0 && (
-                    <p className="text-xs italic text-muted-foreground">
-                      {labels.noAddons}
-                    </p>
-                  )}
-                </div>
+                    <div className="space-y-1.5 border-l-2 border-border pl-2">
+                      {v.options.map((o, oi) => (
+                        <div key={oi} className="flex items-center gap-2">
+                          <Input
+                            placeholder={labels.variantOptionPlaceholder}
+                            value={o.label}
+                            maxLength={30}
+                            onChange={(e) =>
+                              updateOption(vi, oi, {
+                                label: e.target.value,
+                              })
+                            }
+                            className="h-8 flex-1 text-sm"
+                          />
+
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => removeOption(vi, oi)}
+                            className="h-7 w-7"
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ))}
+
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => addOption(vi)}
+                        className="h-6 text-xs"
+                      >
+                        <Plus className="mr-1 h-3 w-3" />
+                        Add option
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+
+                {(f.customVariants || []).length === 0 && (
+                  <p className="text-xs italic text-muted-foreground">
+                    {labels.noVariants}
+                  </p>
+                )}
               </div>
+
+              {variantCombinationCount(f.customVariants) > 0 && (
+                <p
+                  className={`mt-2 text-xs ${
+                    variantCombinationCount(f.customVariants) >
+                    VARIANT_COMBINATION_WARNING_THRESHOLD
+                      ? "text-amber-700"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  {variantCombinationCount(f.customVariants).toLocaleString()}{" "}
+                  possible combinations. Configure prices per product.
+                  {variantCombinationCount(f.customVariants) >
+                    VARIANT_COMBINATION_WARNING_THRESHOLD &&
+                    ` This exceeds the ${VARIANT_COMBINATION_WARNING_THRESHOLD} combination warning threshold.`}
+                </p>
+              )}
             </div>
 
+            {/* =================================================
+                  ADDONS / EXTRAS
+              ================================================== */}
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <Label className="text-sm">{labels.addonsLabel}</Label>
+
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={addAddon}
+                  className="h-7"
+                >
+                  <Plus className="mr-1 h-3 w-3" />
+
+                  {labels.addonButton}
+                </Button>
+              </div>
+
+              <div className="space-y-1.5">
+                {(f.customAddons || []).map((a, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Input
+                      placeholder={labels.addonPlaceholder}
+                      value={a.name}
+                      maxLength={30}
+                      onChange={(e) =>
+                        updateAddon(i, {
+                          name: e.target.value,
+                        })
+                      }
+                      className="h-8 flex-1 text-sm"
+                    />
+
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => removeAddon(i)}
+                      className="h-7 w-7"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+
+                {(f.customAddons || []).length === 0 && (
+                  <p className="text-xs italic text-muted-foreground">
+                    {labels.noAddons}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
+        </div>
       </Modal>
     </div>
   );

@@ -1349,6 +1349,23 @@ function OrdersWorkspace() {
 
   const searchTerm = searchParams.get("search") || "";
 
+  const [searchInput, setSearchInput] = useState(searchTerm);
+  const debounceTimer = useRef(null);
+
+  // Keep the input synchronized with URL changes (back/forward navigation).
+  useEffect(() => {
+    setSearchInput(searchTerm);
+  }, [searchTerm]);
+
+  // Clean up the pending search when the component unmounts.
+  useEffect(() => {
+    return () => {
+      if (debounceTimer.current) {
+        clearTimeout(debounceTimer.current);
+      }
+    };
+  }, []);
+
   const page = Math.max(Number(searchParams.get("page")) || 1, 1);
 
   const pageSize = Math.min(
@@ -3451,6 +3468,15 @@ function OrdersWorkspace() {
   // LOAD ORDERS
   // ============================================================
 
+  // Clean up debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimer.current) {
+        clearTimeout(debounceTimer.current);
+      }
+    };
+  }, []);
+
   const loadOrders = useCallback(
     async (showLoader = true) => {
       const requestId = loadSequence.current + 1;
@@ -3541,11 +3567,14 @@ function OrdersWorkspace() {
       if (document.visibilityState !== "visible") return;
       if (selectedOrder || loading || refreshing) return;
 
+      // Don't interrupt an unfinished search.
+      if (searchInput !== searchTerm) return;
+
       loadOrders(false);
     }, 10000);
 
     return () => window.clearInterval(timer);
-  }, [loadOrders, selectedOrder, loading, refreshing]);
+  }, [loadOrders, selectedOrder, loading, refreshing, searchInput, searchTerm]);
 
   /*
    * A filter change can leave the user on a page number that no longer
@@ -3692,10 +3721,7 @@ function OrdersWorkspace() {
 
     if (!access.hasOrders && access.bookingAvailable) {
       setTypeFilter("all");
-    } else if (
-      !access.bookingAvailable ||
-      access.hasOrders
-    ) {
+    } else if (!access.bookingAvailable || access.hasOrders) {
       setTypeFilter("order");
     }
   }, [
@@ -4768,6 +4794,34 @@ function OrdersWorkspace() {
     setResourcePage(1);
   }, []);
 
+  // Relative time ONLY for record creation.
+  const getTimeAgo = (date) => {
+    if (!date) return "-";
+
+    const timestamp = new Date(date).getTime();
+    if (!Number.isFinite(timestamp)) return "-";
+
+    const diff = Math.max(0, Date.now() - timestamp);
+    const seconds = Math.floor(diff / 1000);
+
+    if (seconds < 60) return "Just now";
+
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes} min ago`;
+
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} hr ago`;
+
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days} day${days > 1 ? "s" : ""} ago`;
+
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months} month${months > 1 ? "s" : ""} ago`;
+
+    const years = Math.floor(days / 365);
+    return `${years} yr${years > 1 ? "s" : ""} ago`;
+  };
+
   // ============================================================
   // LOADING
   // ============================================================
@@ -4992,9 +5046,11 @@ function OrdersWorkspace() {
                       >
                         {hint}
                       </span>
-                      {!isOrphan && !isCancelled && stage.key !== "completed" && (
-                        <StageStepArrow theme={theme} />
-                      )}
+                      {!isOrphan &&
+                        !isCancelled &&
+                        stage.key !== "completed" && (
+                          <StageStepArrow theme={theme} />
+                        )}
                     </button>
                   );
                 })}
@@ -5008,16 +5064,26 @@ function OrdersWorkspace() {
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
                 <Input
-                  value={searchTerm}
-                  onChange={(e) =>
-                    applyFilters({
-                      search: e.target.value || undefined,
-                      page: undefined,
-                    })
-                  }
+                  value={searchInput}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setSearchInput(value);
+
+                    if (debounceTimer.current) {
+                      clearTimeout(debounceTimer.current);
+                    }
+
+                    debounceTimer.current = setTimeout(() => {
+                      applyFilters({
+                        search: value.trim() || undefined,
+                        page: undefined,
+                      });
+                    }, 400);
+                  }}
                   placeholder="Search name, phone, order ID, or service..."
-                  aria-label="Search by customer name, phone or order ID"
-                  className="h-10 w-full rounded-lg border border-border bg-muted/50 pl-10 pr-4 text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-info focus:border-info"
+                  aria-label="Search by customer name, phone, order ID, or service"
+                  autoComplete="off"
+                  className="h-10 w-full rounded-lg border border-border bg-muted/50 pl-10 pr-10 text-sm placeholder:text-muted-foreground/60 focus:border-info focus:outline-none focus:ring-2 focus:ring-info"
                 />
               </div>
 
@@ -5033,117 +5099,117 @@ function OrdersWorkspace() {
                     });
                   }
                 }}
-                activeCount={[dateFrom || dateTo, paymentFilter, searchTerm].filter(
-                  Boolean,
-                ).length}
+                activeCount={
+                  [dateFrom || dateTo, paymentFilter, searchTerm].filter(
+                    Boolean,
+                  ).length
+                }
                 contentClassName="max-h-[80vh] space-y-3 overflow-y-auto p-3"
               >
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Date range
-                    </div>
-
-                    <Select
-                      value={dateCustomMode ? "custom" : activePreset}
-                      onValueChange={(value) => {
-                        if (value === "custom") {
-                          setDateCustomMode(true);
-                          setRangeDraft({
-                            from: dateFrom ? new Date(dateFrom) : undefined,
-                            to: dateTo ? new Date(dateTo) : undefined,
-                          });
-                        } else {
-                          setDateCustomMode(false);
-                          setDatePreset(value);
-                        }
-                      }}
-                    >
-                      <SelectTrigger
-                        className="h-10 w-full rounded-lg border-border bg-card text-sm"
-                        aria-label="Date range"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-
-                      <SelectContent>
-                        {DATE_PRESETS.map((preset) => (
-                          <SelectItem key={preset.key} value={preset.key}>
-                            {preset.label}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value="custom">Custom range</SelectItem>
-                      </SelectContent>
-                    </Select>
-
-                    <p className="text-[11px] text-muted-foreground">
-                      {describeDateRange(dateFrom, dateTo)}
-                    </p>
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Date range
                   </div>
 
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Payment
-                    </div>
-
-                    <Select
-                      value={paymentFilter || "all"}
-                      onValueChange={(value) =>
-                        setPaymentFilter(value === "all" ? null : value)
+                  <Select
+                    value={dateCustomMode ? "custom" : activePreset}
+                    onValueChange={(value) => {
+                      if (value === "custom") {
+                        setDateCustomMode(true);
+                        setRangeDraft({
+                          from: dateFrom ? new Date(dateFrom) : undefined,
+                          to: dateTo ? new Date(dateTo) : undefined,
+                        });
+                      } else {
+                        setDateCustomMode(false);
+                        setDatePreset(value);
                       }
+                    }}
+                  >
+                    <SelectTrigger
+                      className="h-10 w-full rounded-lg border-border bg-card text-sm"
+                      aria-label="Date range"
                     >
-                      <SelectTrigger
-                        className="h-10 w-full rounded-lg border-border bg-card text-sm"
-                        aria-label="Payment Status"
-                      >
-                        <SelectValue placeholder="All Payments" />
-                      </SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
 
-                      <SelectContent>
-                        <SelectItem value="all">All Payments</SelectItem>
-                        <SelectItem value="paid">Paid</SelectItem>
-                        <SelectItem value="unpaid">Unpaid</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <SelectContent>
+                      {DATE_PRESETS.map((preset) => (
+                        <SelectItem key={preset.key} value={preset.key}>
+                          {preset.label}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="custom">Custom range</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <p className="text-[11px] text-muted-foreground">
+                    {describeDateRange(dateFrom, dateTo)}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Payment
                   </div>
 
-                  {(dateCustomMode || activePreset === "custom") && (
-                    <div className="space-y-1.5 border-t pt-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        Choose custom dates
-                      </div>
-
-                      <div className="overflow-auto">
-                        <Calendar
-                          mode="range"
-                          numberOfMonths={1}
-                          selected={rangeDraft}
-                          onSelect={(range) => {
-                            setRangeDraft(range || {});
-
-                            if (range?.from && range?.to) {
-                              setDateRange(
-                                dayStartIso(range.from),
-                                dayAfterEndIso(range.to),
-                              );
-                            }
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-
-
-                  {hasActiveFilters && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={clearFilters}
-                      className="h-9 w-full rounded-lg text-sm border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                  <Select
+                    value={paymentFilter || "all"}
+                    onValueChange={(value) =>
+                      setPaymentFilter(value === "all" ? null : value)
+                    }
+                  >
+                    <SelectTrigger
+                      className="h-10 w-full rounded-lg border-border bg-card text-sm"
+                      aria-label="Payment Status"
                     >
-                      Clear all filters
-                    </Button>
-                  )}
+                      <SelectValue placeholder="All Payments" />
+                    </SelectTrigger>
+
+                    <SelectContent>
+                      <SelectItem value="all">All Payments</SelectItem>
+                      <SelectItem value="paid">Paid</SelectItem>
+                      <SelectItem value="unpaid">Unpaid</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {(dateCustomMode || activePreset === "custom") && (
+                  <div className="space-y-1.5 border-t pt-3">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Choose custom dates
+                    </div>
+
+                    <div className="overflow-auto">
+                      <Calendar
+                        mode="range"
+                        numberOfMonths={1}
+                        selected={rangeDraft}
+                        onSelect={(range) => {
+                          setRangeDraft(range || {});
+
+                          if (range?.from && range?.to) {
+                            setDateRange(
+                              dayStartIso(range.from),
+                              dayAfterEndIso(range.to),
+                            );
+                          }
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={clearFilters}
+                    className="h-9 w-full rounded-lg text-sm border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                  >
+                    Clear all filters
+                  </Button>
+                )}
               </FilterButton>
             </div>
 
@@ -5484,122 +5550,124 @@ function OrdersWorkspace() {
                   <FilterButton
                     open={resourceFiltersOpen}
                     onOpenChange={setResourceFiltersOpen}
-                    activeCount={[
-                      resourceFloorFilter !== "all",
-                      resourceTypeFilter !== "all",
-                      resourceStatusFilter !== "all",
-                      resourceSort !== "name",
-                    ].filter(Boolean).length}
+                    activeCount={
+                      [
+                        resourceFloorFilter !== "all",
+                        resourceTypeFilter !== "all",
+                        resourceStatusFilter !== "all",
+                        resourceSort !== "name",
+                      ].filter(Boolean).length
+                    }
                     contentClassName="space-y-3 p-3"
                   >
-                      <div className="space-y-1.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          Floor
-                        </div>
-                        <Select
-                          value={resourceFloorFilter}
-                          onValueChange={setResourceFloorFilter}
-                        >
-                          <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
-                            <SelectValue placeholder="All floors" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">All floors</SelectItem>
-                            {floors.map((floor) => (
-                              <SelectItem key={floor} value={floor}>
-                                {floor}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Floor
                       </div>
-
-                      <div className="space-y-1.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          Type
-                        </div>
-                        <Select
-                          value={resourceTypeFilter}
-                          onValueChange={setResourceTypeFilter}
-                        >
-                          <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
-                            <SelectValue placeholder="All types" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">All resources</SelectItem>
-                            {resourceTypes.map((type) => (
-                              <SelectItem key={type} value={type}>
-                                {RESOURCE_TYPE_META[type]?.label || type}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          Status
-                        </div>
-                        <Select
-                          value={resourceStatusFilter}
-                          onValueChange={setResourceStatusFilter}
-                        >
-                          <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
-                            <SelectValue placeholder="All statuses" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">
-                              All ({resourceList.length})
-                            </SelectItem>
-                            <SelectItem value="available">
-                              Available ({statusCounts.available})
-                            </SelectItem>
-                            <SelectItem value="in-use">
-                              In use ({statusCounts["in-use"]})
-                            </SelectItem>
-                            <SelectItem value="vacated">
-                              Vacated ({statusCounts.vacated})
-                            </SelectItem>
-                            <SelectItem value="inactive">
-                              Inactive ({statusCounts.inactive})
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          Sort
-                        </div>
-                        <Select
-                          value={resourceSort}
-                          onValueChange={setResourceSort}
-                        >
-                          <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
-                            <SelectValue placeholder="Sort resources" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="name">Resource name</SelectItem>
-                            <SelectItem value="price">
-                              Price (high to low)
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setResourceFloorFilter("all");
-                          setResourceTypeFilter("all");
-                          setResourceStatusFilter("all");
-                          setResourceSort("name");
-                        }}
-                        className="h-9 w-full rounded-lg border-border text-xs text-muted-foreground"
+                      <Select
+                        value={resourceFloorFilter}
+                        onValueChange={setResourceFloorFilter}
                       >
-                        Reset filters
-                      </Button>
+                        <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
+                          <SelectValue placeholder="All floors" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All floors</SelectItem>
+                          {floors.map((floor) => (
+                            <SelectItem key={floor} value={floor}>
+                              {floor}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Type
+                      </div>
+                      <Select
+                        value={resourceTypeFilter}
+                        onValueChange={setResourceTypeFilter}
+                      >
+                        <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
+                          <SelectValue placeholder="All types" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All resources</SelectItem>
+                          {resourceTypes.map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {RESOURCE_TYPE_META[type]?.label || type}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Status
+                      </div>
+                      <Select
+                        value={resourceStatusFilter}
+                        onValueChange={setResourceStatusFilter}
+                      >
+                        <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
+                          <SelectValue placeholder="All statuses" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">
+                            All ({resourceList.length})
+                          </SelectItem>
+                          <SelectItem value="available">
+                            Available ({statusCounts.available})
+                          </SelectItem>
+                          <SelectItem value="in-use">
+                            In use ({statusCounts["in-use"]})
+                          </SelectItem>
+                          <SelectItem value="vacated">
+                            Vacated ({statusCounts.vacated})
+                          </SelectItem>
+                          <SelectItem value="inactive">
+                            Inactive ({statusCounts.inactive})
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Sort
+                      </div>
+                      <Select
+                        value={resourceSort}
+                        onValueChange={setResourceSort}
+                      >
+                        <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
+                          <SelectValue placeholder="Sort resources" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="name">Resource name</SelectItem>
+                          <SelectItem value="price">
+                            Price (high to low)
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setResourceFloorFilter("all");
+                        setResourceTypeFilter("all");
+                        setResourceStatusFilter("all");
+                        setResourceSort("name");
+                      }}
+                      className="h-9 w-full rounded-lg border-border text-xs text-muted-foreground"
+                    >
+                      Reset filters
+                    </Button>
                   </FilterButton>
 
                   {canEditResources && (
@@ -6021,19 +6089,19 @@ function OrdersWorkspace() {
                 const type = getRecordType(o);
                 const customer = o.customer || {};
                 const isBookingRow = type === "booking";
-                const rowTime = isBookingRow
-                  ? o.scheduledAt || o.createdAt
-                  : o.createdAt || o.scheduledAt;
-                const timeLabel = isBookingRow ? "Schedule" : "Ordered on";
+
                 const rowStageKey = stageKeyForStatus(stages, o.status);
+
                 const itemCount = Array.isArray(o.items)
                   ? o.items.reduce(
                       (sum, item) => sum + Number(item?.qty || 1),
                       0,
                     )
                   : 0;
+
                 const payment = getPaymentState(o);
                 const upiPayment = getUpiPaymentForOrder(tenantInfo, o);
+
                 const paymentLabel =
                   payment.key === "paid"
                     ? "Paid"
@@ -6050,6 +6118,9 @@ function OrdersWorkspace() {
                               ? payment.label
                               : "Unpaid";
 
+                const createdTimeAgo = getTimeAgo(o.createdAt);
+                const scheduledTime = o.scheduledAt;
+
                 return (
                   <div
                     key={o.id}
@@ -6062,133 +6133,146 @@ function OrdersWorkspace() {
                         openOrder(o);
                       }
                     }}
-                    className="w-full p-4 text-left transition hover:bg-muted"
+                    className="w-full px-3 py-2.5 text-left transition hover:bg-muted/50"
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    {/* ROW 1: Customer + created time | Total + payment + chevron */}
+                    <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-sm font-bold text-foreground">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate text-[13px] font-bold text-foreground">
                             {customer.name || "Unknown customer"}
                           </span>
-                          <span className="text-xs text-muted-foreground">
-                            {customer.phone || "No phone"}
-                          </span>
-                        </div>
 
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                          <span className="font-mono font-semibold text-muted-foreground">
-                            #{String(o.id).slice(0, 8).toUpperCase()}
+                          <span className="shrink-0 text-[10px] text-muted-foreground">
+                            · {createdTimeAgo}
                           </span>
-                          <span>•</span>
-                          <span
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${type === "booking" ? "border-info/30 bg-info-surface text-primary" : "border-info/30 bg-info-surface text-info-foreground"}`}
-                          >
-                            {type === "booking"
-                              ? isSalon
-                                ? "Appointment"
-                                : "Booking"
-                              : isSalon
-                                ? "Service Order"
-                                : "Order"}
-                          </span>
-                        </div>
-                      </div>
 
-                      <div className="flex shrink-0 items-start gap-2">
-                        <div className="flex flex-col items-end gap-1">
-                          <span className="text-sm font-bold text-foreground">
-                            {inr(o.total)}
-                          </span>
-                          <span
-                            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${PAYMENT_STATE_STYLES[payment.key] || PAYMENT_STATE_STYLES.unpaid}`}
-                          >
-                            {paymentLabel}
-                          </span>
-                          {o.paymentScreenshot ? (
+                          {o.paymentScreenshot && (
                             <a
                               href={o.paymentScreenshot}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(event) => event.stopPropagation()}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 hover:underline"
+                              title="View payment proof"
+                              className="shrink-0 text-emerald-600"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={o.paymentScreenshot}
-                                alt=""
-                                className="h-3.5 w-3.5 rounded object-cover"
+                                alt="Payment proof"
+                                className="h-4 w-4 rounded object-cover"
                               />
-                              Proof
                             </a>
-                          ) : null}
+                          )}
                         </div>
-                        <ChevronRight className="mt-0.5 h-4 w-4 text-muted-foreground" />
+
+                        <span className="block truncate text-[11px] text-muted-foreground">
+                          {customer.phone || "No phone"}
+                        </span>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex flex-col items-end gap-0.5">
+                          <span className="text-[13px] font-bold text-foreground">
+                            {inr(o.total)}
+                          </span>
+
+                          <span
+                            className={`inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold leading-none ${
+                              PAYMENT_STATE_STYLES[payment.key] ||
+                              PAYMENT_STATE_STYLES.unpaid
+                            }`}
+                          >
+                            {paymentLabel}
+                          </span>
+                        </div>
+
+                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                       </div>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
-                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                          {timeLabel}
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-foreground">
-                          {rowTime ? formatRowTime(rowTime) : "-"}
-                          {rowTime ? ` · ${formatRowDate(rowTime)}` : ""}
-                        </p>
-                        {o.scheduledAt && (
-                          <p className="text-[10px] text-muted-foreground">
-                            {getDurationMinutes(o)}m
-                          </p>
+                    {/* ROW 2: Order ID + type + schedule + items + actions */}
+                    <div className="mt-2 flex items-center gap-1.5">
+                      <span className="shrink-0 font-mono text-[10px] font-semibold text-muted-foreground">
+                        #{String(o.id).slice(0, 8).toUpperCase()}
+                      </span>
+
+                      <span
+                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-medium leading-none ${
+                          type === "booking"
+                            ? "border-info/30 bg-info-surface text-primary"
+                            : "border-info/30 bg-info-surface text-info-foreground"
+                        }`}
+                      >
+                        {type === "booking"
+                          ? isSalon
+                            ? "Appointment"
+                            : "Booking"
+                          : isSalon
+                            ? "Service Order"
+                            : "Order"}
+                      </span>
+
+                      {/* Scheduled time ONLY for bookings */}
+                      {isBookingRow && scheduledTime && (
+                        <span
+                          className="inline-flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground"
+                          title={`Scheduled: ${formatRowTime(scheduledTime)} · ${formatRowDate(scheduledTime)}`}
+                        >
+                          <CalendarClock className="h-3 w-3 shrink-0" />
+                          <span className="truncate">
+                            {formatRowTime(scheduledTime)} ·{" "}
+                            {formatRowDate(scheduledTime)}
+                          </span>
+                        </span>
+                      )}
+
+                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                        · {itemCount} {itemCount === 1 ? "item" : "items"}
+                      </span>
+
+                      <div className="ml-auto flex shrink-0 items-center">
+                        {upiPayment && (
+                          <div onClick={(event) => event.stopPropagation()}>
+                            <UpiPayButton
+                              payment={upiPayment}
+                              size="sm"
+                              className="mr-1 h-6 px-1.5 text-[10px]"
+                            />
+                          </div>
+                        )}
+
+                        {(rowStageKey === "completed" ||
+                          (o.invoiceId && o.invoiceStatus === "issued")) && (
+                          <button
+                            type="button"
+                            title="View invoice"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openInvoice(o);
+                            }}
+                            className="mr-1 inline-flex h-6 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-[10px] font-semibold text-muted-foreground hover:text-primary"
+                          >
+                            <Receipt className="h-3 w-3" />
+                          </button>
+                        )}
+
+                        {canAccess(me?.permissions, "orders", "delete") && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Delete record"
+                            aria-label="Delete record"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setConfirmDelete({ open: true, order: o });
+                            }}
+                            className="h-6 w-6 rounded-md border border-border bg-card p-1 text-muted-foreground hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
                         )}
                       </div>
-
-                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
-                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                          Items
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-foreground">
-                          {itemCount}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-2 flex items-center justify-end gap-2">
-                      {upiPayment && (
-                        <UpiPayButton
-                          payment={upiPayment}
-                          size="sm"
-                          className="h-7 px-2 text-[11px]"
-                        />
-                      )}
-                      {(rowStageKey === "completed" ||
-                        (o.invoiceId && o.invoiceStatus === "issued")) && (
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            openInvoice(o);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-muted-foreground transition hover:border-primary hover:text-primary"
-                        >
-                          <Receipt className="h-3.5 w-3.5" />
-                          Invoice
-                        </button>
-                      )}
-                      {canAccess(me?.permissions, "orders", "delete") && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Delete record"
-                          aria-label="Delete record"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setConfirmDelete({ open: true, order: o });
-                          }}
-                          className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:border-red-300 hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
                     </div>
                   </div>
                 );
@@ -6252,6 +6336,8 @@ function OrdersWorkspace() {
                     // Bookings show their slot; orders and services show
                     // when the record was placed.
                     const isBookingRow = type === "booking";
+                    const createdTimeAgo = getTimeAgo(o.createdAt);
+                    const scheduledTime = o.scheduledAt;
                     const rowTime = isBookingRow
                       ? o.scheduledAt || o.createdAt
                       : o.createdAt || o.scheduledAt;
@@ -6339,18 +6425,27 @@ function OrdersWorkspace() {
                         </td>
 
                         <td className="py-4 px-4">
-                          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                            {timeLabel}
+                          {/* Created time - always shown */}
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                            <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <span>{createdTimeAgo}</span>
                           </div>
-                          <div className="text-foreground font-semibold text-xs md:text-sm">
-                            {rowTime ? formatRowTime(rowTime) : "-"}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            {rowTime ? formatRowDate(rowTime) : "No date"}
-                            {o.scheduledAt
-                              ? ` · ${getDurationMinutes(o)}m`
-                              : ""}
-                          </div>
+
+                          {/* Scheduled time - additionally shown for bookings */}
+                          {isBookingRow && scheduledTime && (
+                            <div className="mt-1.5">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                                <CalendarClock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                <span>{formatRowTime(scheduledTime)}</span>
+                              </div>
+
+                              <div className="pl-5 text-[11px] text-muted-foreground">
+                                {formatRowDate(scheduledTime)}
+                                {" · "}
+                                {getDurationMinutes(o)}m
+                              </div>
+                            </div>
+                          )}
                         </td>
                         <td className="py-4 px-3 text-center">
                           <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-muted text-xs font-semibold text-foreground">
@@ -6500,8 +6595,6 @@ function OrdersWorkspace() {
             />
           </main>
         ))}
-
-
 
       {/* RESOURCE BOOKINGS — replaces the resource directory in place, so
           the detail opens exactly where the cards were instead of below them. */}
@@ -7137,124 +7230,120 @@ function OrdersWorkspace() {
                             activeCount={resourceHasActiveFilters ? 1 : 0}
                             contentClassName="max-h-[80vh] space-y-3 overflow-y-auto p-3"
                           >
-                              <div className="space-y-1.5">
-                                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                  Date range
-                                </div>
+                            <div className="space-y-1.5">
+                              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                Date range
+                              </div>
 
-                                <Select
-                                  value={
-                                    resourceDateCustomMode
-                                      ? "custom"
-                                      : resourceDateRange?.key || "all"
+                              <Select
+                                value={
+                                  resourceDateCustomMode
+                                    ? "custom"
+                                    : resourceDateRange?.key || "all"
+                                }
+                                onValueChange={(value) => {
+                                  if (value === "custom") {
+                                    setResourceDateCustomMode(true);
+                                    setResourceRangeDraft({
+                                      from: resourceDateRange?.from
+                                        ? new Date(resourceDateRange.from)
+                                        : undefined,
+                                      to: resourceDateRange?.to
+                                        ? new Date(resourceDateRange.to)
+                                        : undefined,
+                                    });
+                                  } else {
+                                    setResourceDateCustomMode(false);
+                                    setResourceDatePreset(value);
                                   }
-                                  onValueChange={(value) => {
-                                    if (value === "custom") {
-                                      setResourceDateCustomMode(true);
-                                      setResourceRangeDraft({
-                                        from: resourceDateRange?.from
-                                          ? new Date(resourceDateRange.from)
-                                          : undefined,
-                                        to: resourceDateRange?.to
-                                          ? new Date(resourceDateRange.to)
-                                          : undefined,
-                                      });
-                                    } else {
-                                      setResourceDateCustomMode(false);
-                                      setResourceDatePreset(value);
-                                    }
-                                  }}
+                                }}
+                              >
+                                <SelectTrigger
+                                  className="h-9 w-full rounded-lg border-border bg-card text-xs"
+                                  aria-label="Date range"
                                 >
-                                  <SelectTrigger
-                                    className="h-9 w-full rounded-lg border-border bg-card text-xs"
-                                    aria-label="Date range"
-                                  >
-                                    <SelectValue placeholder="All time" />
-                                  </SelectTrigger>
+                                  <SelectValue placeholder="All time" />
+                                </SelectTrigger>
 
-                                  <SelectContent>
-                                    {DATE_PRESETS.map((preset) => (
-                                      <SelectItem
-                                        key={preset.key}
-                                        value={preset.key}
-                                      >
-                                        {preset.label}
-                                      </SelectItem>
-                                    ))}
-                                    <SelectItem value="custom">
-                                      Custom range
+                                <SelectContent>
+                                  {DATE_PRESETS.map((preset) => (
+                                    <SelectItem
+                                      key={preset.key}
+                                      value={preset.key}
+                                    >
+                                      {preset.label}
                                     </SelectItem>
-                                  </SelectContent>
-                                </Select>
+                                  ))}
+                                  <SelectItem value="custom">
+                                    Custom range
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                Payment
                               </div>
 
-                              <div className="space-y-1.5">
+                              <Select
+                                value={resourcePay}
+                                onValueChange={setResourcePayFilter}
+                              >
+                                <SelectTrigger
+                                  className="h-9 w-full rounded-lg border-border bg-card text-xs"
+                                  aria-label="Payment filter"
+                                >
+                                  <SelectValue placeholder="All Payments" />
+                                </SelectTrigger>
+
+                                <SelectContent>
+                                  <SelectItem value="all">
+                                    All Payments
+                                  </SelectItem>
+                                  <SelectItem value="paid">Paid</SelectItem>
+                                  <SelectItem value="unpaid">Unpaid</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            {(resourceDateCustomMode ||
+                              resourceDateRange?.key === "custom") && (
+                              <div className="space-y-1.5 border-t pt-3">
                                 <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                  Payment
+                                  Choose custom dates
                                 </div>
 
-                                <Select
-                                  value={resourcePay}
-                                  onValueChange={setResourcePayFilter}
-                                >
-                                  <SelectTrigger
-                                    className="h-9 w-full rounded-lg border-border bg-card text-xs"
-                                    aria-label="Payment filter"
-                                  >
-                                    <SelectValue placeholder="All Payments" />
-                                  </SelectTrigger>
+                                <div className="overflow-auto">
+                                  <Calendar
+                                    mode="range"
+                                    numberOfMonths={1}
+                                    selected={resourceRangeDraft}
+                                    onSelect={(range) => {
+                                      setResourceRangeDraft(range || {});
 
-                                  <SelectContent>
-                                    <SelectItem value="all">
-                                      All Payments
-                                    </SelectItem>
-                                    <SelectItem value="paid">Paid</SelectItem>
-                                    <SelectItem value="unpaid">
-                                      Unpaid
-                                    </SelectItem>
-                                  </SelectContent>
-                                </Select>
+                                      if (range?.from && range?.to) {
+                                        setResourceCustomRange(
+                                          dayStartIso(range.from),
+                                          dayAfterEndIso(range.to),
+                                        );
+                                      }
+                                    }}
+                                  />
+                                </div>
                               </div>
+                            )}
 
-                              {(resourceDateCustomMode ||
-                                resourceDateRange?.key === "custom") && (
-                                <div className="space-y-1.5 border-t pt-3">
-                                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                    Choose custom dates
-                                  </div>
-
-                                  <div className="overflow-auto">
-                                    <Calendar
-                                      mode="range"
-                                      numberOfMonths={1}
-                                      selected={resourceRangeDraft}
-                                      onSelect={(range) => {
-                                        setResourceRangeDraft(range || {});
-
-                                        if (range?.from && range?.to) {
-                                          setResourceCustomRange(
-                                            dayStartIso(range.from),
-                                            dayAfterEndIso(range.to),
-                                          );
-                                        }
-                                      }}
-                                    />
-                                  </div>
-                                </div>
-                              )}
-
-
-
-                              {resourceHasActiveFilters && (
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  onClick={clearResourceFilters}
-                                  className="h-9 w-full rounded-lg text-sm border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                                >
-                                  Clear all filters
-                                </Button>
-                              )}
+                            {resourceHasActiveFilters && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={clearResourceFilters}
+                                className="h-9 w-full rounded-lg text-sm border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                              >
+                                Clear all filters
+                              </Button>
+                            )}
                           </FilterButton>
                         </div>
 
@@ -7884,7 +7973,7 @@ function OrdersWorkspace() {
                           <Button
                             variant="outline"
                             size="icon"
-                            aria-label="Next month"  
+                            aria-label="Next month"
                             onClick={() => goResourceMonth(1)}
                             className="h-8 w-8 rounded-lg"
                           >
