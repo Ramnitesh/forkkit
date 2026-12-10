@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { ArrowRight, Check, Copy, ExternalLink, Loader2 } from "lucide-react";
@@ -37,13 +37,50 @@ export default function UpiPaymentPanel({
   onProofUploaded,
   showOrderLinks = false,
   themeColor = "",
+  /*
+   * The account order checkout keeps ONLY the QR images in a swipeable strip
+   * (generated next to the business's own upload) and leaves everything else
+   * static, so it can ask this panel to:
+   *
+   *   - showQr={false}      skip the QR + caption block (the page draws it),
+   *   - onQrGenerated       receive the generated image data URL to draw,
+   *   - panelRef            call openChooser() when that image is tapped.
+   *
+   * All three default to today's behaviour, so other callers are untouched.
+   */
+  showQr = true,
+  onQrGenerated,
+  panelRef = null,
 }) {
   const [qr, setQr] = useState("");
   const [copiedField, setCopiedField] = useState("");
   const [chooserOpen, setChooserOpen] = useState(false);
 
+  /*
+   * Held in a ref so the caller may pass an inline function: including it in
+   * the generation effect's deps would re-run the effect (and re-render the
+   * parent) on every render.
+   */
+  const onQrGeneratedRef = useRef(onQrGenerated);
+
   useEffect(() => {
-    if (!payment?.link) return undefined;
+    onQrGeneratedRef.current = onQrGenerated;
+  });
+
+  /* Lets the page's copy of the QR image open the app picker on tap. */
+  useImperativeHandle(
+    panelRef,
+    () => ({
+      openChooser: () => setChooserOpen(true),
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    if (!payment?.link) {
+      onQrGeneratedRef.current?.("");
+      return undefined;
+    }
 
     let active = true;
     setQr("");
@@ -54,10 +91,16 @@ export default function UpiPaymentPanel({
       color: { dark: "#111827ff", light: "#ffffffff" },
     })
       .then((url) => {
-        if (active) setQr(url);
+        if (active) {
+          setQr(url);
+          onQrGeneratedRef.current?.(url);
+        }
       })
       .catch(() => {
-        if (active) setQr("");
+        if (active) {
+          setQr("");
+          onQrGeneratedRef.current?.("");
+        }
       });
 
     return () => {
@@ -171,25 +214,31 @@ export default function UpiPaymentPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col items-center gap-3">
-        <button
-          type="button"
-          onClick={() => setChooserOpen(true)}
-          className="flex h-[240px] w-[240px] items-center justify-center rounded-xl border bg-white p-2"
-          aria-label="Open UPI app options"
-          title="Open UPI app options"
-        >
-          {qr ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={qr} alt="UPI payment QR code" className="h-full w-full" />
-          ) : (
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          )}
-        </button>
-        <p className="text-xs text-muted-foreground">
-          Scan QR or tap it to choose a UPI app
-        </p>
-      </div>
+      {showQr ? (
+        <div className="flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setChooserOpen(true)}
+            className="flex h-[240px] w-[240px] items-center justify-center rounded-xl border bg-white p-2"
+            aria-label="Open UPI app options"
+            title="Open UPI app options"
+          >
+            {qr ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={qr}
+                alt="UPI payment QR code"
+                className="h-full w-full"
+              />
+            ) : (
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            )}
+          </button>
+          <p className="text-xs text-muted-foreground">
+            Scan QR or tap it to choose a UPI app
+          </p>
+        </div>
+      ) : null}
 
       <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
         <div className="flex items-center justify-between gap-2">

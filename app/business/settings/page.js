@@ -63,6 +63,7 @@ import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
   formatInvoiceWhatsAppMessage,
   isValidUpiId,
+  QR_SCAN_MINIMUM,
   resolvePaymentSettings,
 } from "@/lib/payment-settings";
 import {
@@ -1113,12 +1114,22 @@ export default function BusinessSettings() {
         throw new Error("Image URL was not returned");
       }
 
-      setBusinessField(type, data.url);
+      /*
+       * The QR lives on paymentSettings.upi.qr, not on a top-level tenant
+       * field like logo/banner, so it needs its own setter.
+       */
+      if (type === "upiQr") {
+        setUpi({ qr: data.url });
+      } else {
+        setBusinessField(type, data.url);
+      }
 
       toast.success(
         type === "logo"
           ? "Logo uploaded successfully"
-          : "Banner uploaded successfully",
+          : type === "banner"
+            ? "Banner uploaded successfully"
+            : "UPI QR code uploaded successfully",
       );
     } catch (error) {
       console.error("Upload error:", error);
@@ -3754,6 +3765,78 @@ export default function BusinessSettings() {
 
                         <p className="mt-1 text-[11px] text-muted-foreground">
                           Shown in the customer&apos;s UPI app.
+                        </p>
+                      </div>
+
+                      {/* BUSINESS UPI QR */}
+
+                      <div className="min-w-0 sm:col-span-2">
+                        <Label className="text-xs">
+                          Business UPI QR code (optional)
+                        </Label>
+
+                        <div className="mt-1.5 flex flex-col gap-3 rounded-xl border bg-muted p-3 sm:flex-row">
+                          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-card">
+                            {paymentSettings.upi.qr ? (
+                              <img
+                                src={paymentSettings.upi.qr}
+                                alt="Business UPI QR code"
+                                className="h-full w-full object-contain"
+                              />
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                No QR
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <Input
+                              type="file"
+                              accept="image/*"
+                              disabled={isBusy || uploading === "upiQr"}
+                              onChange={(e) => uploadImage(e, "upiQr")}
+                            />
+
+                            <Input
+                              value={paymentSettings.upi.qr || ""}
+                              maxLength={500}
+                              disabled={isBusy}
+                              onChange={(e) => setUpi({ qr: e.target.value })}
+                              placeholder="Paste QR code image URL"
+                            />
+
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              {uploading === "upiQr" ? (
+                                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  Uploading QR code...
+                                </p>
+                              ) : (
+                                <p className="text-[11px] text-muted-foreground">
+                                  PNG or JPG of your UPI QR (up to 5 MB).
+                                </p>
+                              )}
+
+                              {paymentSettings.upi.qr ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={isBusy}
+                                  onClick={() => setUpi({ qr: "" })}
+                                >
+                                  Remove
+                                </Button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+
+                        <p className="mt-1.5 text-[11px] text-muted-foreground">
+                          Optional. Shown as a &quot;Pay by Scan&quot; option on
+                          the order checkout page for orders above ₹
+                          {QR_SCAN_MINIMUM.toLocaleString("en-IN")}.
                         </p>
                       </div>
                     </div>
