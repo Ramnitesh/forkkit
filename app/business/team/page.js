@@ -608,6 +608,7 @@ export default function BusinessTeamPage() {
   const openEdit = (member) => {
     setEditForm({
       name: member.name || "",
+      phone: member.phone || "",
       email: member.email || "",
       role: member.role,
       outletId: member.outletId || "",
@@ -646,6 +647,7 @@ export default function BusinessTeamPage() {
         },
         body: JSON.stringify({
           name: editForm.name.trim(),
+          phone: editForm.phone.trim() || undefined,
           email: editForm.email.trim() || undefined,
           role: editForm.role,
           outletId: editForm.outletId || undefined,
@@ -1809,6 +1811,20 @@ export default function BusinessTeamPage() {
                   setEditForm({
                     ...editForm,
                     name: e.target.value,
+                  })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-phone">Phone Number</Label>
+              <PhoneInput
+                id="edit-phone"
+                value={editForm.phone}
+                onChange={(phone) =>
+                  setEditForm({
+                    ...editForm,
+                    phone,
                   })
                 }
               />

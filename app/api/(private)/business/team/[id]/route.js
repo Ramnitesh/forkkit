@@ -14,10 +14,7 @@ const TEAM_OWNER_ROLES = ["owner", "super_admin"];
 
 /**
  * PATCH /api/business/team/:id - update a staff or manager member
- * (name, email, permissions, role, active flag, outlet, responsibility).
- *
- * Owners/super_admins cannot be edited here, and phone numbers are
- * intentionally NOT mutable (deactivate + add a new member instead).
+ * (name, email, phone, permissions, role, active flag, outlet, responsibility).
  */
 export async function PATCH(request, { params }) {
   const { user, error } = await requireModule(
@@ -105,6 +102,15 @@ export async function PATCH(request, { params }) {
     if (body.responsibility !== undefined) {
       setParts.push(`"responsibility"=$${index++}`);
       values.push(String(body.responsibility || "").trim() || null);
+    }
+
+    if (body.phone !== undefined) {
+      const phone = String(body.phone || "").trim();
+
+      if (phone) {
+        setParts.push(`"phone"=$${index++}`);
+        values.push(phone);
+      }
     }
 
     let nextRole = target.role;
