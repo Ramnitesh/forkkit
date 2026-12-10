@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
 import Modal from "@/components/ui/modal";
+import AppPagination from "@/components/ui/app-pagination";
 import { featureDetailsHref } from "@/lib/feature-upgrade";
 import { createId } from "@/lib/id";
 import { normalizePhone } from "@/lib/phone";
@@ -164,6 +165,8 @@ export default function CustomerDetailsPage() {
     useState(false);
   const [expandedCancelledMembershipId, setExpandedCancelledMembershipId] =
     useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -218,6 +221,15 @@ export default function CustomerDetailsPage() {
   useEffect(() => {
     if (id) load();
   }, [id, load]);
+
+  useEffect(() => {
+    const orderCount = Array.isArray(detail?.orders) ? detail.orders.length : 0;
+    const maxPage = Math.max(1, Math.ceil(orderCount / pageSize));
+
+    if (currentPage > maxPage) {
+      setCurrentPage(maxPage);
+    }
+  }, [detail?.orders, currentPage, pageSize]);
 
   function startEditing() {
     setForm({
@@ -428,6 +440,10 @@ export default function CustomerDetailsPage() {
     .slice(0, 1)
     .toUpperCase();
   const phone = normalizePhone(customer.phone) || "";
+  const orders = detail.orders || [];
+  const totalPages = Math.max(1, Math.ceil(orders.length / pageSize));
+  const startIndex = (currentPage - 1) * pageSize;
+  const paginatedOrders = orders.slice(startIndex, startIndex + pageSize);
 
   return (
     <div className="w-full min-w-0">
@@ -768,7 +784,7 @@ export default function CustomerDetailsPage() {
             </div>
             {detail.orders?.length ? (
               <div className="mt-3 divide-y border-t border-border">
-                {detail.orders.map((order) => {
+                {paginatedOrders.map((order) => {
                   const items = Array.isArray(order.items) ? order.items : [];
                   const status = String(order.status || "").toLowerCase();
                   /*
@@ -882,6 +898,26 @@ export default function CustomerDetailsPage() {
               </div>
             ) : (
               <Empty text="No orders have been placed yet." />
+            )}
+
+            {/* Pagination - shared customer-list pagination component */}
+            {orders.length > 0 && (
+              <div className="mt-4 border-t border-border pt-3">
+                <AppPagination
+                  page={currentPage}
+                  totalPages={totalPages}
+                  totalItems={orders.length}
+                  pageSize={pageSize}
+                  onPageChange={(nextPage) => {
+                    setCurrentPage(Math.max(1, Math.min(nextPage, totalPages)));
+                  }}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size);
+                    setCurrentPage(1);
+                  }}
+                  itemLabel="orders"
+                />
+              </div>
             )}
           </Card>
         </div>
