@@ -1362,6 +1362,7 @@ export async function POST(request) {
   if (bookingCustomerId) {
     await createNotification(tenant.id, {
       type: "booking",
+      orderId: bookingId,
       title: `${customerName} · ${notificationItems[0]?.name || bookingTypeLabel} · New booking #${bookingRef}`,
       body: [
         bookingTypeLabel,

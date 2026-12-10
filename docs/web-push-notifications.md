@@ -7,7 +7,9 @@ or device needs its own subscription.
 
 Alerts are created for customer-linked storefront orders/bookings, customer
 cancellations, and payments recorded on an order. Orders entered by the
-business in its POS do not generate a redundant new-order alert.
+business in its POS do not generate a redundant new-order alert. Owners and
+managers receive tenant-wide business alerts; staff receive only alerts for
+orders assigned to them.
 
 ## Server configuration
 

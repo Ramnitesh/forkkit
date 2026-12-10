@@ -9,8 +9,10 @@ import {
   ChevronDown,
   CircleDollarSign,
   CreditCard,
+  Crown,
   Edit3,
   Loader2,
+  Lock,
   Mail,
   Phone,
   Plus,
@@ -28,10 +30,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
 import Modal from "@/components/ui/modal";
+import { featureDetailsHref } from "@/lib/feature-upgrade";
 import { createId } from "@/lib/id";
 import { normalizePhone } from "@/lib/phone";
 import { withReturnTo } from "@/lib/invoice-share";
 import { goBackInApp } from "@/lib/navigation";
+import { FEATURES } from "@/lib/modules";
+import { orderBalanceDue } from "@/lib/order-payments";
+import { useTenantStore } from "@/lib/tenant-store";
 
 const inr = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
@@ -77,9 +83,66 @@ function Metric({ label, value, icon: Icon, tone = "text-foreground" }) {
   );
 }
 
+/*
+ * A stat tile whose feature is off. Same treatment the POS cart gives a
+ * disabled payment rail: the tile stays visible (so the feature is
+ * discoverable) as a dashed amber box with a lock badge, and tapping it
+ * opens that feature's "How it helps" panel on the Features page instead
+ * of showing a dead number.
+ *
+ * Deliberately the SAME shape as Metric - same padding, same label row,
+ * same single-line `text-xl` value - so a locked tile never grows the row
+ * it sits in. The value is the short word "Enable"; what the feature
+ * actually does rides on the tooltip (the catalog description from
+ * lib/modules.js) rather than a third line.
+ */
+function LockedMetric({ label, icon: Icon, featureKey }) {
+  const description = FEATURES[featureKey]?.description;
+
+  return (
+    <Link
+      href={featureDetailsHref(featureKey)}
+      title={description || `See how ${label} helps`}
+      aria-label={`Enable ${label}${description ? ` - ${description}` : ""}`}
+      className="min-w-0 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-3.5 transition hover:border-amber-400 hover:bg-amber-100 sm:p-4"
+    >
+      <div className="flex items-center gap-2 text-xs font-medium text-amber-700">
+        <span className="relative flex items-center justify-center">
+          <Icon className="h-3.5 w-3.5 shrink-0 opacity-50" />
+          <Lock className="absolute -bottom-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-amber-50" />
+        </span>
+        <span className="truncate">{label}</span>
+      </div>
+      <p className="mt-2 flex items-center gap-1.5 text-xl font-bold tracking-tight text-amber-700">
+        <Lock className="h-4 w-4 shrink-0" />
+        <span className="min-w-0 truncate">Click to Enable</span>
+      </p>
+    </Link>
+  );
+}
+
 export default function CustomerDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
+
+  /*
+   * Feature gates, read from the tenant the business layout already
+   * stored. Until that arrives (`enabledModules` null) the modules are
+   * treated as on, so a tenant that owns them never sees locked tiles
+   * flash during the first render.
+   */
+  const enabledModules = useTenantStore((state) =>
+    Array.isArray(state.tenant?.enabledModules)
+      ? state.tenant.enabledModules
+      : null,
+  );
+  const membershipEnabled = enabledModules
+    ? enabledModules.includes("membership")
+    : true;
+  const walletEnabled = enabledModules
+    ? enabledModules.includes("customerWallet")
+    : true;
+
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -430,7 +493,7 @@ export default function CustomerDetailsPage() {
                     </span>
                   )}
                 </div>
-                {activeMembership && (
+                {membershipEnabled && activeMembership && (
                   <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-foreground">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">
@@ -482,28 +545,73 @@ export default function CustomerDetailsPage() {
                   {customer.isActive === false ? "Activate" : "Deactivate"}
                 </Button>
               </div>
+              <div className="flex w-full flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border pt-2 text-xs sm:justify-end">
+                <span className="flex items-baseline gap-1.5">
+                  <span className="text-muted-foreground">Joined</span>
+                  <span className="font-semibold text-foreground">
+                    {date(customer.createdAt)}
+                  </span>
+                </span>
+                <span className="flex items-baseline gap-1.5">
+                  <span className="text-muted-foreground">Source</span>
+                  <span className="font-semibold capitalize text-foreground">
+                    {customer.source || "-"}
+                  </span>
+                </span>
+                <span className="flex items-baseline gap-1.5">
+                  <span className="text-muted-foreground">Last seen</span>
+                  <span className="font-semibold text-foreground">
+                    {date(customer.lastSeenAt)}
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
         )}
       </Card>
 
-      <section className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 xl:grid-cols-4">
+      <section
+        className={`mt-4 grid grid-cols-2 gap-3 sm:mt-5 ${membershipEnabled ? "xl:grid-cols-4" : "xl:grid-cols-5"}`}
+      >
         <Metric
           label="Lifetime spend"
           value={inr(customer.lifetimeSpend)}
           icon={CircleDollarSign}
         />
-        <Metric
-          label="Wallet balance"
-          value={inr(customer.walletBalance)}
-          icon={Wallet}
-          tone="text-success"
-        />
-        <Metric
-          label="Reward points"
-          value={Number(customer.points || 0).toLocaleString("en-IN")}
-          icon={CreditCard}
-        />
+        {walletEnabled ? (
+          <Metric
+            label="Wallet balance"
+            value={inr(customer.walletBalance)}
+            icon={Wallet}
+            tone="text-success"
+          />
+        ) : (
+          <LockedMetric
+            label="Wallet balance"
+            icon={Wallet}
+            featureKey="customerWallet"
+          />
+        )}
+        {walletEnabled ? (
+          <Metric
+            label="Reward points"
+            value={Number(customer.points || 0).toLocaleString("en-IN")}
+            icon={CreditCard}
+          />
+        ) : (
+          <LockedMetric
+            label="Reward points"
+            icon={CreditCard}
+            featureKey="customerWallet"
+          />
+        )}
+        {!membershipEnabled && (
+          <LockedMetric
+            label="Membership"
+            icon={Crown}
+            featureKey="membership"
+          />
+        )}
         <Metric
           label="Orders placed"
           value={detail.orders?.length || 0}
@@ -511,116 +619,142 @@ export default function CustomerDetailsPage() {
         />
       </section>
 
-      <section className="mt-4 grid gap-4 sm:mt-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.85fr)]">
+      <section
+        className={`mt-4 grid gap-4 sm:mt-5 ${
+          walletEnabled
+            ? "xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.85fr)]"
+            : "xl:grid-cols-1"
+        }`}
+      >
         <div className="min-w-0 space-y-4 sm:space-y-5">
-          <Card className="border-border p-4 shadow-none sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="font-semibold text-foreground">Memberships</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Plan benefits and membership credit.
-                </p>
-              </div>
-              <Link
-                href="/business/membership"
-                className="shrink-0 text-sm font-medium text-primary hover:underline"
-              >
-                Manage plans
-              </Link>
-            </div>
-            <div className="mt-4 divide-y border-t border-border">
-              {activeMemberships.map((membership) => (
-                <MembershipDetail
-                  key={membership.id}
-                  membership={membership}
-                  busy={membershipBusy === membership.id}
-                  customerId={id}
-                  onOpen={() =>
-                    router.push(`/business/membership?membershipId=${membership.id}`)
-                  }
-                  onRenew={() => renewMembership(membership)}
-                  onTopup={() => openTopup(membership)}
-                  onCancel={() => cancelMembership(membership)}
-                  onDelete={() => deleteMembership(membership)}
-                />
-              ))}
-              {cancelledMemberships.length > 0 && (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShowCancelledMemberships((value) => !value)
-                    }
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3 py-2.5 text-left text-xs font-semibold text-foreground hover:bg-accent"
-                  >
-                    <span>
-                      Cancelled memberships ({cancelledMemberships.length})
-                    </span>
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 transition-transform ${showCancelledMemberships ? "rotate-180" : ""}`}
-                    />
-                  </button>
-                  {showCancelledMemberships && (
-                    <div className="mt-2 space-y-2">
-                      {cancelledMemberships.map((membership) => (
-                        <div key={membership.id}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedCancelledMembershipId((value) =>
-                                value === membership.id ? null : membership.id,
-                              )
-                            }
-                            className="flex w-full items-center justify-between gap-2 rounded-xl border border-border px-3 py-2.5 text-left text-xs hover:bg-muted"
-                          >
-                            <span className="min-w-0 truncate">
-                              <b>{membership.planName}</b>
-                              <span className="ml-2 text-muted-foreground">
-                                Cancelled · {date(membership.expiresAt)}
-                              </span>
-                            </span>
-                            <ChevronDown
-                              className={`h-4 w-4 shrink-0 transition-transform ${expandedCancelledMembershipId === membership.id ? "rotate-180" : ""}`}
-                            />
-                          </button>
-                          {expandedCancelledMembershipId === membership.id && (
-                            <div className="mt-2">
-                              <MembershipDetail
-                                membership={membership}
-                                busy={false}
-                                customerId={id}
-                                onOpen={() =>
-                                  router.push(
-                                    `/business/membership?membershipId=${membership.id}`,
-                                  )
-                                }
-                                showActions={false}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+          {membershipEnabled && (
+            <Card className="border-border p-4 shadow-none sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="font-semibold text-foreground">
+                    Memberships
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Plan benefits and membership credit.
+                  </p>
                 </div>
-              )}
-              {!memberships.length && (
-                <Empty text="This customer has no memberships yet." />
-              )}
-            </div>
-          </Card>
+                <Link
+                  href="/business/membership"
+                  className="shrink-0 text-sm font-medium text-primary hover:underline"
+                >
+                  Manage plans
+                </Link>
+              </div>
+              <div className="mt-4 divide-y border-t border-border">
+                {activeMemberships.map((membership) => (
+                  <MembershipDetail
+                    key={membership.id}
+                    membership={membership}
+                    busy={membershipBusy === membership.id}
+                    customerId={id}
+                    onOpen={() =>
+                      router.push(
+                        `/business/membership?membershipId=${membership.id}`,
+                      )
+                    }
+                    onRenew={() => renewMembership(membership)}
+                    onTopup={() => openTopup(membership)}
+                    onCancel={() => cancelMembership(membership)}
+                    onDelete={() => deleteMembership(membership)}
+                  />
+                ))}
+                {cancelledMemberships.length > 0 && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowCancelledMemberships((value) => !value)
+                      }
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3 py-2.5 text-left text-xs font-semibold text-foreground hover:bg-accent"
+                    >
+                      <span>
+                        Cancelled memberships ({cancelledMemberships.length})
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 transition-transform ${showCancelledMemberships ? "rotate-180" : ""}`}
+                      />
+                    </button>
+                    {showCancelledMemberships && (
+                      <div className="mt-2 space-y-2">
+                        {cancelledMemberships.map((membership) => (
+                          <div key={membership.id}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedCancelledMembershipId((value) =>
+                                  value === membership.id ? null : membership.id,
+                                )
+                              }
+                              className="flex w-full items-center justify-between gap-2 rounded-xl border border-border px-3 py-2.5 text-left text-xs hover:bg-muted"
+                            >
+                              <span className="min-w-0 truncate">
+                                <b>{membership.planName}</b>
+                                <span className="ml-2 text-muted-foreground">
+                                  Cancelled · {date(membership.expiresAt)}
+                                </span>
+                              </span>
+                              <ChevronDown
+                                className={`h-4 w-4 shrink-0 transition-transform ${expandedCancelledMembershipId === membership.id ? "rotate-180" : ""}`}
+                              />
+                            </button>
+                            {expandedCancelledMembershipId ===
+                              membership.id && (
+                              <div className="mt-2">
+                                <MembershipDetail
+                                  membership={membership}
+                                  busy={false}
+                                  customerId={id}
+                                  onOpen={() =>
+                                    router.push(
+                                      `/business/membership?membershipId=${membership.id}`,
+                                    )
+                                  }
+                                  showActions={false}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {!memberships.length && (
+                  <Empty text="This customer has no memberships yet." />
+                )}
+              </div>
+            </Card>
+          )}
 
           <Card className="border-border p-4 shadow-none sm:p-5">
             <div>
               <h2 className="font-semibold text-foreground">Recent orders</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Items, payment and status for the latest 25 orders.
+                Items, payment, balance and status for the latest 25 orders.
               </p>
             </div>
             {detail.orders?.length ? (
               <div className="mt-3 divide-y border-t border-border">
                 {detail.orders.map((order) => {
                   const items = Array.isArray(order.items) ? order.items : [];
+                  const status = String(order.status || "").toLowerCase();
+                  /*
+                   * A cancelled or refunded record owes nothing - showing a
+                   * due badge on it would read as money the customer still
+                   * has to pay. Everything else gets the shared settle
+                   * rule (wallet draws + collected cash/UPI/card), the same
+                   * one the register uses.
+                   */
+                  const balanceDue = ["cancelled", "canceled", "refunded"].includes(
+                    status,
+                  )
+                    ? null
+                    : orderBalanceDue(order);
 
                   return (
                     <Link
@@ -652,9 +786,24 @@ export default function CustomerDetailsPage() {
                               ` · Scheduled ${date(order.scheduledAt)}`}
                           </p>
                         </div>
-                        <p className="shrink-0 text-sm font-bold text-foreground">
-                          {inr(order.total)}
-                        </p>
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-bold text-foreground">
+                            {inr(order.total)}
+                          </p>
+                          {balanceDue !== null && (
+                            <span
+                              className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                balanceDue > 0
+                                  ? "bg-danger-surface text-danger-foreground"
+                                  : "bg-success-surface text-success-foreground"
+                              }`}
+                            >
+                              {balanceDue > 0
+                                ? `Due ${inr(balanceDue)}`
+                                : "Paid"}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {items.length > 0 && (
@@ -713,61 +862,43 @@ export default function CustomerDetailsPage() {
           </Card>
         </div>
 
-        <div className="min-w-0 space-y-4 sm:space-y-5">
-          <Card className="border-border p-4 shadow-none sm:p-5">
-            <h2 className="font-semibold text-foreground">Wallet history</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Latest account adjustments.
-            </p>
-            {detail.walletTransactions?.length ? (
-              <div className="mt-3 divide-y border-t border-border">
-                {detail.walletTransactions.map((txn, index) => (
-                  <div
-                    key={`${txn.createdAt || index}-${index}`}
-                    className="flex items-center justify-between gap-3 py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {txn.reason || txn.type}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {date(txn.createdAt)}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 text-sm font-semibold ${txn.type === "credit" ? "text-success" : "text-danger"}`}
+        {walletEnabled && (
+          <div className="min-w-0 space-y-4 sm:space-y-5">
+            <Card className="border-border p-4 shadow-none sm:p-5">
+              <h2 className="font-semibold text-foreground">Wallet history</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Latest account adjustments.
+              </p>
+              {detail.walletTransactions?.length ? (
+                <div className="mt-3 divide-y border-t border-border">
+                  {detail.walletTransactions.map((txn, index) => (
+                    <div
+                      key={`${txn.createdAt || index}-${index}`}
+                      className="flex items-center justify-between gap-3 py-3"
                     >
-                      {txn.type === "credit" ? "+" : "−"}
-                      {inr(txn.amount)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <Empty text="No wallet activity yet." />
-            )}
-          </Card>
-
-          <Card className="border-border p-4 shadow-none sm:p-5">
-            <h2 className="font-semibold text-foreground">Customer profile</h2>
-            <div className="mt-3 space-y-3 border-t border-border pt-3 text-sm">
-              <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Joined</span>
-                <span className="font-medium">{date(customer.createdAt)}</span>
-              </div>
-              <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Source</span>
-                <span className="font-medium capitalize">
-                  {customer.source || "-"}
-                </span>
-              </div>
-              <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Last seen</span>
-                <span className="font-medium">{date(customer.lastSeenAt)}</span>
-              </div>
-            </div>
-          </Card>
-        </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {txn.reason || txn.type}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {date(txn.createdAt)}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 text-sm font-semibold ${txn.type === "credit" ? "text-success" : "text-danger"}`}
+                      >
+                        {txn.type === "credit" ? "+" : "−"}
+                        {inr(txn.amount)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <Empty text="No wallet activity yet." />
+              )}
+            </Card>
+          </div>
+        )}
       </section>
 
       {topup && (

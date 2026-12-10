@@ -21,7 +21,8 @@ export async function GET(request) {
   if (error) return error;
 
   try {
-    const feed = await listNotifications(user.tenantId, 30);
+    const staffUserId = user.role === "staff" ? user.userId : null;
+    const feed = await listNotifications(user.tenantId, 30, staffUserId);
 
     return json(feed);
   } catch (e) {
@@ -48,10 +49,12 @@ export async function PATCH(request) {
     await ensureSchema();
 
     const body = await request.json().catch(() => ({}));
+    const staffUserId = user.role === "staff" ? user.userId : null;
 
     const updated = await markNotificationsRead(
       user.tenantId,
       body?.all ? null : Array.isArray(body?.ids) ? body.ids : null,
+      staffUserId,
     );
 
     return json({ success: true, updated });

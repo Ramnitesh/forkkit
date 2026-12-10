@@ -3118,6 +3118,7 @@ export async function PATCH(request, { params }) {
 
     await createNotification(user.tenantId, {
       type: "payment",
+      orderId,
       title: `${
         updatedOrder.customer?.name || "Walk-in"
       } · ₹${paidDelta.toFixed(0)} collected on order #${ref}`,

@@ -84,7 +84,8 @@ export async function GET(request, { params }) {
         `
           SELECT
             id, mode, total, subtotal, "deliveryFee", status,
-            "paymentType", "paymentStatus", items, "createdAt",
+            "paymentType", "paymentStatus", "paymentSource",
+            "walletApplied", "paymentAmount", items, "createdAt",
             "scheduledAt", notes
           FROM orders
           WHERE "customerId" = $1
