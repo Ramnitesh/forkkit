@@ -7,6 +7,7 @@ import {
   Crown,
   Loader2,
   Plus,
+  User,
   Users,
   UserPlus,
   Wallet,
@@ -277,7 +278,9 @@ export default function MembershipPanel({ embedded = false }) {
       if (!res.ok) throw new Error(payload.error || "Action failed");
       if (payload.success === false) {
         const firstFailure = payload.failures?.[0]?.error;
-        throw new Error(firstFailure || "The membership action could not be completed.");
+        throw new Error(
+          firstFailure || "The membership action could not be completed.",
+        );
       }
 
       if (successMessage) {
@@ -483,7 +486,9 @@ export default function MembershipPanel({ embedded = false }) {
           ? {
               ...current,
               customers: [
-                ...(current.customers || []).filter((c) => c.id !== customer.id),
+                ...(current.customers || []).filter(
+                  (c) => c.id !== customer.id,
+                ),
                 { ...customer, walletBalance: 0 },
               ],
             }
@@ -606,7 +611,10 @@ export default function MembershipPanel({ embedded = false }) {
     const amount = Math.max(0, Number(topupAmount || 0));
 
     if (!topup || amount <= 0) {
-      setNotice({ type: "error", message: "Enter an amount greater than zero." });
+      setNotice({
+        type: "error",
+        message: "Enter an amount greater than zero.",
+      });
       return;
     }
 
@@ -695,8 +703,9 @@ export default function MembershipPanel({ embedded = false }) {
     const q = customerSearch.toLowerCase();
 
     return (
-      String(customer.name || "").toLowerCase().includes(q) ||
-      String(customer.phone || "").includes(q)
+      String(customer.name || "")
+        .toLowerCase()
+        .includes(q) || String(customer.phone || "").includes(q)
     );
   });
 
@@ -708,8 +717,9 @@ export default function MembershipPanel({ embedded = false }) {
     const q = sharedCustomerSearch.toLowerCase();
 
     return (
-      String(customer.name || "").toLowerCase().includes(q) ||
-      String(customer.phone || "").includes(q)
+      String(customer.name || "")
+        .toLowerCase()
+        .includes(q) || String(customer.phone || "").includes(q)
     );
   });
 
@@ -737,7 +747,7 @@ export default function MembershipPanel({ embedded = false }) {
         <div
           role={notice.type === "error" ? "alert" : "status"}
           aria-live={notice.type === "error" ? "assertive" : "polite"}
-          className={`mb-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${ notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800" }`}
+          className={`mb-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}
         >
           <p className="font-medium">{notice.message}</p>
           <button
@@ -757,9 +767,8 @@ export default function MembershipPanel({ embedded = false }) {
             icon={Users}
             label="Active"
             value={
-              memberships.filter(
-                (membership) => membership.status === "active",
-              ).length
+              memberships.filter((membership) => membership.status === "active")
+                .length
             }
           />
           <StatCard
@@ -815,426 +824,278 @@ export default function MembershipPanel({ embedded = false }) {
         >
           {plans
             .filter(
-              (plan) =>
-                !selectedPlanId || String(plan.id) === selectedPlanId,
+              (plan) => !selectedPlanId || String(plan.id) === selectedPlanId,
             )
             .map((plan) => {
-            const scoped =
-              (plan.applicableProductIds?.length || 0) > 0 ||
-              (plan.applicableCategoryIds?.length || 0) > 0;
-            const planMemberships = memberships.filter(
-              (membership) => String(membership.planId) === String(plan.id),
-            );
-            const enrolledMemberships = planMemberships.filter(
-              (membership) => !membership.sharedRunId,
-            );
-            const sharedRunMap = new Map();
-            planMemberships
-              .filter((membership) => membership.sharedRunId)
-              .forEach((membership) => {
-                const runId = String(membership.sharedRunId);
-                if (!sharedRunMap.has(runId)) {
-                  sharedRunMap.set(runId, {
-                    runId,
-                    members: [],
-                    memberCount: 0,
-                    totalFunded: 0,
-                    totalUsed: 0,
-                    totalSaved: 0,
-                  });
-                }
-                const run = sharedRunMap.get(runId);
-                run.members.push(membership);
-                run.memberCount += 1;
-                run.totalFunded += Number(membership.pricePaid || 0);
-                run.totalUsed += Number(membership.discountReceived || 0);
-                run.totalSaved += Number(membership.discountSaved || 0);
-              });
-            const sharedRuns = [...sharedRunMap.values()];
-            const activeTab = planTabs[plan.id] || "enrolled";
-            const query = memberSearch.trim().toLowerCase();
-            const matchesMemberFilters = (membership) =>
-              (memberStatus === "all" || membership.status === memberStatus) &&
-              (!query ||
-                String(membership.customerName || "").toLowerCase().includes(query) ||
-                String(membership.customerPhone || "").includes(query));
-            const visibleEnrolled = enrolledMemberships.filter(matchesMemberFilters);
-            const visibleSharedRuns = sharedRuns
-              .map((run) => ({
-                ...run,
-                members: run.members.filter(matchesMemberFilters),
-              }))
-              .filter((run) => run.members.length > 0);
+              const scoped =
+                (plan.applicableProductIds?.length || 0) > 0 ||
+                (plan.applicableCategoryIds?.length || 0) > 0;
+              const planMemberships = memberships.filter(
+                (membership) => String(membership.planId) === String(plan.id),
+              );
+              const enrolledMemberships = planMemberships.filter(
+                (membership) => !membership.sharedRunId,
+              );
+              const sharedRunMap = new Map();
+              planMemberships
+                .filter((membership) => membership.sharedRunId)
+                .forEach((membership) => {
+                  const runId = String(membership.sharedRunId);
+                  if (!sharedRunMap.has(runId)) {
+                    sharedRunMap.set(runId, {
+                      runId,
+                      members: [],
+                      memberCount: 0,
+                      totalFunded: 0,
+                      totalUsed: 0,
+                      totalSaved: 0,
+                    });
+                  }
+                  const run = sharedRunMap.get(runId);
+                  run.members.push(membership);
+                  run.memberCount += 1;
+                  run.totalFunded += Number(membership.pricePaid || 0);
+                  run.totalUsed += Number(membership.discountReceived || 0);
+                  run.totalSaved += Number(membership.discountSaved || 0);
+                });
+              const sharedRuns = [...sharedRunMap.values()];
+              const activeTab = planTabs[plan.id] || "enrolled";
+              const query = memberSearch.trim().toLowerCase();
+              const matchesMemberFilters = (membership) =>
+                (memberStatus === "all" ||
+                  membership.status === memberStatus) &&
+                (!query ||
+                  String(membership.customerName || "")
+                    .toLowerCase()
+                    .includes(query) ||
+                  String(membership.customerPhone || "").includes(query));
+              const visibleEnrolled =
+                enrolledMemberships.filter(matchesMemberFilters);
+              const visibleSharedRuns = sharedRuns
+                .map((run) => ({
+                  ...run,
+                  members: run.members.filter(matchesMemberFilters),
+                }))
+                .filter((run) => run.members.length > 0);
 
-            return (
-              <div key={plan.id} className="flex flex-col">
-              <Card
-                className={
-                  selectedPlanId
-                    ? "w-full rounded-none border-0 bg-transparent p-0 text-foreground shadow-none"
-                    : "overflow-hidden border-neutral-200 p-0 shadow-sm"
-                }
-              >
-                {!selectedPlanId && (
-                  <div className="h-1.5 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400" />
-                )}
-                <div className={selectedPlanId ? "w-full p-0" : "p-3 sm:p-5"}>
-                <div className="flex items-start gap-3">
-                  {selectedPlanId && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={closePlanDetail}
-                      className="h-8 shrink-0 border-rose-200 bg-rose-50 px-2 text-xs text-rose-700 hover:bg-rose-100 sm:h-9 sm:px-3 sm:text-sm"
-                    >
-                      <LayoutGrid className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
-                      All plans
-                    </Button>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
-                        <Crown className="h-4 w-4" />
-                      </span>
-                      <h3 className="min-w-0 break-words font-bold">
-                        {plan.name}
-                      </h3>
-                      {!plan.isActive && (
-                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-500">
-                          Hidden
-                        </span>
-                      )}
-                    </div>
-                    {plan.description && (
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {plan.description}
-                      </p>
-                    )}
-                  </div>
-                  {!selectedPlanId && (
-                    <div className="ml-auto flex gap-1">
-                      <button
-                        onClick={() => openPlanDialog(plan)}
-                        aria-label={`Edit ${plan.name}`}
-                        className="rounded-lg p-1.5 hover:bg-neutral-100"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => deletePlan(plan.id)}
-                        aria-label={`Delete ${plan.name}`}
-                        className="rounded-lg p-1.5 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                  <p className="text-2xl font-extrabold tracking-tight text-foreground">
-                    {plan.price > 0 ? inr(plan.price) : "Free"}
-                  </p>
-                  <span className="text-xs text-muted-foreground">
-                    {plan.durationDays ? `${plan.durationDays} days validity` : "No expiry"}
-                  </span>
-                  <span className="text-xs font-semibold text-emerald-700">
-                    {plan.discountPercent}% off
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Applies to {scoped ? "selected products or categories" : "eligible orders and bookings"}
-                </p>
-
-                {Array.isArray(plan.benefits) && plan.benefits.length > 0 && (
-                  <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
-                    Benefits: {plan.benefits.join(" · ")}
-                  </p>
-                )}
-
-                {!selectedPlanId && (
-                  <button
-                    type="button"
-                    onClick={() => openPlanDetail(plan.id)}
-                    className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-violet-700 transition hover:gap-2 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              return (
+                <div key={plan.id} className="flex flex-col">
+                  <Card
+                    className={
+                      selectedPlanId
+                        ? "w-full rounded-none border-0 bg-transparent p-0 text-foreground shadow-none"
+                        : "overflow-hidden border-neutral-200 p-0 shadow-sm"
+                    }
                   >
-                    <span>More details</span>
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                )}
-
-                {selectedPlanId && (
-                  <section className="mt-5 w-full border-t pt-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <h4 className="text-base font-bold text-foreground">
-                        {plan.name} members
-                      </h4>
-                      <p className="text-xs text-muted-foreground">
-                        {plan.maxUsesPerMembership
-                          ? `${plan.maxUsesPerMembership} benefits per member`
-                          : "No overall use limit"}
-                        {plan.maxUsesPerItem
-                          ? ` · ${plan.maxUsesPerItem} per item`
-                          : ""}
-                        {plan.walletCredit > 0
-                          ? ` · ${inr(plan.walletCredit)} wallet credit`
-                          : ""}
-                      </p>
-                    </div>
-
+                    {!selectedPlanId && (
+                      <div className="h-1.5 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400" />
+                    )}
                     <div
-                      role="tablist"
-                      aria-label={`${plan.name} membership type`}
-                      className="mt-4 flex gap-5 border-b"
+                      className={selectedPlanId ? "w-full p-0" : "p-3 sm:p-5"}
                     >
-                      {[
-                        {
-                          id: "enrolled",
-                          label: "Enrolled",
-                          count: enrolledMemberships.length,
-                        },
-                        {
-                          id: "shared",
-                          label: "Shared",
-                          count: sharedRuns.length,
-                        },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeTab === tab.id}
-                          onClick={() =>
-                            setPlanTabs((current) => ({
-                              ...current,
-                              [plan.id]: tab.id,
-                            }))
-                          }
-                          className={`border-b-2 px-1 py-2.5 text-sm font-semibold transition ${ activeTab === tab.id ? "border-violet-600 text-violet-800" : "border-transparent text-muted-foreground hover:text-foreground" }`}
-                        >
-                          {tab.label} ({tab.count})
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-                      <div className="relative sm:max-w-xs sm:flex-1">
-                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          value={memberSearch}
-                          onChange={(event) => setMemberSearch(event.target.value)}
-                          placeholder="Search members by name or phone"
-                          className="h-9 pl-8 text-sm"
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {[
-                          { value: "all", label: "All" },
-                          { value: "active", label: "Active" },
-                          { value: "expired", label: "Expired" },
-                          { value: "cancelled", label: "Cancelled" },
-                        ].map((option) => (
-                          <button
-                            key={option.value}
-                            type="button"
-                            onClick={() => setMemberStatus(option.value)}
-                            className={`rounded-md px-2 py-1.5 text-[11px] font-medium sm:px-2.5 sm:text-xs ${ memberStatus === option.value ? "bg-primary text-primary-foreground" : "bg-white text-muted-foreground hover:bg-neutral-100" }`}
-                          >
-                            {option.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {activeTab === "enrolled" ? (
-                      visibleEnrolled.length ? (
-                        <div className="mt-3 w-full divide-y border-y bg-white">
-                          {visibleEnrolled.map((membership) => (
-                            <div
-                              key={membership.id}
-                              className="flex cursor-pointer items-start gap-2.5 px-2.5 py-2.5 hover:bg-neutral-50 sm:items-center sm:gap-3 sm:px-3.5"
-                              onClick={() => openUsage(membership.id)}
-                              onKeyDown={(event) => {
-                                if (
-                                  event.target === event.currentTarget &&
-                                  (event.key === "Enter" || event.key === " ")
-                                ) {
-                                  event.preventDefault();
-                                  openUsage(membership.id);
-                                }
-                              }}
-                              role="group"
-                              tabIndex={0}
-                              aria-label={`Open ${membership.customerName || "member"} details`}
-                            >
-                              <ProfileCircle
-                                name={membership.customerName}
-                                phone={membership.customerPhone}
-                                className="mt-0.5 h-8 w-8 shrink-0 text-[10px] sm:mt-0 sm:h-8 sm:w-8 sm:text-[11px]"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
-                                    {membership.customerName || "Unnamed member"}
-                                  </p>
-                                  <span
-                                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium capitalize sm:text-[10px] ${membership.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600"}`}
-                                  >
-                                    {membership.status}
-                                  </span>
-                                </div>
-                                 <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
-                                   {inr(membership.amountPaid)}
-                                   {" • "}
-                                   {membership.maxUsesPerMembership
-                                     ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
-                                     : `${membership.usesCount || 0} uses`}
-                                   {" • "}
-                                   {membership.expiresAt ? formatDate(membership.expiresAt) : "No expiry"}
-                                   {membership.customerPhone ? (
-                                     <span className="hidden sm:inline"> • {membership.customerPhone}</span>
-                                   ) : null}
-                                 </p>
-                                 {membership.lastUsage?.orderId ? (
-                                   <p className="mt-0.5 truncate text-[11px] leading-4 text-violet-700">
-                                     Used in{" "}
-                                     <Link
-                                       href={orderDetailsHref(membership.lastUsage.orderId)}
-                                       onClick={(event) => event.stopPropagation()}
-                                       className="font-semibold underline underline-offset-2"
-                                       title="Open the order where this membership was used"
-                                     >
-                                       Order #{String(membership.lastUsage.orderId).slice(-8)}
-                                     </Link>
-                                     {" • "}
-                                     {formatDate(membership.lastUsage.createdAt)}
-                                     {" • "}
-                                     {inr(membership.lastUsage.discountAmount)} saved
-                                   </p>
-                                 ) : (
-                                   <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
-                                     Not used in any order yet
-                                   </p>
-                                 )}
-                               </div>
-                              <div className="flex shrink-0 items-center gap-0.5 self-center sm:gap-1">
-                                {membership.status === "active" && (
-                                  <>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        openMembershipAction({ type: "renew", membership });
-                                      }}
-                                      aria-label="Renew membership"
-                                      title="Renew membership"
-                                      className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
-                                    >
-                                      <RefreshCw className="h-3.5 w-3.5 sm:hidden" />
-                                      <span className="hidden text-xs sm:inline">Renew</span>
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        openMembershipAction({ type: "cancel", membership });
-                                      }}
-                                      aria-label="Cancel membership"
-                                      title="Cancel membership"
-                                      className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
-                                    >
-                                      <XCircle className="h-3.5 w-3.5 sm:hidden" />
-                                      <span className="hidden text-xs sm:inline">Cancel</span>
-                                    </Button>
-                                  </>
-                                )}
-                                 <Button
-                                   size="sm"
-                                   variant="ghost"
-                                   aria-label="View membership details"
-                                   title="View membership details"
-                                   onClick={(event) => {
-                                     event.stopPropagation();
-                                     openUsage(membership.id);
-                                   }}
-                                   className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2"
-                                 >
-                                   <span className="hidden text-xs sm:inline">View</span>
-                                   <ChevronRight className="h-4 w-4 sm:ml-0.5" />
-                                 </Button>
-                                 {!Number(membership.usesCount || 0) && (
-                                   <Button
-                                     size="sm"
-                                     variant="ghost"
-                                     aria-label="Delete duplicate membership"
-                                     title="Delete unused or duplicate membership"
-                                     onClick={(event) => {
-                                       event.stopPropagation();
-                                       openMembershipAction({ type: "delete", membership });
-                                     }}
-                                      className="h-8 w-8 p-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:w-auto sm:px-2"
-                                   >
-                                     <Trash2 className="h-3.5 w-3.5" />
-                                     <span className="hidden text-xs sm:inline">Delete</span>
-                                   </Button>
-                                 )}
-                               </div>
-                             </div>
-                           ))}
+                      <div className="flex items-start gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+                              <Crown className="h-4 w-4" />
+                            </span>
+                            <h3 className="min-w-0 break-words font-bold">
+                              {plan.name}
+                            </h3>
+                            {!plan.isActive && (
+                              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-500">
+                                Hidden
+                              </span>
+                            )}
+                          </div>
+                          {plan.description && (
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {plan.description}
+                            </p>
+                          )}
                         </div>
-                      ) : (
-                        <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">
-                          No enrolled members match this plan and filter.
-                        </p>
-                      )
-                    ) : visibleSharedRuns.length ? (
-                      <div className="mt-3 space-y-2.5">
-                        {visibleSharedRuns.map((run) => {
-                          const groupName = groups.find(
-                            (group) => group.id === run.members[0]?.groupId,
-                          )?.name;
-                          const poolBalance = Math.max(0, run.totalFunded - run.totalUsed);
-
-                          return (
-                            <section
-                              key={run.runId}
-                              className="overflow-hidden rounded-xl border border-neutral-200 bg-white"
+                        {selectedPlanId ? null : (
+                          <div className="ml-auto flex gap-1">
+                            <button
+                              onClick={() => openPlanDialog(plan)}
+                              aria-label={`Edit ${plan.name}`}
+                              className="rounded-lg p-1.5 hover:bg-neutral-100"
                             >
-                              <div className="flex items-start justify-between gap-2 px-3 py-2.5 sm:items-center">
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
-                                    {groupName || `${plan.name} shared group`}
-                                  </p>
-                                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                    {run.memberCount} member{run.memberCount === 1 ? "" : "s"}
-                                    <span className="sm:hidden"> · {inr(poolBalance)} left</span>
-                                    <span className="hidden sm:inline"> · {inr(run.totalFunded)} funded · {inr(run.totalUsed)} used · {inr(poolBalance)} left</span>
-                                  </p>
-                                </div>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => renewShared(run.runId)}
-                                  className="h-8 shrink-0 px-2.5 text-xs"
-                                >
-                                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                                  Renew
-                                </Button>
-                              </div>
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => deletePlan(plan.id)}
+                              aria-label={`Delete ${plan.name}`}
+                              className="rounded-lg p-1.5 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                            </button>
+                          </div>
+                        )}
+                        {selectedPlanId && (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={closePlanDetail}
+                              className="h-8 shrink-0 border-neutral-200 bg-white px-2 text-xs text-foreground shadow-sm hover:bg-neutral-50 sm:h-9 sm:px-3 sm:text-sm"
+                            >
+                              <ChevronLeft className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
+                              Back
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => router.replace("/business/membership")}
+                              className="h-8 shrink-0 border-rose-200 bg-rose-50 px-2 text-xs text-rose-700 hover:bg-rose-100 sm:h-9 sm:px-3 sm:text-sm"
+                            >
+                              <LayoutGrid className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
+                              All plans
+                            </Button>
+                          </div>
+                        )}
+                      </div>
 
-                              <div className="divide-y border-t">
-                                {run.members.map((membership) => (
+                      <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                        <p className="text-2xl font-extrabold tracking-tight text-foreground">
+                          {plan.price > 0 ? inr(plan.price) : "Free"}
+                        </p>
+                        <span className="text-xs text-muted-foreground">
+                          {plan.durationDays
+                            ? `${plan.durationDays} days validity`
+                            : "No expiry"}
+                        </span>
+                        <span className="text-xs font-semibold text-emerald-700">
+                          {plan.discountPercent}% off
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Applies to{" "}
+                        {scoped
+                          ? "selected products or categories"
+                          : "eligible orders and bookings"}
+                      </p>
+
+                      {Array.isArray(plan.benefits) &&
+                        plan.benefits.length > 0 && (
+                          <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
+                            Benefits: {plan.benefits.join(" · ")}
+                          </p>
+                        )}
+
+                      {!selectedPlanId && (
+                        <div className="mt-4 flex justify-between">
+                          <button
+                            type="button"
+                            onClick={() => openPlanDetail(plan.id)}
+                            className="inline-flex items-center gap-1 text-sm font-semibold text-violet-700 transition hover:gap-2 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <span>More details</span>
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
+
+                      {selectedPlanId && (
+                        <section className="mt-5 w-full border-t pt-4">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                            <h4 className="text-base font-bold text-foreground">
+                              {plan.name} members
+                            </h4>
+                            <p className="text-xs text-muted-foreground">
+                              {plan.maxUsesPerMembership
+                                ? `${plan.maxUsesPerMembership} benefits per member`
+                                : "No overall use limit"}
+                              {plan.maxUsesPerItem
+                                ? ` · ${plan.maxUsesPerItem} per item`
+                                : ""}
+                              {plan.walletCredit > 0
+                                ? ` · ${inr(plan.walletCredit)} wallet credit`
+                                : ""}
+                            </p>
+                          </div>
+
+                          <div
+                            role="tablist"
+                            aria-label={`${plan.name} membership type`}
+                            className="mt-4 flex gap-5 border-b"
+                          >
+                            {[
+                              {
+                                id: "enrolled",
+                                label: "Enrolled",
+                                count: enrolledMemberships.length,
+                              },
+                              {
+                                id: "shared",
+                                label: "Shared",
+                                count: sharedRuns.length,
+                              },
+                            ].map((tab) => (
+                              <button
+                                key={tab.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === tab.id}
+                                onClick={() =>
+                                  setPlanTabs((current) => ({
+                                    ...current,
+                                    [plan.id]: tab.id,
+                                  }))
+                                }
+                                className={`border-b-2 px-1 py-2.5 text-sm font-semibold transition ${activeTab === tab.id ? "border-violet-600 text-violet-800" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                              >
+                                {tab.label} ({tab.count})
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                            <div className="relative sm:max-w-xs sm:flex-1">
+                              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                              <Input
+                                value={memberSearch}
+                                onChange={(event) =>
+                                  setMemberSearch(event.target.value)
+                                }
+                                placeholder="Search members by name or phone"
+                                className="h-9 pl-8 text-sm"
+                              />
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {[
+                                { value: "all", label: "All" },
+                                { value: "active", label: "Active" },
+                                { value: "expired", label: "Expired" },
+                                { value: "cancelled", label: "Cancelled" },
+                              ].map((option) => (
+                                <button
+                                  key={option.value}
+                                  type="button"
+                                  onClick={() => setMemberStatus(option.value)}
+                                  className={`rounded-md px-2 py-1.5 text-[11px] font-medium sm:px-2.5 sm:text-xs ${memberStatus === option.value ? "bg-primary text-primary-foreground" : "bg-white text-muted-foreground hover:bg-neutral-100"}`}
+                                >
+                                  {option.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {activeTab === "enrolled" ? (
+                            visibleEnrolled.length ? (
+                              <div className="mt-3 w-full divide-y border-y bg-white">
+                                {visibleEnrolled.map((membership) => (
                                   <div
                                     key={membership.id}
-                                    className="flex cursor-pointer items-start gap-2.5 px-3 py-2.5 hover:bg-neutral-50 sm:items-center sm:gap-3"
+                                    className="flex cursor-pointer items-start gap-2.5 px-2.5 py-2.5 hover:bg-neutral-50 sm:items-center sm:gap-3 sm:px-3.5"
                                     onClick={() => openUsage(membership.id)}
                                     onKeyDown={(event) => {
                                       if (
                                         event.target === event.currentTarget &&
-                                        (event.key === "Enter" || event.key === " ")
+                                        (event.key === "Enter" ||
+                                          event.key === " ")
                                       ) {
                                         event.preventDefault();
                                         openUsage(membership.id);
@@ -1242,50 +1103,69 @@ export default function MembershipPanel({ embedded = false }) {
                                     }}
                                     role="group"
                                     tabIndex={0}
-                                    aria-label={`Open ${membership.customerName || "shared member"} details`}
+                                    aria-label={`Open ${membership.customerName || "member"} details`}
                                   >
                                     <ProfileCircle
                                       name={membership.customerName}
                                       phone={membership.customerPhone}
-                                      className="mt-0.5 h-8 w-8 shrink-0 text-[10px] sm:mt-0 sm:text-[11px]"
+                                      className="mt-0.5 h-8 w-8 shrink-0 text-[10px] sm:mt-0 sm:h-8 sm:w-8 sm:text-[11px]"
                                     />
                                     <div className="min-w-0 flex-1">
                                       <div className="flex items-center gap-1.5">
                                         <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
-                                          {membership.customerName || "Unnamed member"}
+                                          {membership.customerName ||
+                                            "Unnamed member"}
                                         </p>
                                         <span
-                                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium capitalize sm:text-[10px] ${
-                                            membership.status === "active"
-                                              ? "bg-emerald-50 text-emerald-700"
-                                              : "bg-neutral-100 text-neutral-600"
-                                          }`}
+                                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium capitalize sm:text-[10px] ${membership.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600"}`}
                                         >
                                           {membership.status}
                                         </span>
                                       </div>
                                       <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
-                                        {inr(membership.remaining)} left
-                                        {" · "}
+                                        {inr(membership.amountPaid)}
+                                        {" • "}
                                         {membership.maxUsesPerMembership
                                           ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
                                           : `${membership.usesCount || 0} uses`}
-                                        {" · "}
-                                        {membership.expiresAt ? formatDate(membership.expiresAt) : "No expiry"}
+                                        {" • "}
+                                        {membership.expiresAt
+                                          ? formatDate(membership.expiresAt)
+                                          : "No expiry"}
+                                        {membership.customerPhone ? (
+                                          <span className="hidden sm:inline">
+                                            {" "}
+                                            • {membership.customerPhone}
+                                          </span>
+                                        ) : null}
                                       </p>
                                       {membership.lastUsage?.orderId ? (
                                         <p className="mt-0.5 truncate text-[11px] leading-4 text-violet-700">
                                           Used in{" "}
                                           <Link
-                                            href={orderDetailsHref(membership.lastUsage.orderId)}
-                                            onClick={(event) => event.stopPropagation()}
+                                            href={orderDetailsHref(
+                                              membership.lastUsage.orderId,
+                                            )}
+                                            onClick={(event) =>
+                                              event.stopPropagation()
+                                            }
                                             className="font-semibold underline underline-offset-2"
                                             title="Open the order where this membership was used"
                                           >
-                                            Order #{String(membership.lastUsage.orderId).slice(-8)}
+                                            Order #
+                                            {String(
+                                              membership.lastUsage.orderId,
+                                            ).slice(-8)}
                                           </Link>
-                                          {" · "}
-                                          {formatDate(membership.lastUsage.createdAt)}
+                                          {" • "}
+                                          {formatDate(
+                                            membership.lastUsage.createdAt,
+                                          )}
+                                          {" • "}
+                                          {inr(
+                                            membership.lastUsage.discountAmount,
+                                          )}{" "}
+                                          saved
                                         </p>
                                       ) : (
                                         <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
@@ -1299,45 +1179,57 @@ export default function MembershipPanel({ embedded = false }) {
                                           <Button
                                             size="sm"
                                             variant="outline"
-                                            aria-label="Add funds"
-                                            title="Add funds"
                                             onClick={(event) => {
                                               event.stopPropagation();
-                                              openTopup(membership);
+                                              openMembershipAction({
+                                                type: "renew",
+                                                membership,
+                                              });
                                             }}
+                                            aria-label="Renew membership"
+                                            title="Renew membership"
                                             className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
                                           >
-                                            <Plus className="h-3.5 w-3.5 sm:hidden" />
-                                            <span className="hidden text-xs sm:inline">Add funds</span>
+                                            <RefreshCw className="h-3.5 w-3.5 sm:hidden" />
+                                            <span className="hidden text-xs sm:inline">
+                                              Renew
+                                            </span>
                                           </Button>
                                           <Button
                                             size="sm"
                                             variant="outline"
-                                            aria-label="Cancel membership"
-                                            title="Cancel membership"
                                             onClick={(event) => {
                                               event.stopPropagation();
-                                              openMembershipAction({ type: "cancel", membership });
+                                              openMembershipAction({
+                                                type: "cancel",
+                                                membership,
+                                              });
                                             }}
+                                            aria-label="Cancel membership"
+                                            title="Cancel membership"
                                             className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
                                           >
                                             <XCircle className="h-3.5 w-3.5 sm:hidden" />
-                                            <span className="hidden text-xs sm:inline">Cancel</span>
+                                            <span className="hidden text-xs sm:inline">
+                                              Cancel
+                                            </span>
                                           </Button>
                                         </>
                                       )}
                                       <Button
                                         size="sm"
                                         variant="ghost"
-                                        aria-label="View shared membership details"
-                                        title="View shared membership details"
+                                        aria-label="View membership details"
+                                        title="View membership details"
                                         onClick={(event) => {
                                           event.stopPropagation();
                                           openUsage(membership.id);
                                         }}
                                         className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2"
                                       >
-                                        <span className="hidden text-xs sm:inline">View</span>
+                                        <span className="hidden text-xs sm:inline">
+                                          View
+                                        </span>
                                         <ChevronRight className="h-4 w-4 sm:ml-0.5" />
                                       </Button>
                                       {!Number(membership.usesCount || 0) && (
@@ -1365,65 +1257,273 @@ export default function MembershipPanel({ embedded = false }) {
                                   </div>
                                 ))}
                               </div>
-                            </section>
-                          );
-                        })}
+                            ) : (
+                              <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">
+                                No enrolled members match this plan and filter.
+                              </p>
+                            )
+                          ) : visibleSharedRuns.length ? (
+                            <div className="mt-3 space-y-2.5">
+                              {visibleSharedRuns.map((run) => {
+                                const groupName = groups.find(
+                                  (group) =>
+                                    group.id === run.members[0]?.groupId,
+                                )?.name;
+                                const poolBalance = Math.max(
+                                  0,
+                                  run.totalFunded - run.totalUsed,
+                                );
+
+                                return (
+                                  <section
+                                    key={run.runId}
+                                    className="overflow-hidden rounded-xl border border-neutral-200 bg-white"
+                                  >
+                                    <div className="flex items-start justify-between gap-2 px-3 py-2.5 sm:items-center">
+                                      <div className="min-w-0 flex-1">
+                                        <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
+                                          {groupName ||
+                                            `${plan.name} shared group`}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                          {run.memberCount} member
+                                          {run.memberCount === 1 ? "" : "s"}
+                                          <span className="sm:hidden">
+                                            {" "}
+                                            · {inr(poolBalance)} left
+                                          </span>
+                                          <span className="hidden sm:inline">
+                                            {" "}
+                                            · {inr(run.totalFunded)} funded ·{" "}
+                                            {inr(run.totalUsed)} used ·{" "}
+                                            {inr(poolBalance)} left
+                                          </span>
+                                        </p>
+                                      </div>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => renewShared(run.runId)}
+                                        className="h-8 shrink-0 px-2.5 text-xs"
+                                      >
+                                        <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                                        Renew
+                                      </Button>
+                                    </div>
+
+                                    <div className="divide-y border-t">
+                                      {run.members.map((membership) => (
+                                        <div
+                                          key={membership.id}
+                                          className="flex cursor-pointer items-start gap-2.5 px-3 py-2.5 hover:bg-neutral-50 sm:items-center sm:gap-3"
+                                          onClick={() =>
+                                            openUsage(membership.id)
+                                          }
+                                          onKeyDown={(event) => {
+                                            if (
+                                              event.target ===
+                                                event.currentTarget &&
+                                              (event.key === "Enter" ||
+                                                event.key === " ")
+                                            ) {
+                                              event.preventDefault();
+                                              openUsage(membership.id);
+                                            }
+                                          }}
+                                          role="group"
+                                          tabIndex={0}
+                                          aria-label={`Open ${membership.customerName || "shared member"} details`}
+                                        >
+                                          <ProfileCircle
+                                            name={membership.customerName}
+                                            phone={membership.customerPhone}
+                                            className="mt-0.5 h-8 w-8 shrink-0 text-[10px] sm:mt-0 sm:text-[11px]"
+                                          />
+                                          <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-1.5">
+                                              <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
+                                                {membership.customerName ||
+                                                  "Unnamed member"}
+                                              </p>
+                                              <span
+                                                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium capitalize sm:text-[10px] ${
+                                                  membership.status === "active"
+                                                    ? "bg-emerald-50 text-emerald-700"
+                                                    : "bg-neutral-100 text-neutral-600"
+                                                }`}
+                                              >
+                                                {membership.status}
+                                              </span>
+                                            </div>
+                                            <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
+                                              {inr(membership.remaining)} left
+                                              {" · "}
+                                              {membership.maxUsesPerMembership
+                                                ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
+                                                : `${membership.usesCount || 0} uses`}
+                                              {" · "}
+                                              {membership.expiresAt
+                                                ? formatDate(
+                                                    membership.expiresAt,
+                                                  )
+                                                : "No expiry"}
+                                            </p>
+                                            {membership.lastUsage?.orderId ? (
+                                              <p className="mt-0.5 truncate text-[11px] leading-4 text-violet-700">
+                                                Used in{" "}
+                                                <Link
+                                                  href={orderDetailsHref(
+                                                    membership.lastUsage
+                                                      .orderId,
+                                                  )}
+                                                  onClick={(event) =>
+                                                    event.stopPropagation()
+                                                  }
+                                                  className="font-semibold underline underline-offset-2"
+                                                  title="Open the order where this membership was used"
+                                                >
+                                                  Order #
+                                                  {String(
+                                                    membership.lastUsage
+                                                      .orderId,
+                                                  ).slice(-8)}
+                                                </Link>
+                                                {" · "}
+                                                {formatDate(
+                                                  membership.lastUsage
+                                                    .createdAt,
+                                                )}
+                                              </p>
+                                            ) : (
+                                              <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
+                                                Not used in any order yet
+                                              </p>
+                                            )}
+                                          </div>
+                                          <div className="flex shrink-0 items-center gap-0.5 self-center sm:gap-1">
+                                            {membership.status === "active" && (
+                                              <>
+                                                <Button
+                                                  size="sm"
+                                                  variant="outline"
+                                                  aria-label="Add funds"
+                                                  title="Add funds"
+                                                  onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    openTopup(membership);
+                                                  }}
+                                                  className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
+                                                >
+                                                  <Plus className="h-3.5 w-3.5 sm:hidden" />
+                                                  <span className="hidden text-xs sm:inline">
+                                                    Add funds
+                                                  </span>
+                                                </Button>
+                                                <Button
+                                                  size="sm"
+                                                  variant="outline"
+                                                  aria-label="Cancel membership"
+                                                  title="Cancel membership"
+                                                  onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    openMembershipAction({
+                                                      type: "cancel",
+                                                      membership,
+                                                    });
+                                                  }}
+                                                  className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
+                                                >
+                                                  <XCircle className="h-3.5 w-3.5 sm:hidden" />
+                                                  <span className="hidden text-xs sm:inline">
+                                                    Cancel
+                                                  </span>
+                                                </Button>
+                                              </>
+                                            )}
+                                            <Button
+                                              size="sm"
+                                              variant="ghost"
+                                              aria-label="View shared membership details"
+                                              title="View shared membership details"
+                                              onClick={(event) => {
+                                                event.stopPropagation();
+                                                openUsage(membership.id);
+                                              }}
+                                              className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2"
+                                            >
+                                              <span className="hidden text-xs sm:inline">
+                                                View
+                                              </span>
+                                              <ChevronRight className="h-4 w-4 sm:ml-0.5" />
+                                            </Button>
+                                            {!Number(
+                                              membership.usesCount || 0,
+                                            ) && (
+                                              <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                aria-label="Delete duplicate membership"
+                                                title="Delete unused or duplicate membership"
+                                                onClick={(event) => {
+                                                  event.stopPropagation();
+                                                  openMembershipAction({
+                                                    type: "delete",
+                                                    membership,
+                                                  });
+                                                }}
+                                                className="h-8 w-8 p-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:w-auto sm:px-2"
+                                              >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                                <span className="hidden text-xs sm:inline">
+                                                  Delete
+                                                </span>
+                                              </Button>
+                                            )}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </section>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">
+                              No shared memberships match this plan and filter.
+                            </p>
+                          )}
+                        </section>
+                      )}
+
+                      <div className="mt-5 flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between sm:p-4">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setEnrollPlanId(plan.id);
+                            setEnrollPayment("manual");
+                            enrollKeyRef.current = "";
+                            setShowEnroll(true);
+                          }}
+                          className="h-9 w-full"
+                        >
+                          <User className="mr-1 h-3.5 w-3.5" />
+                          Enroll as individuals
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openSharedDialog(plan.id)}
+                          className="h-9 w-full"
+                        >
+                          <Users className="mr-1 h-3.5 w-3.5" />
+                          Enroll in sharing
+                        </Button>
                       </div>
-                    ) : (
-                      <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">
-                        No shared memberships match this plan and filter.
-                      </p>
-                    )}
-                  </section>
-                )}
-
-                <div className="mt-5 flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-                  <div className="min-w-0">
-                    <p className="break-words text-sm font-bold text-foreground">
-                      {plan.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {inr(plan.price)} · {plan.durationDays || 365} days ·{" "}
-                      {plan.discountPercent || 0}% off
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      <span className="font-semibold text-foreground">
-                        {plan.activeMembers}
-                      </span>{" "}
-                      active · {plan.totalMembers} total
-                    </p>
-                  </div>
-                  <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto">
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setEnrollPlanId(plan.id);
-                        setEnrollPayment("manual");
-                        enrollKeyRef.current = "";
-                        setShowEnroll(true);
-                      }}
-                      className="h-9 w-full justify-center sm:w-auto"
-                    >
-                      <Users className="mr-1.5 h-4 w-4" />
-                      Enroll in {plan.name}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openSharedDialog(plan.id)}
-                      className="h-9 w-full justify-center sm:w-auto"
-                    >
-                      <Users className="mr-1.5 h-4 w-4" />
-                      Share plan
-                    </Button>
-                  </div>
+                    </div>
+                  </Card>
                 </div>
-
-                </div>
-              </Card>
-              </div>
-            );
-          })}
+              );
+            })}
         </div>
       )}
 
@@ -1445,7 +1545,9 @@ export default function MembershipPanel({ embedded = false }) {
                   onClick={() => setGroupsExpanded((expanded) => !expanded)}
                   className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {groupsExpanded ? "Hide groups" : `Show ${groups.length} groups`}
+                  {groupsExpanded
+                    ? "Hide groups"
+                    : `Show ${groups.length} groups`}
                 </button>
               ) : null}
               <Button
@@ -1521,200 +1623,199 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel={editPlan ? "Save Changes" : "Create Plan"}
         >
-            <AsyncSubmitForm
-              id="membership-plan-form"
-              onSubmit={savePlan}
-              className="space-y-4"
-            >
+          <AsyncSubmitForm
+            id="membership-plan-form"
+            onSubmit={savePlan}
+            className="space-y-4"
+          >
+            <div>
+              <Label>Name *</Label>
+              <Input
+                value={planForm.name}
+                onChange={(e) =>
+                  setPlanForm({ ...planForm, name: e.target.value })
+                }
+                placeholder="Gold"
+                required
+              />
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Input
+                value={planForm.description}
+                onChange={(e) =>
+                  setPlanForm({ ...planForm, description: e.target.value })
+                }
+                placeholder="Best value for regulars"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
               <div>
-                <Label>Name *</Label>
+                <Label>Price ₹ *</Label>
                 <Input
-                  value={planForm.name}
+                  type="number"
+                  min="0"
+                  value={planForm.price}
                   onChange={(e) =>
-                    setPlanForm({ ...planForm, name: e.target.value })
+                    setPlanForm({ ...planForm, price: e.target.value })
                   }
-                  placeholder="Gold"
                   required
                 />
               </div>
               <div>
-                <Label>Description</Label>
+                <Label>Validity (days)</Label>
                 <Input
-                  value={planForm.description}
+                  type="number"
+                  min="0"
+                  value={planForm.durationDays}
                   onChange={(e) =>
-                    setPlanForm({ ...planForm, description: e.target.value })
+                    setPlanForm({ ...planForm, durationDays: e.target.value })
                   }
-                  placeholder="Best value for regulars"
                 />
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <Label>Price ₹ *</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={planForm.price}
-                    onChange={(e) =>
-                      setPlanForm({ ...planForm, price: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-                <div>
-                  <Label>Validity (days)</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={planForm.durationDays}
-                    onChange={(e) =>
-                      setPlanForm({ ...planForm, durationDays: e.target.value })
-                    }
-                  />
-                </div>
-                <div>
-                  <Label>Discount %</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={planForm.discountPercent}
-                    onChange={(e) =>
-                      setPlanForm({
-                        ...planForm,
-                        discountPercent: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <Label>Max uses</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={planForm.maxUsesPerMembership}
-                    onChange={(e) =>
-                      setPlanForm({
-                        ...planForm,
-                        maxUsesPerMembership: e.target.value,
-                      })
-                    }
-                    placeholder="∞"
-                  />
-                </div>
-                <div>
-                  <Label>Per item</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={planForm.maxUsesPerItem}
-                    onChange={(e) =>
-                      setPlanForm({ ...planForm, maxUsesPerItem: e.target.value })
-                    }
-                    placeholder="∞"
-                  />
-                </div>
-                <div>
-                  <Label>Wallet credit ₹</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={planForm.walletCredit}
-                    onChange={(e) =>
-                      setPlanForm({ ...planForm, walletCredit: e.target.value })
-                    }
-                    placeholder="0"
-                  />
-                </div>
-              </div>
               <div>
-                <Label>Benefits (one per line)</Label>
-                <textarea
-                  value={planForm.benefitsText}
+                <Label>Discount %</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={planForm.discountPercent}
                   onChange={(e) =>
-                    setPlanForm({ ...planForm, benefitsText: e.target.value })
+                    setPlanForm({
+                      ...planForm,
+                      discountPercent: e.target.value,
+                    })
                   }
-                  rows={3}
-                  placeholder={"Free haircut every month\nPriority booking\nBirthday dessert"}
-                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 />
               </div>
-
-              {/* Applicability */}
+            </div>
+            <div className="grid grid-cols-3 gap-3">
               <div>
-                <Label>Discount applies to</Label>
-                <div className="mt-1 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPlanForm({ ...planForm, scopeMode: "all" })
-                    }
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ planForm.scopeMode === "all" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
-                  >
-                    Everything
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPlanForm({ ...planForm, scopeMode: "custom" })
-                    }
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ planForm.scopeMode === "custom" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
-                  >
-                    Selected items
-                  </button>
-                </div>
+                <Label>Max uses</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  value={planForm.maxUsesPerMembership}
+                  onChange={(e) =>
+                    setPlanForm({
+                      ...planForm,
+                      maxUsesPerMembership: e.target.value,
+                    })
+                  }
+                  placeholder="∞"
+                />
               </div>
+              <div>
+                <Label>Per item</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  value={planForm.maxUsesPerItem}
+                  onChange={(e) =>
+                    setPlanForm({ ...planForm, maxUsesPerItem: e.target.value })
+                  }
+                  placeholder="∞"
+                />
+              </div>
+              <div>
+                <Label>Wallet credit ₹</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  value={planForm.walletCredit}
+                  onChange={(e) =>
+                    setPlanForm({ ...planForm, walletCredit: e.target.value })
+                  }
+                  placeholder="0"
+                />
+              </div>
+            </div>
+            <div>
+              <Label>Benefits (one per line)</Label>
+              <textarea
+                value={planForm.benefitsText}
+                onChange={(e) =>
+                  setPlanForm({ ...planForm, benefitsText: e.target.value })
+                }
+                rows={3}
+                placeholder={
+                  "Free haircut every month\nPriority booking\nBirthday dessert"
+                }
+                className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
 
-              {planForm.scopeMode === "custom" && (
-                <div className="max-h-56 space-y-3 overflow-y-auto rounded-xl border p-3">
-                  {categories.length > 0 && (
-                    <div>
-                      <p className="mb-1 text-xs font-bold text-muted-foreground">
-                        Categories
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {categories.map((category) => (
-                          <button
-                            key={category.id}
-                            type="button"
-                            onClick={() =>
-                              toggleScope("categoryIds", category.id)
-                            }
-                            className={`rounded-full px-2.5 py-1 text-xs font-medium ${ planForm.categoryIds.includes(category.id) ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200" }`}
-                          >
-                            {category.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+            {/* Applicability */}
+            <div>
+              <Label>Discount applies to</Label>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPlanForm({ ...planForm, scopeMode: "all" })}
+                  className={`rounded-xl border px-3 py-2 text-sm font-medium ${planForm.scopeMode === "all" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
+                >
+                  Everything
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPlanForm({ ...planForm, scopeMode: "custom" })
+                  }
+                  className={`rounded-xl border px-3 py-2 text-sm font-medium ${planForm.scopeMode === "custom" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
+                >
+                  Selected items
+                </button>
+              </div>
+            </div>
+
+            {planForm.scopeMode === "custom" && (
+              <div className="max-h-56 space-y-3 overflow-y-auto rounded-xl border p-3">
+                {categories.length > 0 && (
                   <div>
                     <p className="mb-1 text-xs font-bold text-muted-foreground">
-                      Products / services
+                      Categories
                     </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {products.map((product) => (
+                      {categories.map((category) => (
                         <button
-                          key={product.id}
+                          key={category.id}
                           type="button"
-                          onClick={() => toggleScope("productIds", product.id)}
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${ planForm.productIds.includes(product.id) ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200" }`}
+                          onClick={() =>
+                            toggleScope("categoryIds", category.id)
+                          }
+                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${planForm.categoryIds.includes(category.id) ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200"}`}
                         >
-                          {product.name}
+                          {category.name}
                         </button>
                       ))}
-                      {!products.length && (
-                        <p className="text-xs text-muted-foreground">
-                          No products yet.
-                        </p>
-                      )}
                     </div>
                   </div>
+                )}
+                <div>
+                  <p className="mb-1 text-xs font-bold text-muted-foreground">
+                    Products / services
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {products.map((product) => (
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() => toggleScope("productIds", product.id)}
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${planForm.productIds.includes(product.id) ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200"}`}
+                      >
+                        {product.name}
+                      </button>
+                    ))}
+                    {!products.length && (
+                      <p className="text-xs text-muted-foreground">
+                        No products yet.
+                      </p>
+                    )}
+                  </div>
                 </div>
-              )}
-
-            </AsyncSubmitForm>
+              </div>
+            )}
+          </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -1730,122 +1831,125 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel="Enroll"
         >
-            <AsyncSubmitForm
-              id="membership-enroll-form"
-              onSubmit={enroll}
-              className="space-y-4"
-            >
-              <div>
-                <Label>Plan</Label>
-                <select
-                  value={enrollPlanId}
-                  onChange={(e) => setEnrollPlanId(e.target.value)}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  required
+          <AsyncSubmitForm
+            id="membership-enroll-form"
+            onSubmit={enroll}
+            className="space-y-4"
+          >
+            <div>
+              <Label>Plan</Label>
+              <select
+                value={enrollPlanId}
+                onChange={(e) => setEnrollPlanId(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                required
+              >
+                <option value="">Select a plan...</option>
+                {plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.name} - {inr(plan.price)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <Label>Payment</Label>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEnrollPayment("manual")}
+                  className={`rounded-xl border px-3 py-2 text-sm font-medium ${enrollPayment === "manual" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
                 >
-                  <option value="">Select a plan...</option>
-                  {plans.map((plan) => (
-                    <option key={plan.id} value={plan.id}>
-                      {plan.name} - {inr(plan.price)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <Label>Payment</Label>
-                <div className="mt-1 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEnrollPayment("manual")}
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ enrollPayment === "manual" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
-                  >
-                    Cash / UPI at counter
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEnrollPayment("wallet")}
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ enrollPayment === "wallet" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
-                  >
-                    <Wallet className="mr-1 inline h-3.5 w-3.5" />
-                    From wallet
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <Label>Group (optional)</Label>
-                <select
-                  value={enrollGroupId}
-                  onChange={(e) => setEnrollGroupId(e.target.value)}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  Cash / UPI at counter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEnrollPayment("wallet")}
+                  className={`rounded-xl border px-3 py-2 text-sm font-medium ${enrollPayment === "wallet" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
                 >
-                  <option value="">No group</option>
-                  {groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
-                </select>
+                  <Wallet className="mr-1 inline h-3.5 w-3.5" />
+                  From wallet
+                </button>
               </div>
+            </div>
 
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <Label>Customers</Label>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddCustomer(true)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    Add customer
-                  </button>
-                </div>
-                <Input
-                  value={customerSearch}
-                  onChange={(e) => setCustomerSearch(e.target.value)}
-                  placeholder="Search customers..."
-                  className="mb-2"
-                />
-                <div className="max-h-48 divide-y overflow-y-auto rounded-xl border">
-                  {filteredCustomers.map((customer) => {
-                    const checked = enrollCustomerIds.includes(customer.id);
+            <div>
+              <Label>Group (optional)</Label>
+              <select
+                value={enrollGroupId}
+                onChange={(e) => setEnrollGroupId(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">No group</option>
+                {groups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-                    return (
-                      <label
-                        key={customer.id}
-                        className="flex cursor-pointer items-center gap-3 p-2.5 text-sm hover:bg-neutral-50"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => {
-                            setEnrollCustomerIds((current) =>
-                              checked
-                                ? current.filter((id) => id !== customer.id)
-                                : [...current, customer.id],
-                            );
-                          }}
-                        />
-                        <ProfileCircle name={customer.name} phone={customer.phone} className="h-7 w-7 text-[10px]" />
-                        <span className="flex-1 truncate">
-                          {customer.name || customer.phone}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {customer.phone}
-                        </span>
-                      </label>
-                    );
-                  })}
-                  {!filteredCustomers.length && (
-                    <p className="p-3 text-sm text-muted-foreground">
-                      No customers found.
-                    </p>
-                  )}
-                </div>
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <Label>Customers</Label>
+                <button
+                  type="button"
+                  onClick={() => setShowAddCustomer(true)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Add customer
+                </button>
               </div>
+              <Input
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder="Search customers..."
+                className="mb-2"
+              />
+              <div className="max-h-48 divide-y overflow-y-auto rounded-xl border">
+                {filteredCustomers.map((customer) => {
+                  const checked = enrollCustomerIds.includes(customer.id);
 
-            </AsyncSubmitForm>
+                  return (
+                    <label
+                      key={customer.id}
+                      className="flex cursor-pointer items-center gap-3 p-2.5 text-sm hover:bg-neutral-50"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          setEnrollCustomerIds((current) =>
+                            checked
+                              ? current.filter((id) => id !== customer.id)
+                              : [...current, customer.id],
+                          );
+                        }}
+                      />
+                      <ProfileCircle
+                        name={customer.name}
+                        phone={customer.phone}
+                        className="h-7 w-7 text-[10px]"
+                      />
+                      <span className="flex-1 truncate">
+                        {customer.name || customer.phone}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {customer.phone}
+                      </span>
+                    </label>
+                  );
+                })}
+                {!filteredCustomers.length && (
+                  <p className="p-3 text-sm text-muted-foreground">
+                    No customers found.
+                  </p>
+                )}
+              </div>
+            </div>
+          </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -1862,205 +1966,213 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel="Create shared membership"
         >
-            <AsyncSubmitForm
-              id="membership-shared-form"
-              onSubmit={createShared}
-              className="space-y-4"
-            >
+          <AsyncSubmitForm
+            id="membership-shared-form"
+            onSubmit={createShared}
+            className="space-y-4"
+          >
+            <div>
+              <Label>Plan *</Label>
+              <select
+                value={sharedPlanId}
+                onChange={(e) => setSharedPlanId(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                required
+              >
+                <option value="">Select a plan...</option>
+                {plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.name} - {inr(plan.price)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <Label>Plan *</Label>
+                <Label>Existing group (optional)</Label>
                 <select
-                  value={sharedPlanId}
-                  onChange={(e) => setSharedPlanId(e.target.value)}
+                  value={sharedGroupId}
+                  onChange={(e) => {
+                    setSharedGroupId(e.target.value);
+                    if (e.target.value) setSharedGroupName("");
+                  }}
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  required
                 >
-                  <option value="">Select a plan...</option>
-                  {plans.map((plan) => (
-                    <option key={plan.id} value={plan.id}>
-                      {plan.name} - {inr(plan.price)}
+                  <option value="">No group</option>
+                  {groups.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.name}
                     </option>
                   ))}
                 </select>
               </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <Label>Existing group (optional)</Label>
-                  <select
-                    value={sharedGroupId}
-                    onChange={(e) => {
-                      setSharedGroupId(e.target.value);
-                      if (e.target.value) setSharedGroupName("");
-                    }}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    <option value="">No group</option>
-                    {groups.map((group) => (
-                      <option key={group.id} value={group.id}>
-                        {group.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <Label>Or new group name</Label>
-                  <Input
-                    value={sharedGroupName}
-                    onChange={(e) => {
-                      setSharedGroupName(e.target.value);
-                      if (e.target.value) setSharedGroupId("");
-                    }}
-                    placeholder="Family / Corporate"
-                  />
-                </div>
-              </div>
-
               <div>
-                <Label>Contributors</Label>
+                <Label>Or new group name</Label>
                 <Input
-                  value={sharedCustomerSearch}
-                  onChange={(e) => setSharedCustomerSearch(e.target.value)}
-                  placeholder="Search customers..."
-                  className="mb-2"
+                  value={sharedGroupName}
+                  onChange={(e) => {
+                    setSharedGroupName(e.target.value);
+                    if (e.target.value) setSharedGroupId("");
+                  }}
+                  placeholder="Family / Corporate"
                 />
-                <div className="max-h-40 divide-y overflow-y-auto rounded-xl border">
-                  {filteredSharedCustomers.map((customer) => {
-                    const picked = contributions.some(
-                      (c) => c.customerId === customer.id,
-                    );
-
-                    return (
-                      <label
-                        key={customer.id}
-                        className="flex cursor-pointer items-center gap-3 p-2.5 text-sm hover:bg-neutral-50"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={picked}
-                          onChange={() => toggleContribution(customer)}
-                        />
-                        <ProfileCircle name={customer.name} phone={customer.phone} className="h-7 w-7 text-[10px]" />
-                        <span className="flex-1 truncate">
-                          {customer.name || customer.phone}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {customer.phone}
-                        </span>
-                      </label>
-                    );
-                  })}
-                  {!filteredSharedCustomers.length && (
-                    <p className="p-3 text-sm text-muted-foreground">
-                      No customers found.
-                    </p>
-                  )}
-                </div>
               </div>
+            </div>
 
-              {contributions.length > 0 && (
-                <div>
-                  <Label>Shares</Label>
-                  <div className="mt-1 space-y-2">
-                    {contributions.map((contribution) => (
-                      <div
-                        key={contribution.customerId}
-                        className="rounded-xl border p-3"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="flex min-w-0 items-center gap-2">
-                            <ProfileCircle name={contribution.name} phone={contribution.phone} className="h-7 w-7 text-[10px]" />
-                            <p className="truncate text-sm font-medium">{contribution.name}</p>
-                          </span>
+            <div>
+              <Label>Contributors</Label>
+              <Input
+                value={sharedCustomerSearch}
+                onChange={(e) => setSharedCustomerSearch(e.target.value)}
+                placeholder="Search customers..."
+                className="mb-2"
+              />
+              <div className="max-h-40 divide-y overflow-y-auto rounded-xl border">
+                {filteredSharedCustomers.map((customer) => {
+                  const picked = contributions.some(
+                    (c) => c.customerId === customer.id,
+                  );
+
+                  return (
+                    <label
+                      key={customer.id}
+                      className="flex cursor-pointer items-center gap-3 p-2.5 text-sm hover:bg-neutral-50"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={picked}
+                        onChange={() => toggleContribution(customer)}
+                      />
+                      <ProfileCircle
+                        name={customer.name}
+                        phone={customer.phone}
+                        className="h-7 w-7 text-[10px]"
+                      />
+                      <span className="flex-1 truncate">
+                        {customer.name || customer.phone}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {customer.phone}
+                      </span>
+                    </label>
+                  );
+                })}
+                {!filteredSharedCustomers.length && (
+                  <p className="p-3 text-sm text-muted-foreground">
+                    No customers found.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {contributions.length > 0 && (
+              <div>
+                <Label>Shares</Label>
+                <div className="mt-1 space-y-2">
+                  {contributions.map((contribution) => (
+                    <div
+                      key={contribution.customerId}
+                      className="rounded-xl border p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <ProfileCircle
+                            name={contribution.name}
+                            phone={contribution.phone}
+                            className="h-7 w-7 text-[10px]"
+                          />
+                          <p className="truncate text-sm font-medium">
+                            {contribution.name}
+                          </p>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setContributions((current) =>
+                              current.filter(
+                                (c) => c.customerId !== contribution.customerId,
+                              ),
+                            )
+                          }
+                          className="rounded-lg p-1 text-red-500 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="mt-2 flex items-center gap-2">
+                        <Input
+                          type="number"
+                          min="0"
+                          placeholder="Amount ₹"
+                          value={contribution.amount}
+                          onChange={(e) =>
+                            patchContribution(contribution.customerId, {
+                              amount: e.target.value,
+                            })
+                          }
+                        />
+                        <div className="flex shrink-0 gap-1">
                           <button
                             type="button"
                             onClick={() =>
-                              setContributions((current) =>
-                                current.filter(
-                                  (c) =>
-                                    c.customerId !== contribution.customerId,
-                                ),
-                              )
-                            }
-                            className="rounded-lg p-1 text-red-500 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                        <div className="mt-2 flex items-center gap-2">
-                          <Input
-                            type="number"
-                            min="0"
-                            placeholder="Amount ₹"
-                            value={contribution.amount}
-                            onChange={(e) =>
                               patchContribution(contribution.customerId, {
-                                amount: e.target.value,
+                                paymentType: "manual",
                               })
                             }
-                          />
-                          <div className="flex shrink-0 gap-1">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                patchContribution(contribution.customerId, {
-                                  paymentType: "manual",
-                                })
-                              }
-                              className={`rounded-lg px-2 py-1.5 text-xs font-medium ${ contribution.paymentType === "manual" ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200" }`}
-                            >
-                              Cash/UPI
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                patchContribution(contribution.customerId, {
-                                  paymentType: "wallet",
-                                })
-                              }
-                              className={`rounded-lg px-2 py-1.5 text-xs font-medium ${ contribution.paymentType === "wallet" ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200" }`}
-                            >
-                              <Wallet className="mr-1 inline h-3 w-3" />
-                              Wallet
-                            </button>
-                          </div>
+                            className={`rounded-lg px-2 py-1.5 text-xs font-medium ${contribution.paymentType === "manual" ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200"}`}
+                          >
+                            Cash/UPI
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchContribution(contribution.customerId, {
+                                paymentType: "wallet",
+                              })
+                            }
+                            className={`rounded-lg px-2 py-1.5 text-xs font-medium ${contribution.paymentType === "wallet" ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200"}`}
+                          >
+                            <Wallet className="mr-1 inline h-3 w-3" />
+                            Wallet
+                          </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
-              )}
+              </div>
+            )}
 
-              {(() => {
-                const funded = contributions.reduce(
-                  (sum, c) => sum + Math.max(0, Number(c.amount || 0)),
-                  0,
-                );
+            {(() => {
+              const funded = contributions.reduce(
+                (sum, c) => sum + Math.max(0, Number(c.amount || 0)),
+                0,
+              );
 
-                const plan = plans.find((p) => p.id === sharedPlanId);
+              const plan = plans.find((p) => p.id === sharedPlanId);
 
-                const price = Number(plan?.price || 0);
+              const price = Number(plan?.price || 0);
 
-                const over = price > 0 && funded > price;
+              const over = price > 0 && funded > price;
 
-                return (
-                  <div
-                    className={`rounded-xl px-3 py-2 text-sm ${ over ? "bg-red-50 text-red-700" : "bg-neutral-50 text-muted-foreground" }`}
-                  >
-                    Funded {inr(funded)}
-                    {price > 0 ? ` of ${inr(price)}` : ""}
-                    {over
-                      ? " - contributions exceed the plan price"
-                      : price > 0 && plan && funded === price
-                        ? " - fully funded"
-                        : price > 0 && funded > 0
-                          ? " - partial funding (top ups allowed)"
-                          : ""}
-                  </div>
-                );
-              })()}
-
-            </AsyncSubmitForm>
+              return (
+                <div
+                  className={`rounded-xl px-3 py-2 text-sm ${over ? "bg-red-50 text-red-700" : "bg-neutral-50 text-muted-foreground"}`}
+                >
+                  Funded {inr(funded)}
+                  {price > 0 ? ` of ${inr(price)}` : ""}
+                  {over
+                    ? " - contributions exceed the plan price"
+                    : price > 0 && plan && funded === price
+                      ? " - fully funded"
+                      : price > 0 && funded > 0
+                        ? " - partial funding (top ups allowed)"
+                        : ""}
+                </div>
+              );
+            })()}
+          </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -2077,44 +2189,44 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel="Add contribution"
         >
-            <AsyncSubmitForm
-              id="membership-contribution-form"
-              onSubmit={saveTopup}
-              className="space-y-4"
-            >
-              <div>
-                <Label>Amount ₹ *</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  autoFocus
-                  value={topupAmount}
-                  onChange={(e) => setTopupAmount(e.target.value)}
-                  placeholder="1000"
-                  required
-                />
+          <AsyncSubmitForm
+            id="membership-contribution-form"
+            onSubmit={saveTopup}
+            className="space-y-4"
+          >
+            <div>
+              <Label>Amount ₹ *</Label>
+              <Input
+                type="number"
+                min="0"
+                autoFocus
+                value={topupAmount}
+                onChange={(e) => setTopupAmount(e.target.value)}
+                placeholder="1000"
+                required
+              />
+            </div>
+            <div>
+              <Label>Payment</Label>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTopupPayment("manual")}
+                  className={`rounded-xl border px-3 py-2 text-sm font-medium ${topupPayment === "manual" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
+                >
+                  Cash / UPI at counter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTopupPayment("wallet")}
+                  className={`rounded-xl border px-3 py-2 text-sm font-medium ${topupPayment === "wallet" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
+                >
+                  <Wallet className="mr-1 inline h-3.5 w-3.5" />
+                  From wallet
+                </button>
               </div>
-              <div>
-                <Label>Payment</Label>
-                <div className="mt-1 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTopupPayment("manual")}
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ topupPayment === "manual" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
-                  >
-                    Cash / UPI at counter
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTopupPayment("wallet")}
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ topupPayment === "wallet" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
-                  >
-                    <Wallet className="mr-1 inline h-3.5 w-3.5" />
-                    From wallet
-                  </button>
-                </div>
-              </div>
-            </AsyncSubmitForm>
+            </div>
+          </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -2130,33 +2242,33 @@ export default function MembershipPanel({ embedded = false }) {
           saving={busy}
           saveLabel="Create group"
         >
-            <AsyncSubmitForm
-              id="membership-group-form"
-              onSubmit={createGroup}
-              className="space-y-4"
-            >
-              <div>
-                <Label>Name *</Label>
-                <Input
-                  value={groupForm.name}
-                  onChange={(e) =>
-                    setGroupForm({ ...groupForm, name: e.target.value })
-                  }
-                  placeholder="Corporate / Family / Regulars"
-                  required
-                />
-              </div>
-              <div>
-                <Label>Description</Label>
-                <Input
-                  value={groupForm.description}
-                  onChange={(e) =>
-                    setGroupForm({ ...groupForm, description: e.target.value })
-                  }
-                  placeholder="Optional"
-                />
-              </div>
-            </AsyncSubmitForm>
+          <AsyncSubmitForm
+            id="membership-group-form"
+            onSubmit={createGroup}
+            className="space-y-4"
+          >
+            <div>
+              <Label>Name *</Label>
+              <Input
+                value={groupForm.name}
+                onChange={(e) =>
+                  setGroupForm({ ...groupForm, name: e.target.value })
+                }
+                placeholder="Corporate / Family / Regulars"
+                required
+              />
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Input
+                value={groupForm.description}
+                onChange={(e) =>
+                  setGroupForm({ ...groupForm, description: e.target.value })
+                }
+                placeholder="Optional"
+              />
+            </div>
+          </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -2175,38 +2287,37 @@ export default function MembershipPanel({ embedded = false }) {
           saving={addingCustomer}
           saveLabel="Add customer"
         >
-            <AsyncSubmitForm
-              id="membership-customer-form"
-              onSubmit={createCustomer}
-              className="space-y-4"
-            >
-              <div>
-                <Label>Name *</Label>
-                <Input
-                  value={addCustomerForm.name}
-                  onChange={(event) =>
-                    setAddCustomerForm({
-                      ...addCustomerForm,
-                      name: event.target.value,
-                    })
-                  }
-                  placeholder="Customer name"
-                  required
-                />
-              </div>
-              <div>
-                <Label>Phone *</Label>
-                <PhoneInput
-                  value={addCustomerForm.phone}
-                  onChange={(phone) =>
-                    setAddCustomerForm({ ...addCustomerForm, phone })
-                  }
-                  required
-                />
-              </div>
-              {/* Email input removed */}
-
-            </AsyncSubmitForm>
+          <AsyncSubmitForm
+            id="membership-customer-form"
+            onSubmit={createCustomer}
+            className="space-y-4"
+          >
+            <div>
+              <Label>Name *</Label>
+              <Input
+                value={addCustomerForm.name}
+                onChange={(event) =>
+                  setAddCustomerForm({
+                    ...addCustomerForm,
+                    name: event.target.value,
+                  })
+                }
+                placeholder="Customer name"
+                required
+              />
+            </div>
+            <div>
+              <Label>Phone *</Label>
+              <PhoneInput
+                value={addCustomerForm.phone}
+                onChange={(phone) =>
+                  setAddCustomerForm({ ...addCustomerForm, phone })
+                }
+                required
+              />
+            </div>
+            {/* Email input removed */}
+          </AsyncSubmitForm>
         </Modal>
       )}
 
@@ -2226,11 +2337,16 @@ export default function MembershipPanel({ embedded = false }) {
               ? `Cancel ${membershipAction.membership.customerName || membershipAction.membership.customerPhone}'s ${membershipAction.membership.planName} membership? Their membership benefits will stop. Any unused balance is not automatically refunded.`
               : (() => {
                   const membership = membershipAction?.membership;
-                  const plan = plans.find((item) => item.id === membership?.planId);
-                  const amount = Number(plan?.price ?? membership?.pricePaid ?? 0);
-                  const paymentType = membership?.paymentType === "wallet"
-                    ? "charged from the customer's wallet"
-                    : "recorded as a counter payment";
+                  const plan = plans.find(
+                    (item) => item.id === membership?.planId,
+                  );
+                  const amount = Number(
+                    plan?.price ?? membership?.pricePaid ?? 0,
+                  );
+                  const paymentType =
+                    membership?.paymentType === "wallet"
+                      ? "charged from the customer's wallet"
+                      : "recorded as a counter payment";
 
                   return `Renew ${membership?.customerName || membership?.customerPhone}'s ${membership?.planName} membership for ${inr(amount)}? This will be ${paymentType}.`;
                 })()
@@ -2331,7 +2447,10 @@ function MembershipUsagePage({
                 {entry.type === "booking" ? "Booking" : "Order"}
               </p>
               <p className="mt-0.5 text-sm font-bold text-blue-600">
-                #{String(entry.orderId || "—").slice(-8).toUpperCase()}
+                #
+                {String(entry.orderId || "—")
+                  .slice(-8)
+                  .toUpperCase()}
               </p>
             </div>
           </div>
@@ -2463,7 +2582,7 @@ function MembershipUsagePage({
               </p>
             </div>
             <p
-              className={`mt-1.5 min-w-0 break-words text-base font-bold sm:mt-2 sm:text-lg ${ label === "Discount saved" ? "text-green-700" : "text-foreground" }`}
+              className={`mt-1.5 min-w-0 break-words text-base font-bold sm:mt-2 sm:text-lg ${label === "Discount saved" ? "text-green-700" : "text-foreground"}`}
               title={value}
             >
               {value}
@@ -2533,7 +2652,7 @@ function MembershipUsagePage({
                     </p>
                   </div>
                   <p
-                    className={`shrink-0 text-sm font-bold ${ payment.type === "credit" ? "text-green-700" : "text-red-600" }`}
+                    className={`shrink-0 text-sm font-bold ${payment.type === "credit" ? "text-green-700" : "text-red-600"}`}
                   >
                     {payment.type === "credit" ? "+" : "−"}
                     {inr(payment.amount)}
@@ -2570,8 +2689,9 @@ function MembershipUsagePage({
                   </p>
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  contributed {inr(share.contributed)} · used {inr(share.used)} ·
-                  discount {inr(share.saved)} · remaining {inr(share.remaining)}
+                  contributed {inr(share.contributed)} · used {inr(share.used)}{" "}
+                  · discount {inr(share.saved)} · remaining{" "}
+                  {inr(share.remaining)}
                 </p>
               </div>
             ))}
