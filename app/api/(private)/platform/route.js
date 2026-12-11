@@ -826,7 +826,8 @@ export async function GET(request) {
           u.phone,
           u.role,
           u."tenantId",
-          true AS "isActive"
+          u."platformPermissions",
+          u."isActive"
         FROM users u
         WHERE u.role = 'admin' AND u."tenantId" IS NULL
         ORDER BY
@@ -1683,17 +1684,11 @@ export async function POST(request) {
       const { tenantId, note, status } = body || {};
 
       if (!tenantId) {
-        return json(
-          { error: "tenantId is required." },
-          400,
-        );
+        return json({ error: "tenantId is required." }, 400);
       }
 
       if (!note || !String(note).trim()) {
-        return json(
-          { error: "Discussion note is required." },
-          400,
-        );
+        return json({ error: "Discussion note is required." }, 400);
       }
 
       const result = await addFollowupNote({
@@ -2459,6 +2454,45 @@ export async function POST(request) {
         return json({ error: "Coupon code not found." }, 404);
 
       return json({ success: true, deleted: result.rows[0] });
+    }
+
+    /* =====================================================
+       CREATE PLATFORM USER
+    ===================================================== */
+
+    if (action === "create-platform-user") {
+      const { name, phone, pin, platformPermissions } = body;
+
+      if (!name) {
+        return json({ error: "Name is required." }, 400);
+      }
+
+      if (!phone) {
+        return json({ error: "Phone number is required." }, 400);
+      }
+
+      const normalizedPin = pin ? pin.trim() : null;
+      const id = crypto.randomUUID();
+
+      const result = await db.query(
+        `
+          INSERT INTO users (id, name, phone, "passwordHash", role, "tenantId", "platformPermissions", "isActive", "createdAt")
+          VALUES ($1, $2, $3, $4, 'admin', NULL, $5, true, NOW())
+          RETURNING id, name, phone, role, "tenantId", "platformPermissions", "isActive"
+        `,
+        [
+          id,
+          name,
+          normalizePhone(phone),
+          normalizedPin || null,
+          JSON.stringify(platformPermissions || []),
+        ],
+      );
+
+      return json({
+        success: true,
+        user: result.rows[0] || null,
+      });
     }
 
     /* =====================================================
@@ -3694,11 +3728,16 @@ export async function PUT(request) {
 
       const result = await db.query(
         `
-          INSERT INTO users (name, phone, "passwordHash", role, "tenantId", platformPermissions, isActive, "createdAt")
+          INSERT INTO users (name, phone, "passwordHash", role, "tenantId", "platformPermissions", "isActive", "createdAt")
           VALUES ($1, $2, $3, 'admin', NULL, $4, true, NOW())
-          RETURNING id, name, phone, role, "tenantId", platformPermissions, isActive
+          RETURNING id, name, phone, role, "tenantId", "platformPermissions", "isActive"
         `,
-        [name, normalizePhone(phone), normalizedPin || null, platformPermissions || []]
+        [
+          name,
+          normalizePhone(phone),
+          normalizedPin || null,
+          JSON.stringify(platformPermissions || []),
+        ],
       );
 
       return json({
@@ -3735,53 +3774,54 @@ export async function PUT(request) {
       }
 
       if (platformPermissions !== undefined) {
-        updateFields.push(`platformPermissions = $${paramIndex}`);
-        values.push(platformPermissions || []);
+        updateFields.push(`"platformPermissions" = $${paramIndex}::jsonb`);
+        values.push(JSON.stringify(platformPermissions));
         paramIndex++;
       }
 
       if (isActive !== undefined) {
-        updateFields.push(`isActive = $${paramIndex}`);
+        updateFields.push(`"isActive" = $${paramIndex}`);
         values.push(isActive);
         paramIndex++;
       }
 
-      if (pin !== undefined && pin.trim() !== "") {
+      if (pin !== undefined && String(pin).trim() !== "") {
+        // IMPORTANT: Hash the PIN using the same method as login.
         updateFields.push(`"passwordHash" = $${paramIndex}`);
-        values.push(pin.trim());
+        values.push(await hashPassword(String(pin).trim()));
         paramIndex++;
+      }
+
+      if (updateFields.length === 0) {
+        return json({ error: "No fields provided for update." }, 400);
       }
 
       values.push(userId);
 
-      await db.query(
-        `
-          UPDATE users
-          SET ${updateFields.join(", ")}
-          WHERE id = $${paramIndex}
-        `,
-        values
-      );
-
       const result = await db.query(
         `
-          SELECT
-            id,
-            name,
-            phone,
-            role,
-            "tenantId",
-            platformPermissions,
-            isActive
-          FROM users
-          WHERE id = $1
-        `,
-        [userId]
+      UPDATE users
+      SET ${updateFields.join(", ")}
+      WHERE id = $${paramIndex}
+      RETURNING
+        id,
+        name,
+        phone,
+        role,
+        "tenantId",
+        "platformPermissions",
+        "isActive"
+    `,
+        values,
       );
+
+      if (!result.rows.length) {
+        return json({ error: "Platform user not found." }, 404);
+      }
 
       return json({
         success: true,
-        user: result.rows[0] || null,
+        user: result.rows[0],
       });
     }
 
