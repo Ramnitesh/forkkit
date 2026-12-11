@@ -1,0 +1,669 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Loader2 } from "lucide-react";
+
+import { pushBackLayer } from "@/lib/navigation";
+import { withReturnTo } from "@/lib/invoice-share";
+
+import MembershipOverviewScreen from "./screens/MembershipOverviewScreen";
+import MembershipPlanDetailScreen from "./screens/MembershipPlanDetailScreen";
+import MembershipUsageScreen from "./screens/MembershipUsageScreen";
+
+import AddCustomerDialog from "./dialogs/AddCustomerDialog";
+import EnrollDialog from "./dialogs/EnrollDialog";
+import GroupDialog from "./dialogs/GroupDialog";
+import MembershipActionDialog from "./dialogs/MembershipActionDialog";
+import PlanDialog from "./dialogs/PlanDialog";
+import SharedMembershipDialog from "./dialogs/SharedMembershipDialog";
+import TopupDialog from "./dialogs/TopupDialog";
+
+import { useConfirm } from "@/components/ui/use-confirm";
+
+import { makeRequestKey } from "./utils";
+
+/**
+ * Membership management - plans, groups, enrolments, usage and top-ups.
+ *
+ * This container owns the API state and mutations. Screens render the
+ * overview, a single plan, or a membership's usage; dialogs own their own
+ * form state and call back here to persist. The old route still imports this
+ * file through a re-export shim so existing bookmarks keep working.
+ */
+export default function MembershipPanel({ embedded = false }) {
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const [confirm, confirmDialog] = useConfirm();
+  const planIdParam = searchParams.get("planId");
+  const membershipIdParam = searchParams.get("membershipId");
+
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [notice, setNotice] = useState(null);
+
+  const [groupsExpanded, setGroupsExpanded] = useState(false);
+
+  /* Plan dialog */
+  const [showPlan, setShowPlan] = useState(false);
+  const [editPlan, setEditPlan] = useState(null);
+
+  /* Confirmation dialog */
+  const [membershipAction, setMembershipAction] = useState(null);
+
+  /* Enroll dialog */
+  const [showEnroll, setShowEnroll] = useState(false);
+  const [enrollPlanId, setEnrollPlanId] = useState("");
+  const enrollKeyRef = useRef("");
+  const actionKeyRef = useRef("");
+
+  /* Group dialog */
+  const [showGroup, setShowGroup] = useState(false);
+
+  /* Usage detail screen */
+  const [usage, setUsage] = useState(null);
+  const [usageLoading, setUsageLoading] = useState(false);
+
+  /* Shared run dialog */
+  const [showShared, setShowShared] = useState(false);
+  const [sharedPlanId, setSharedPlanId] = useState("");
+
+  /* Top-up dialog */
+  const [topup, setTopup] = useState(null);
+
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
+
+  const openPlanRef = useRef(() => {});
+
+  function updateQuery(patch) {
+    const params = new URLSearchParams(searchParams.toString());
+
+    Object.entries(patch).forEach(([key, value]) => {
+      if (value == null || value === "") params.delete(key);
+      else params.set(key, String(value));
+    });
+
+    const query = params.toString();
+    const target = query ? `${pathname}?${query}` : pathname;
+
+    router.replace(target, { scroll: false });
+  }
+
+  function orderDetailsHref(orderId) {
+    return withReturnTo(
+      `/business/orders?view=pos&orderId=${encodeURIComponent(orderId)}`,
+      pathname || "/business/membership",
+    );
+  }
+
+  useEffect(() => {
+    if (embedded || planIdParam || loading) return undefined;
+
+    const action = {
+      label: "New Plan",
+      onClick: () => openPlanRef.current(),
+    };
+
+    window.__forkkitHeaderAction = action;
+    window.dispatchEvent(
+      new CustomEvent("forkkit:header-action", { detail: action }),
+    );
+
+    return () => {
+      if (window.__forkkitHeaderAction === action) {
+        window.__forkkitHeaderAction = null;
+      }
+      window.dispatchEvent(
+        new CustomEvent("forkkit:header-action", { detail: null }),
+      );
+    };
+  }, [embedded, planIdParam, loading]);
+
+  const load = useCallback(async () => {
+    const token = localStorage.getItem("indocia-token");
+
+    try {
+      const res = await fetch("/api/business/membership", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to load");
+
+      setData(payload);
+    } catch (error) {
+      setNotice({ type: "error", message: error.message });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Screens are URL-driven: `?planId=` opens a plan and `?membershipId=`
+  // opens its usage screen. This keeps the current screen on refresh and
+  // makes the back / all-plans buttons deterministic.
+  useEffect(() => {
+    if (!membershipIdParam) {
+      setUsage(null);
+      setUsageLoading(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    (async () => {
+      setUsageLoading(true);
+      setUsage(null);
+
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        const res = await fetch(
+          `/api/business/membership/usage?membershipId=${membershipIdParam}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        const payload = await res.json();
+
+        if (!res.ok) throw new Error(payload.error || "Failed to load usage");
+
+        if (!cancelled) setUsage(payload);
+      } catch (error) {
+        if (!cancelled) setNotice({ type: "error", message: error.message });
+      } finally {
+        if (!cancelled) setUsageLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [membershipIdParam]);
+
+  function openPlanDetail(planId) {
+    const id = String(planId);
+
+    if (planIdParam === id) return;
+
+    updateQuery({ planId: id, membershipId: null });
+  }
+
+  function closePlanDetail() {
+    updateQuery({ planId: null, membershipId: null });
+  }
+
+  function closeUsage() {
+    updateQuery({ membershipId: null });
+  }
+
+  function goToAllPlans() {
+    updateQuery({ planId: null, membershipId: null });
+  }
+
+  function openMembershipAction(action) {
+    actionKeyRef.current = makeRequestKey();
+    pushBackLayer(() => setMembershipAction(null), "membership-action");
+    setMembershipAction(action);
+  }
+
+  function closeMembershipAction() {
+    setMembershipAction(null);
+  }
+
+  async function post(body, successMessage) {
+    if (busyRef.current) return null;
+
+    busyRef.current = true;
+    setBusy(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch("/api/business/membership", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Action failed");
+      if (payload.success === false) {
+        const firstFailure = payload.failures?.[0]?.error;
+        throw new Error(
+          firstFailure || "The membership action could not be completed.",
+        );
+      }
+
+      if (successMessage) {
+        setNotice({ type: "success", message: successMessage });
+      }
+
+      setShowPlan(false);
+      setEditPlan(null);
+      setShowEnroll(false);
+      setShowGroup(false);
+      setShowShared(false);
+      setTopup(null);
+      enrollKeyRef.current = "";
+      actionKeyRef.current = "";
+
+      await load();
+
+      return payload;
+    } catch (error) {
+      setNotice({ type: "error", message: error.message });
+      return null;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  function openPlanDialog(plan = null) {
+    setEditPlan(plan);
+    setShowPlan(true);
+  }
+
+  openPlanRef.current = () => openPlanDialog();
+
+  async function savePlan(body) {
+    if (editPlan) {
+      await post(
+        { action: "update-plan", planId: editPlan.id, ...body },
+        "Plan updated",
+      );
+    } else {
+      await post({ action: "create-plan", ...body }, "Plan created");
+    }
+  }
+
+  async function deletePlan(planId) {
+    await post({ action: "delete-plan", planId }, "Plan deleted");
+  }
+
+  async function cancelMembership(membershipId) {
+    return post({ action: "cancel", membershipId }, "Membership cancelled");
+  }
+
+  async function deleteMembership(membershipId) {
+    return post(
+      { action: "delete-membership", membershipId },
+      "Duplicate membership deleted",
+    );
+  }
+
+  async function renewMembership(membership) {
+    const idempotencyKey = actionKeyRef.current || makeRequestKey();
+
+    actionKeyRef.current = idempotencyKey;
+
+    return post(
+      {
+        action: "enroll",
+        planId: membership.planId,
+        customerIds: [membership.customerId],
+        paymentType: membership.paymentType || "manual",
+        idempotencyKey,
+      },
+      "Membership renewed",
+    );
+  }
+
+  async function confirmMembershipAction() {
+    if (!membershipAction || busy) return;
+
+    const { type, membership } = membershipAction;
+
+    try {
+      if (type === "cancel") await cancelMembership(membership.id);
+      else if (type === "delete") await deleteMembership(membership.id);
+      else await renewMembership(membership);
+    } finally {
+      closeMembershipAction();
+    }
+  }
+
+  function openEnroll(planId) {
+    setEnrollPlanId(planId);
+    enrollKeyRef.current = "";
+    setShowEnroll(true);
+  }
+
+  async function enroll({ planId, customerIds, paymentType, groupId }) {
+    if (!customerIds?.length) {
+      setNotice({ type: "error", message: "Select at least one customer." });
+      return;
+    }
+
+    const idempotencyKey = enrollKeyRef.current || makeRequestKey();
+
+    enrollKeyRef.current = idempotencyKey;
+
+    await post(
+      {
+        action: "enroll",
+        planId,
+        customerIds,
+        paymentType,
+        groupId: groupId || undefined,
+        idempotencyKey,
+      },
+      "Customer(s) enrolled",
+    );
+  }
+
+  async function createCustomer(form) {
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch("/api/business/customers", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(form),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to add customer");
+
+      const customer = payload.customer;
+
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              customers: [
+                ...(current.customers || []).filter(
+                  (c) => c.id !== customer.id,
+                ),
+                { ...customer, walletBalance: 0 },
+              ],
+            }
+          : current,
+      );
+      setNotice({ type: "success", message: "Customer added" });
+
+      return { ...customer, walletBalance: 0 };
+    } catch (error) {
+      setNotice({ type: "error", message: error.message });
+      return null;
+    }
+  }
+
+  async function createGroup(form) {
+    await post({ action: "create-group", ...form }, "Group created");
+  }
+
+  function openSharedDialog(planId = "") {
+    setSharedPlanId(planId);
+    setShowShared(true);
+  }
+
+  async function createShared({ planId, contributions, groupId, groupName }) {
+    const rows = contributions
+      .map((c) => ({
+        customerId: c.customerId,
+        amount: Math.max(0, Number(c.amount || 0)),
+        paymentType: c.paymentType,
+      }))
+      .filter((c) => c.amount > 0);
+
+    if (!planId || !rows.length) {
+      setNotice({
+        type: "error",
+        message: "Choose a plan and add at least one contribution.",
+      });
+      return;
+    }
+
+    await post(
+      {
+        action: "create-shared",
+        planId,
+        contributions: rows,
+        groupId: groupId || undefined,
+        groupName: groupName || undefined,
+      },
+      "Shared membership created",
+    );
+  }
+
+  async function renewShared(runId) {
+    if (
+      !(await confirm({
+        title: "Renew this shared membership?",
+        message:
+          "The same members and contributions will be renewed for another term.",
+        confirmText: "Renew",
+        destructive: false,
+      }))
+    ) {
+      return;
+    }
+
+    await post({ action: "renew-shared", runId }, "Shared membership renewed");
+  }
+
+  function openTopup(membership) {
+    setTopup(membership);
+  }
+
+  async function saveTopup(amount, paymentType) {
+    const value = Math.max(0, Number(amount || 0));
+
+    if (!topup || value <= 0) {
+      setNotice({
+        type: "error",
+        message: "Enter an amount greater than zero.",
+      });
+      return;
+    }
+
+    await post(
+      {
+        action: "add-contribution",
+        membershipId: topup.id,
+        amount: value,
+        paymentType,
+      },
+      "Contribution added",
+    );
+  }
+
+  async function deleteGroup(groupId) {
+    if (
+      !(await confirm({
+        title: "Delete this group?",
+        message: "Members stay enrolled.",
+        confirmText: "Delete group",
+      }))
+    ) {
+      return;
+    }
+
+    await post({ action: "delete-group", groupId }, "Group deleted");
+  }
+
+  function openUsage(membershipId) {
+    updateQuery({ membershipId: String(membershipId) });
+  }
+
+  if (membershipIdParam) {
+    return (
+      <MembershipUsageScreen
+        usage={usage}
+        loading={usageLoading}
+        onClose={closeUsage}
+        onAllPlans={goToAllPlans}
+        orderDetailsHref={orderDetailsHref}
+      />
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const plans = data?.plans || [];
+  const groups = data?.groups || [];
+  const memberships = data?.memberships || [];
+  const products = data?.products || [];
+  const categories = data?.categories || [];
+  const customers = data?.customers || [];
+
+  const selectedPlan = planIdParam
+    ? plans.find((plan) => String(plan.id) === planIdParam)
+    : null;
+
+  return (
+    <div className={planIdParam ? "w-full min-w-0 py-3" : "w-full"}>
+      {notice && (
+        <div
+          role={notice.type === "error" ? "alert" : "status"}
+          aria-live={notice.type === "error" ? "assertive" : "polite"}
+          className={`mb-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}
+        >
+          <p className="font-medium">{notice.message}</p>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold hover:bg-black/5"
+            aria-label="Dismiss notification"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {selectedPlan ? (
+        <MembershipPlanDetailScreen
+          plan={selectedPlan}
+          memberships={memberships}
+          groups={groups}
+          orderDetailsHref={orderDetailsHref}
+          onBack={closePlanDetail}
+          onAllPlans={goToAllPlans}
+          onOpenUsage={openUsage}
+          onAction={openMembershipAction}
+          onRenewShared={renewShared}
+          onEnroll={openEnroll}
+          onEnrollShared={openSharedDialog}
+          onTopup={openTopup}
+        />
+      ) : (
+        <MembershipOverviewScreen
+          plans={plans}
+          memberships={memberships}
+          groups={groups}
+          groupsExpanded={groupsExpanded}
+          onToggleGroups={() => setGroupsExpanded((expanded) => !expanded)}
+          onNewGroup={() => setShowGroup(true)}
+          onDeleteGroup={deleteGroup}
+          onEditPlan={openPlanDialog}
+          onDeletePlan={deletePlan}
+          onOpenPlanDetail={openPlanDetail}
+          onAddCustomer={() => setShowAddCustomer(true)}
+        />
+      )}
+
+      {showPlan && (
+        <PlanDialog
+          open
+          onClose={() => {
+            setShowPlan(false);
+            setEditPlan(null);
+          }}
+          saving={busy}
+          plan={editPlan}
+          products={products}
+          categories={categories}
+          onSubmit={savePlan}
+        />
+      )}
+
+      {showEnroll && (
+        <EnrollDialog
+          open
+          onClose={() => setShowEnroll(false)}
+          saving={busy}
+          plans={plans}
+          groups={groups}
+          customers={customers}
+          initialPlanId={enrollPlanId}
+          onSubmit={enroll}
+          onCustomerCreated={createCustomer}
+        />
+      )}
+
+      {showShared && (
+        <SharedMembershipDialog
+          open
+          onClose={() => setShowShared(false)}
+          saving={busy}
+          plans={plans}
+          groups={groups}
+          customers={customers}
+          initialPlanId={sharedPlanId}
+          onSubmit={createShared}
+        />
+      )}
+
+      {topup && (
+        <TopupDialog
+          topup={topup}
+          onClose={() => setTopup(null)}
+          saving={busy}
+          onSubmit={saveTopup}
+        />
+      )}
+
+      {showGroup && (
+        <GroupDialog
+          open
+          onClose={() => setShowGroup(false)}
+          saving={busy}
+          onSubmit={createGroup}
+        />
+      )}
+
+      {showAddCustomer && (
+        <AddCustomerDialog
+          open
+          onClose={() => setShowAddCustomer(false)}
+          onCreated={createCustomer}
+        />
+      )}
+
+      <MembershipActionDialog
+        action={membershipAction}
+        plans={plans}
+        busy={busy}
+        onCancel={() => {
+          if (!busy) closeMembershipAction();
+        }}
+        onConfirm={confirmMembershipAction}
+      />
+
+      {confirmDialog}
+    </div>
+  );
+}
