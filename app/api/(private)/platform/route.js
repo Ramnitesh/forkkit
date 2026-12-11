@@ -52,6 +52,11 @@ import {
   approveFeatureRequest,
   rejectFeatureRequest,
 } from "@/lib/feature-payments";
+import {
+  getFollowupQueue,
+  getFollowupDetail,
+  addFollowupNote,
+} from "@/lib/platform-followups";
 import { BASE_FEATURE_KEY, STOREFRONT_PRO_KEY } from "@/lib/modules";
 import {
   listPartnerAccounts,
@@ -789,6 +794,49 @@ export async function GET(request) {
       return json(result);
     }
 
+    if (action === "followups") {
+      const q = url.searchParams.get("q") || "";
+      const filter = url.searchParams.get("filter") || "open";
+      const limit = url.searchParams.get("limit") || 300;
+
+      const result = await getFollowupQueue({ q, filter, limit });
+
+      return json(result);
+    }
+
+    if (action === "followup-detail") {
+      const tenantId = url.searchParams.get("tenantId");
+
+      if (!tenantId) {
+        return json({ error: "tenantId is required." }, 400);
+      }
+
+      const result = await getFollowupDetail({ tenantId });
+
+      return json(result);
+    }
+
+    if (action === "platform-team") {
+      const db = getDb();
+
+      const result = await db.query(`
+        SELECT
+          u.id,
+          u.name,
+          u.phone,
+          u.role,
+          u."tenantId",
+          u."platformPermissions",
+          u."isActive"
+        FROM users u
+        WHERE u.role = 'admin' AND u."tenantId" IS NULL
+        ORDER BY
+          u.name ASC NULLS LAST
+      `);
+
+      return json({ users: result.rows });
+    }
+
     if (action === "coupon-codes") {
       const result = await db.query(`
         SELECT
@@ -1287,6 +1335,8 @@ export async function GET(request) {
           "analytics-tenant-activity",
           "analytics-recent",
           "bulk-data",
+          "followups",
+          "platform-team",
           "users",
           "whatsapp-messaging-config",
           "whatsapp-message-history",
@@ -1628,6 +1678,32 @@ export async function POST(request) {
         { success: true, account, linkedTenantId: tenant?.id || null },
         201,
       );
+    }
+
+    if (action === "add-followup-note") {
+      const { tenantId, note, status } = body || {};
+
+      if (!tenantId) {
+        return json({ error: "tenantId is required." }, 400);
+      }
+
+      if (!note || !String(note).trim()) {
+        return json({ error: "Discussion note is required." }, 400);
+      }
+
+      const result = await addFollowupNote({
+        tenantId,
+        note: String(note).trim(),
+        status: status || "open",
+        createdBy: auth.user?.id || auth.user?.email || null,
+        createdByName: auth.user?.name || null,
+      });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      return json({ success: true, note: result.note }, 201);
     }
 
     /* =====================================================
@@ -2381,6 +2457,45 @@ export async function POST(request) {
     }
 
     /* =====================================================
+       CREATE PLATFORM USER
+    ===================================================== */
+
+    if (action === "create-platform-user") {
+      const { name, phone, pin, platformPermissions } = body;
+
+      if (!name) {
+        return json({ error: "Name is required." }, 400);
+      }
+
+      if (!phone) {
+        return json({ error: "Phone number is required." }, 400);
+      }
+
+      const normalizedPin = pin ? pin.trim() : null;
+      const id = crypto.randomUUID();
+
+      const result = await db.query(
+        `
+          INSERT INTO users (id, name, phone, "passwordHash", role, "tenantId", "platformPermissions", "isActive", "createdAt")
+          VALUES ($1, $2, $3, $4, 'admin', NULL, $5, true, NOW())
+          RETURNING id, name, phone, role, "tenantId", "platformPermissions", "isActive"
+        `,
+        [
+          id,
+          name,
+          normalizePhone(phone),
+          normalizedPin || null,
+          JSON.stringify(platformPermissions || []),
+        ],
+      );
+
+      return json({
+        success: true,
+        user: result.rows[0] || null,
+      });
+    }
+
+    /* =====================================================
        UNKNOWN POST ACTION
     ===================================================== */
 
@@ -2389,6 +2504,7 @@ export async function POST(request) {
         error: "Unknown platform POST action.",
 
         availableActions: [
+          "add-followup-note",
           "bulk-data",
           "create-free-subscription",
           "create-plan",
@@ -2467,7 +2583,17 @@ export async function PUT(request) {
       return auth.response;
     }
 
-    const body = await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch (error) {
+      return json(
+        {
+          error: "Invalid or empty request body. JSON is required.",
+        },
+        400,
+      );
+    }
 
     const { tenantId, planId } = body;
 
@@ -3524,6 +3650,182 @@ export async function PUT(request) {
     }
 
     /* =====================================================
+       UPDATE USER
+     ===================================================== */
+
+    if (action === "update-user") {
+      const { userId, name, phone } = body;
+
+      if (!userId) {
+        return json(
+          {
+            error: "userId is required.",
+          },
+          400,
+        );
+      }
+
+      if (!name) {
+        return json(
+          {
+            error: "Name is required.",
+          },
+          400,
+        );
+      }
+
+      const cleanPhone = normalizePhone(phone);
+
+      await db.query(
+        `
+          UPDATE users
+          SET
+            name = $1,
+            phone = $2
+          WHERE id = $3
+        `,
+        [name, cleanPhone || null, userId],
+      );
+
+      const result = await db.query(
+        `
+          SELECT
+            id,
+            email,
+            name,
+            role,
+            phone,
+            "tenantId"
+          FROM users
+          WHERE id = $1
+          LIMIT 1
+        `,
+        [userId],
+      );
+
+      return json({
+        success: true,
+        user: result.rows[0] || null,
+      });
+    }
+
+    /* =====================================================
+       CREATE PLATFORM USER
+    ===================================================== */
+
+    if (action === "create-platform-user") {
+      const { name, phone, pin, platformPermissions } = body;
+
+      if (!name) {
+        return json({ error: "Name is required." }, 400);
+      }
+
+      if (!phone) {
+        return json({ error: "Phone number is required." }, 400);
+      }
+
+      const normalizedPin = pin ? pin.trim() : null;
+
+      const result = await db.query(
+        `
+          INSERT INTO users (name, phone, "passwordHash", role, "tenantId", "platformPermissions", "isActive", "createdAt")
+          VALUES ($1, $2, $3, 'admin', NULL, $4, true, NOW())
+          RETURNING id, name, phone, role, "tenantId", "platformPermissions", "isActive"
+        `,
+        [
+          name,
+          normalizePhone(phone),
+          normalizedPin || null,
+          JSON.stringify(platformPermissions || []),
+        ],
+      );
+
+      return json({
+        success: true,
+        user: result.rows[0] || null,
+      });
+    }
+
+    /* =====================================================
+       UPDATE PLATFORM USER
+    ===================================================== */
+
+    if (action === "update-platform-user") {
+      const { userId, name, phone, platformPermissions, isActive, pin } = body;
+
+      if (!userId) {
+        return json({ error: "userId is required." }, 400);
+      }
+
+      const updateFields = [];
+      const values = [];
+      let paramIndex = 1;
+
+      if (name !== undefined) {
+        updateFields.push(`name = $${paramIndex}`);
+        values.push(name);
+        paramIndex++;
+      }
+
+      if (phone !== undefined) {
+        updateFields.push(`phone = $${paramIndex}`);
+        values.push(normalizePhone(phone));
+        paramIndex++;
+      }
+
+      if (platformPermissions !== undefined) {
+        updateFields.push(`"platformPermissions" = $${paramIndex}::jsonb`);
+        values.push(JSON.stringify(platformPermissions));
+        paramIndex++;
+      }
+
+      if (isActive !== undefined) {
+        updateFields.push(`"isActive" = $${paramIndex}`);
+        values.push(isActive);
+        paramIndex++;
+      }
+
+      if (pin !== undefined && String(pin).trim() !== "") {
+        // IMPORTANT: Hash the PIN using the same method as login.
+        updateFields.push(`"passwordHash" = $${paramIndex}`);
+        values.push(await hashPassword(String(pin).trim()));
+        paramIndex++;
+      }
+
+      if (updateFields.length === 0) {
+        return json({ error: "No fields provided for update." }, 400);
+      }
+
+      values.push(userId);
+
+      const result = await db.query(
+        `
+      UPDATE users
+      SET ${updateFields.join(", ")}
+      WHERE id = $${paramIndex}
+      RETURNING
+        id,
+        name,
+        phone,
+        role,
+        "tenantId",
+        "platformPermissions",
+        "isActive"
+    `,
+        values,
+      );
+
+      if (!result.rows.length) {
+        return json({ error: "Platform user not found." }, 404);
+      }
+
+      return json({
+        success: true,
+        user: result.rows[0],
+      });
+    }
+
+    /* =====================================================
        PLATFORM ACCESS CONTROL
 
        Suspend or restore a tenant. Reversible by design: this
@@ -4439,6 +4741,7 @@ export async function PUT(request) {
           "review-feature-request",
           "change-subscription",
           "update-user-role",
+          "update-user",
           "update-tenant",
           "update-plan",
           "update-feature",

@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Store,
   Users,
-  CreditCard,
-  Package,
   TicketPercent,
   FileSpreadsheet,
   History,
@@ -20,81 +18,121 @@ import {
   UserCircle,
   BarChart3,
   MessageCircle,
+  PhoneCall,
+  Shield,
 } from "lucide-react";
+
 const menu = [
   {
     label: "Dashboard",
     href: "/platform",
     icon: LayoutDashboard,
+    permission: "dashboard",
     match: (pathname) => pathname === "/platform",
   },
   {
     label: "Stores",
     href: "/platform/stores",
     icon: Store,
+    permission: "stores",
     match: (pathname) => pathname.startsWith("/platform/stores"),
   },
   {
     label: "Users",
     href: "/platform/users",
     icon: Users,
+    permission: "users",
     match: (pathname) => pathname.startsWith("/platform/users"),
+  },
+  {
+    label: "Follow-ups",
+    href: "/platform/followups",
+    icon: PhoneCall,
+    permission: "followups",
+    match: (pathname) => pathname.startsWith("/platform/followups"),
+  },
+  {
+    label: "Team & Access",
+    href: "/platform/team",
+    icon: Shield,
+    permission: "team",
+    match: (pathname) => pathname.startsWith("/platform/team"),
   },
   {
     label: "Send WhatsApp",
     href: "/platform/whatsapp",
     icon: MessageCircle,
+    permission: "whatsapp",
     match: (pathname) => pathname.startsWith("/platform/whatsapp"),
   },
   {
     label: "Features",
     href: "/platform/features",
     icon: Sparkles,
+    permission: "features",
     match: (pathname) => pathname.startsWith("/platform/features"),
   },
   {
     label: "Feature Payments",
     href: "/platform/feature-requests",
     icon: BadgeIndianRupee,
+    permission: "feature_requests",
     match: (pathname) => pathname.startsWith("/platform/feature-requests"),
   },
   {
     label: "Partners",
     href: "/platform/partners",
     icon: Handshake,
+    permission: "partners",
     match: (pathname) => pathname.startsWith("/platform/partners"),
   },
   {
     label: "Coupon Codes",
     href: "/platform/coupons",
     icon: TicketPercent,
+    permission: "coupons",
     match: (pathname) => pathname.startsWith("/platform/coupons"),
   },
   {
     label: "Activity Log",
     href: "/platform/audit-log",
     icon: History,
+    permission: "audit",
     match: (pathname) => pathname.startsWith("/platform/audit-log"),
   },
   {
     label: "Analytics",
     href: "/platform/analytics",
     icon: BarChart3,
+    permission: "analytics",
     match: (pathname) => pathname.startsWith("/platform/analytics"),
   },
   {
     label: "Bulk Data",
     href: "/platform/bulk-data",
     icon: FileSpreadsheet,
+    permission: "bulk_data",
     match: (pathname) => pathname.startsWith("/platform/bulk-data"),
   },
   {
     label: "My Profile",
     href: "/platform/profile",
     icon: UserCircle,
+    permission: "profile",
     match: (pathname) => pathname.startsWith("/platform/profile"),
   },
 ];
+
+function canAccessPlatformSection(user, permission) {
+  if (!user || user.role !== "admin" || user.tenantId) return false;
+  if (!permission) return true;
+  const perms = Array.isArray(user.platformPermissions) ? user.platformPermissions : null;
+  // Legacy admins / missing permissions => full access (matches server).
+  if (perms === null) return true;
+  if (perms.includes("platform_super_admin")) return true;
+  if (perms.length === 0) return true;
+  return perms.includes(permission);
+}
 
 export default function PlatformLayout({ children }) {
   const router = useRouter();
@@ -212,6 +250,16 @@ export default function PlatformLayout({ children }) {
     return item.match(pathname);
   }
 
+  const visibleMenu = useMemo(
+    () => menu.filter((item) => canAccessPlatformSection(user, item.permission)),
+    [user],
+  );
+
+  const activeItem = menu.find((item) => item.match(pathname));
+  const accessDenied = Boolean(
+    user && activeItem && !canAccessPlatformSection(user, activeItem.permission),
+  );
+
   /*
    * =========================================================
    * AUTH LOADING
@@ -308,7 +356,7 @@ export default function PlatformLayout({ children }) {
           ================================================= */}
 
           <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-            {menu.map((item) => {
+            {visibleMenu.map((item) => {
               const Icon = item.icon;
               const active = isActive(item);
 
@@ -405,7 +453,20 @@ export default function PlatformLayout({ children }) {
             PAGE CONTENT
         =================================================== */}
 
-        <main>{children}</main>
+        <main>
+          {accessDenied ? (
+            <div className="p-6 lg:p-8">
+              <div className="max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6">
+                <h1 className="text-lg font-semibold text-amber-900">Access not enabled</h1>
+                <p className="mt-2 text-sm text-amber-800">
+                  Your platform account does not have access to this section. Ask a super admin to enable it in Team &amp; Access.
+                </p>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
       </div>
     </div>
   );

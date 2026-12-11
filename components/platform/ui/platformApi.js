@@ -26,17 +26,27 @@ export function getStoredUser() {
   }
 }
 
+function getTrackingContext() {
+  const user = getStoredUser();
+  return {
+    userId: user?.id || user?.userId || null,
+    role: user?.role || null,
+  };
+}
+
 export function trackPlatformEvent(eventType, data = {}) {
   if (typeof window === "undefined") return;
 
   const context = getTrackingContext();
+  const token = getPlatformToken();
+  if (!token) return;
   
   // Send to analytics endpoint
   fetch("/api/platform/analytics", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${getPlatformToken()}`,
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({
       eventType,
@@ -60,6 +70,12 @@ export async function platformApi(action, options = {}) {
 
   const { method = "GET", body, query = {}, signal, path } = options;
 
+  // Include action in the JSON body for POST and PUT requests;
+  // keep the query param for GET/other methods (server reads from body for POST/PUT).
+  const bodyPost = ["POST", "PUT"].includes(method)
+    ? { action, ...(body || {}) }
+    : undefined;
+
   const params = new URLSearchParams();
 
   if (action) {
@@ -78,14 +94,14 @@ export async function platformApi(action, options = {}) {
     Authorization: `Bearer ${token}`,
   };
 
-  if (body !== undefined) {
+  if (bodyPost) {
     headers["Content-Type"] = "application/json";
   }
 
   const response = await fetch(url, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: bodyPost ? JSON.stringify(bodyPost) : undefined,
     cache: "no-store",
     signal,
   });

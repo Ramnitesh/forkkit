@@ -42,6 +42,20 @@ function Info({ label, value }) {
   );
 }
 
+function EditField({ label, value, onChange, placeholder }) {
+  return (
+    <label className="block">
+      <span className="text-xs text-slate-500">{label}</span>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="mt-1 w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500"
+      />
+    </label>
+  );
+}
+
 /* Are the answers of the pending industry different from the saved ones? */
 function setupDiffers(currentSetup, nextSetup, industry) {
   const fields = getIndustrySetup(industry)?.fields || [];
@@ -75,6 +89,11 @@ export default function TenantModal({ tenantId, onClose }) {
   const [changeError, setChangeError] = useState("");
   const [tab, setTab] = useState("overview");
 
+  const [editingContact, setEditingContact] = useState(false);
+  const [contactDraft, setContactDraft] = useState({ phone: "", whatsappNumber: "", email: "", address: "" });
+  const [savingContact, setSavingContact] = useState(false);
+  const [contactError, setContactError] = useState("");
+
   const loadTenant = useCallback(async () => {
     try {
       setLoading(true);
@@ -87,6 +106,12 @@ export default function TenantModal({ tenantId, onClose }) {
       });
 
       setData(result);
+      setContactDraft({
+        phone: result?.tenant?.phone || "",
+        whatsappNumber: result?.tenant?.whatsappNumber || result?.tenant?.whatsapp || "",
+        email: result?.tenant?.email || "",
+        address: result?.tenant?.address || "",
+      });
 
       /* Start the editor from the store's current business type. */
       setPending({
@@ -175,6 +200,30 @@ export default function TenantModal({ tenantId, onClose }) {
     }
   };
 
+  async function saveContact() {
+    try {
+      setSavingContact(true);
+      setContactError("");
+      const result = await platformApi("update-tenant", {
+        method: "PUT",
+        body: {
+          tenantId,
+          phone: contactDraft.phone,
+          whatsappNumber: contactDraft.whatsappNumber,
+          email: contactDraft.email,
+          address: contactDraft.address,
+        },
+      });
+      setData((current) => ({ ...current, tenant: result.tenant || { ...(current?.tenant || {}), ...contactDraft } }));
+      setEditingContact(false);
+      await loadTenant();
+    } catch (err) {
+      setContactError(err?.message || "Unable to update contact details.");
+    } finally {
+      setSavingContact(false);
+    }
+  }
+
   return (
     <>
       <Modal
@@ -259,22 +308,40 @@ export default function TenantModal({ tenantId, onClose }) {
 
             {tab === "overview" && (
               <>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold text-slate-900">Store contact</h3>
+                    <p className="text-xs text-slate-500 mt-1">Admin can correct business mobile numbers and contact details.</p>
+                  </div>
+                  {!editingContact ? (
+                    <button type="button" onClick={() => { setContactError(""); setEditingContact(true); }} className="px-3 py-2 rounded-lg border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                      Edit contact
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={() => { setEditingContact(false); setContactError(""); loadTenant(); }} className="px-3 py-2 rounded-lg border text-sm bg-white" disabled={savingContact}>Cancel</button>
+                      <button type="button" onClick={saveContact} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium disabled:opacity-50" disabled={savingContact}>{savingContact ? "Saving..." : "Save"}</button>
+                    </div>
+                  )}
+                </div>
+                {contactError && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{contactError}</div>}
+
                 <div className="grid sm:grid-cols-2 gap-4">
-                  {/* <Info label="Business Email" value={data?.tenant?.email} /> */}
-
-                  <Info
-                    label="WhatsApp Number"
-                    value={
-                      data?.tenant?.whatsappNumber || data?.tenant?.whatsapp
-                    }
-                  />
-
-                  <Info
-                    label="Business Phone"
-                    value={data?.tenant?.phone || data?.tenant?.phoneNumber}
-                  />
-
-                  <Info label="Address" value={data?.tenant?.address} />
+                  {editingContact ? (
+                    <>
+                      <EditField label="Business phone / mobile" value={contactDraft.phone} onChange={(v) => setContactDraft((s) => ({ ...s, phone: v }))} placeholder="Business mobile number" />
+                      <EditField label="WhatsApp number" value={contactDraft.whatsappNumber} onChange={(v) => setContactDraft((s) => ({ ...s, whatsappNumber: v }))} placeholder="WhatsApp number" />
+                      <EditField label="Business email" value={contactDraft.email} onChange={(v) => setContactDraft((s) => ({ ...s, email: v }))} placeholder="Email" />
+                      <EditField label="Address" value={contactDraft.address} onChange={(v) => setContactDraft((s) => ({ ...s, address: v }))} placeholder="Address" />
+                    </>
+                  ) : (
+                    <>
+                      <Info label="WhatsApp Number" value={data?.tenant?.whatsappNumber || data?.tenant?.whatsapp} />
+                      <Info label="Business Phone" value={data?.tenant?.phone || data?.tenant?.phoneNumber} />
+                      <Info label="Business Email" value={data?.tenant?.email} />
+                      <Info label="Address" value={data?.tenant?.address} />
+                    </>
+                  )}
 
                   <Info
                     label="Industry"

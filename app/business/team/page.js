@@ -21,7 +21,34 @@ import {
   ChevronDown,
   ChevronUp,
   Settings,
+  MoreVertical,
+  Check,
+  Eye,
+  X,
+  LockKeyhole,
+  ShoppingBag,
+  Palette,
+  UserRound,
+  ReceiptText,
+  Wallet,
+  Crown,
+  Boxes,
+  Gift,
 } from "lucide-react";
+
+const PERMISSION_ICONS = {
+  orders: ShoppingBag,
+  products: Palette,
+  customers: UserRound,
+  invoices: ReceiptText,
+  wallet: Wallet,
+  membership: Crown,
+  staff: Users,
+  outlets: Building2,
+  inventory: Boxes,
+  resources: Briefcase,
+  coupons: Gift,
+};
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -42,16 +69,27 @@ import {
   PERMISSIONS,
   OWNER_ONLY_KEYS,
   PERMISSION_ACTIONS,
-  ACTION_LABELS,
   DEFAULT_STAFF_PERMISSIONS,
 } from "@/lib/permissions";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const ATTENDANCE_OPTIONS = [
-  { value: "present", label: "Present", cls: "bg-success-surface text-success-foreground" },
-  { value: "absent", label: "Absent", cls: "bg-danger-surface text-danger-foreground" },
-  { value: "leave", label: "Leave", cls: "bg-info-surface text-info-foreground" },
+  {
+    value: "present",
+    label: "Present",
+    cls: "bg-success-surface text-success-foreground",
+  },
+  {
+    value: "absent",
+    label: "Absent",
+    cls: "bg-danger-surface text-danger-foreground",
+  },
+  {
+    value: "leave",
+    label: "Leave",
+    cls: "bg-info-surface text-info-foreground",
+  },
   {
     value: "half_day",
     label: "Half day",
@@ -67,9 +105,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 const daysAgo = (n) => {
   const d = new Date();
-
   d.setDate(d.getDate() - n);
-
   return d.toISOString().slice(0, 10);
 };
 
@@ -79,28 +115,21 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 /* small helpers                                                       */
 /* ------------------------------------------------------------------ */
 
-/** Legacy-aware grant check: "orders" (full) or "orders:edit". */
 function hasGrant(perms, key, action) {
   const list = Array.isArray(perms) ? perms : [];
-
   return list.includes(`${key}:${action}`) || list.includes(key);
 }
 
-/** Count distinct modules with any grant (collapsed-row summary). */
 function grantedModuleCount(perms) {
   const list = Array.isArray(perms) ? perms : [];
-
   return new Set(list.map((g) => String(g).split(":")[0])).size;
 }
 
-/** Toggle one (module, action) cell, keeping read implied. */
 function toggleGrant(perms, key, action) {
   const cur = new Set(Array.isArray(perms) ? perms : []);
 
-  // Convert legacy bare permission into explicit action permissions.
   if (cur.has(key)) {
     cur.delete(key);
-
     PERMISSION_ACTIONS.forEach((a) => {
       cur.add(`${key}:${a}`);
     });
@@ -108,14 +137,12 @@ function toggleGrant(perms, key, action) {
 
   const permission = `${key}:${action}`;
 
-  // Toggle the selected action.
   if (cur.has(permission)) {
     cur.delete(permission);
   } else {
     cur.add(permission);
   }
 
-  // Read is required whenever any permission exists for this module.
   const moduleGrants = [...cur].filter((grant) => grant.startsWith(`${key}:`));
 
   const hasAnyGrant = moduleGrants.length > 0;
@@ -125,8 +152,6 @@ function toggleGrant(perms, key, action) {
     cur.add(`${key}:read`);
   }
 
-  // If only read was somehow left after disabling everything else,
-  // keep read because it is the base permission.
   if (!hasNonReadGrant && action !== "read") {
     cur.add(`${key}:read`);
   }
@@ -144,14 +169,12 @@ function hoursBetween(checkIn, checkOut) {
 
   let mins = ho * 60 + mo - (hi * 60 + mi);
 
-  if (mins < 0) mins += 24 * 60; /* overnight shift */
+  if (mins < 0) mins += 24 * 60;
 
   const h = Math.floor(mins / 60);
-
   const m = mins % 60;
 
   if (m) return `${h}h ${m}m`;
-
   return `${h}h`;
 }
 
@@ -167,118 +190,150 @@ function statusChip(status) {
 }
 
 /* ------------------------------------------------------------------ */
-/* permission matrix widget (staff rows + add dialog)                  */
+/* permission matrix                                                   */
 /* ------------------------------------------------------------------ */
 
 function PermissionMatrix({ perms, onToggle, compact = false }) {
-  const actionDescriptions = {
-    read: "View and access this feature",
-    create: "Create new records",
-    edit: "Edit existing records",
-    delete: "Delete records",
+  const actionConfig = {
+    read: {
+      label: "View",
+      description: "View and access",
+      icon: Eye,
+    },
+    create: {
+      label: "Add",
+      description: "Create new",
+      icon: Plus,
+    },
+    edit: {
+      label: "Edit",
+      description: "Modify existing",
+      icon: Pencil,
+    },
+    delete: {
+      label: "Delete",
+      description: "Remove records",
+      icon: Trash2,
+    },
   };
 
-  const actionShortLabels = {
-    read: "View",
-    create: "Add",
-    edit: "Edit",
-    delete: "Delete",
-  };
+  /* Feature icon component (from permissions catalog) */
+  const FeatureIcon = PERMISSION_ICONS;
 
   return (
-    <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted/70">
-      <div className="min-w-[620px]">
-        {/* HEADER */}
-        <div
-          className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 border-b bg-card px-3 ${ compact ? "py-2" : "py-2.5" }`}
-        >
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-              Feature
-            </span>
+    <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      {/* Matrix heading */}
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-foreground sm:text-sm">
+              Feature permissions
+            </p>
+            <p className="hidden text-[10px] text-muted-foreground sm:block">
+              Choose what this team member can view, add, edit, and delete.
+            </p>
           </div>
-
-          {PERMISSION_ACTIONS.map((action) => (
-            <div key={action} className="text-center">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                {actionShortLabels[action]}
-              </div>
-            </div>
-          ))}
         </div>
 
-        {/* PERMISSION ROWS */}
-        <div className="divide-y divide-border">
-          {GRANTABLE.map((mod) => (
-            <div
-              key={mod.key}
-              className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 px-3 ${ compact ? "py-1.5" : "py-2" }`}
-            >
-              {/* FEATURE DESCRIPTION */}
-              <div className="min-w-0 pr-2">
-                <div
-                  className="truncate text-xs font-semibold text-foreground"
-                  title={mod.description}
-                >
-                  {mod.label}
-                </div>
+        <span className="shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-2 py-1 text-[9px] font-semibold text-muted-foreground sm:text-[10px]">
+          {grantedModuleCount(perms)} of {GRANTABLE.length} enabled
+        </span>
+      </div>
 
-                {mod.description ? (
-                  <div
-                    className="mt-0.5 line-clamp-2 text-[10px] leading-tight text-muted-foreground"
-                    title={mod.description}
-                  >
-                    {mod.description}
-                  </div>
-                ) : null}
-              </div>
+      {/* Feature rows */}
+      <div className="divide-y divide-border">
+        {GRANTABLE.map((mod) => (
+          <div
+            key={mod.key}
+            className="flex min-w-0 items-center gap-2 px-2.5 py-2.5 transition-colors hover:bg-muted/20 sm:gap-3 sm:px-4 sm:py-3"
+          >
+            {/* Feature information */}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              {(() => {
+                const Icon = PERMISSION_ICONS[mod.key];
+                return Icon ? (
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                ) : null;
+              })()}
+              <p
+                className="min-w-0 flex-1 truncate text-[11px] font-semibold text-foreground sm:text-xs"
+                title={mod.label}
+              >
+                {mod.label}
+              </p>
 
-              {/* FOUR ACTION CHECKBOXES */}
+              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold text-muted-foreground">
+                {
+                  PERMISSION_ACTIONS.filter((action) =>
+                    hasGrant(perms, mod.key, action),
+                  ).length
+                }
+                /4
+              </span>
+            </div>
+
+            {/* Four compact horizontal permission buttons */}
+            <div className="grid w-[176px] shrink-0 grid-cols-4 gap-1 sm:w-[240px] sm:gap-1.5">
               {PERMISSION_ACTIONS.map((action) => {
                 const checked = hasGrant(perms, mod.key, action);
-
-                const isRead = action === "read";
+                const config = actionConfig[action];
+                const Icon = config?.icon || Check;
+                const isDelete = action === "delete";
 
                 return (
-                  <div
+                  <button
                     key={action}
-                    className="flex flex-col items-center justify-center"
+                    type="button"
+                    aria-label={`${config?.label || action} ${mod.label}`}
+                    aria-pressed={checked}
+                    title={`${mod.label}: ${config?.description || action}`}
+                    onClick={() => onToggle(mod.key, action)}
+                    className={`
+                      flex h-8 min-w-0 items-center justify-center gap-0.5
+                      rounded-md border px-0.5 text-[9px] font-semibold
+                      transition-all duration-150
+                      focus-visible:outline-none focus-visible:ring-2
+                      focus-visible:ring-primary focus-visible:ring-offset-1
+                      active:scale-95
+                      sm:h-9 sm:gap-1 sm:px-1.5 sm:text-[10px]
+                      ${
+                        checked
+                          ? isDelete
+                            ? "border-danger/30 bg-danger-surface text-danger-foreground"
+                            : "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-primary/5 hover:text-foreground"
+                      }
+                    `}
                   >
-                    <label
-                      className="group flex cursor-pointer items-center justify-center"
-                      title={`${mod.label}: ${actionDescriptions[action]}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => onToggle(mod.key, action)}
-                        className={`cursor-pointer rounded border-border accent-primary ${ compact ? "h-3.5 w-3.5" : "h-4 w-4" }`}
-                      />
-                    </label>
-
-                    {isRead && (
-                      <span className="mt-0.5 text-[8px] text-muted-foreground">
-                        base
-                      </span>
+                    {checked ? (
+                      <Check className="h-3 w-3 shrink-0" strokeWidth={3} />
+                    ) : (
+                      <Icon className="h-3 w-3 shrink-0" />
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
+      </div>
 
-        {/* HELP */}
-        <div className="border-t bg-card px-3 py-2">
-          <p className="text-[10px] leading-relaxed text-muted-foreground">
-            <strong className="text-muted-foreground">View</strong> allows access to
-            the feature. <strong className="text-muted-foreground">Add</strong>{" "}
-            allows creating records.{" "}
-            <strong className="text-muted-foreground">Edit</strong> allows changing
-            existing records.{" "}
-            <strong className="text-muted-foreground">Delete</strong> allows removing
-            records.
-          </p>
+      {/* Permission legend */}
+      <div className="border-t border-border bg-muted/30 px-3 py-2 sm:px-4">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+          {Object.entries(actionConfig).map(([action, config]) => {
+            const Icon = config.icon;
+
+            return (
+              <div key={action} className="flex min-w-0 items-center gap-1">
+                <Icon className="h-3 w-3 shrink-0 text-muted-foreground" />
+                <span className="truncate text-[9px] text-muted-foreground sm:text-[10px]">
+                  {config.label}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -312,12 +367,12 @@ export default function BusinessTeamPage() {
   const [newPerms, setNewPerms] = useState([...DEFAULT_STAFF_PERMISSIONS]);
   const [editFor, setEditFor] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [editPerms, setEditPerms] = useState([]);
   const [savingEdit, setSavingEdit] = useState(false);
 
-  /* staff rows collapse by default; id of the expanded member */
   const [expandedId, setExpandedId] = useState(null);
 
-  /* shifts + team attendance (owner/manager) */
+  /* shifts + attendance */
   const [staffData, setStaffData] = useState(null);
   const [date, setDate] = useState(today());
   const [shiftFor, setShiftFor] = useState(null);
@@ -335,7 +390,7 @@ export default function BusinessTeamPage() {
   });
   const [savingOverride, setSavingOverride] = useState(false);
 
-  /* attendance history (manager) */
+  /* attendance history */
   const [history, setHistory] = useState(null);
   const [historyUser, setHistoryUser] = useState("");
   const [historyFrom, setHistoryFrom] = useState(daysAgo(30));
@@ -344,18 +399,17 @@ export default function BusinessTeamPage() {
 
   /* staff self-service */
   const [self, setSelf] = useState(null);
-  const [selfBusy, setSelfBusy] = useState(null); /* "checkIn" | "checkOut" */
+  const [selfBusy, setSelfBusy] = useState(null);
 
-  /* storefront preference (Team & Staff settings tab) */
-  const [teamSettings, setTeamSettings] = useState({ ...DEFAULT_TEAM_SETTINGS });
+  /* storefront preference */
+  const [teamSettings, setTeamSettings] = useState({
+    ...DEFAULT_TEAM_SETTINGS,
+  });
   const [savingTeamSettings, setSavingTeamSettings] = useState(false);
 
   const role = me?.role;
-
   const isOwner = ["owner", "super_admin"].includes(role);
-
   const isManager = ["owner", "manager", "super_admin"].includes(role);
-
   const isStaffOnly = role === "staff";
 
   const openAddRef = useRef(() => setShowAdd(true));
@@ -431,8 +485,9 @@ export default function BusinessTeamPage() {
 
       const payload = await res.json();
 
-      if (!res.ok)
+      if (!res.ok) {
         throw new Error(payload.error || "Failed to load attendance");
+      }
 
       setSelf(payload);
     } catch (error) {
@@ -478,14 +533,18 @@ export default function BusinessTeamPage() {
 
         const payload = await res.json();
 
-        if (!res.ok) throw new Error(payload.error || "Failed to load account");
+        if (!res.ok) {
+          throw new Error(payload.error || "Failed to load account");
+        }
 
         if (cancelled) return;
 
         const user = payload.user;
 
         setMe(user);
-        setTeamSettings(resolveTeamSettings(payload.tenant || payload.business));
+        setTeamSettings(
+          resolveTeamSettings(payload.tenant || payload.business),
+        );
 
         if (["owner", "super_admin"].includes(user.role)) {
           await loadMembers();
@@ -531,6 +590,16 @@ export default function BusinessTeamPage() {
   /* ---------------- members tab actions ---------------- */
 
   const addMember = async () => {
+    if (!form.name.trim()) {
+      toast.error("Please enter the member name");
+      return;
+    }
+
+    if (!form.phone.trim()) {
+      toast.error("Please enter the phone number");
+      return;
+    }
+
     setAdding(true);
 
     try {
@@ -555,7 +624,9 @@ export default function BusinessTeamPage() {
 
       if (!res.ok) throw new Error(payload.error || "Failed to add member");
 
-      toast.success(`${form.name} added - they can sign in with OTP and set a PIN`);
+      toast.success(
+        `${form.name} added - they can sign in with OTP and set a PIN`,
+      );
 
       setShowAdd(false);
       setForm({
@@ -595,7 +666,6 @@ export default function BusinessTeamPage() {
 
       if (!res.ok) {
         const payload = await res.json();
-
         throw new Error(payload.error || "Failed to save permissions");
       }
     } catch (error) {
@@ -612,17 +682,29 @@ export default function BusinessTeamPage() {
   const openEdit = (member) => {
     setEditForm({
       name: member.name || "",
+      phone: member.phone || "",
       email: member.email || "",
       role: member.role,
       outletId: member.outletId || "",
       responsibility: member.responsibility || "",
     });
 
+    setEditPerms(
+      Array.isArray(member.permissions)
+        ? [...member.permissions]
+        : [...DEFAULT_STAFF_PERMISSIONS],
+    );
+
     setEditFor(member);
   };
 
   const saveEdit = async () => {
     if (!editFor) return;
+
+    if (!editForm.name?.trim()) {
+      toast.error("Please enter the member name");
+      return;
+    }
 
     if (
       editForm.role !== editFor.role &&
@@ -650,10 +732,12 @@ export default function BusinessTeamPage() {
         },
         body: JSON.stringify({
           name: editForm.name.trim(),
+          phone: editForm.phone.trim() || undefined,
           email: editForm.email.trim() || undefined,
           role: editForm.role,
           outletId: editForm.outletId || undefined,
           responsibility: editForm.responsibility.trim() || undefined,
+          permissions: editForm.role === "manager" ? [] : editPerms,
         }),
       });
 
@@ -662,9 +746,7 @@ export default function BusinessTeamPage() {
       if (!res.ok) throw new Error(payload.error || "Failed to save");
 
       toast.success("Member updated");
-
       setEditFor(null);
-
       loadMembers();
     } catch (error) {
       toast.error(error.message);
@@ -691,18 +773,12 @@ export default function BusinessTeamPage() {
       if (!res.ok) throw new Error(payload.error || "Failed");
 
       toast.success(next ? "Account activated" : "Account deactivated");
-
       loadMembers();
     } catch (error) {
       toast.error(error.message);
     }
   };
 
-  /*
-   * This one setting lives on the tenant row instead of a team member, so it
-   * goes through the same owner/manager tenant save route as Settings. The
-   * optimistic value is rolled back if the server refuses the write.
-   */
   const saveTeamSettings = async (patch) => {
     const previous = teamSettings;
     const next = { ...teamSettings, ...patch };
@@ -758,7 +834,6 @@ export default function BusinessTeamPage() {
       if (!res.ok) throw new Error(payload.error || "Failed");
 
       toast.success("Member removed");
-
       loadMembers();
     } catch (error) {
       toast.error(error.message);
@@ -786,7 +861,6 @@ export default function BusinessTeamPage() {
 
       toast.success("Shift added");
       setShiftFor(null);
-
       loadStaff(date);
     } catch (error) {
       toast.error(error.message);
@@ -797,7 +871,10 @@ export default function BusinessTeamPage() {
     try {
       const res = await fetch(
         `/api/business/staff/shifts?id=${encodeURIComponent(shiftId)}`,
-        { method: "DELETE", headers: { Authorization: `Bearer ${token()}` } },
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token()}` },
+        },
       );
 
       const payload = await res.json();
@@ -871,9 +948,7 @@ export default function BusinessTeamPage() {
       if (!res.ok) throw new Error(payload.error || "Failed to save");
 
       toast.success("Attendance updated");
-
       setOverrideFor(null);
-
       loadStaff(date);
     } catch (error) {
       toast.error(error.message);
@@ -900,7 +975,6 @@ export default function BusinessTeamPage() {
       if (!res.ok) throw new Error(payload.error || "Failed");
 
       toast.success(action === "checkIn" ? "Checked in" : "Checked out");
-
       loadSelf();
     } catch (error) {
       toast.error(error.message);
@@ -958,7 +1032,11 @@ export default function BusinessTeamPage() {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm ${ tab === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted" }`}
+            className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm ${
+              tab === t.id
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted"
+            }`}
           >
             <t.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="sm:hidden">
@@ -973,7 +1051,7 @@ export default function BusinessTeamPage() {
       {tab === "members" && (
         <div className="space-y-3 sm:space-y-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-center justify-between text-[11px] text-muted-foreground sm:block sm:text-sm sm:text-muted-foreground">
+            <p className="flex items-center justify-between text-[11px] text-muted-foreground sm:block sm:text-sm">
               {members.filter((m) => m.role === "staff").length} staff ·{" "}
               {members.filter((m) => m.role === "manager").length} managers
               <span className="sm:hidden">
@@ -982,32 +1060,32 @@ export default function BusinessTeamPage() {
             </p>
           </div>
 
-          <Card className="space-y-2 border-0 bg-transparent p-0 shadow-none sm:space-y-0 sm:border sm:bg-card sm:p-5 sm:shadow-sm">
+          <Card className="space-y-2 overflow-visible border-0 bg-transparent p-0 shadow-none sm:space-y-0 sm:border sm:bg-card sm:p-5 sm:shadow-sm">
             {!members.length ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
                 No team members yet - add your first staff member or manager.
               </p>
             ) : (
-              <div className="space-y-2 sm:space-y-0 sm:divide-y">
+              <div className="relative space-y-2 overflow-visible sm:space-y-0 sm:divide-y">
                 {members.map((member) => {
                   const outlet = outlets.find((o) => o.id === member.outletId);
-
                   const isSelf = member.id === me?.id;
 
                   return (
                     <div
                       key={member.id}
-                      className="rounded-xl border border-border bg-card p-3 shadow-sm sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:py-4 sm:shadow-none"
+                      className="relative overflow-visible rounded-xl border border-border bg-card p-3 shadow-sm sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:py-4 sm:shadow-none"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-start gap-2.5">
+                      <div className="flex items-start justify-between gap-2 sm:gap-3">
+                        <div className="flex min-w-0 flex-1 items-start gap-2.5">
                           <ProfileCircle
                             name={member.name}
                             phone={member.phone}
                             className="h-8 w-8 text-[11px] sm:h-9 sm:w-9"
                           />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-bold">
                                 {member.name || "Unnamed"}
                                 {isSelf && (
@@ -1018,7 +1096,13 @@ export default function BusinessTeamPage() {
                               </span>
 
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${member.role === "owner" ? "bg-warning-surface text-warning-foreground" : member.role === "manager" ? "bg-info-surface text-info-foreground" : "bg-muted text-foreground"}`}
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  member.role === "owner"
+                                    ? "bg-warning-surface text-warning-foreground"
+                                    : member.role === "manager"
+                                      ? "bg-info-surface text-info-foreground"
+                                      : "bg-muted text-foreground"
+                                }`}
                               >
                                 {member.role}
                               </span>
@@ -1036,6 +1120,7 @@ export default function BusinessTeamPage() {
                                 <Phone className="h-3 w-3" />
                                 {normalizePhone(member.phone) || "-"}
                               </span>
+
                               {member.email ? (
                                 <span>· {member.email}</span>
                               ) : null}
@@ -1060,6 +1145,7 @@ export default function BusinessTeamPage() {
                                 Full access to every feature
                               </p>
                             )}
+
                             {member.role === "owner" && (
                               <p className="mt-1.5 text-[10px] text-muted-foreground sm:text-xs">
                                 Full administrative permissions
@@ -1068,7 +1154,75 @@ export default function BusinessTeamPage() {
                           </div>
                         </div>
 
-                        {/* actions */}
+                        {/* MOBILE ACTION MENU */}
+                        {member.role !== "owner" &&
+                          member.role !== "super_admin" && (
+                            <details className="group relative z-[60] ml-auto shrink-0 sm:hidden">
+                              <summary
+                                className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground transition hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden"
+                                aria-label={`Actions for ${
+                                  member.name || "member"
+                                }`}
+                                title="Member actions"
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </summary>
+
+                              <div className="absolute right-0 top-full z-[100] mt-1 w-44 overflow-hidden rounded-xl border border-border bg-card p-1.5 shadow-xl">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.currentTarget.closest("details").open =
+                                      false;
+                                    openEdit(member);
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-foreground transition hover:bg-muted"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Edit member
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.currentTarget.closest("details").open =
+                                      false;
+                                    toggleActive(member);
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-foreground transition hover:bg-muted"
+                                >
+                                  {member.isActive === false ? (
+                                    <>
+                                      <ShieldCheck className="h-3.5 w-3.5" />
+                                      Activate
+                                    </>
+                                  ) : (
+                                    <>
+                                      <ShieldOff className="h-3.5 w-3.5" />
+                                      Deactivate
+                                    </>
+                                  )}
+                                </button>
+
+                                <div className="my-1 border-t border-border" />
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.currentTarget.closest("details").open =
+                                      false;
+                                    removeMember(member);
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-destructive transition hover:bg-danger-surface"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Delete
+                                </button>
+                              </div>
+                            </details>
+                          )}
+
+                        {/* DESKTOP ACTIONS */}
                         {member.role !== "owner" &&
                           member.role !== "super_admin" && (
                             <div className="hidden shrink-0 gap-1.5 sm:flex">
@@ -1100,10 +1254,11 @@ export default function BusinessTeamPage() {
                               </Button>
 
                               <Button
-                                size="sm"
-                                variant="secondary"
-                                className="ml-auto h-7 px-1 text-[9px] font-medium"
-                                onClick={() => openOverride(member)}
+                                size="icon"
+                                variant="danger"
+                                className="h-8 w-8"
+                                onClick={() => removeMember(member)}
+                                aria-label={`Delete ${member.name || "member"}`}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -1111,90 +1266,6 @@ export default function BusinessTeamPage() {
                           )}
                       </div>
 
-                      {/*
-                       * Permission matrix (staff only) - collapsed by
-                       * default; expand to grant feature access.
-                       */}
-                      {member.role === "staff" && (
-                        <>
-                          {expandedId === member.id ? (
-                            <>
-                              <PermissionMatrix
-                                perms={member.permissions}
-                                onToggle={(key, action) =>
-                                  savePermission(
-                                    member,
-                                    toggleGrant(
-                                      member.permissions,
-                                      key,
-                                      action,
-                                    ),
-                                  )
-                                }
-                              />
-
-                              <button
-                                type="button"
-                                onClick={() => setExpandedId(null)}
-                                className="mt-2 flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-                              >
-                                <ChevronUp className="h-3.5 w-3.5" />
-                                Hide access
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setExpandedId(member.id)}
-                              className="mt-2 flex w-full items-center gap-1.5 rounded-lg border border-border bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-border hover:text-foreground sm:w-auto"
-                            >
-                              <ShieldCheck className="h-3.5 w-3.5" />
-                              {grantedModuleCount(member.permissions)}{" "}
-                              {grantedModuleCount(member.permissions) === 1
-                                ? "feature"
-                                : "features"}{" "}
-                              granted
-                              <ChevronDown className="h-3.5 w-3.5" />
-                              Give access
-                            </button>
-                          )}
-                        </>
-                      )}
-
-                      {member.role !== "owner" &&
-                        member.role !== "super_admin" && (
-                          <div className="mt-3 flex items-center gap-2 border-t border-border pt-3 sm:hidden">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                className="h-7 px-2.5 text-xs"
-                                onClick={() => openEdit(member)}
-                              >
-                              <Pencil className="mr-1 h-3 w-3" />
-                              Edit
-                            </Button>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                className="h-7 px-2.5 text-xs"
-                                onClick={() => toggleActive(member)}
-                              >
-                              <ShieldOff className="mr-1 h-3 w-3" />
-                              {member.isActive === false
-                                ? "Activate"
-                                : "Deactivate"}
-                            </Button>
-                              <Button
-                                size="icon"
-                                variant="danger"
-                                className="ml-auto h-7 w-7"
-                                onClick={() => removeMember(member)}
-                                aria-label={`Delete ${member.name || "member"}`}
-                              >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        )}
                     </div>
                   );
                 })}
@@ -1216,13 +1287,11 @@ export default function BusinessTeamPage() {
           <Card className="p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-base font-bold">
-                  Prefer a team member
-                </h2>
+                <h2 className="text-base font-bold">Prefer a team member</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Show a team-member picker at storefront checkout, so
-                  customers can request who serves them on bookings and
-                  product orders. Off by default.
+                  Show a team-member picker at storefront checkout, so customers
+                  can request who serves them on bookings and product orders.
+                  Off by default.
                 </p>
               </div>
 
@@ -1237,9 +1306,9 @@ export default function BusinessTeamPage() {
             </div>
 
             <p className="mt-4 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-              The picker only appears where staff accounts exist. A customer&apos;s
-              choice is stored on the order and shown on their order details
-              page.
+              The picker only appears where staff accounts exist. A
+              customer&apos;s choice is stored on the order and shown on their
+              order details page.
             </p>
           </Card>
         </div>
@@ -1280,6 +1349,7 @@ export default function BusinessTeamPage() {
                 >
                   Date
                 </Label>
+
                 <div className="relative flex-1 sm:flex-none">
                   <CalendarDays className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -1290,6 +1360,7 @@ export default function BusinessTeamPage() {
                     className="h-8 w-full border-0 bg-muted pl-8 pr-1 text-[11px] font-semibold shadow-none focus-visible:ring-0 sm:w-40"
                   />
                 </div>
+
                 <Button
                   type="button"
                   size="sm"
@@ -1315,6 +1386,7 @@ export default function BusinessTeamPage() {
                     Daily log ({staffData.staff.length}{" "}
                     {staffData.staff.length === 1 ? "member" : "members"})
                   </p>
+
                   <div className="grid gap-2.5 lg:grid-cols-2">
                     {staffData.staff.map((member) => {
                       const a = attendanceFor(member.id);
@@ -1338,6 +1410,7 @@ export default function BusinessTeamPage() {
                                 phone={member.phone}
                                 className="h-7 w-7 text-[10px]"
                               />
+
                               <div className="min-w-0">
                                 <div className="truncate text-xs font-bold text-foreground">
                                   {member.name || "Unnamed"}
@@ -1393,7 +1466,9 @@ export default function BusinessTeamPage() {
                                     onClick={() =>
                                       markAttendance(member, option.value)
                                     }
-                                    className={`min-w-[48px] rounded-lg border px-2 py-1.5 text-[9px] font-semibold transition sm:text-[10px] ${ active ?`${option.cls} border-transparent`
+                                    className={`min-w-[48px] rounded-lg border px-2 py-1.5 text-[9px] font-semibold transition sm:text-[10px] ${
+                                      active
+                                        ? `${option.cls} border-transparent`
                                         : "border-border bg-muted text-muted-foreground hover:border-border hover:bg-card"
                                     }`}
                                   >
@@ -1406,7 +1481,7 @@ export default function BusinessTeamPage() {
                                 size="sm"
                                 variant="secondary"
                                 className="h-7 px-2.5 text-xs"
-                                onClick={() => toggleActive(member)}
+                                onClick={() => openOverride(member)}
                               >
                                 <Pencil className="mr-1 h-2.5 w-2.5" />
                                 Edit times
@@ -1434,24 +1509,6 @@ export default function BusinessTeamPage() {
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
                   <div className="space-y-1">
                     <Label className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
-                      Member
-                    </Label>
-                    <select
-                      className="h-8 w-full rounded-lg border border-border bg-card px-2 text-[10px] text-foreground sm:w-40"
-                      value={historyUser}
-                      onChange={(e) => setHistoryUser(e.target.value)}
-                    >
-                      <option value="">Everyone</option>
-                      {staffData?.staff.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name || m.phone}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
                       From
                     </Label>
                     <Input
@@ -1472,6 +1529,24 @@ export default function BusinessTeamPage() {
                       onChange={(e) => setHistoryTo(e.target.value)}
                       className="h-8 w-full text-[10px] sm:w-40"
                     />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
+                      Member
+                    </Label>
+                    <select
+                      className="h-8 w-full rounded-lg border border-border bg-card px-2 text-[10px] text-foreground sm:w-40"
+                      value={historyUser}
+                      onChange={(e) => setHistoryUser(e.target.value)}
+                    >
+                      <option value="">Everyone</option>
+                      {staffData?.staff.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name || m.phone}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <Button
@@ -1528,8 +1603,11 @@ export default function BusinessTeamPage() {
                                     </span>
                                   </p>
                                 </div>
+
                                 <span
-                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-bold capitalize ${statusChip(r.status)}`}
+                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-bold capitalize ${statusChip(
+                                    r.status,
+                                  )}`}
                                 >
                                   {r.status}
                                 </span>
@@ -1544,6 +1622,7 @@ export default function BusinessTeamPage() {
                                     {r.checkIn || "-"}
                                   </p>
                                 </div>
+
                                 <div>
                                   <p className="text-[7px] font-bold uppercase tracking-wide text-muted-foreground">
                                     Out
@@ -1552,6 +1631,7 @@ export default function BusinessTeamPage() {
                                     {r.checkOut || "-"}
                                   </p>
                                 </div>
+
                                 <div className="text-right">
                                   <p className="text-[7px] font-bold uppercase tracking-wide text-muted-foreground">
                                     Total
@@ -1579,6 +1659,7 @@ export default function BusinessTeamPage() {
                             <th className="px-3 py-2">Hours</th>
                           </tr>
                         </thead>
+
                         <tbody className="divide-y">
                           {history.length === 0 && (
                             <tr>
@@ -1590,6 +1671,7 @@ export default function BusinessTeamPage() {
                               </td>
                             </tr>
                           )}
+
                           {history.map((r) => (
                             <tr key={r.id}>
                               <td className="px-3 py-2">{r.date}</td>
@@ -1604,7 +1686,9 @@ export default function BusinessTeamPage() {
                               </td>
                               <td className="px-3 py-2">
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${statusChip(r.status)}`}
+                                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${statusChip(
+                                    r.status,
+                                  )}`}
                                 >
                                   {r.status}
                                 </span>
@@ -1633,86 +1717,105 @@ export default function BusinessTeamPage() {
           open={showAdd}
           onClose={adding ? undefined : () => setShowAdd(false)}
           closeDisabled={adding}
-          maxWidth="max-w-md"
+          maxWidth="max-w-3xl"
           title="Add team member"
           onSave={addMember}
           saving={adding}
-          saveLabel="Add"
-          bodyClassName="space-y-3"
+          saveLabel="Add member"
+          bodyClassName="max-h-[min(72vh,720px)] space-y-4 overflow-y-auto overscroll-contain px-1"
         >
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="add-role">Role</Label>
-              <select
-                id="add-role"
-                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-              >
-                <option value="staff">
-                  Staff - grant specific permissions
-                </option>
-                <option value="manager">Manager - full access</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="add-name">Name</Label>
-              <Input
-                id="add-name"
-                placeholder="Priya Sharma"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="add-phone">Phone (login)</Label>
-              <PhoneInput
-                id="add-phone"
-                value={form.phone}
-                onChange={(phone) => setForm({ ...form, phone })}
-              />
-            </div>
-
-            {/* Email input removed */}
-
-            {outlets.length > 0 && (
-              <div className="space-y-2">
-                <Label htmlFor="add-outlet">Outlet</Label>
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="add-role">Role</Label>
                 <select
-                  id="add-outlet"
-                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                  value={form.outletId}
-                  onChange={(e) =>
-                    setForm({ ...form, outletId: e.target.value })
-                  }
+                  id="add-role"
+                  className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value })}
                 >
-                  <option value="">Any / all outlets</option>
-                  {outlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
+                  <option value="staff">
+                    Staff - grant specific permissions
+                  </option>
+                  <option value="manager">Manager - full access</option>
                 </select>
               </div>
-            )}
 
-            <div className="space-y-2">
-              <Label htmlFor="add-resp">Responsibility (optional)</Label>
-              <Input
-                id="add-resp"
-                placeholder="e.g. hair stylist, kitchen, front desk"
-                value={form.responsibility}
-                onChange={(e) =>
-                  setForm({ ...form, responsibility: e.target.value })
-                }
-              />
+              <div className="space-y-2">
+                <Label htmlFor="add-name">Name</Label>
+                <Input
+                  id="add-name"
+                  placeholder="Priya Sharma"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="h-10"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="add-phone">Phone (login)</Label>
+                <PhoneInput
+                  id="add-phone"
+                  value={form.phone}
+                  onChange={(phone) => setForm({ ...form, phone })}
+                />
+              </div>
+
+              {outlets.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="add-outlet">Outlet</Label>
+                  <select
+                    id="add-outlet"
+                    className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    value={form.outletId}
+                    onChange={(e) =>
+                      setForm({ ...form, outletId: e.target.value })
+                    }
+                  >
+                    <option value="">Any / all outlets</option>
+                    {outlets.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="add-resp">Responsibility (optional)</Label>
+                <Input
+                  id="add-resp"
+                  placeholder="e.g. hair stylist, kitchen, front desk"
+                  value={form.responsibility}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      responsibility: e.target.value,
+                    })
+                  }
+                  className="h-10"
+                />
+              </div>
             </div>
 
             {form.role === "staff" && (
-              <div className="space-y-2">
-                <Label>Permissions</Label>
+              <div className="border-t border-border pt-4">
+                <div className="mb-2 flex items-start gap-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <ShieldCheck className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-foreground">
+                      Set feature access
+                    </h3>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      Select the actions this staff member can perform. You can
+                      change these permissions later.
+                    </p>
+                  </div>
+                </div>
+
                 <PermissionMatrix
                   perms={newPerms}
                   onToggle={(key, action) =>
@@ -1721,8 +1824,22 @@ export default function BusinessTeamPage() {
                 />
               </div>
             )}
-          </div>
 
+            {form.role === "manager" && (
+              <div className="flex items-start gap-3 rounded-xl border border-info/20 bg-info-surface/50 p-3">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-info" />
+                <div>
+                  <p className="text-xs font-bold text-foreground">
+                    Manager access
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    Managers automatically get access to all business features
+                    except team management.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
         </Modal>
       )}
 
@@ -1732,76 +1849,145 @@ export default function BusinessTeamPage() {
           open={Boolean(editFor)}
           onClose={savingEdit ? undefined : () => setEditFor(null)}
           closeDisabled={savingEdit}
-          maxWidth="max-w-md"
-          title="Edit member"
+          maxWidth="max-w-3xl"
+          title="Edit team member"
           onSave={saveEdit}
           saving={savingEdit}
-          saveLabel="Save Changes"
-          bodyClassName="space-y-3"
+          saveLabel="Save changes"
+          bodyClassName="max-h-[min(72vh,720px)] space-y-4 overflow-y-auto overscroll-contain px-1"
         >
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="edit-role">Role</Label>
-              <select
-                id="edit-role"
-                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                value={editForm.role}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, role: e.target.value })
-                }
-              >
-                <option value="staff">Staff</option>
-                <option value="manager">Manager</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-name">Name</Label>
-              <Input
-                id="edit-name"
-                value={editForm.name}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, name: e.target.value })
-                }
-              />
-            </div>
-
-            {/* Email input removed */}
-
-            {outlets.length > 0 && (
-              <div className="space-y-2">
-                <Label htmlFor="edit-outlet">Outlet</Label>
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="edit-role">Role</Label>
                 <select
-                  id="edit-outlet"
-                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                  value={editForm.outletId}
+                  id="edit-role"
+                  className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  value={editForm.role}
                   onChange={(e) =>
-                    setEditForm({ ...editForm, outletId: e.target.value })
+                    setEditForm({
+                      ...editForm,
+                      role: e.target.value,
+                    })
                   }
                 >
-                  <option value="">Any / all outlets</option>
-                  {outlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
+                  <option value="staff">Staff</option>
+                  <option value="manager">Manager</option>
                 </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-name">Name</Label>
+                <Input
+                  id="edit-name"
+                  value={editForm.name || ""}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      name: e.target.value,
+                    })
+                  }
+                  className="h-10"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-phone">Phone Number</Label>
+                <PhoneInput
+                  id="edit-phone"
+                  value={editForm.phone || ""}
+                  onChange={(phone) =>
+                    setEditForm({
+                      ...editForm,
+                      phone,
+                    })
+                  }
+                />
+              </div>
+
+              {outlets.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="edit-outlet">Outlet</Label>
+                  <select
+                    id="edit-outlet"
+                    className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    value={editForm.outletId || ""}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        outletId: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Any / all outlets</option>
+                    {outlets.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-resp">Responsibility</Label>
+                <Input
+                  id="edit-resp"
+                  placeholder="e.g. hair stylist, kitchen, front desk"
+                  value={editForm.responsibility || ""}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      responsibility: e.target.value,
+                    })
+                  }
+                  className="h-10"
+                />
+              </div>
+            </div>
+
+            {editForm.role === "staff" && (
+              <div className="border-t border-border pt-4">
+                <div className="mb-2 flex items-start gap-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <ShieldCheck className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-foreground">
+                      Manage feature access
+                    </h3>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      Update what this staff member can view, add, edit, and
+                      delete.
+                    </p>
+                  </div>
+                </div>
+
+                <PermissionMatrix
+                  perms={editPerms}
+                  onToggle={(key, action) =>
+                    setEditPerms((p) => toggleGrant(p, key, action))
+                  }
+                />
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="edit-resp">Responsibility</Label>
-              <Input
-                id="edit-resp"
-                placeholder="e.g. hair stylist, kitchen, front desk"
-                value={editForm.responsibility}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, responsibility: e.target.value })
-                }
-              />
-            </div>
+            {editForm.role === "manager" && (
+              <div className="flex items-start gap-3 rounded-xl border border-info/20 bg-info-surface/50 p-3">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-info" />
+                <div>
+                  <p className="text-xs font-bold text-foreground">
+                    Manager access
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    Managers automatically get access to all business features
+                    except team management. Individual permissions are not
+                    required.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
-
         </Modal>
       )}
 
@@ -1812,7 +1998,9 @@ export default function BusinessTeamPage() {
           onClose={savingOverride ? undefined : () => setOverrideFor(null)}
           closeDisabled={savingOverride}
           maxWidth="max-w-md"
-          title={`Attendance - ${overrideFor.name || overrideFor.phone} · ${date}`}
+          title={`Attendance - ${
+            overrideFor.name || overrideFor.phone
+          } · ${date}`}
           onSave={saveOverride}
           saving={savingOverride}
           saveLabel="Save"
@@ -1826,7 +2014,10 @@ export default function BusinessTeamPage() {
                 className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                 value={overrideForm.status}
                 onChange={(e) =>
-                  setOverrideForm({ ...overrideForm, status: e.target.value })
+                  setOverrideForm({
+                    ...overrideForm,
+                    status: e.target.value,
+                  })
                 }
               >
                 {ATTENDANCE_OPTIONS.map((o) => (
@@ -1875,14 +2066,17 @@ export default function BusinessTeamPage() {
                 id="ov-note"
                 value={overrideForm.note}
                 onChange={(e) =>
-                  setOverrideForm({ ...overrideForm, note: e.target.value })
+                  setOverrideForm({
+                    ...overrideForm,
+                    note: e.target.value,
+                  })
                 }
               />
             </div>
           </div>
-
         </Modal>
       )}
+
       {confirmDialog}
     </div>
   );
@@ -1891,8 +2085,6 @@ export default function BusinessTeamPage() {
 /* ------------------------------------------------------------------ */
 /* small presentational sections                                       */
 /* ------------------------------------------------------------------ */
-
-// DialogShell replaced by shared Modal.
 
 function ShiftsTab({
   data,
@@ -1943,6 +2135,7 @@ function ShiftsTab({
                     phone={member.phone}
                     className="h-8 w-8 text-[11px]"
                   />
+
                   <div>
                     <div className="text-sm font-bold">
                       {member.name || "Unnamed"}
@@ -2006,7 +2199,11 @@ function ShiftsTab({
                               .join(", ")
                           : `Add ${day} shift`
                       }
-                      className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${ dayShifts.length ? "border-primary/20 bg-primary/5 text-foreground" : "border-border text-muted-foreground" }`}
+                      className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                        dayShifts.length
+                          ? "border-primary/20 bg-primary/5 text-foreground"
+                          : "border-border text-muted-foreground"
+                      }`}
                     >
                       {day}
                     </button>
@@ -2068,6 +2265,7 @@ function ShiftsTab({
                     </span>{" "}
                     {shift.startTime}–{shift.endTime}
                   </span>
+
                   <button
                     type="button"
                     onClick={() => deleteShift(shift.id)}
@@ -2113,7 +2311,10 @@ function ShiftsTab({
                 type="time"
                 value={shiftForm.startTime}
                 onChange={(e) =>
-                  setShiftForm({ ...shiftForm, startTime: e.target.value })
+                  setShiftForm({
+                    ...shiftForm,
+                    startTime: e.target.value,
+                  })
                 }
               />
             </div>
@@ -2124,12 +2325,14 @@ function ShiftsTab({
                 type="time"
                 value={shiftForm.endTime}
                 onChange={(e) =>
-                  setShiftForm({ ...shiftForm, endTime: e.target.value })
+                  setShiftForm({
+                    ...shiftForm,
+                    endTime: e.target.value,
+                  })
                 }
               />
             </div>
           </div>
-
         </Modal>
       )}
     </div>
@@ -2146,11 +2349,8 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
   }
 
   const todayRec = self.today;
-
   const hours = hoursBetween(todayRec?.checkIn, todayRec?.checkOut);
-
   const checkedIn = Boolean(todayRec?.checkIn);
-
   const checkedOut = Boolean(todayRec?.checkOut);
 
   return (
@@ -2166,7 +2366,6 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
           {self.member?.responsibility || self.member?.role}
         </p>
 
-        {/* SHIFTS TODAY */}
         <div className="mt-4 flex items-center gap-1.5 text-sm">
           <Clock className="h-4 w-4 text-muted-foreground" />
           {self.shiftsToday?.length ? (
@@ -2180,7 +2379,6 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
           )}
         </div>
 
-        {/* TIMES */}
         <div className="mt-4 grid grid-cols-3 gap-2">
           <div className="rounded-xl bg-muted p-3 text-center">
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
@@ -2208,7 +2406,6 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
           </div>
         </div>
 
-        {/* ACTION BUTTONS */}
         <div className="mt-5 flex gap-2">
           <Button
             className="flex-1"
@@ -2263,13 +2460,16 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
                   <th className="pb-2">Hours</th>
                 </tr>
               </thead>
+
               <tbody className="divide-y">
                 {self.history.map((r) => (
                   <tr key={r.date}>
                     <td className="py-1.5">{r.date}</td>
                     <td className="py-1.5">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusChip(r.status)}`}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusChip(
+                          r.status,
+                        )}`}
                       >
                         {r.status}
                       </span>

@@ -39,6 +39,30 @@ export function parseArray(value) {
   return [];
 }
 
+function toImageUrl(value) {
+  if (typeof value === "string") return value.trim() || null;
+  if (!value || typeof value !== "object") return null;
+
+  const url = value.url || value.src || value.imageUrl || value.secure_url || "";
+  return typeof url === "string" && url.trim() ? url.trim() : null;
+}
+
+export function firstImageUrl(value) {
+  const arr = parseArray(value);
+  if (arr.length > 0) return toImageUrl(arr[0]);
+
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    // Plain URL string (not a JSON array)
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/") || trimmed.startsWith("data:")) {
+      return trimmed;
+    }
+  }
+
+  return null;
+}
+
 export function normalizeScanCode(value) {
   return String(value ?? "")
     .trim()
@@ -88,7 +112,7 @@ export function cartLineFromProduct(product, options = {}) {
     unitPrice: selection.unitPrice,
     qty: 1,
     notes: "",
-    image: parseArray(product.images)[0] || null,
+    image: firstImageUrl(product.images),
     variantLabel: selection.variantLabel,
     variantKey: selection.variantKey,
     variantOptionIds: selection.variantOptionIds,
@@ -116,7 +140,7 @@ export function cartLineFromResource(resource) {
     unitPrice: Number(resource.price || 0),
     qty: 1,
     notes: "",
-    image: parseArray(resource.images)[0] || null,
+    image: firstImageUrl(resource.images),
     _resource: true,
   };
 }
@@ -222,7 +246,7 @@ export function cartLineFromOrderItem(item, index = 0) {
     ...(addons.length ? { addons } : {}),
     ...(source.cakeMessage ? { cakeMessage: source.cakeMessage } : {}),
     ...(source.diet ? { diet: source.diet } : {}),
-    image: null,
+    image: toImageUrl(source.image) || toImageUrl(source.imageUrl) || null,
   };
 }
 

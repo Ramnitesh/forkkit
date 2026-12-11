@@ -4573,6 +4573,13 @@ function ProductsInner() {
                                 className="w-24 h-8 text-sm"
                                 disabled={oi === 0}
                               />
+                              <span className="text-right text-sm font-semibold tabular-nums">
+                                ₹
+                                {(
+                                  Number(f.discountPrice || f.price || 0) +
+                                  Number(oi === 0 ? 0 : o.priceDelta || 0)
+                                ).toLocaleString("en-IN")}
+                              </span>
                             </>
                           </div>
                         ))}

@@ -39,6 +39,7 @@ export default function PosHeader({
   saveDisabledTitle = "This order cannot be saved",
   quickActions = null,
   onSave = null,
+  onResetUnsaved = null,
   onClear = null,
   clearDisabled = false,
   onExit,
@@ -91,9 +92,20 @@ export default function PosHeader({
               </h1>
 
               {hasUnsavedChanges && (
-                <span className="hidden rounded-full bg-warning-surface px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-warning-foreground sm:inline-flex">
-                  Unsaved
-                </span>
+                onResetUnsaved ? (
+                  <button
+                    type="button"
+                    onClick={onResetUnsaved}
+                    className="hidden rounded-full bg-warning-surface px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-warning-foreground transition hover:bg-warning/15 sm:inline-flex"
+                    title="Discard unsaved changes"
+                  >
+                    Unsaved
+                  </button>
+                ) : (
+                  <span className="hidden rounded-full bg-warning-surface px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-warning-foreground sm:inline-flex">
+                    Unsaved
+                  </span>
+                )
               )}
 
               {status ? (

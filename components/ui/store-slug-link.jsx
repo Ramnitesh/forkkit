@@ -22,6 +22,7 @@ export default function StoreSlugLink({
   prefix = "/",
   fallback = "-",
   className = "",
+  newTab = true,
 }) {
   if (!slug) {
     return fallback === null ? null : (
@@ -32,14 +33,22 @@ export default function StoreSlugLink({
     );
   }
 
+  const handleClick = (event) => {
+    event.stopPropagation();
+
+    if (newTab) {
+      window.open(getTenantUrl(slug), "_blank");
+      return;
+    }
+
+    openAppRoute(getTenantUrl(slug));
+  };
+
   return (
     <button
       type="button"
       title={`Open ${prefix}${slug}`}
-      onClick={(event) => {
-        event.stopPropagation();
-        openAppRoute(getTenantUrl(slug));
-      }}
+      onClick={handleClick}
       className={`underline decoration-dotted underline-offset-2 hover:text-indigo-600 hover:decoration-indigo-600 ${className}`.trim()}
     >
       {prefix}
