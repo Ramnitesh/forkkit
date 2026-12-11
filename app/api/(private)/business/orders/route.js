@@ -307,7 +307,7 @@ export async function GET(request) {
 
     if (search) {
       params.push(`%${search}%`);
-      searchClause += ` AND (id ILIKE $${params.length} OR customer->>'name' ILIKE $${params.length} OR customer->>'phone' ILIKE $${params.length})`;
+      searchClause += ` AND (id ILIKE $${params.length} OR customer->>'name' ILIKE $${params.length} OR customer->>'phone' ILIKE $${params.length} OR items::text ILIKE $${params.length})`;
     }
 
     /*

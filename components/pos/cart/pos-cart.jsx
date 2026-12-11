@@ -19,6 +19,7 @@ import {
   MessageCircle,
   Minimize2,
   Minus,
+  Package,
   PencilLine,
   Plus,
   ReceiptText,
@@ -183,6 +184,7 @@ export default function PosCart({
   const [proofOpen, setProofOpen] = useState(false);
   const [itemsFullScreen, setItemsFullScreen] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [previewItem, setPreviewItem] = useState(null);
 
   const isCancelledDraft =
     String(draftStatus || "")
@@ -411,15 +413,16 @@ export default function PosCart({
             </div>
           ) : (
             <div className="space-y-2">
-              {cart.map((item) => (
+              {cart.map((item, index) => (
                 <CartLine
-                  key={item.lineId}
+                  key={`${item.lineId}-${index}`}
                   item={item}
                   messageLabel={resolveProductMessage(tenant || {}).label}
                   onQtyChange={onQtyChange}
                   onRemove={onRemove}
                   onNotes={onNotes}
                   onSaveNotes={onSaveNotes}
+                  onPreview={setPreviewItem}
                   disabled={controlsDisabled}
                   payment={linePayments ? linePayments.get(item.lineId) : null}
                 />
@@ -427,6 +430,12 @@ export default function PosCart({
             </div>
           )}
         </div>
+
+        <ItemPreviewDialog
+          item={previewItem}
+          messageLabel={resolveProductMessage(tenant || {}).label}
+          onClose={() => setPreviewItem(null)}
+        />
       </aside>
     );
   }
@@ -687,15 +696,16 @@ export default function PosCart({
             </div>
           ) : (
             <div className="space-y-1.5">
-              {cart.map((item) => (
+              {cart.map((item, index) => (
                 <CartLine
-                  key={item.lineId}
+                  key={`${item.lineId}-${index}`}
                   item={item}
                   messageLabel={resolveProductMessage(tenant || {}).label}
                   onQtyChange={onQtyChange}
                   onRemove={onRemove}
                   onNotes={onNotes}
                   onSaveNotes={onSaveNotes}
+                  onPreview={setPreviewItem}
                   disabled={controlsDisabled}
                   payment={linePayments ? linePayments.get(item.lineId) : null}
                 />
@@ -1255,7 +1265,70 @@ export default function PosCart({
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <ItemPreviewDialog
+        item={previewItem}
+        messageLabel={resolveProductMessage(tenant || {}).label}
+        onClose={() => setPreviewItem(null)}
+      />
     </aside>
+  );
+}
+
+function ItemPreviewDialog({ item, messageLabel = "Message", onClose }) {
+  const imageUrl =
+    typeof item?.image === "string"
+      ? item.image
+      : item?.image?.url || item?.image?.src || item?.image?.imageUrl || "";
+  const qty = Number(item?.qty || 0);
+  const unitPrice = Number(item?.unitPrice || 0);
+  const lineTotal = unitPrice * qty;
+
+  return (
+    <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onClose?.()}>
+      <DialogContent className="max-w-md overflow-hidden p-0">
+        {imageUrl ? (
+          <div className="bg-muted">
+            <img
+              src={imageUrl}
+              alt={item?.name || "Product"}
+              className="max-h-[340px] w-full object-contain"
+            />
+          </div>
+        ) : (
+          <div className="flex h-48 items-center justify-center bg-muted text-muted-foreground/40">
+            <Package className="h-10 w-10" />
+          </div>
+        )}
+
+        <div className="space-y-3 px-5 pb-5">
+          <DialogHeader className="space-y-1 text-left">
+            <DialogTitle className="pr-8 text-base leading-tight">
+              {item?.name || "Item"}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              {qty} × {inr(unitPrice)}
+              {qty > 0 ? ` · ${inr(lineTotal)}` : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <OrderItemOptions
+            item={item || {}}
+            messageLabel={messageLabel}
+            includePrices
+            includeNotes
+            className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2"
+          />
+
+          {!item?.variantLabel &&
+          !(Array.isArray(item?.addons) && item.addons.length) &&
+          !item?.cakeMessage &&
+          !item?.notes ? (
+            <p className="text-xs text-muted-foreground">No extra item details.</p>
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1266,16 +1339,27 @@ function CartLine({
   onRemove,
   onNotes,
   onSaveNotes,
+  onPreview,
   disabled = false,
   payment = null,
 }) {
   const editingNotes = item._editingNotes || false;
   const [savingNotes, setSavingNotes] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const paidStatus = payment?.status || null;
   const partialTitle =
     paidStatus === "partial"
       ? `${inr(payment.paid)} of ${inr(payment.due)} paid`
       : undefined;
+  const imageUrl =
+    typeof item.image === "string"
+      ? item.image
+      : item.image?.url || item.image?.src || item.image?.imageUrl || "";
+  const showImage = Boolean(imageUrl) && !imgFailed;
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [imageUrl]);
 
   const saveNotes = async () => {
     if (savingNotes) return;
@@ -1297,12 +1381,38 @@ function CartLine({
   return (
     <div className="rounded-xl border border-border bg-card p-2 shadow-none">
       <div className="flex items-start gap-2">
+        <button
+          type="button"
+          onClick={() => onPreview?.(item)}
+          className="shrink-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30"
+          aria-label={`View ${item.name || "item"} details`}
+          title="View item details"
+        >
+          {showImage ? (
+            <img
+              src={imageUrl}
+              alt={item.name || "Product"}
+              className="h-11 w-11 rounded-lg border border-border/60 bg-muted object-cover transition hover:opacity-90"
+              loading="lazy"
+              onError={() => setImgFailed(true)}
+            />
+          ) : (
+            <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border/60 bg-muted text-muted-foreground/40 transition hover:bg-muted/80">
+              <Package className="h-4 w-4" />
+            </div>
+          )}
+        </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1">
-              <p className="line-clamp-1 text-[11px] font-semibold leading-tight text-foreground">
+              <button
+                type="button"
+                onClick={() => onPreview?.(item)}
+                className="line-clamp-1 text-left text-[11px] font-semibold leading-tight text-foreground hover:underline"
+                title="View item details"
+              >
                 {item.name}
-              </p>
+              </button>
               {paidStatus === "paid" ? (
                 <span className="shrink-0 rounded-full bg-success-surface px-1.5 py-0.5 text-[8px] font-bold uppercase leading-none text-success">
                   Paid

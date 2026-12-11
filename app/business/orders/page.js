@@ -1269,6 +1269,7 @@ function OrdersWorkspace() {
    * and counts after the user has already moved on.
    */
   const loadSequence = useRef(0);
+  const hasLoadedOnce = useRef(false);
 
   // Server-side pagination metadata.
   const [total, setTotal] = useState(0);
@@ -1351,6 +1352,7 @@ function OrdersWorkspace() {
 
   const [searchInput, setSearchInput] = useState(searchTerm);
   const debounceTimer = useRef(null);
+  const applyFiltersRef = useRef(null);
 
   // Keep the input synchronized with URL changes (back/forward navigation).
   useEffect(() => {
@@ -1490,9 +1492,19 @@ function OrdersWorkspace() {
      * compatibility with direct API callers, but the server gives the
      * stage precedence - paginating a stage must not be narrowed again by
      * the attention-status default.
+     *
+     * When searching, drop the stage and the default attention-status
+     * narrowing so results can be found across the whole list (like the
+     * product search). Explicit user-picked status/payment/date filters are
+     * still honored.
      */
-    params.set("stage", activeStage);
-    if (statusFilter) params.set("status", statusFilter);
+    if (!searchTerm) {
+      params.set("stage", activeStage);
+      if (statusFilter) params.set("status", statusFilter);
+    } else if (statusParam && statusParam !== "all") {
+      // Preserve an explicit status choice during search; skip the default.
+      params.set("status", statusParam);
+    }
     if (paymentFilter) params.set("pay", paymentFilter);
     if (typeFilter === "order" || typeFilter === "booking") {
       params.set("type", typeFilter);
@@ -1543,6 +1555,10 @@ function OrdersWorkspace() {
     },
     [router, searchParams],
   );
+
+  useEffect(() => {
+    applyFiltersRef.current = applyFilters;
+  }, [applyFilters]);
 
   const setDatePreset = useCallback(
     (key) => {
@@ -3536,6 +3552,8 @@ function OrdersWorkspace() {
         if (typeof data.teamsEnabled === "boolean") {
           setTeamsEnabled(data.teamsEnabled);
         }
+
+        hasLoadedOnce.current = true;
       } catch (error) {
         if (requestId === loadSequence.current) {
           console.error("Orders loading error:", error);
@@ -3551,7 +3569,7 @@ function OrdersWorkspace() {
   );
 
   useEffect(() => {
-    loadOrders();
+    loadOrders(!hasLoadedOnce.current);
   }, [loadOrders]);
 
   /*
@@ -5074,17 +5092,59 @@ function OrdersWorkspace() {
                     }
 
                     debounceTimer.current = setTimeout(() => {
-                      applyFilters({
+                      (applyFiltersRef.current || applyFilters)({
                         search: value.trim() || undefined,
                         page: undefined,
                       });
                     }, 400);
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (debounceTimer.current) {
+                        clearTimeout(debounceTimer.current);
+                      }
+                      (applyFiltersRef.current || applyFilters)({
+                        search: e.currentTarget.value.trim() || undefined,
+                        page: undefined,
+                      });
+                    }
+
+                    if (e.key === "Escape" && searchInput) {
+                      setSearchInput("");
+                      if (debounceTimer.current) {
+                        clearTimeout(debounceTimer.current);
+                      }
+                      (applyFiltersRef.current || applyFilters)({
+                        search: undefined,
+                        page: undefined,
+                      });
+                    }
+                  }}
                   placeholder="Search name, phone, order ID, or service..."
                   aria-label="Search by customer name, phone, order ID, or service"
                   autoComplete="off"
-                  className="h-10 w-full rounded-lg border border-border bg-muted/50 pl-10 pr-10 text-sm placeholder:text-muted-foreground/60 focus:border-info focus:outline-none focus:ring-2 focus:ring-info"
+                  className="h-10 w-full rounded-lg border border-border bg-muted/50 pl-10 pr-16 text-sm placeholder:text-muted-foreground/60 focus:border-info focus:outline-none focus:ring-2 focus:ring-info"
                 />
+                {searchInput ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchInput("");
+                      if (debounceTimer.current) {
+                        clearTimeout(debounceTimer.current);
+                      }
+                      (applyFiltersRef.current || applyFilters)({
+                        search: undefined,
+                        page: undefined,
+                      });
+                    }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                    aria-label="Clear search"
+                  >
+                    Clear
+                  </button>
+                ) : null}
               </div>
 
               <FilterButton

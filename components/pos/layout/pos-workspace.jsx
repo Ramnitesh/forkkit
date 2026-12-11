@@ -32,6 +32,7 @@ import {
   cartLineFromProduct,
   cartLineFromResource,
   computeCartPricing,
+  firstImageUrl,
   inr,
   orderItemsFromCart,
   productMatchesCode,
@@ -601,6 +602,17 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               if (order) {
                 const items = Array.isArray(order.items) ? order.items : [];
                 const nextCart = items.map(cartLineFromOrderItem);
+                const productImageById = new Map(
+                  (payload.products || []).map((product) => [
+                    product.id,
+                    firstImageUrl(product?.images),
+                  ]),
+                );
+                for (const line of nextCart) {
+                  if (!line.image && line.productId) {
+                    line.image = productImageById.get(line.productId) || null;
+                  }
+                }
                 const linkedResourceIds =
                   getRecordKind(order) === "booking"
                     ? [
@@ -1861,15 +1873,24 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   );
 
   /* Read-only lines/pricing for the paid bill's "View bill" action. */
-  const paidCart = useMemo(
-    () =>
-      Array.isArray(paidBill?.items)
-        ? paidBill.items.map((item, index) =>
-            cartLineFromOrderItem(item, index),
-          )
-        : [],
-    [paidBill],
-  );
+  const paidCart = useMemo(() => {
+    if (!Array.isArray(paidBill?.items)) return [];
+
+    const lines = paidBill.items.map((item, index) =>
+      cartLineFromOrderItem(item, index),
+    );
+    const productImageById = new Map(
+      (products || []).map((product) => [product.id, firstImageUrl(product?.images)]),
+    );
+
+    for (const line of lines) {
+      if (!line.image && line.productId) {
+        line.image = productImageById.get(line.productId) || null;
+      }
+    }
+
+    return lines;
+  }, [paidBill, products]);
 
   const paidPricing = useMemo(() => {
     if (!paidBill) return pricing;
@@ -2471,6 +2492,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     (order) => {
       const items = Array.isArray(order.items) ? order.items : [];
       const nextCart = items.map(cartLineFromOrderItem);
+      const productImageById = new Map(
+        (products || []).map((product) => [product.id, firstImageUrl(product?.images)]),
+      );
+      for (const line of nextCart) {
+        if (!line.image && line.productId) {
+          line.image = productImageById.get(line.productId) || null;
+        }
+      }
       const linkedResourceIds =
         getRecordKind(order) === "booking"
           ? [
@@ -2578,6 +2607,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       return true;
     },
     [
+      products,
       resources,
       selectCustomer,
       router,
@@ -2743,6 +2773,162 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    * here. Both writes share this queue, and only snapshots actually written
    * are marked clean - edits typed during the request stay dirty.
    */
+  const handleResetUnsaved = useCallback(() => {
+    if (!hasUnsavedChanges || saving || charging || busy) return;
+
+    setConfirmAction({
+      title: "Discard unsaved changes?",
+      description: "This will reset the order to the last saved state.",
+      confirmLabel: "Discard changes",
+      onConfirm: () => {
+        setConfirmAction(null);
+        saveGeneration.current += 1;
+
+        const order = draftRef.current;
+
+        if (order?.id) {
+          const items = Array.isArray(order.items) ? order.items : [];
+          const nextCart = items.map(cartLineFromOrderItem);
+          const productImageById = new Map(
+            (products || []).map((product) => [
+              product.id,
+              firstImageUrl(product?.images),
+            ]),
+          );
+
+          for (const line of nextCart) {
+            if (!line.image && line.productId) {
+              line.image = productImageById.get(line.productId) || null;
+            }
+          }
+
+          const linkedResourceIds =
+            getRecordKind(order) === "booking"
+              ? [
+                  ...(Array.isArray(order.resourceIds) ? order.resourceIds : []),
+                  order.resourceId,
+                ].filter(Boolean)
+              : [];
+          const storedResourceQuantities = {
+            ...(order.customer?.resourceQuantities || {}),
+            ...(order.resourceQuantities || {}),
+          };
+          const represented = new Set(
+            nextCart
+              .filter((item) => item._resource)
+              .map((item) => item.resourceId),
+          );
+
+          for (const resourceId of linkedResourceIds) {
+            if (represented.has(resourceId)) continue;
+
+            const resource = resources.find((item) => item.id === resourceId);
+            if (resource) {
+              nextCart.push({
+                ...cartLineFromResource(resource),
+                qty: Math.max(
+                  1,
+                  Math.floor(Number(storedResourceQuantities[resourceId] || 1)),
+                ),
+              });
+              represented.add(resourceId);
+            }
+          }
+
+          const savedMode =
+            order.mode ||
+            (getRecordKind(order) === "booking" ? "booking" : "dine-in");
+          const savedAddress = order.customer?.address || "";
+          const savedSchedule = toLocalInput(order.scheduledAt);
+          const savedNotes = order.notes || "";
+          const nextCustomer = order.customer
+            ? { id: order.customerId || null, ...order.customer }
+            : null;
+
+          cartRef.current = nextCart;
+          setCart(nextCart);
+          setMode(savedMode);
+          setManualDiscount(Number(order.manualDiscount || 0));
+          setTaxRate(Number(order.taxRate ?? DEFAULT_TAX_RATE));
+          setSplitPayments([]);
+          setTender("");
+          setPaymentMode("cash");
+          setPosAddress(savedAddress);
+          setPosSchedule(savedSchedule);
+          setPosNotes(savedNotes);
+          setStatusNote(order.trackingNote || "");
+          setPendingStatus(String(order.status || ""));
+
+          markSavedCartSnapshot(cartSnapshot(nextCart));
+          markSavedEditSnapshot(
+            orderEditSnapshot({
+              mode: savedMode,
+              customer: nextCustomer,
+              posAddress: savedAddress,
+              posSchedule: savedSchedule,
+              posNotes: savedNotes,
+              manualDiscount: Number(order.manualDiscount || 0),
+              taxRate: Number(order.taxRate ?? DEFAULT_TAX_RATE),
+            }),
+          );
+
+          if (nextCustomer) {
+            selectCustomer(nextCustomer);
+          } else {
+            customerRequest.current += 1;
+            setCustomer(null);
+            setMembership(null);
+            setWalletInfo(null);
+          }
+
+          toast.success("Unsaved changes discarded");
+          return;
+        }
+
+        cartRef.current = [];
+        setCart([]);
+        setManualDiscount(0);
+        setTaxRate(DEFAULT_TAX_RATE);
+        setSplitPayments([]);
+        setTender("");
+        setPaymentMode("cash");
+        setPosAddress("");
+        setPosSchedule("");
+        setPosNotes("");
+        setStatusNote("");
+        setPendingStatus("");
+        customerRequest.current += 1;
+        setCustomer(null);
+        setMembership(null);
+        setWalletInfo(null);
+        markSavedCartSnapshot(cartSnapshot([]));
+        markSavedEditSnapshot(
+          orderEditSnapshot({
+            mode,
+            customer: null,
+            posAddress: "",
+            posSchedule: "",
+            posNotes: "",
+            manualDiscount: 0,
+            taxRate: DEFAULT_TAX_RATE,
+          }),
+        );
+        toast.success("Unsaved changes cleared");
+      },
+    });
+  }, [
+    busy,
+    charging,
+    hasUnsavedChanges,
+    markSavedCartSnapshot,
+    markSavedEditSnapshot,
+    mode,
+    products,
+    resources,
+    saving,
+    selectCustomer,
+  ]);
+
   const handleSave = useCallback(async () => {
     if (saving || charging || busy || !hasUnsavedChanges) return;
 
@@ -3555,6 +3741,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         }
         quickActions={headerQuickActions}
         onSave={handleSave}
+        onResetUnsaved={handleResetUnsaved}
         onClear={readOnlyOrderView ? null : handleClearCart}
         clearDisabled={clearDisabled}
         activityEnabled={Boolean(draft?.id)}
@@ -3998,9 +4185,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       {hasUnsavedChanges && (
         <div className="fixed bottom-3 left-1/2 z-40 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-warning/20 bg-card/95 px-3 py-1.5 shadow-lg backdrop-blur sm:bottom-4 sm:flex">
-          <span className="whitespace-nowrap text-[10px] font-semibold text-warning-foreground">
+          <button
+            type="button"
+            onClick={handleResetUnsaved}
+            className="whitespace-nowrap text-[10px] font-semibold text-warning-foreground underline-offset-2 hover:underline"
+            title="Discard unsaved changes"
+          >
             Unsaved changes
-          </span>
+          </button>
           <Button
             type="button"
             size="sm"
