@@ -8,6 +8,10 @@
   persistence behavior, JWT structure/expiry/secret configuration, and
   password hash, platform-admin authorization, session audience, and
   platform-action permission validation.
+- `npm test` runs every `tests/*.test.mjs` file. A Claude Code Stop hook runs the
+  same tests when code has uncommitted changes.
+- The `scripts/check-*.mjs` rule checks need no database but are not yet part of
+  `npm test`.
 - Broad unit, API, integration, and E2E coverage remains to be added.
 
 ## Required Test Layers

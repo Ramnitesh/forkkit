@@ -111,9 +111,9 @@ Each feature contract should include:
 These are recommended first; they are not yet fully traced by this document:
 
 1. Tenant signup → signup APIs → tenant/user/catalog tables
-2. Business login and [platform-admin login](/P:/source/hexatech/indocia/docs/architecture/contract-platform-admin-login.md) → auth APIs → users and session handling
+2. Business login and [platform-admin login](contract-platform-admin-login.md) → auth APIs → users and session handling
 3. Storefront catalog → public tenant/product APIs → products/categories
-4. [Checkout](/P:/source/hexatech/indocia/docs/architecture/contract-storefront-checkout.md) → checkout API → orders/customer/wallet/stock/payment records
+4. [Checkout](contract-storefront-checkout.md) → checkout API → orders/customer/wallet/stock/payment records
 5. Booking → booking API → orders/bookings/resources/staff availability
 6. Business order updates → order APIs → orders/invoices/wallet/membership/
    coupons/inventory/notifications

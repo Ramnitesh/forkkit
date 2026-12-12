@@ -30,7 +30,9 @@ domain logic incrementally.
 
 ## ADR-005: No source restructuring before approval
 
-Status: Mandatory.
+Status: Superseded on 12 Dec 2026. Implementation has started.
 
-This audit is documentation-only. Source/folder implementation requires
-approval and incremental reversible changes.
+The audit was documentation-only and required approval before any source or
+folder change. That gate no longer applies. Still in force: structural changes
+are small and reversible, and a change to an API contract or database behavior
+needs explicit approval.

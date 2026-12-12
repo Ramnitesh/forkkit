@@ -3,9 +3,15 @@
 This documentation package captures the read-only architecture, security,
 performance, testing, migration, and deployment audit of the Indocia application.
 
-Source changes are not authorized until the migration plan is reviewed and
-approved. Recommendations marked proposed or pending require evidence or
-approval before implementation.
+It is a snapshot from that audit: check the code before relying on a status.
+Recommendations marked proposed or pending require evidence or approval before
+implementation.
+
+## Start here
+
+- [Pending work](pending-work.md): the one list of open work
+- [Module plan](module-plan.md): wallet, staff, outlets, inventory and coupons
+- [Web push notifications](web-push-notifications.md)
 
 ## Architecture
 
@@ -50,22 +56,4 @@ approval before implementation.
 
 ## Implementation Status
 
-The implementation currently has verified local boundaries for:
-
-- Transaction and authentication hardening
-- Dedicated platform-admin login, audience, permissions, cookie session, OTP
-  recipient gating, PostgreSQL distributed auth rate limits, and database-backed `jti`
-  logout revocation
-- Migration ledger and deployment prepare command
-- API route inventory and shared request/platform/checkout domain boundaries
-- Abort-aware platform request handling
-- CORS, framing, health, pool, request-ID, and release metadata
-- File-size/dependency reports and CI closeout
-
-Open verification and implementation items include:
-
-- Live PostgreSQL, OTP, payment, webhook, and browser E2E tests
-- Runtime migration bootstrap removal and live schema adoption
-- Live platform-session migration adoption and revocation integration
-- Split of the 43-file hard-limit baseline
-- Route p95, SQL plans, browser Core Web Vitals, and measured performance gains
+See [Pending work](pending-work.md) for what is done and what is open.

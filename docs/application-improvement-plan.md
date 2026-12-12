@@ -2,6 +2,9 @@
 
 Date: 2026-12-11
 
+> **Audit snapshot.** Findings describe the code on the date above, and several
+> have since been fixed. Current status is in [Pending work](pending-work.md).
+
 ## Executive Summary
 
 Indocia is a substantial Next.js 15 application with multiple product surfaces:
@@ -17,11 +20,9 @@ runtime-migration pattern with a real migration system, and reduce the most
 monolithic UI/API files. The next priority is to add automated testing and
 observable performance baselines before further feature expansion.
 
-The production build currently completes compilation, type/build validation,
-and static generation successfully. The repository does not currently include
-an integrated JavaScript test runner or test script, and the checked-in Python
-tests are preview-environment smoke/API scripts rather than a portable local
-CI suite.
+At the time of the audit the production build succeeded and there was no
+JavaScript test runner. A Node test runner, `npm test` and CI have since been
+added.
 
 ## 1. Application Map
 
@@ -152,10 +153,9 @@ Required change:
    origins must be added through a deliberate future policy change.
 4. Define the environment variable contract and deployment validation.
 
-Implementation progress: production startup now rejects a missing
-`JWT_SECRET`, and signing/verification no longer fall back to `dev-secret` in
-production. Database/payment/push secret validation, CORS allowlisting, and
-frame-policy hardening remain outstanding.
+Implementation progress: production startup rejects a missing `JWT_SECRET`,
+CORS uses an exact allowlist and framing is denied. Startup validation of
+database, payment and push settings is still open.
 
 #### P0.4: Auth tokens are held in browser local storage
 
@@ -219,15 +219,13 @@ Recommended split:
 4. Set a working limit (for example 500-800 lines) and require an exception
    for new monoliths.
 
-#### P1.2: No JavaScript test suite is wired into package scripts
+#### P1.2: Test coverage is narrow (runner added since the audit)
 
-The repository has a Node built-in test runner and Python smoke scripts.
-`package.json` has build, test, migration, inventory, audit, seed, and runtime
-scripts. A lint script and CI request-ID/reporting enforcement remain open.
+`npm test` runs `tests/*.test.mjs` with Node's test runner and CI runs it. There
+is no lint script, component test, browser test or database-backed test.
 
 Risk:
 
-- No repeatable CI gate
 - Frontend behavior is untested
 - Domain logic can regress across highly coupled modules
 
@@ -664,56 +662,27 @@ component inventory, or runtime measurement before they can be final.
 
 ## 12. Strict File-Size Finding
 
-No application source-code file should exceed 1,000 lines. The audit found
-the following ordinary application files above that limit:
+No application source-code file should exceed 1,000 lines. On 12 Dec 2026, 44
+files were over that limit. Get the current list with `npm run audit:file-size`;
+it is not copied here because it goes out of date with every large edit.
 
-The live audit reports 43 hard-limit files across 589 scanned source files
-when run with `npm run audit:file-size`. The table below is historical priority
-evidence and must be regenerated after large edits or splits.
+The largest, and how to split them:
 
-| File | Lines | Primary responsibility | Required action |
-| --- | ---: | --- | --- |
-| `app/business/orders/page.js` | 7,967 | Order/booking dashboard, POS, filtering, dialogs | Split by feature slice; do not refactor incrementally by line count alone |
-| `lib/mongodb.js` | 5,654 | Schema, database pool, migrations, backfills | Move migrations to versioned SQL; extract remaining domain schema helpers |
-| `app/business/features/page.js` | 3,907 | Feature catalog, checkout, module management | Split catalog, activation, payment, and dialogs |
-| `app/business/products/page.js` | 4,467 | Product/service CRUD and POS-facing configuration | Split list, forms, variants, options, and dialogs |
-| `app/business/settings/page.js` | 3,889 | Tenant configuration across many domains | Split by settings section/domain |
-| `app/t/[slug]/cart/page.js` | 3,310 | Cart, checkout, scheduling, customer, delivery, payment | Split cart state, customer form, delivery, scheduling, and payment |
-| `components/slug/pages/booking-page.jsx` | 3,506 | Public booking workflow | Split availability, resource, customer, and payment sections |
-| `components/pos/layout/pos-workspace.jsx` | 3,768 | POS state, catalog, cart, checkout | Split workspace sections and domain hooks |
-| `app/api/(private)/platform/route.js` | 4,208 | Platform tenant, user, plan, feature operations | Split route/resource handlers and service modules |
-| `app/api/(private)/business/orders/[id]/route.js` | 2,845 | Order detail lifecycle and mutations | Split read model, status/payment/resource mutations |
-| `components/slug/common/account-sections.jsx` | 2,431 | Customer account tabs and actions | Split account feature sections |
-| `app/business/team/page.js` | 2,217 | Team, staff, shifts, attendance | Split team management, shift, and attendance features |
-| `app/platform/analytics/page.js` | 1,694 | Platform analytics dashboard | Split metrics, charts, filters, and data hooks |
-| `components/pos/cart/pos-cart.jsx` | 1,457 | POS cart | Split cart rows, totals, discounts, and mutations |
-| `lib/industry-landing-data.js` | 1,872 | Marketing industry landing data | Split data by industry or content generator |
-| `components/slug/templates/classic-template.jsx` | 1,344 | Storefront classic template | Split template sections and shared primitives |
-| `app/business/page.js` | 1,522 | Business dashboard | Split metrics, charts, activity, and quick actions |
-| `lib/membership.js` | 1,804 | Membership domain logic | Split plans, enrollment, usage, wallet, and repositories |
-| `components/business/app-header.jsx` | 1,454 | Dashboard header/navigation | Split header, outlet, user, notifications, and mobile sections |
-| `components/slug/templates/industry/hotel-template.jsx` | 1,474 | Hotel storefront template | Extract hotel-specific sections and shared templates |
-| `app/(marketing)/signup/page.js` | 1,409 | Signup workflow | Split industry, account, location, and payment steps |
-| `app/api/(public)/booking/route.js` | 1,474 | Public booking creation | Move validation/business logic to booking service |
-| `app/business/categories/page.js` | 1,418 | Category CRUD/template configuration | Split category list, editor, template, and reorder |
-| `lib/templates.js` | 1,839 | Storefront template/catalog configuration | Split schema/catalog data from resolution utilities |
-| `lib/coupons.js` | 1,359 | Coupon/coupon reward domain | Split program, binding, reward, clawback, and repositories |
-| `components/slug/templates/restaurant-template.jsx` | 1,287 | Restaurant storefront template | Split restaurant sections and shared template primitives |
-| `components/pos/shared/pos-dialogs.jsx` | 1,413 | Shared POS dialogs | Split dialogs by responsible workflow |
-| `app/api/(private)/business/orders/route.js` | 1,288 | Order list/create | Split list query, create mutation, and projections |
-| `app/business/customers/[id]/page.js` | 1,187 | Customer detail | Split profile, wallet, orders, and returns |
-| `lib/seed.js` | 1,271 | Demo seed and backfills | Move seed data to versioned seed modules; keep postbuild seeding audited |
-| `app/platform/partners/page.js` | 1,090 | Partner operations UI | Split list, detail, payouts, and follow-ups |
-| `components/slug/modes/menu-mode.js` | 1,231 | Menu storefront mode | Split presentation, filtering, and cart interactions |
-| `lib/partners.js` | 1,247 | Partner domain | Split account, team, referral, commission, payout repositories |
-| `app/business/marketing/page.js` | 1,122 | Marketing automation UI | Split campaign/configuration sections |
-| `components/slug/templates/business-template.jsx` | 1,004 | Generic business template | Extract sections and use shared template components |
-| `app/platform/bulk-data/page.js` | 1,068 | Bulk-data operations | Split upload/preview/import/export features |
-| `lib/platform-analytics.js` | 1,147 | Platform analytics queries | Split metric families and repositories |
+| File | Lines | Split by |
+| --- | ---: | --- |
+| `app/business/orders/page.js` | 8,928 | Feature slice: list, filters, detail, POS, dialogs |
+| `lib/mongodb.js` | 6,943 | Move schema work to migrations; keep the pool |
+| `app/business/products/page.js` | 5,110 | List, forms, variants, options, dialogs |
+| `app/api/(private)/platform/route.js` | 5,042 | Resource handlers and service modules |
+| `app/business/settings/page.js` | 4,478 | Settings section |
+| `components/pos/layout/pos-workspace.jsx` | 4,237 | Workspace sections and domain hooks |
+| `app/business/features/page.js` | 4,128 | Catalog, activation, payment, dialogs |
+| `components/slug/pages/booking-page.jsx` | 4,106 | Availability, resource, customer, payment |
+| `app/t/[slug]/cart/page.js` | 3,761 | Cart state, customer, delivery, scheduling, payment |
+| `app/api/(private)/business/orders/[id]/route.js` | 3,200 | Read model; status, payment and resource mutations |
 
-The exact list must be regenerated after every split or large edit. Generated
-code, migration SQL, vendor code, lockfiles, and framework-generated snapshots
-remain the only documented exceptions.
+Generated code, migration SQL, vendor code and lockfiles are the only documented
+exceptions.
 
 ## 12.1 Mandatory Platform-Admin / Business Separation
 
@@ -797,7 +766,7 @@ business login entry point.
 The audience helper has focused unit tests. Database-backed endpoint and
 browser-flow integration tests remain required.
 
-## 13. Read-Only Audit Boundary and Approval Gate
+## 13. Audit Boundary and Change Rules
 
 The sequenced, full-application implementation plan, workstream dependencies,
 acceptance criteria, and first bounded implementation batch are in
@@ -808,9 +777,9 @@ feature-by-feature inventories and test baselines before the affected code is
 refactored; this is intentional and prevents unverified assumptions from
 becoming implementation requirements.
 
-The work completed so far is read-only analysis and documentation. Per the
-master prompt, no application source code or folder structure will be moved
-until the documentation and migration plan are reviewed and approved.
+The audit itself was read-only analysis and documentation. Its rule that no
+source code or folder structure move before the plan was approved was superseded
+on 12 Dec 2026 (ADR-005): implementation has started.
 
 Before implementation:
 

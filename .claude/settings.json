@@ -27,5 +27,18 @@
       "Read(./.env.production)",
       "Read(./memory/test_credentials.md)"
     ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-check.sh",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
   }
 }

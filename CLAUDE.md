@@ -39,7 +39,8 @@ Validate bodies with `parseJsonRequest(request, schema)` (zod). Business, platfo
 ## Commands
 - `npm run dev`: dev server on :3000
 - `node --test tests/<file>.test.mjs`: run ONE test file (prefer this over the full suite)
-- `npm test`: all unit tests · `npm run verify:closeout`: what CI runs (tests + audits) · `npm run build`: production build
+- `npm test`: all unit tests (`tests/*.test.mjs`) · `npm run verify:closeout`: what CI runs (tests + audits) · `npm run build`: production build
+- A Stop hook (`.claude/hooks/stop-check.sh`) runs the unit tests when code has uncommitted changes
 - `npm run migrate`: apply SQL migrations · `npm run audit:file-size`: file-size report (warn 800, hard limit 1000 lines)
 
 ## Rules
@@ -50,7 +51,7 @@ Validate bodies with `parseJsonRequest(request, schema)` (zod). Business, platfo
 - Don't commit unless asked. Feature branches → PR to `main`.
 
 ## Docs (read only when relevant)
-`docs/README.md` is the index. Key pages: `docs/architecture/architecture-decisions.md`, `docs/backend/api-architecture.md`, `docs/backend/database-architecture.md`, `docs/security/security-best-practices.md`, `docs/testing/testing-strategy.md`.
+`docs/README.md` is the index; `docs/pending-work.md` is the one list of open work (remove an entry when it lands). Key pages: `docs/architecture/architecture-decisions.md`, `docs/backend/api-architecture.md`, `docs/backend/database-architecture.md`, `docs/security/security-best-practices.md`, `docs/testing/testing-strategy.md`.
 
 ## Working efficiently (token budget)
 - Use `/clear` between unrelated tasks and `/compact` when context passes about 60%.

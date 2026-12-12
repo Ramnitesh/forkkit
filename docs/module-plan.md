@@ -35,17 +35,15 @@ Customer Login, Invoices, Resources, Inventory, Modular Billing.
   a hand-typeable code field on the storefront login screen and one on the
   business customer dialog (see design note 11 in Phase 9).
 
-Remaining ideas (not in original scope): per-outlet filters on the
-orders/products dashboard pages, real email delivery for invoices,
-server-side invoice PDFs, monthly coupon payout caps, email-match fraud
-checks.
+Ideas outside the original scope that are still open are listed in
+[Pending work](pending-work.md). Per-outlet filtering on the orders and products
+pages has since been added.
 
 Verified against the current codebase:
 
-- **DB**: PostgreSQL via `pg` pool (`lib/mongodb.js`). All schema lives in
-  `ensureSchema()` - idempotent `CREATE TABLE IF NOT EXISTS` +
-  `addColumnIfMissing` + `renameColumnIfNeeded`. New modules must follow this
-  pattern (no migration tool exists).
+- **DB**: PostgreSQL via `pg` pool (`lib/mongodb.js`). These phases added their
+  schema in `ensureSchema()`. A migration runner now exists (`migrations/`,
+  `npm run migrate`): put new schema changes there.
 - **IDs / columns**: text UUIDs (`crypto.randomUUID()` / `uuid`), camelCase
   quoted columns (`"tenantId"`, `"createdAt"`), jsonb for blobs.
 - **Auth**: custom HS256 JWT (`lib/auth.js`), `requireAuth(request, roles)`
@@ -449,8 +447,9 @@ field).
 
 ## Conventions every phase follows
 
-- All schema changes inside `ensureSchema()` (idempotent, add-column +
-  rename helpers, camelCase quoted identifiers, tenant-scoped indexes).
+- New schema changes are SQL up/down files in `migrations/`, with camelCase
+  quoted identifiers and tenant-scoped indexes. (The phases above predate this
+  and used `ensureSchema()`.)
 - Private routes under `app/api/(private)/business|customer`, public under
   `app/api/(public)`; responses via `json()` / `err()` helpers.
 - Every query is tenant-scoped (`"tenantId" = $1`); customer routes verify

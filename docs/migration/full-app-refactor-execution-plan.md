@@ -1,5 +1,12 @@
 # Full-Application Refactor Execution Plan
 
+> Progress notes below are a record of each batch. Current status is in
+> [Pending work](../pending-work.md).
+>
+> The approval needed before changing source code was superseded on 12 Dec 2026
+> ([ADR-005](../architecture/architecture-decisions.md)). Changes to API contracts
+> or database behavior still need approval.
+
 ## Purpose
 
 Provide a sequenced, reversible implementation plan for the complete Indocia
@@ -284,7 +291,7 @@ verification remains open.
 | W3 | API validation, service/repository boundaries, and contract inventory | P1 | Medium | High | W0, W1 | Partial: inventory, validation, platform login and checkout boundaries; route-wide repository extraction remains | Required |
 | W4 | Frontend feature boundaries and reusable UI/data access | P1 | Medium | High | W0, W3 | Partial: abort hook and identity/domain boundaries; monolith page splitting remains | Required |
 | W5 | Database and frontend/backend performance | P1 | Medium | High | W0, W1, telemetry | Partial: health/pool metrics; route p95, SQL plans, Core Web Vitals, and gains remain | Required |
-| W6 | Dependency/circular-import and file-size enforcement | P1 | Low/Medium | Medium | W0 | Partial: auditors and zero detected cycles; 43 hard-limit files and lockfile choice remain | Required |
+| W6 | Dependency/circular-import and file-size enforcement | P1 | Low/Medium | Medium | W0 | Partial: auditors and zero detected cycles; splitting the files over the hard limit remains (lockfile choice settled: npm) | Required |
 | W7 | Deployment, observability, and background processing | P2 | Medium | High | W1, W2, W5 | Partial: health, metadata, seed isolation, request IDs, CI; APM/jobs/production deployment remain | Required |
 | W8 | Final compatibility and architecture closeout | P0 | Medium | Medium | W1-W7 | Partial: local closeout and CI; live compatibility/performance/external verification remain | Required |
 
@@ -480,7 +487,7 @@ splitting.
 
 - Added `npm run audit:dependencies` for direct package-reference evidence,
   duplicate lockfile visibility, and relative import-cycle detection.
-- The current scan reports zero relative import cycles and both lockfiles.
+- The current scan reports zero relative import cycles and one lockfile.
   Package entries with no direct source reference remain unresolved candidates,
   not removals.
 

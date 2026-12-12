@@ -4,6 +4,10 @@ For the complete workstream sequence, dependencies, risk/approval matrix,
 definition of done, and first implementation batch, see the
 [Full-Application Refactor Execution Plan](full-app-refactor-execution-plan.md).
 
+> The approval gates before source changes in Phases 1 and 3 were superseded on
+> 12 Dec 2026 ([ADR-005](../architecture/architecture-decisions.md)). Changes to
+> API contracts or database behavior still need approval.
+
 ## Phase 1: Read-only Audit
 
 - Inspect complete frontend, backend, shared modules, config, integrations,

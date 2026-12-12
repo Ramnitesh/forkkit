@@ -13,14 +13,9 @@ framework-generated files are exceptions.
 
 ## Findings
 
-The verified full list of 37 files exceeding 1,000 lines is maintained in the
-main improvement plan. The count was rechecked across 565 application source
-files in `app/`, `lib/`, `components/`, `hooks/`, and `types/`.
-
-All 37 files exceed the hard limit and must be split by responsibility. The
-exact counts and proposed split areas are in
+On 12 Dec 2026, 44 of 594 scanned files exceeded 1,000 lines. Get the current
+list with `npm run audit:file-size`. Split areas for the largest files are in the
 [Application Improvement Plan](../application-improvement-plan.md#12-strict-file-size-finding).
-The live count can be regenerated with `npm run audit:file-size`.
 
 ## Priority
 

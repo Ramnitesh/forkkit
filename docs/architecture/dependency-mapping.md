@@ -33,13 +33,11 @@ Before dependency decisions:
 
 - `npm run audit:dependencies` reports manifest usage references and relative
   import cycles.
-- Current report: 590 source files scanned, 61 dependencies with direct source
-  references, 10 dependencies/devDependencies with no direct reference,
-  both `package-lock.json` and `yarn.lock` present, and zero detected relative
-  import cycles.
+- Report on 12 Dec 2026: 594 source files scanned, 61 dependencies with direct
+  source references, 10 with none, one lockfile (`package-lock.json`) and zero
+  relative import cycles.
 - Direct-reference absence does not prove a package is unused: Next/config,
   CSS processing, indirect transitive use, or runtime tooling may explain it.
 - Do not remove packages from this list without build, config, and bundle
   verification.
-- Choose one lockfile owner per repository. Duplicate lockfiles create
-  dependency-resolution drift and should be resolved separately.
+- npm owns the lockfile. Do not add `yarn.lock`.
