@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(ls:*)",
+      "Bash(wc:*)",
+      "Bash(npm test)",
+      "Bash(node --test:*)",
+      "Bash(npm run audit:file-size)",
+      "Bash(npm run inventory:api)"
+    ],
+    "deny": [
+      "Read(./.next/**)",
+      "Read(./node_modules/**)",
+      "Read(./backups/**)",
+      "Read(./test_reports/**)",
+      "Read(./package-lock.json)",
+      "Read(./yarn.lock)",
+      "Read(./yarn-error.log)",
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.production)",
+      "Read(./memory/test_credentials.md)"
+    ]
+  }
+}
