@@ -5,7 +5,6 @@
   "app/business/settings/page.js": 4478,
   "app/t/[slug]/cart/page.js": 3761,
   "components/pos/layout/pos-workspace.jsx": 4237,
-  "components/slug/common/account-sections.jsx": 2789,
   "components/slug/pages/booking-page.jsx": 4106,
   "lib/mongodb.js": 6934
 }
