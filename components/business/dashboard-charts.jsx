@@ -19,7 +19,7 @@ const inr = (value) => `₹${Number(value).toLocaleString("en-IN")}`;
 export default function DashboardCharts({
   analytics,
   hasOrders,
-  isSalon = false,
+  isService = false,
   type,
 }) {
   const days = analytics?.days || [];
@@ -32,10 +32,10 @@ export default function DashboardCharts({
     return (
       <Card className="rounded-xl p-4 shadow-none">
         <h3 className="mb-1 text-sm font-bold">
-          Top {isSalon ? "services" : "products"}
+          Top {isService ? "services" : "products"}
         </h3>
         <p className="mb-2 text-[11px] text-muted-foreground">
-          {isSalon ? "Most booked services" : "Most sold items"}
+          {isService ? "Most booked services" : "Most sold items"}
         </p>
         <ResponsiveContainer width="100%" height={180}>
           <BarChart data={top} layout="vertical" margin={{ left: 20 }}>
@@ -55,7 +55,7 @@ export default function DashboardCharts({
     <Card className="rounded-xl p-4 shadow-none lg:col-span-2">
       <h3 className="mb-1 text-sm font-bold">Last 7 days</h3>
       <p className="mb-2 text-[11px] text-muted-foreground">
-        {isSalon ? "Bookings" : "Orders"} &amp; revenue trend
+        {isService ? "Bookings" : "Orders"} &amp; revenue trend
       </p>
       <ResponsiveContainer width="100%" height={180}>
           <LineChart
@@ -87,7 +87,7 @@ export default function DashboardCharts({
             />
             <Legend
               formatter={(value) =>
-                value === "orders" && isSalon
+                value === "orders" && isService
                   ? "Bookings"
                   : value === "orders"
                     ? "Orders"
