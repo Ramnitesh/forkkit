@@ -59,6 +59,11 @@ Found in coupons:
   the program requires payment: it stays marked `unpaid`. Decide first whether an
   order paid wholly with the friend's own bonus should count.
 
+Found in store templates:
+
+- **The `cafe` and `spa` settings are never used**; both are replaced by the
+  restaurant and salon ones.
+
 ## Must do
 
 1. **Apply migrations on the live database and verify.** Platform login fails
@@ -72,7 +77,7 @@ Found in coupons:
 
 ## Should do
 
-9. **Split large files.** 33 are over 1,000 lines. CI fails if one grows or a new
+9. **Split large files.** 32 are over 1,000 lines. CI fails if one grows or a new
    one appears (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.**
