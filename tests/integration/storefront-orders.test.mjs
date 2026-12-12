@@ -587,3 +587,19 @@ test("two bookings at once cannot both take the last table", async () => {
   assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
   assert.equal((await holdings(store)).orders, 1);
 });
+
+test("a refused order edit takes no wallet money", async () => {
+  const { store, orderId } = await placed();
+  const as = (role) => signToken({ userId: "u", tenantId: store.tenantId, role, aud: "business", permissions: ["orders"] });
+  const edit = (role, body) =>
+    businessOrder.PATCH(request(body, as(role)), { params: Promise.resolve({ id: orderId }) });
+  const before = await holdings(store);
+
+  assert.equal((await edit("owner", { walletDraw: 100, outletId: "nope" })).status, 400);
+  assert.equal((await edit("staff", { walletDraw: 100, assignedStaffId: "someone" })).status, 403);
+  assert.deepEqual(await holdings(store), before);
+
+  assert.equal((await edit("owner", { walletDraw: 100, outletId: null })).status, 200);
+  assert.equal((await holdings(store)).wallet, before.wallet - 100);
+});
+
