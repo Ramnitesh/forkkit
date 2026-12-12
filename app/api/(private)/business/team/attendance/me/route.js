@@ -1,6 +1,7 @@
 import { v4 as uuid } from "uuid";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
+import { indiaDate, indiaTime } from "@/lib/india-time.mjs";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
@@ -16,24 +17,12 @@ import { STAFF_LOGIN_ROLES } from "@/lib/permissions";
  *   POST /api/business/team/attendance/me
  *        Body { action: "checkIn" | "checkOut", time?: "HH:MM" }
  *        → upserts the caller's own record for today (defaults time to
- *          the server's local clock).
+ *          the current time). Dates and times are India time.
  *
  * Feature-gated on `teams` like the rest of the area. Every logged-in
  * role is still accepted, because a `staff` member with no teams
  * entitlement has nothing to clock into.
  */
-
-function todayUtc() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function nowLocalTime() {
-  const d = new Date();
-
-  return `${String(d.getHours()).padStart(2, "0")}:${String(
-    d.getMinutes(),
-  ).padStart(2, "0")}`;
-}
 
 export async function GET(request) {
   const { user, error } = await requireModule(
@@ -49,7 +38,7 @@ export async function GET(request) {
   try {
     const db = getDb();
 
-    const date = todayUtc();
+    const date = indiaDate();
 
     const dayOfWeek = new Date(`${date}T00:00:00`).getDay();
 
@@ -133,9 +122,9 @@ export async function POST(request) {
 
     let time = String(body.time || "").trim();
 
-    if (!/^\d{2}:\d{2}$/.test(time)) time = nowLocalTime();
+    if (!/^\d{2}:\d{2}$/.test(time)) time = indiaTime();
 
-    const date = todayUtc();
+    const date = indiaDate();
 
     const { rows: existing } = await db.query(
       `
