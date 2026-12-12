@@ -56,8 +56,8 @@ Found in booking availability:
 ## Must do
 
 1. **Apply migrations on the live database and verify.** Platform login fails
-   closed without `0002`; `0003` provides the cross-instance request limits. Check
-   with `node scripts/migrate.mjs status` (see the
+   closed without `0002`; `0003` provides the cross-instance request limits; `0004`
+   restores the traffic analytics `referrer` column. Check with `node scripts/migrate.mjs status` (see the
    [deploy runbook](deployment/deploy-runbook.md)).
 3. **Move schema changes to migrations.** `lib/mongodb.js` can no longer grow, so
    new changes go in `migrations/`. Still open: a baseline migration, then
@@ -66,7 +66,7 @@ Found in booking availability:
 
 ## Should do
 
-9. **Split large files.** 42 are over 1,000 lines. CI fails if one grows or a new
+9. **Split large files.** 41 are over 1,000 lines. CI fails if one grows or a new
    one appears (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.**
@@ -92,6 +92,11 @@ Found in booking availability:
 
 ## Done since the audit
 
+- The platform team page can add and edit members and shows their real access
+  and status. A member manager cannot grant more than their own access.
+- Only a full-access admin can make, edit, delete or change the role of a
+  platform admin.
+- Traffic analytics records and reads `referrer` again (migration `0004`).
 - Removed four platform subscription actions that called functions deleted when
   subscriptions became features, and the two components only they used.
 - Node test runner, CI (checks and production build), and a Claude Code Stop hook

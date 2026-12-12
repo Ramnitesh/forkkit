@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { getPlatformActionPermissions } from "../lib/platform-action-permissions.mjs";
 
-const platformRouteSource = await readFile(
-  new URL("../app/api/(private)/platform/route.js", import.meta.url),
-  "utf8",
-);
+/* The route and the modules holding its actions. */
+const modules = new URL("../app/api/_lib/platform/", import.meta.url);
+const platformRouteSource = (
+  await Promise.all(
+    [
+      new URL("../app/api/(private)/platform/route.js", import.meta.url),
+      ...(await readdir(modules)).map((name) => new URL(name, modules)),
+    ].map((url) => readFile(url, "utf8")),
+  )
+).join("\n");
 
 test("platform actions map to their server permission sections", () => {
   assert.equal(getPlatformActionPermissions("set-tenant-feature"), "features");
@@ -37,7 +43,7 @@ test("every dispatcher action has an explicit permission mapping", () => {
     ...platformRouteSource.matchAll(/action\s*===\s*["']([^"']+)["']/g),
   ].map((match) => match[1]);
 
-  assert.ok(actions.length > 0);
+  assert.ok(actions.length > 60, `only ${actions.length} actions found`);
   for (const action of actions) {
     assert.notEqual(
       getPlatformActionPermissions(action),
