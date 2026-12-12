@@ -35,7 +35,7 @@ import {
   firstImageUrl,
   inr,
   orderItemsFromCart,
-  productMatchesCode,
+  findProductByCode,
   recordKindLabel,
   resourceAvailableLimit,
   resourceIdsFromCart,
@@ -3111,7 +3111,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   const scanBarcode = useCallback(
     (code) => {
-      const product = products.find((item) => productMatchesCode(item, code));
+      const product = findProductByCode(products, code);
 
       if (!product) {
         toast.error("No product matches that code");
