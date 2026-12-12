@@ -24,12 +24,12 @@ import {
   applyMembershipDiscount,
 } from "@/lib/membership";
 import {
-  applyWalletTransaction,
   getTenantEnabledModules,
   tenantHasWallet,
   getCustomerWalletBalance,
 } from "@/lib/wallet";
-import { getHeldRedeemerBonus, applyRedeemerBonusToOrder } from "@/lib/coupons";
+import { getHeldRedeemerBonus } from "@/lib/coupons";
+import { chargeAndRecord } from "@/lib/storefront-charge";
 import { logOrderEvent } from "@/lib/order-events";
 import {
   createCustomerNotification,
@@ -1042,17 +1042,16 @@ export async function POST(request) {
     WALLET PAYMENT (optional)
 
     Logged-in members can settle part of the discounted booking
-    amount from their wallet balance. The debit happens before
-    the booking row is written; a failure aborts the booking so
-    nothing is half-charged. Cancellations refund the wallet via
+    amount from their wallet balance. The debit is made in the
+    same transaction that saves the booking. Cancellations refund the wallet via
     the business orders route (reverseMembershipUsage + refund).
   ------------------------------------------------------- */
 
   let walletApplied = 0;
 
-  let walletBalanceAfter = null;
-
   let couponBonusApplied = 0;
+
+  let couponId = null;
 
   if (jwtCustomerId && payable > 0) {
     const hasWallet = await tenantHasWallet(tenant.id);
@@ -1097,34 +1096,9 @@ export async function POST(request) {
          when the booking costs less than the bonus. */
       couponBonusApplied = Math.min(couponBonusApplied, walletApplied);
 
-      if (walletApplied > 0) {
-        const result = await applyWalletTransaction({
-          tenantId: tenant.id,
-          customerId: jwtCustomerId,
-          type: "debit",
-          amount: walletApplied,
-          reason: "Booking payment",
-          orderId: bookingId,
-        });
-
-        if (!result.ok) {
-          return err(result.error || "Wallet payment failed", 400);
-        }
-
-        walletBalanceAfter = result.balance;
-      }
-
-      /* Stop offering the bonus now that it has been drawn, so the next
-         booking cannot quietly take the customer's own topped-up cash while
-         calling it the reward. */
-      if (heldBonus && couponBonusApplied > 0) {
-        await applyRedeemerBonusToOrder({
-          tenantId: tenant.id,
-          couponId: heldBonus.couponId,
-          amount: couponBonusApplied,
-          db,
-        });
-      }
+      /* Recorded with the debit, so the next booking cannot quietly take the
+         customer's own topped-up cash while calling it the reward. */
+      if (heldBonus && couponBonusApplied > 0) couponId = heldBonus.couponId;
     }
   }
 
@@ -1139,7 +1113,7 @@ export async function POST(request) {
 
   const resourceBookingId = `booking_${bookingId}`;
 
-  const bookingRecord = await createBooking(db, {
+  const saveBooking = (client) => createBooking(client, {
     id: resourceBookingId,
     tenantId: tenant.id,
     tenantSlug,
@@ -1162,11 +1136,7 @@ export async function POST(request) {
     paymentTotal: String(total || 0),
   });
 
-  if (!bookingRecord) {
-    throw new Error("Booking record could not be created");
-  }
-
-  await db.query(
+  const insertOrder = (client, bookingRecord) => client.query(
     `
      INSERT INTO orders (
        id,
@@ -1254,6 +1224,34 @@ export async function POST(request) {
       bookingRecord.id,
     ],
   );
+
+  let bookingRecord;
+
+  const saved = await chargeAndRecord(
+    db,
+    {
+      tenantId: tenant.id,
+      customerId: jwtCustomerId,
+      orderId: bookingId,
+      reason: "Booking payment",
+      wallet: walletApplied,
+      couponId,
+      couponAmount: couponBonusApplied,
+    },
+    async (client) => {
+      bookingRecord = await saveBooking(client);
+
+      if (!bookingRecord) {
+        throw new Error("Booking record could not be created");
+      }
+
+      await insertOrder(client, bookingRecord);
+    },
+  );
+
+  if (!saved.ok) return err(saved.error, 400);
+
+  const { walletBalanceAfter } = saved;
 
   /*
    * Membership usage is NOT recorded here - the discounted amount is

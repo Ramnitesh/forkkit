@@ -6,6 +6,7 @@ import { requireCustomer } from "@/api/_lib/customer-auth";
 import { logOrderEvent, ORDER_EVENT_TYPES } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { createInvoiceForOrder } from "@/lib/invoices";
+import { syncProductStockForOrder } from "@/lib/inventory";
 import {
   createCustomerNotification,
   createNotification,
@@ -256,6 +257,12 @@ export async function PATCH(request, { params }) {
       `,
       [id, customer.tenantId],
     );
+
+    try {
+      await syncProductStockForOrder(customer.tenantId, id);
+    } catch (stockError) {
+      console.error("Product stock update failed:", stockError);
+    }
 
     await logOrderEvent({
       tenantId: customer.tenantId,

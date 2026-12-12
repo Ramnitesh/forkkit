@@ -11,10 +11,14 @@
 - `npm test` runs every `tests/*.test.mjs` file. A Claude Code Stop hook runs the
   same tests, plus lint, when code has uncommitted changes.
 - `npm run test:integration` runs `tests/integration/` against a disposable
-  PostgreSQL database; CI runs it in its own job.
+  PostgreSQL database; CI runs it in its own job. It covers signup rollback,
+  sessions, request limits, wallet, coupons, inventory, partner payouts, token
+  audiences, staff permissions, cross-store order and product access, and the
+  payment webhook, and what checkout and booking charge.
 - `tests/rule-checks.test.mjs` runs the database-free `scripts/check-*.mjs` rule
   checks. Add a new one to its list.
-- Broad unit, API, integration, and E2E coverage remains to be added.
+- Not covered: most checkout and booking rules, order status changes, membership, commission
+  accrual, most routes' tenant scoping, component and browser tests.
 
 ## Required Test Layers
 

@@ -30,6 +30,7 @@ implementation.
 
 - [Reusable components](components/reusable-components.md)
 - [Backend services](backend/services-documentation.md)
+- [API errors](backend/error-codes.md)
 - [Database architecture](backend/database-architecture.md)
 - [API architecture](backend/api-architecture.md)
 - [Current folder structure](folder-structure/current-folder-structure.md)
@@ -53,6 +54,7 @@ implementation.
 - [Testing strategy](testing/testing-strategy.md)
 - [Regression checklist](testing/regression-checklist.md)
 - [Deployment architecture](deployment/deployment-architecture.md)
+- [Deploy and operate](deployment/deploy-runbook.md): variables, deploy order, rollback, secrets
 
 ## Implementation Status
 

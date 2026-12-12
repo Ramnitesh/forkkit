@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toPng } from "html-to-image";
 import { createId as createUuid } from "@/lib/id";
 import { getTenantUrl, openAppRoute } from "@/lib/navigation";
 import { toast } from "sonner";
@@ -369,6 +368,7 @@ ${storefrontUrl}
       throw new Error("Advertisement preview is not ready");
     }
 
+    const { toPng } = await import("html-to-image");
     const dataUrl = await toPng(element, {
       cacheBust: true,
       pixelRatio: 2,

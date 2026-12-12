@@ -61,15 +61,25 @@ Primary tables and data include:
 - `membership_*`, `wallet_*`, `coupon_*`
 - customer and owner notifications
 
-Wallet/points debits and order creation must remain a dedicated transaction
-before runtime refactoring is considered complete. The current route has partial
-side effects and no confirmed full checkout transaction boundary.
+Points and wallet debits, the coupon bonus count, the order and the product stock
+decrement are one transaction (`lib/storefront-charge.js`). `POST /api/booking`
+does the same for the wallet debit, the booking and its order. A refused debit
+answers `400` and saves nothing.
+
+Outside the transaction: the customer record, notifications and the membership
+discount calculation. Stock is checked before the transaction and again while it
+is taken, so only one of two orders for the last item is accepted; the other
+answers `409` `out_of_stock`.
+
+The order records what it took (`productStockDeductions`). Cancelling it, by the
+business or the customer, returns that stock; reopening it takes it again.
 
 ## Verification
 
 - Unit: fulfillment mode resolution and fallback
 - Unit: dine-in table and delivery address validation
 - Unit: existing-phone OTP gate, signed-in phone mismatch, and name fallback
-- Remaining: live checkout characterization, OTP identity mismatch, wallet
-  rollback, coupon usage, inventory rollback, membership limits, concurrent
+- Database: charges, refused debits and rollback
+  (`tests/integration/storefront-orders.test.mjs`)
+- Remaining: live checkout characterization, OTP identity mismatch, inventory rollback, membership limits, concurrent
   payment, suspended tenant, delivery radius/PIN, and notification behavior

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as XLSX from "xlsx";
 import {
   AlertCircle,
   CheckCircle2,
@@ -134,113 +133,6 @@ function getCellValue(row, keys) {
   }
 
   return "";
-}
-
-function convertSheetToRows(sheet) {
-  if (!sheet) {
-    return [];
-  }
-
-  const rawRows = XLSX.utils.sheet_to_json(sheet, {
-    header: 1,
-    defval: "",
-    raw: false,
-  });
-
-  if (!rawRows || rawRows.length === 0) {
-    return [];
-  }
-
-  const headers = rawRows[0].map((header) =>
-    normalizeText(header).toLowerCase(),
-  );
-  const parsed = rawRows.slice(1).filter((row) => {
-    if (!Array.isArray(row)) {
-      return false;
-    }
-
-    return row.some((cell) => normalizeText(cell) !== "");
-  });
-
-  return parsed.map((row) => {
-    const record = {};
-
-    headers.forEach((header, index) => {
-      record[header] = row[index] ?? "";
-    });
-
-    return record;
-  });
-}
-
-function getFirstMatchingSheet(workbook, matcher) {
-  const sheetNames = workbook?.SheetNames || [];
-
-  for (const sheetName of sheetNames) {
-    if (matcher.test(sheetName)) {
-      return workbook.Sheets[sheetName];
-    }
-  }
-
-  return workbook?.Sheets?.[sheetNames[0]] || null;
-}
-
-function buildTemplateWorkbook() {
-  const categories = [
-    ["name", "icon", "order"],
-    ["Cakes", "🎂", 1],
-    ["Pastries", "🥐", 2],
-    ["Beverages", "☕", 3],
-  ];
-
-  const products = [
-    [
-      "category",
-      "name",
-      "description",
-      "price",
-      "discountPrice",
-      "diet",
-      "available",
-      "badges",
-    ],
-    [
-      "Cakes",
-      "Chocolate Cake",
-      "Rich chocolate cake",
-      599,
-      549,
-      "veg",
-      true,
-      "Bestseller",
-    ],
-    [
-      "Pastries",
-      "Croissant",
-      "Buttery layered pastry",
-      220,
-      190,
-      "veg",
-      true,
-      "Popular",
-    ],
-  ];
-
-  const workbook = XLSX.utils.book_new();
-
-  XLSX.utils.book_append_sheet(
-    workbook,
-    XLSX.utils.aoa_to_sheet(categories),
-    "Categories",
-  );
-
-  XLSX.utils.book_append_sheet(
-    workbook,
-    XLSX.utils.aoa_to_sheet(products),
-    "Products",
-  );
-
-  return workbook;
 }
 
 function buildPreviewData({
@@ -602,10 +494,10 @@ export default function BulkDataPage() {
     }
   }
 
-  function downloadTemplate() {
+  async function downloadTemplate() {
     try {
-      const workbook = buildTemplateWorkbook();
-      XLSX.writeFile(workbook, "bulk-data-template.xlsx");
+      const { downloadTemplateWorkbook } = await import("@/lib/bulk-data-workbook");
+      downloadTemplateWorkbook();
       toast.success("Excel template downloaded.");
     } catch (error) {
       console.error("Template generation failed:", error);
@@ -636,13 +528,8 @@ export default function BulkDataPage() {
     reader.onload = async (event) => {
       try {
         const data = event.target?.result;
-        const workbook = XLSX.read(data, { type: "array" });
-
-        const categoriesSheet = getFirstMatchingSheet(workbook, /categories?/i);
-        const productsSheet = getFirstMatchingSheet(workbook, /products?/i);
-
-        const uploadedCategories = convertSheetToRows(categoriesSheet);
-        const uploadedProducts = convertSheetToRows(productsSheet);
+        const { readBulkWorkbook } = await import("@/lib/bulk-data-workbook");
+        const { uploadedCategories, uploadedProducts } = readBulkWorkbook(data);
 
         const existingCategories = tenantDetails?.categories || [];
         const existingProducts = tenantDetails?.products || [];

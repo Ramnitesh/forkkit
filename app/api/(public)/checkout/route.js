@@ -9,8 +9,6 @@ import { verifyToken } from "@/lib/auth";
 import {
   tenantHasWallet,
   getLoyaltySettings,
-  applyWalletTransaction,
-  adjustCustomerPoints,
   computePointsDiscount,
   getTenantEnabledModules,
   getCustomerWalletBalance,
@@ -18,7 +16,12 @@ import {
 import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
 import { buildWhatsAppUrl, normalizePhone } from "@/lib/phone";
 import { applyMembershipDiscount } from "@/lib/membership";
-import { getHeldRedeemerBonus, applyRedeemerBonusToOrder } from "@/lib/coupons";
+import { getHeldRedeemerBonus } from "@/lib/coupons";
+import {
+  chargeAndRecord,
+  outOfStockMessage,
+  takeStock,
+} from "@/lib/storefront-charge";
 import { isServiceTemplate } from "@/lib/product-types";
 import {
   supportsScheduling,
@@ -492,15 +495,15 @@ export async function POST(request) {
 
      Only for logged-in customers on plans with the wallet module.
      Points first (discount), then wallet covers part of the rest.
-     Debits happen before the order row is written; on any failure
-     earlier debits are reversed.
+     Nothing is taken here: the debits are made in the same
+     transaction that saves the order.
   ========================================================= */
 
   let walletApplied = 0;
   let pointsRedeemed = 0;
   let pointsDiscount = 0;
-  let walletBalanceAfter = null;
   let couponBonusApplied = 0;
+  let couponId = null;
 
   if (jwtCustomerId) {
     const hasWallet = await tenantHasWallet(tenant.id);
@@ -587,60 +590,9 @@ export async function POST(request) {
            when the order is cheaper than the bonus. */
         couponBonusApplied = Math.min(couponBonusApplied, walletApplied);
 
-        if (pointsRedeemed > 0) {
-          const result = await adjustCustomerPoints(
-            tenant.id,
-            jwtCustomerId,
-            -pointsRedeemed,
-          );
-
-          if (!result.ok) {
-            return err(result.error || "Unable to redeem points", 400);
-          }
-        }
-
-        if (walletApplied > 0) {
-          const result = await applyWalletTransaction({
-            tenantId: tenant.id,
-            customerId: jwtCustomerId,
-            type: "debit",
-            amount: walletApplied,
-            reason: "Order payment",
-            orderId,
-          });
-
-          if (!result.ok) {
-            /*
-             * Reverse the points debit so nothing is half-charged.
-             */
-            if (pointsRedeemed > 0) {
-              await adjustCustomerPoints(
-                tenant.id,
-                jwtCustomerId,
-                pointsRedeemed,
-              );
-            }
-
-            return err(result.error || "Wallet payment failed", 400);
-          }
-
-          walletBalanceAfter = result.balance;
-        }
-
-        /*
-         * Stop offering the bonus now that it has been drawn. Without this
-         * the next order would offer it again, and the balance clamp would
-         * quietly take the customer's own topped-up cash while reporting it
-         * as the reward.
-         */
-        if (heldBonus && couponBonusApplied > 0) {
-          await applyRedeemerBonusToOrder({
-            tenantId: tenant.id,
-            couponId: heldBonus.couponId,
-            amount: couponBonusApplied,
-            db,
-          });
-        }
+        /* Recorded with the debits, so the bonus stops being offered once it
+           has been drawn and cannot later take the customer's own cash. */
+        if (heldBonus && couponBonusApplied > 0) couponId = heldBonus.couponId;
       }
     }
   }
@@ -670,6 +622,9 @@ export async function POST(request) {
     );
   }
 
+  /* Products with a stock count, to be taken when the order is saved. */
+  const trackedStock = [];
+
   if (requestedByProduct.size > 0) {
     const productIds = [...requestedByProduct.keys()];
 
@@ -688,15 +643,10 @@ export async function POST(request) {
       const requested = requestedByProduct.get(row.id) || 0;
 
       if (Number(row.stockQty) < requested) {
-        return err(
-          `"${row.name}" is out of stock (only ${Math.max(
-            0,
-            Number(row.stockQty),
-          )} left). Please update your cart.`,
-          409,
-          "out_of_stock",
-        );
+        return err(outOfStockMessage(row), 409, "out_of_stock");
       }
+
+      trackedStock.push([row.id, requested]);
     }
   }
 
@@ -749,7 +699,7 @@ export async function POST(request) {
    */
   const paymentSourceValue = onlinePayment ? "external" : "membership";
 
-  await db.query(
+  const insertOrder = (client) => client.query(
     `
       INSERT INTO orders (
         id,
@@ -838,24 +788,31 @@ export async function POST(request) {
   );
 
   /*
-   * Decrement tracked stock now the order exists. Guarded with
-   * `"stockQty" >= $3` so two concurrent orders can never drive a count
-   * below zero; the pre-check above is what produces a friendly message in
-   * the normal case.
+   * The charge, the order and the stock are saved together. The pre-check
+   * above answers the usual case; `takeStock` refuses the order if the stock
+   * was sold while this one was being prepared.
    */
-  for (const [productId, qty] of requestedByProduct) {
-    await db.query(
-      `
-        UPDATE products
-        SET "stockQty" = "stockQty" - $3
-        WHERE id = $1
-          AND "tenantId" = $2
-          AND "stockQty" IS NOT NULL
-          AND "stockQty" >= $3
-      `,
-      [productId, tenant.id, qty],
-    );
-  }
+  const saved = await chargeAndRecord(
+    db,
+    {
+      tenantId: tenant.id,
+      customerId: jwtCustomerId,
+      orderId,
+      reason: "Order payment",
+      points: pointsRedeemed,
+      wallet: walletApplied,
+      couponId,
+      couponAmount: couponBonusApplied,
+    },
+    async (client) => {
+      await insertOrder(client);
+      await takeStock(client, tenant.id, orderId, trackedStock);
+    },
+  );
+
+  if (!saved.ok) return err(saved.error, saved.status, saved.code);
+
+  const { walletBalanceAfter } = saved;
 
   /*
    * Membership usage is NOT recorded here - the discounted amount is
