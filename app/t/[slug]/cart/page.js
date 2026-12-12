@@ -2091,7 +2091,7 @@ function CartPageContent() {
 
         deliveryFee: data.order?.deliveryFee ?? deliveryFee,
 
-        total: data.order?.total ?? total,
+        total: data.order?.total ?? data.total ?? total,
 
         id: data.order?.id || data.orderId || data.id || null,
       };

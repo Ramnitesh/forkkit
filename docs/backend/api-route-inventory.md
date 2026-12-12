@@ -16,7 +16,7 @@ route handlers.
 | --- | --- | --- | --- | --- | --- | --- |
 | /api/auth/otp/request | public | POST | none detected | yes | no | `app/api/(public)/auth/otp/request/route.js` |
 | /api/auth/otp/verify | public | POST | none detected | yes | no | `app/api/(public)/auth/otp/verify/route.js` |
-| /api/booking | public | POST | none detected | yes | no | `app/api/(public)/booking/route.js` |
+| /api/booking | public | POST | none detected | no | no | `app/api/(public)/booking/route.js` |
 | /api/booking/availability | public | GET | none detected | no | yes | `app/api/(public)/booking/availability/route.js` |
 | /api/business/activity | business | GET | requireModule | no | yes | `app/api/(private)/business/activity/route.js` |
 | /api/business/categories | business | GET, POST | requireAuth, requirePermission | yes | no | `app/api/(private)/business/categories/route.js` |
@@ -79,7 +79,7 @@ route handlers.
 | /api/cashfree/orders | payment-webhook | GET, POST | none detected | yes | no | `app/api/cashfree/orders/route.js` |
 | /api/cashfree/webhook | payment-webhook | GET, POST | none detected | no | yes | `app/api/cashfree/webhook/route.js` |
 | /api/check-slug | public | GET | none detected | no | yes | `app/api/(public)/check-slug/route.js` |
-| /api/checkout | public | POST | none detected | yes | no | `app/api/(public)/checkout/route.js` |
+| /api/checkout | public | POST | none detected | no | no | `app/api/(public)/checkout/route.js` |
 | /api/customer/auth/otp/request | public | POST | none detected | yes | no | `app/api/(public)/customer/auth/otp/request/route.js` |
 | /api/customer/auth/otp/verify | public | POST | none detected | yes | no | `app/api/(public)/customer/auth/otp/verify/route.js` |
 | /api/customer/coupons | customer | GET | none detected | no | yes | `app/api/(private)/customer/coupons/route.js` |
@@ -116,8 +116,8 @@ route handlers.
 | /api/platform/tenants/[tenantId]/type | platform | PUT | getPlatformSessionToken | yes | yes | `app/api/(private)/platform/tenants/[tenantId]/type/route.js` |
 | /api/public/demo-tenants | public | GET | none detected | no | yes | `app/api/public/demo-tenants/route.js` |
 | /api/public/track | public | POST | none detected | yes | yes | `app/api/public/track/route.js` |
-| /api/signup | public | POST | none detected | yes | no | `app/api/(public)/signup/route.js` |
-| /api/signup/phone | public | POST | none detected | yes | no | `app/api/(public)/signup/phone/route.js` |
+| /api/signup | public | POST | none detected | no | no | `app/api/(public)/signup/route.js` |
+| /api/signup/phone | public | POST | none detected | no | no | `app/api/(public)/signup/phone/route.js` |
 | /api/tenant/[slug] | public | GET | none detected | no | yes | `app/api/(public)/tenant/[slug]/route.js` |
 | /api/tenant/[slug]/invoice/[id] | public | GET | none detected | no | yes | `app/api/(public)/tenant/[slug]/invoice/[id]/route.js` |
 | /api/tenant/[slug]/membership | public | GET, POST | none detected | yes | yes | `app/api/(public)/tenant/[slug]/membership/route.js` |

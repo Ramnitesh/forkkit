@@ -9,7 +9,7 @@ live database or an external provider.
 
 ## Progress
 
-5 of 16 items done, 4 partly done, 7 open (12 Dec 2026).
+6 of 16 items done, 5 partly done, 5 open (12 Dec 2026).
 
 | # | Item | Status |
 | --- | --- | --- |
@@ -18,12 +18,12 @@ live database or an external provider.
 | 3 | Move schema changes out of `ensureSchema()` | Partly: growth is blocked |
 | 4 | Database-backed tests | **Done** (4 bugs found and fixed) |
 | 5 | Startup settings check | **Done** |
-| 6 | Meaning of an empty permission list | Open, needs a decision |
+| 6 | Meaning of an empty permission list | **Done** (kept: full access) |
 | 7 | Rule checks in `npm test` | **Done** |
 | 8 | Linter | **Done** |
 | 9 | Split large files | Partly: growth is blocked |
 | 10 | Tokens out of `localStorage` | Open |
-| 11 | Request validation | Open |
+| 11 | Request validation | Partly: unreadable bodies refused |
 | 12 | Browser end-to-end tests | Open |
 | 13 | Performance baselines | Partly: slow queries logged; baselines need live data |
 | 14 | Background jobs | Open |
@@ -46,15 +46,6 @@ Found by reading checkout:
 
 - **Storefront orders placed before 12 Dec 2026 do not return stock** when
   cancelled: what they took was not recorded. Correct those counts by hand.
-- **Deleting an open storefront order does not return its stock.** Cancel it first.
-
-Found by the linter, marked with a `biome-ignore` comment:
-
-- **Platform subscription actions call functions that do not exist**
-  (`app/api/(private)/platform/route.js`): `setStorefrontProActivation`,
-  `createFreeSubscription`, `getSubscriptionPlan`, `getTenantSubscription` and
-  `changeTenantSubscription`. Listing a tenant's features can reach the first for
-  tenants without a Storefront Pro row. Decide whether to restore or delete them.
 
 ## Must do
 
@@ -65,8 +56,7 @@ Found by the linter, marked with a `biome-ignore` comment:
 3. **Move schema changes to migrations.** `lib/mongodb.js` can no longer grow, so
    new changes go in `migrations/`. Still open: a baseline migration, then
    removing the runtime calls (after item 1).
-6. **Decide what an empty platform permission list means.** It currently grants
-   full access (`lib/platform-permissions.js`).
+
 
 ## Should do
 
@@ -74,8 +64,9 @@ Found by the linter, marked with a `biome-ignore` comment:
    one appears (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.**
-11. **Request validation.** Only the platform login routes use
-    `parseJsonRequest()` with a schema.
+11. **Request validation.** Public routes refuse unreadable bodies, but only the
+    platform login routes check fields against a schema. Field types are not
+    enforced, since that would refuse requests accepted today.
 12. **Browser end-to-end tests** for login, cart, checkout, orders and booking.
 13. **Performance baselines** (query plans, route p95, Core Web Vitals) before any
     index or caching work. Start from the `[slow-query]` log.
@@ -88,8 +79,15 @@ Found by the linter, marked with a `biome-ignore` comment:
 16. Module ideas not yet built: emailed invoices, server-side invoice PDFs,
     monthly coupon payout caps, email-match fraud checks.
 
+## Decisions
+
+- **A platform admin with an empty permission list keeps full access** (12 Dec
+  2026).
+
 ## Done since the audit
 
+- Removed four platform subscription actions that called functions deleted when
+  subscriptions became features, and the two components only they used.
 - Node test runner, CI (checks and production build), and a Claude Code Stop hook
   that runs lint and tests.
 - Signup and seed transactions use a dedicated client.
@@ -114,8 +112,10 @@ Found by the linter, marked with a `biome-ignore` comment:
 - Checkout and booking save the charge and the order in one transaction, so a
   failure leaves nothing charged and no slot held.
 - Two orders for the last item in stock can no longer both be accepted.
-- Cancelling a storefront order returns its product stock, and reopening takes it
-  again.
+- Checkout and booking price items from the catalog (`lib/storefront-pricing.js`)
+  and refuse unlisted or unavailable items and bad quantities.
+- Cancelling a storefront order, or deleting an open one, returns its product
+  stock; reopening takes it again.
 - Deploy runbook, API error list and `app/api/CLAUDE.md`.
 - Camera barcode scanning on the products page works from `hooks/use-barcode-camera.js`
   again (not yet tried on a real camera).

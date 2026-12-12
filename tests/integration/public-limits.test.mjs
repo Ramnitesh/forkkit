@@ -98,3 +98,26 @@ test("no request gets through when the limit cannot be checked", async () => {
     await db.query(`ALTER TABLE auth_rate_limits DROP CONSTRAINT test_break`);
   }
 });
+
+const unreadable = { "not JSON": "{oops", empty: "", null: "null" };
+
+for (const path of ["booking", "signup", "signup/phone", "checkout", "customer/coupons/validate"]) {
+  test(`POST /api/${path} answers 400 to a body it cannot read`, async () => {
+    const { POST } = await import(`../../app/api/(public)/${path}/route.js`);
+    for (const [name, body] of Object.entries(unreadable)) {
+      const response = await POST(
+        new Request("https://example.test", { method: "POST", headers: { "x-forwarded-for": address() }, body }),
+      );
+      assert.equal(response.status, 400, name);
+      assert.deepEqual(await response.json(), { error: "Invalid request body" }, name);
+    }
+  });
+}
+
+test("POST /api/checkout answers 400 to an empty item", async () => {
+  const { POST } = await import("../../app/api/(public)/checkout/route.js");
+  const response = await POST(post(address(), { tenantSlug: "none", items: [null], customer: { phone } }));
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "missing required fields" });
+});

@@ -25,7 +25,7 @@ import {
   isKnownIndustry,
   sanitizeIndustrySetup,
 } from "@/lib/industry-setup";
-import { publicLimitResponse } from "@/api/_lib/public-limit";
+import { readPublicBody } from "@/api/_lib/public-limit";
 
 function getDefaultTagline(industry, template, businessName) {
   const name = businessName?.trim() || "Your Business";
@@ -70,9 +70,8 @@ function getDefaultTagline(industry, template, businessName) {
 export async function POST(request) {
   const db = getDb();
 
-  const body = await request.json();
-  const limited = await publicLimitResponse(request, "signup");
-  if (limited) return limited;
+  const { body, refused } = await readPublicBody(request, "signup");
+  if (refused) return refused;
 
   const {
     template,

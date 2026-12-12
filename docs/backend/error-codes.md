@@ -18,6 +18,7 @@ Tenant and outlet scoping rules are in `app/api/CLAUDE.md`.
 | --- | --- |
 | `tenant_suspended` (in `error`, with `message` and `status`) | Any suspended store |
 | `otp_required`, `phone_mismatch` | Checkout and booking identity |
+| `item_unavailable`, `invalid_quantity`, `variant_combination_unavailable`, `out_of_stock` | Checkout and booking items |
 | `bad_code`, `missing_customer`, `already_redeemed`, `self_coupon`, `same_phone`, `program_off` | Coupons |
 | `partner_pending`, `partner_suspended`, `partner_inactive`, `name_required` | Partner portal |
 

@@ -18,7 +18,7 @@ import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
-import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
+import { priceBookingService } from "@/lib/storefront-pricing";
 import { buildWhatsAppUrl, normalizePhone } from "@/lib/phone";
 import {
   applyMembershipDiscount,
@@ -36,15 +36,14 @@ import {
   createNotification,
 } from "@/lib/notifications";
 import { resolveStorefrontIdentity } from "@/lib/checkout-domain.mjs";
-import { publicLimitResponse } from "@/api/_lib/public-limit";
+import { readPublicBody } from "@/api/_lib/public-limit";
 
 /** POST /api/booking - reservations / appointments with WhatsApp notification. */
 export async function POST(request) {
   const db = getDb();
 
-  const body = await request.json();
-  const limited = await publicLimitResponse(request, "booking", { scope: body?.tenantSlug });
-  if (limited) return limited;
+  const { body, refused } = await readPublicBody(request, "booking", { scopeByStore: true });
+  if (refused) return refused;
 
   const {
     tenantSlug,
@@ -102,25 +101,6 @@ export async function POST(request) {
     return err("tenant not found", 404);
   }
 
-  if (service) {
-    const combinationPricing = await applyVariantCombinationPricing(
-      db,
-      tenant.id,
-      [
-        {
-          ...service,
-          qty: 1,
-          unitPrice: service.unitPrice ?? service.price,
-        },
-      ],
-    );
-
-    if (!combinationPricing.ok) {
-      return err(combinationPricing.error, 400);
-    }
-
-    service = combinationPricing.items[0];
-  }
 
   /*
    * Check-in/out times are property settings, never client input. The booking
@@ -155,6 +135,14 @@ export async function POST(request) {
   const requestedResourceIds = requestedSelections.map(
     (selection) => selection.id,
   );
+
+  /* The service is priced from the catalog, never from the request. */
+  if (service) {
+    const isRoom = Boolean(checkOutDate) && requestedResourceIds.includes(String(service.id));
+    const pricing = await priceBookingService(db, tenant.id, { ...service, qty: 1 }, { isRoom });
+    if (!pricing.ok) return err(pricing.error, pricing.status, pricing.code);
+    service = pricing.service;
+  }
 
   /* Platform access control: no new bookings for a suspended store. */
   const suspended = await tenantSuspendedGuard(tenant.id);

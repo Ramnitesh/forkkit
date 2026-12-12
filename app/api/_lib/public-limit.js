@@ -23,3 +23,17 @@ export async function publicLimitResponse(request, action, { subject, scope } = 
     );
   }
 }
+
+/*
+ * The body of a limited public POST. An unreadable request still counts towards
+ * the limit. Returns { body } or { refused: the response to send }.
+ */
+export async function readPublicBody(request, action, { scopeByStore = false } = {}) {
+  const body = await request.json().catch(() => null);
+  const limited = await publicLimitResponse(request, action, {
+    scope: scopeByStore ? body?.tenantSlug : undefined,
+  });
+  if (limited) return { refused: limited };
+  if (body === null) return { refused: NextResponse.json({ error: "Invalid request body" }, { status: 400 }) };
+  return { body };
+}

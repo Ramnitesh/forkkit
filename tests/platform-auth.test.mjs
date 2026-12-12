@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { isActivePlatformAdmin } from "../lib/permissions.js";
+import { isPlatformSuperAdmin } from "../lib/platform-permissions.js";
 import { requirePlatformAdmin } from "../lib/platformAuth.js";
 
 test("platform OTP eligibility requires an active tenantless admin", () => {
@@ -71,4 +72,11 @@ test("platform authorization supports shared section permissions", () => {
     { ok: true, user },
   );
   assert.equal(requirePlatformAdmin(user, ["users", "stores"]).ok, false);
+});
+
+/* A decision, not an accident: see docs/pending-work.md. */
+test("an admin with no permissions listed keeps full access", () => {
+  assert.equal(isPlatformSuperAdmin({ role: "admin" }), true);
+  assert.equal(isPlatformSuperAdmin({ role: "admin", platformPermissions: [] }), true);
+  assert.equal(isPlatformSuperAdmin({ role: "admin", platformPermissions: ["billing"] }), false);
 });

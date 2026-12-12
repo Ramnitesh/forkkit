@@ -7,8 +7,10 @@
 2. It submits `POST /api/checkout` with tenant, customer, items, mode,
    scheduling, payment, delivery, outlet, membership, wallet, points, and
    coupon inputs.
-3. The server resolves tenant and item pricing rather than trusting the
-   submitted subtotal.
+3. The server takes every item's price and name from the catalog
+   (`lib/storefront-pricing.js`). It answers `409` `item_unavailable` for an item
+   the store does not offer, and `400` `invalid_quantity` or
+   `variant_combination_unavailable` for a bad quantity or option.
 4. It validates customer identity, mode details, scheduling, staff/outlet
    scope, delivery, minimum order, membership, wallet/points, inventory,
    and payment settings.
@@ -72,7 +74,8 @@ is taken, so only one of two orders for the last item is accepted; the other
 answers `409` `out_of_stock`.
 
 The order records what it took (`productStockDeductions`). Cancelling it, by the
-business or the customer, returns that stock; reopening it takes it again.
+business or the customer, or deleting it while open, returns that stock;
+reopening it takes it again.
 
 ## Verification
 

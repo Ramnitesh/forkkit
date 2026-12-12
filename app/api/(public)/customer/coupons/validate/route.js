@@ -24,7 +24,9 @@ import { json, err } from "@/api/_lib/helpers";
  */
 export async function POST(request) {
   try {
-    const { tenantSlug, code } = await request.json();
+    const body = await request.json().catch(() => null);
+    if (body === null) return err("Invalid request body", 400);
+    const { tenantSlug, code } = body;
 
     if (!tenantSlug) return err("tenantSlug is required", 400);
 

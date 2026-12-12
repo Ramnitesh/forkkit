@@ -26,7 +26,7 @@ import { bindMerchantReferral, parseReferralCookie } from "@/lib/partners";
 import { normalizePhone } from "@/lib/phone";
 import { sendTenantWelcomeWhatsapp } from "@/lib/whatsapp-messaging";
 import { DEFAULT_WHATSAPP_SETTINGS } from "@/lib/whatsapp-settings";
-import { publicLimitResponse } from "@/api/_lib/public-limit";
+import { readPublicBody } from "@/api/_lib/public-limit";
 
 function getDefaultTagline(industry, template, businessName) {
   const name = businessName?.trim() || "Your Business";
@@ -104,9 +104,8 @@ export async function POST(request) {
   const db = getDb();
 
   try {
-    const body = await request.json();
-    const limited = await publicLimitResponse(request, "signup");
-    if (limited) return limited;
+    const { body, refused } = await readPublicBody(request, "signup");
+    if (refused) return refused;
 
     const {
       accessToken,

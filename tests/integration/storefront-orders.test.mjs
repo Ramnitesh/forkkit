@@ -72,8 +72,14 @@ async function shop(template) {
     [productId, tenantId],
   );
 
+  const serviceId = `service-${randomUUID()}`;
+  await db.query(
+    `INSERT INTO products (id, "tenantId", name, price) VALUES ($1, $2, 'Haircut', 300)`,
+    [serviceId, tenantId],
+  );
+
   const token = signToken({ role: "customer", customerId, phone, tenantId });
-  return { tenantId, customerId, productId, phone, token };
+  return { tenantId, customerId, productId, serviceId, phone, token };
 }
 
 const request = (body, token) =>
@@ -107,7 +113,7 @@ const book = (store, extra = {}) =>
         tenantSlug: store.tenantId,
         customer: { phone: store.phone, name: "Asha" },
         scheduledAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        service: { id: "cut", name: "Haircut", price: 300 },
+        service: { id: store.serviceId, name: "Haircut", price: 300 },
         bookingType: "appointment",
         ...extra,
       },
@@ -374,4 +380,180 @@ test("an order entered by the business still takes stock only while completed", 
   assert.equal(await to("pending"), 5);
   assert.equal(await to("cancelled"), 5);
   assert.equal(await to("completed"), 3);
+});
+
+async function remove(token, orderId) {
+  const response = await businessOrder.DELETE(
+    new Request("https://example.test", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }),
+    { params: Promise.resolve({ id: orderId }) },
+  );
+  assert.equal(response.status, 200, (await response.json()).error);
+}
+
+test("deleting an open storefront order returns its stock", async () => {
+  const { store, owner, orderId } = await placed();
+
+  await remove(owner, orderId);
+
+  assert.equal(await stockOf(store), 5);
+});
+
+test("deleting a cancelled order does not return its stock twice", async () => {
+  const { store, owner, orderId } = await placed();
+  await patch(businessOrder, owner, orderId, { status: "cancelled" });
+
+  await remove(owner, orderId);
+
+  assert.equal(await stockOf(store), 5);
+});
+
+test("deleting a completed order leaves stock as sold", async () => {
+  const { store, owner, orderId } = await placed();
+  await db.query(`UPDATE orders SET status = 'completed' WHERE id = $1`, [orderId]);
+
+  await remove(owner, orderId);
+
+  assert.equal(await stockOf(store), 3);
+});
+
+/* ---------- the server's prices, not the browser's ---------- */
+
+const line = (store, extra = {}) => ({ productId: store.productId, name: "Bun", qty: 2, unitPrice: 100, ...extra });
+
+const savedOrder = (store) => one(`SELECT total, subtotal, items FROM orders WHERE "tenantId" = $1`, [store.tenantId]);
+
+async function refused(store, response, status, error) {
+  const body = await response.json();
+  assert.equal(response.status, status, body.error);
+  assert.equal(body.error, error);
+  assert.deepEqual(await holdings(store), untouched);
+}
+
+test("checkout charges the listed price and name, whatever the browser sends", async () => {
+  const store = await shop("retail");
+  const response = await buy(store, { items: [line(store, { unitPrice: 1, price: 1, name: "Cake" })] });
+
+  assert.equal((await response.json()).total, 200);
+  const order = await savedOrder(store);
+  assert.equal(Number(order.total), 200);
+  assert.equal(order.items[0].unitPrice, 100);
+  assert.equal(order.items[0].name, "Bun");
+});
+
+test("checkout applies the discount price, the chosen option and add-ons", async () => {
+  const store = await shop("retail");
+  await db.query(
+    `UPDATE products SET "discountPrice" = 90, variants = $2, addons = $3 WHERE id = $1`,
+    [
+      store.productId,
+      JSON.stringify([{ id: "size", name: "Size", options: [
+        { id: "s", label: "Small", priceDelta: 0 },
+        { id: "l", label: "Large", priceDelta: 30 },
+      ] }]),
+      JSON.stringify([{ name: "Butter", price: 15 }, { name: "Jam", price: 20 }]),
+    ],
+  );
+  const response = await buy(store, {
+    items: [line(store, { unitPrice: 1, variantOptionIds: { size: "l" }, variantLabel: "Size: Large", addons: [{ name: "Jam", price: 0 }] })],
+  });
+
+  assert.equal((await response.json()).total, 280);
+  const [item] = (await savedOrder(store)).items;
+  assert.equal(item.variantLabel, "Size: Large");
+  assert.deepEqual(item.addons.map(({ name, price }) => ({ name, price })), [{ name: "Jam", price: 20 }]);
+});
+
+test("checkout asks to choose again when an option or add-on no longer exists", async () => {
+  const store = await shop("retail");
+  const error = "Please reselect the options for Bun.";
+
+  await refused(store, await buy(store, { items: [line(store, { addons: [{ name: "Gold leaf", price: 0 }] })] }), 400, error);
+  await refused(store, await buy(store, { items: [line(store, { variantLabel: "Size: Huge" })] }), 400, error);
+});
+
+test("checkout refuses items the store does not offer", async () => {
+  const store = await shop("retail");
+  const other = await shop("retail");
+  const gone = '"Bun" is no longer available. Please update your cart.';
+
+  await refused(store, await buy(store, { items: [line(store, { productId: "made-up" })] }), 409, gone);
+  await refused(store, await buy(store, { items: [line(store, { productId: other.productId })] }), 409, gone);
+  await db.query(`UPDATE products SET available = false WHERE id = $1`, [store.productId]);
+  await refused(store, await buy(store), 409, gone);
+});
+
+test("checkout refuses a quantity that is not a positive whole number", async () => {
+  const store = await shop("retail");
+  for (const qty of [-3, 0, 1.5, "x"]) {
+    await refused(store, await buy(store, { items: [line(store, { qty })] }), 400, "Invalid item quantity");
+  }
+});
+
+test("checkout never redeems more points than were asked for", async () => {
+  const store = await shop("retail");
+  await db.query(`UPDATE tenants SET "pointValue" = 0.1 WHERE id = $1`, [store.tenantId]);
+
+  const body = await (await buy(store, { pointsRedeemed: 3 })).json();
+
+  assert.equal(body.pointsRedeemed, 3);
+});
+
+test("booking charges the listed price for the service", async () => {
+  const store = await shop("salon");
+  const response = await book(store, { service: { id: store.serviceId, name: "Free", price: 1 }, walletApplied: 500 });
+
+  assert.equal(response.status, 200);
+  const order = await savedOrder(store);
+  assert.equal(Number(order.total), 300);
+  assert.equal(order.items[0].name, "Haircut");
+  assert.equal((await holdings(store)).wallet, 200);
+});
+
+test("booking refuses a service the store does not list", async () => {
+  const store = await shop("salon");
+
+  await refused(
+    store,
+    await book(store, { service: { id: "made-up", name: "Haircut", price: 1 } }),
+    409,
+    '"Haircut" is no longer available. Please update your cart.',
+  );
+});
+
+test("a stay is priced from its room, not from the room line the browser sends", async () => {
+  const store = await shop("hotel");
+  const roomId = `room-${randomUUID()}`;
+  await db.query(
+    `INSERT INTO resources (id, "tenantId", name, price, type, "createdAt") VALUES ($1, $2, 'Sea view', 1000, 'room', $3)`,
+    [roomId, store.tenantId, new Date().toISOString()],
+  );
+  const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+
+  const response = await book(store, {
+    bookingType: "room",
+    scheduledAt: `${day(10)}T12:00:00.000Z`,
+    checkOut: day(12),
+    resourceId: roomId,
+    service: { id: roomId, name: "Sea view", price: 1 },
+  });
+
+  const body = await response.json();
+  assert.equal(response.status, 200, body.error);
+  assert.equal(Number((await savedOrder(store)).total), 2000);
+});
+
+test("a made-up room does not make a stay free", async () => {
+  const store = await shop("hotel");
+  const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+
+  const response = await book(store, {
+    bookingType: "room",
+    scheduledAt: `${day(10)}T12:00:00.000Z`,
+    checkOut: day(12),
+    resourceId: "made-up",
+    service: { id: "made-up", name: "Penthouse", price: 0 },
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await holdings(store), untouched);
 });

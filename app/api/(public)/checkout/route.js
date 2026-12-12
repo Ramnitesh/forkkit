@@ -40,21 +40,20 @@ import {
   createCustomerNotification,
   createNotification,
 } from "@/lib/notifications";
-import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
+import { priceCartItems } from "@/lib/storefront-pricing";
 import {
   resolveCheckoutMode,
   validateCheckoutModeDetails,
   resolveStorefrontIdentity,
 } from "@/lib/checkout-domain.mjs";
-import { publicLimitResponse } from "@/api/_lib/public-limit";
+import { readPublicBody } from "@/api/_lib/public-limit";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
   const db = getDb();
 
-  const body = await request.json();
-  const limited = await publicLimitResponse(request, "checkout", { scope: body?.tenantSlug });
-  if (limited) return limited;
+  const { body, refused } = await readPublicBody(request, "checkout", { scopeByStore: true });
+  if (refused) return refused;
 
   const {
     tenantSlug,
@@ -104,7 +103,8 @@ export async function POST(request) {
     !tenantSlug ||
     !customer?.phone ||
     !Array.isArray(items) ||
-    !items.length
+    !items.length ||
+    items.some((item) => !item)
   ) {
     return err("missing required fields", 400);
   }
@@ -157,21 +157,10 @@ export async function POST(request) {
     return err("tenant not found", 404);
   }
 
-  const combinationPricing = await applyVariantCombinationPricing(
-    db,
-    tenant.id,
-    items,
-  );
-
-  if (!combinationPricing.ok) {
-    return err(
-      combinationPricing.error,
-      400,
-      "variant_combination_unavailable",
-    );
-  }
-
-  items = combinationPricing.items;
+  /* Prices and names come from the catalog, never from the request. */
+  const pricing = await priceCartItems(db, tenant.id, items);
+  if (!pricing.ok) return err(pricing.error, pricing.status, pricing.code);
+  items = pricing.items;
 
   /*
    * The storefront cart follows the order types selected in Settings ->
@@ -568,9 +557,10 @@ export async function POST(request) {
 
           pointsDiscount = Math.min(rawDiscount, total);
 
+          /* Capped: dividing fractions can round up past what was asked. */
           pointsRedeemed =
             loyalty.pointValue > 0 && pointsDiscount > 0
-              ? Math.ceil(pointsDiscount / loyalty.pointValue)
+              ? Math.min(requestedPoints, Math.ceil(pointsDiscount / loyalty.pointValue))
               : 0;
         }
 

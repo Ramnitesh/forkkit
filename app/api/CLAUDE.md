@@ -37,6 +37,11 @@ A public route that resolves a store calls `tenantSuspendedGuard` (`_lib/tenant-
   from any new path that changes a status. A storefront order holds its stock
   until cancelled; one entered by the business holds it while completed.
 
+## Prices
+
+Public routes take prices and names from the catalog (`lib/storefront-pricing.js`).
+Never save or total a price sent by a shopper. Staff routes may set prices.
+
 ## Public actions
 
 Anything an anonymous caller can repeat at a cost (SMS, new rows) starts with

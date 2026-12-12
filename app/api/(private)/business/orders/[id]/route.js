@@ -15,6 +15,7 @@ import { createInvoiceForOrder, cancelInvoiceForOrder } from "@/lib/invoices";
 import {
   deductStockForOrder,
   syncProductStockForOrder,
+  deleteOrderReturningStock,
   restoreStockForOrder,
 } from "@/lib/inventory";
 import {
@@ -523,13 +524,7 @@ export async function DELETE(request, { params }) {
   try {
     await client.query("BEGIN");
 
-    const deleteResult = await client.query(
-      `
-        DELETE FROM orders
-        WHERE id = $1 AND "tenantId" = $2
-      `,
-      [orderId, user.tenantId],
-    );
+    const deleteResult = await deleteOrderReturningStock(client, user.tenantId, orderId);
 
     if (deleteResult.rowCount === 0) {
       await client.query("ROLLBACK");
