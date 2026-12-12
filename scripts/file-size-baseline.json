@@ -7,7 +7,6 @@
   "app/business/orders/page.js": 8928,
   "app/business/page.js": 1722,
   "app/business/products/page.js": 4963,
-  "app/business/resources/page.js": 1092,
   "app/business/settings/page.js": 4478,
   "app/business/team/page.js": 2491,
   "app/platform/analytics/page.js": 1908,
@@ -15,7 +14,6 @@
   "app/platform/partners/page.js": 1238,
   "app/t/[slug]/cart/page.js": 3761,
   "components/business/app-header.jsx": 1687,
-  "components/landing/IndustryLandingPage.jsx": 1014,
   "components/pos/cart/pos-cart.jsx": 1577,
   "components/pos/layout/pos-workspace.jsx": 4237,
   "components/pos/shared/pos-dialogs.jsx": 1549,
@@ -27,6 +25,5 @@
   "components/slug/templates/classic-template.jsx": 1422,
   "components/slug/templates/industry/hotel-template.jsx": 1653,
   "components/slug/templates/restaurant-template.jsx": 1479,
-  "components/ui/download-menu-qr.jsx": 1265,
   "lib/mongodb.js": 6934
 }

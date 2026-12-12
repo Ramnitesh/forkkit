@@ -77,7 +77,7 @@ Found in store templates:
 
 ## Should do
 
-9. **Split large files.** 30 are over 1,000 lines. CI fails if one grows or a new
+9. **Split large files.** 27 are over 1,000 lines. CI fails if one grows or a new
    one appears (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.**
