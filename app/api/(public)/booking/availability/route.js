@@ -175,7 +175,7 @@ export async function GET(request) {
               ON br."bookingId" = o."bookingId"
              AND br."tenantId" = o."tenantId"
             WHERE o."tenantId" = $1
-              AND o.mode = 'booking'
+              AND LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
               AND o.status NOT IN ('cancelled')
               AND LEFT(o."scheduledAt", 10) < $2
               AND COALESCE(
@@ -192,7 +192,7 @@ export async function GET(request) {
               COALESCE((o.customer->'resourceQuantities'->>o."resourceId")::int, 1)
             FROM orders o
             WHERE o."tenantId" = $1
-              AND o.mode = 'booking'
+              AND LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
               AND o.status NOT IN ('cancelled')
               AND o."resourceId" IS NOT NULL
               AND LEFT(o."scheduledAt", 10) < $2
@@ -358,7 +358,7 @@ export async function GET(request) {
             ON br."bookingId" = o."bookingId"
            AND br."tenantId" = o."tenantId"
           WHERE o."tenantId" = $1
-            AND o.mode = 'booking'
+            AND LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
             AND o.status NOT IN ('cancelled')
             AND o."scheduledAt" IS NOT NULL
             AND o."scheduledAt" LIKE $2
@@ -376,7 +376,7 @@ export async function GET(request) {
             )::int AS units
           FROM orders o
           WHERE o."tenantId" = $1
-            AND o.mode = 'booking'
+            AND LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
             AND o.status NOT IN ('cancelled')
             AND o."resourceId" IS NOT NULL
             AND o."scheduledAt" IS NOT NULL
