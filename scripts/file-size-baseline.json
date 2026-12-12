@@ -10,7 +10,6 @@
   "app/business/settings/page.js": 4478,
   "app/business/team/page.js": 2491,
   "app/platform/analytics/page.js": 1908,
-  "app/platform/partners/page.js": 1238,
   "app/t/[slug]/cart/page.js": 3761,
   "components/business/app-header.jsx": 1687,
   "components/pos/cart/pos-cart.jsx": 1577,
