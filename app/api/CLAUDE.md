@@ -33,6 +33,8 @@ A public route that resolves a store calls `tenantSuspendedGuard` (`_lib/tenant-
 - Checkout and booking take money only inside `chargeAndRecord()`
   (`lib/storefront-charge.js`), with the order. Add new charges there, never
   before the order is saved.
+- Booking availability is checked again inside that transaction, under a
+  per-store lock (`recheckBookingAvailability()` in `lib/booking-availability.js`).
 - Product stock follows order status through `syncProductStockForOrder()`; call it
   from any new path that changes a status. A storefront order holds its stock
   until cancelled; one entered by the business holds it while completed.

@@ -3,8 +3,6 @@
   "app/api/(private)/business/orders/[id]/route.js": 3191,
   "app/api/(private)/business/orders/route.js": 1459,
   "app/api/(private)/platform/route.js": 4046,
-  "app/api/(public)/booking/route.js": 1711,
-  "app/api/(public)/checkout/route.js": 1043,
   "app/business/categories/page.js": 1743,
   "app/business/customers/[id]/page.js": 1257,
   "app/business/features/page.js": 4128,

@@ -121,8 +121,9 @@ export async function GET(request) {
       `/booking` asks for a room across a date range rather than a
       time slot. Presence of `checkIn` + `checkOut` switches the
       response to a per-room remaining count, using the resource's
-      `stockQty` (number of identical rooms). A room is unavailable
-      when every night in [checkIn, checkOut) is already taken.
+      `stockQty` (number of identical rooms): what is free on the
+      busiest night in [checkIn, checkOut), as POST /api/booking
+      checks it.
 
       Kept above the slot engine so the two models never mix.
     ------------------------------------------------------- */
@@ -155,16 +156,19 @@ export async function GET(request) {
       );
 
       /*
-       * Existing stays that overlap the requested range. A row without
-       * an explicit `checkOut` is treated as a single night so legacy
-       * rows still occupy their date.
+       * Units taken on the busiest night, per room. Only stays overlapping
+       * the requested range count, and a row without an explicit `checkOut`
+       * is a single night so legacy rows still occupy their date. The count
+       * only rises on a check-in day, so those days (and ours) are the only
+       * ones to look at.
        */
       const { rows: stayRows } = await db.query(
         `
-          SELECT "resourceId", COALESCE(SUM(units), 0)::int AS count
-          FROM (
+          WITH booked AS (
             SELECT
               br."resourceId",
+              LEFT(o."scheduledAt", 10) AS first_night,
+              COALESCE(o."checkOut", (LEFT(o."scheduledAt", 10)::date + 1)::text) AS leaves,
               COALESCE(br.quantity, 1)::int AS units
             FROM orders o
             JOIN booking_resources br
@@ -183,10 +187,9 @@ export async function GET(request) {
 
             SELECT
               o."resourceId",
-              COALESCE(
-                (o.customer->'resourceQuantities'->>o."resourceId")::int,
-                1
-              )::int AS units
+              LEFT(o."scheduledAt", 10),
+              COALESCE(o."checkOut", (LEFT(o."scheduledAt", 10)::date + 1)::text),
+              COALESCE((o.customer->'resourceQuantities'->>o."resourceId")::int, 1)
             FROM orders o
             WHERE o."tenantId" = $1
               AND o.mode = 'booking'
@@ -206,7 +209,19 @@ export async function GET(request) {
                     AND legacy_br."tenantId" = o."tenantId"
                 )
               )
-          ) booked
+          ),
+          nights AS (
+            SELECT $3::text AS night
+            UNION
+            SELECT first_night FROM booked WHERE first_night > $3
+          )
+          SELECT "resourceId", MAX(total)::int AS count
+          FROM (
+            SELECT b."resourceId", SUM(b.units) AS total
+            FROM nights n
+            JOIN booked b ON b.first_night <= n.night AND b.leaves > n.night
+            GROUP BY b."resourceId", n.night
+          ) per_night
           GROUP BY "resourceId"
         `,
         [tenant.id, stayCheckOut, stayCheckIn],

@@ -47,6 +47,12 @@ Found by reading checkout:
 - **Storefront orders placed before 12 Dec 2026 do not return stock** when
   cancelled: what they took was not recorded. Correct those counts by hand.
 
+Found in booking availability:
+
+- **Times saved without a zone are read in the server's zone.** Storefront times
+  are saved that way and dashboard times in UTC, so a server not on the store's
+  zone compares the two hours apart.
+
 ## Must do
 
 1. **Apply migrations on the live database and verify.** Platform login fails
@@ -60,7 +66,7 @@ Found by reading checkout:
 
 ## Should do
 
-9. **Split large files.** 44 are over 1,000 lines. CI fails if one grows or a new
+9. **Split large files.** 42 are over 1,000 lines. CI fails if one grows or a new
    one appears (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.**
@@ -95,6 +101,9 @@ Found by reading checkout:
   half-configured integrations. JWT and password-hash validation hardened.
 - Platform admin has its own login, audience, HttpOnly cookie, action
   permissions and session revocation (in code; see item 1).
+- Booking no longer accepts a sold-out room, more units than a slot has left, or
+  two simultaneous bookings for the last one. A cancelled booking frees its slot.
+  Slots are compared as overlapping windows, stays night by night.
 - Request limits on OTP request and verification, signup, checkout and booking
   (`lib/public-rate-limit.mjs`). Business and partner login lock after wrong PINs.
 - Exact CORS allowlist, frame denial, request IDs, database health check.

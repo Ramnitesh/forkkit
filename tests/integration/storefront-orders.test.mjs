@@ -557,3 +557,33 @@ test("a made-up room does not make a stay free", async () => {
   assert.equal(response.status, 400);
   assert.deepEqual(await holdings(store), untouched);
 });
+
+test("two bookings at once cannot both take the last table", async () => {
+  const store = await shop("salon");
+  const tableId = `resource-${randomUUID()}`;
+  await db.query(
+    `INSERT INTO resources (id, "tenantId", name, price, "stockQty", type, "createdAt")
+     VALUES ($1, $2, 'Window table', 0, 1, 'table', $3)`,
+    [tableId, store.tenantId, new Date().toISOString()],
+  );
+  const scheduledAt = "2030-03-04T10:00:00";
+
+  /* Blocks order inserts but not reads, so both requests pass the first check. */
+  const client = await db.connect();
+  let responses;
+  try {
+    await client.query("BEGIN");
+    await client.query("LOCK TABLE orders IN EXCLUSIVE MODE");
+    const running = Promise.all(
+      [1, 2].map(() => book(store, { scheduledAt, bookingType: "table", resourceId: tableId })),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await client.query("COMMIT");
+    responses = await running;
+  } finally {
+    client.release();
+  }
+
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+  assert.equal((await holdings(store)).orders, 1);
+});
