@@ -72,7 +72,7 @@ Found in coupons:
 
 ## Should do
 
-9. **Split large files.** 37 are over 1,000 lines. CI fails if one grows or a new
+9. **Split large files.** 36 are over 1,000 lines. CI fails if one grows or a new
    one appears (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.**
@@ -95,6 +95,8 @@ Found in coupons:
 
 - **A platform admin with an empty permission list keeps full access** (12 Dec
   2026).
+- **A partner cannot take a member from another team** (13 Dec 2026). There is
+  no admin action to move one; add it if that is needed.
 
 ## Done since the audit
 

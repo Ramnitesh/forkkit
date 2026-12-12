@@ -1149,12 +1149,8 @@ export default function PlatformPartnersPage() {
               ))}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               {[
-                [
-                  "commissionOnSubscriptions",
-                  "Commission on subscription payments",
-                ],
                 ["commissionOnFeatures", "Commission on module purchases"],
                 [
                   "requirePartnerApproval",

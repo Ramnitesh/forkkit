@@ -311,13 +311,7 @@ export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
 
           <div>
             Commission is earned on{" "}
-            {plan.commissionOnSubscriptions && plan.commissionOnFeatures
-              ? "subscription and module"
-              : plan.commissionOnSubscriptions
-                ? "subscription"
-                : plan.commissionOnFeatures
-                  ? "module"
-                  : "eligible"}{" "}
+            {plan.commissionOnFeatures ? "module" : "eligible"}{" "}
             payments, paid out via UPI or bank transfer once they qualify.
           </div>
 
