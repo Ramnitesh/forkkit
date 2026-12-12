@@ -9,6 +9,7 @@ import { normalizeAddresses } from "@/lib/addresses";
 
 import { json, err } from "@/api/_lib/helpers";
 import { signCustomerToken } from "@/api/_lib/customer-auth";
+import { publicLimitResponse } from "@/api/_lib/public-limit";
 
 /**
  * POST /api/customer/auth/otp/verify
@@ -32,6 +33,9 @@ export async function POST(request) {
     if (!code || !tenantSlug) {
       return err("OTP code and tenantSlug are required", 400);
     }
+
+    const limited = await publicLimitResponse(request, "otp-verify", { subject: cleanPhone });
+    if (limited) return limited;
 
 
     const db = getDb();

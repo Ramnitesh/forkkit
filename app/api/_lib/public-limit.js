@@ -1,0 +1,25 @@
+import { NextResponse } from "next/server";
+import { getDb } from "@/lib/mongodb";
+import { checkPublicLimit } from "@/lib/public-rate-limit.mjs";
+
+/** Returns the response to send when the request must be refused, else null. */
+export async function publicLimitResponse(request, action, { subject, scope } = {}) {
+  try {
+    const limit = await checkPublicLimit({ db: getDb(), request, action, subject, scope });
+    if (limit.allowed) return null;
+
+    return NextResponse.json(
+      { error: "Too many requests. Try again later." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      },
+    );
+  } catch (error) {
+    console.error("Rate limit unavailable:", error);
+    return NextResponse.json(
+      { error: "Service temporarily unavailable." },
+      { status: 503 },
+    );
+  }
+}

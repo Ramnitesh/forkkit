@@ -43,12 +43,15 @@ import {
   validateCheckoutModeDetails,
   resolveStorefrontIdentity,
 } from "@/lib/checkout-domain.mjs";
+import { publicLimitResponse } from "@/api/_lib/public-limit";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
   const db = getDb();
 
   const body = await request.json();
+  const limited = await publicLimitResponse(request, "checkout", { scope: body?.tenantSlug });
+  if (limited) return limited;
 
   const {
     tenantSlug,

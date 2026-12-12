@@ -33,6 +33,10 @@
 Existing machine-readable failures include `otp_required` and
 `phone_mismatch`; they must not be changed or reused with different meanings.
 
+Requests are limited per IP and store (see
+[API Architecture](../backend/api-architecture.md#request-limits)): `429` with a
+`Retry-After` header when over the limit, `503` when it cannot be checked.
+
 ## Domain Boundary
 
 `lib/checkout-domain.mjs` now owns the pure checkout fulfillment-mode resolver

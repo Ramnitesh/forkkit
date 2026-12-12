@@ -3,6 +3,7 @@ import { requestPhoneOtp } from "@hexatech-dev/shared/auth-client";
 import { getDb } from "@/lib/mongodb";
 import { supabase, toE164 } from "@/lib/supabase";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
+import { publicLimitResponse } from "@/api/_lib/public-limit";
 
 /**
  * POST /api/auth/otp/request
@@ -37,6 +38,9 @@ export async function POST(request) {
         { status: 400 },
       );
     }
+
+    const limited = await publicLimitResponse(request, "otp-request", { subject: cleanPhone });
+    if (limited) return limited;
 
     if (!forPartner) {
       const db = getDb();

@@ -5,6 +5,7 @@ import { supabase, toE164 } from "@/lib/supabase";
 import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
 
 import { json, err } from "@/api/_lib/helpers";
+import { publicLimitResponse } from "@/api/_lib/public-limit";
 import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
 
@@ -30,6 +31,9 @@ export async function POST(request) {
     if (!tenantSlug) {
       return err("tenantSlug is required", 400);
     }
+
+    const limited = await publicLimitResponse(request, "otp-request", { subject: cleanPhone });
+    if (limited) return limited;
 
     const db = getDb();
 

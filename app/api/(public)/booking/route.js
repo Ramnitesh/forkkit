@@ -36,12 +36,15 @@ import {
   createNotification,
 } from "@/lib/notifications";
 import { resolveStorefrontIdentity } from "@/lib/checkout-domain.mjs";
+import { publicLimitResponse } from "@/api/_lib/public-limit";
 
 /** POST /api/booking - reservations / appointments with WhatsApp notification. */
 export async function POST(request) {
   const db = getDb();
 
   const body = await request.json();
+  const limited = await publicLimitResponse(request, "booking", { scope: body?.tenantSlug });
+  if (limited) return limited;
 
   const {
     tenantSlug,

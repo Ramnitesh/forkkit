@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import { verifyLoginOtp } from "@/lib/phone-auth";
+import { normalizePhone } from "@/lib/phone";
+import { publicLimitResponse } from "@/api/_lib/public-limit";
 
 export async function POST(request) {
   try {
     const { phone, code } = await request.json();
+    const limited = await publicLimitResponse(request, "otp-verify", {
+      subject: normalizePhone(phone),
+    });
+    if (limited) return limited;
     const accessToken = await verifyLoginOtp(phone, code);
     return NextResponse.json({ accessToken });
   } catch (error) {
