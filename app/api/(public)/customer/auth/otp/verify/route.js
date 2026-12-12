@@ -2,7 +2,7 @@ import { v4 as uuid } from "uuid";
 
 import { verifyLoginOtp } from "@/lib/phone-auth";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { bindCoupon } from "@/lib/coupons";
 import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
 import { normalizeAddresses } from "@/lib/addresses";
@@ -33,7 +33,6 @@ export async function POST(request) {
       return err("OTP code and tenantSlug are required", 400);
     }
 
-    await ensureSchema();
 
     const db = getDb();
 

@@ -1,6 +1,6 @@
 import { v4 as uuid } from "uuid";
 
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
@@ -145,7 +145,6 @@ export async function GET(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
     const db = getDb();
 
     const { searchParams } = new URL(request.url);
@@ -819,7 +818,6 @@ export async function POST(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
     const db = getDb();
     const body = await request.json();
 

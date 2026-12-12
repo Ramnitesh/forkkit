@@ -1,7 +1,7 @@
 import { json, err } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { signPartnerToken } from "@/api/_lib/partner-auth";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 import {
   clearLoginPinFailures,
@@ -48,7 +48,6 @@ export async function POST(request) {
     return err("Enter your 4-digit PIN", 400);
   }
 
-  await ensureSchema();
   const db = getDb();
   const { rows } = await db.query(
     `SELECT * FROM partner_accounts WHERE phone = ANY($1::text[]) LIMIT 1`,

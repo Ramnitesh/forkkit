@@ -1,73 +1,27 @@
 "use client";
 
-import { trackTenantEvent } from "./eventTracking";
-
-export function getPlatformToken() {
-  if (typeof window === "undefined") return null;
-
-  return localStorage.getItem("indocia-token");
-}
-
-export function getStoredUser() {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const rawUser =
-      localStorage.getItem("indocia-user") ||
-      localStorage.getItem("user") ||
-      localStorage.getItem("current-user");
-
-    if (!rawUser) return null;
-
-    return JSON.parse(rawUser);
-  } catch (error) {
-    console.error("Unable to read logged-in user:", error);
-    return null;
-  }
-}
-
-function getTrackingContext() {
-  const user = getStoredUser();
-  return {
-    userId: user?.id || user?.userId || null,
-    role: user?.role || null,
-  };
-}
-
 export function trackPlatformEvent(eventType, data = {}) {
   if (typeof window === "undefined") return;
 
-  const context = getTrackingContext();
-  const token = getPlatformToken();
-  if (!token) return;
-  
-  // Send to analytics endpoint
   fetch("/api/platform/analytics", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({
       eventType,
       data,
       tenantId: data.tenantId,
-      userId: context.userId,
       timestamp: Date.now(),
     }),
     cache: "no-store",
+    credentials: "same-origin",
   }).catch((err) => {
     console.error("Failed to track platform event:", err);
   });
 }
 
 export async function platformApi(action, options = {}) {
-  const token = getPlatformToken();
-
-  if (!token) {
-    throw new Error("Authentication token not found.");
-  }
-
   const { method = "GET", body, query = {}, signal, path } = options;
 
   // Include action in the JSON body for POST and PUT requests;
@@ -90,9 +44,7 @@ export async function platformApi(action, options = {}) {
 
   const url = path || `/api/platform?${params.toString()}`;
 
-  const headers = {
-    Authorization: `Bearer ${token}`,
-  };
+  const headers = {};
 
   if (bodyPost) {
     headers["Content-Type"] = "application/json";
@@ -103,6 +55,7 @@ export async function platformApi(action, options = {}) {
     headers,
     body: bodyPost ? JSON.stringify(bodyPost) : undefined,
     cache: "no-store",
+    credentials: "same-origin",
     signal,
   });
 

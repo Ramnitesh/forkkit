@@ -1,6 +1,6 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { formatDateTime } from "@/lib/utils";
 import { BOOKINGS_KEY } from "@/lib/modules";
 import { resolveTeamSettings } from "@/lib/team-settings";
@@ -35,12 +35,11 @@ import {
   createCustomerNotification,
   createNotification,
 } from "@/lib/notifications";
+import { resolveStorefrontIdentity } from "@/lib/checkout-domain.mjs";
 
 /** POST /api/booking - reservations / appointments with WhatsApp notification. */
 export async function POST(request) {
   const db = getDb();
-
-  await ensureSchema();
 
   const body = await request.json();
 
@@ -732,38 +731,27 @@ export async function POST(request) {
     phone: customerPhone,
   });
 
-  if (!jwtCustomerId && bookingAccount) {
-    return err(
-      "Please verify the OTP sent to this number to continue",
-      409,
-      "otp_required",
-    );
+  const identity = resolveStorefrontIdentity({
+    jwtCustomerId,
+    jwtPhone,
+    submittedPhone: customerPhone,
+    accountRow: bookingAccount,
+    typedName,
+    jwtName,
+  });
+
+  if (!identity.ok) {
+    if (identity.code === "phone_mismatch") {
+      return err(
+        "You are signed in with a different number. Use your own number, or sign out to book with another one.",
+        409,
+        "phone_mismatch",
+      );
+    }
+    return err(identity.error, identity.code === "otp_required" ? 409 : 400, identity.code);
   }
 
-  /*
-   * A verified token and the typed number must be the same person - see the
-   * matching block in app/api/(public)/checkout/route.js. Here it matters
-   * more: the phone is also how the membership discount is scoped, so a
-   * mismatch would silently decide whether the member's plan applies.
-   */
-  if (jwtCustomerId && jwtPhone && jwtPhone !== customerPhone) {
-    return err(
-      "You are signed in with a different number. Use your own number, or sign out to book with another one.",
-      409,
-      "phone_mismatch",
-    );
-  }
-
-  /*
-   * The name is a label on the phone, not part of the identity. The form asks
-   * for it only when the number is new, so a repeat customer submits none and
-   * it comes from the account instead.
-   */
-  const resolvedName = typedName || bookingAccount?.name || jwtName || "";
-
-  if (!resolvedName) {
-    return err("Please enter your name", 400, "name_required");
-  }
+  const resolvedName = identity.resolvedName;
 
   const allowedBookingTypes = ["table", "spot", "appointment", "delivery", "room", "reservation"];
 

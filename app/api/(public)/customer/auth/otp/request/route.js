@@ -1,5 +1,5 @@
 import { requestPhoneOtp } from "@hexatech-dev/shared/auth-client";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { normalizePhone } from "@/lib/phone";
 import { supabase, toE164 } from "@/lib/supabase";
 import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
@@ -30,8 +30,6 @@ export async function POST(request) {
     if (!tenantSlug) {
       return err("tenantSlug is required", 400);
     }
-
-    await ensureSchema();
 
     const db = getDb();
 

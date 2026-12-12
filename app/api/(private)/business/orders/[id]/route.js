@@ -1,4 +1,4 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
@@ -364,8 +364,6 @@ async function recomputeMembership({
 export async function GET(request, { params }) {
   const db = getDb();
 
-  await ensureSchema();
-
   const { user, error } = await requirePermission(request, "orders", "read");
 
   if (error) return error;
@@ -428,8 +426,6 @@ export async function GET(request, { params }) {
 
 export async function DELETE(request, { params }) {
   const db = getDb();
-
-  await ensureSchema();
 
   const { user, error } = await requirePermission(request, "orders", "delete");
 
@@ -573,8 +569,6 @@ export async function DELETE(request, { params }) {
  */
 export async function PATCH(request, { params }) {
   const db = getDb();
-
-  await ensureSchema();
 
   const { user, error } = await requirePermission(request, "orders", "edit");
 

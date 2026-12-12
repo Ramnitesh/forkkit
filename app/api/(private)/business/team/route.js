@@ -1,6 +1,6 @@
 import { v4 as uuid } from "uuid";
 
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
@@ -36,8 +36,6 @@ export async function GET(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const [members, outlets] = await Promise.all([

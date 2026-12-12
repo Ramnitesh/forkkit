@@ -18,7 +18,12 @@ const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL || process.env.POSTGRES_URL,
 });
 
-const { signToken } = await import("../lib/auth.js");
+const {
+  BUSINESS_TOKEN_AUDIENCE,
+  PLATFORM_TOKEN_AUDIENCE,
+  signToken,
+} = await import("../lib/auth.js");
+const { PLATFORM_SESSION_COOKIE } = await import("../lib/platform-session.mjs");
 
 let pass = 0;
 let fail = 0;
@@ -34,7 +39,11 @@ async function api(token, path, init = {}) {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(token
+        ? path.startsWith("/api/platform")
+          ? { Cookie: `${PLATFORM_SESSION_COOKIE}=${token}` }
+          : { Authorization: `Bearer ${token}` }
+        : {}),
       ...(init.body ? { "Content-Type": "application/json" } : {}),
       ...init.headers,
     },
@@ -61,6 +70,7 @@ async function main() {
   );
 
   const admin = signToken({
+    aud: PLATFORM_TOKEN_AUDIENCE,
     userId: adminRows[0].id,
     tenantId: null,
     role: "admin",
@@ -85,6 +95,7 @@ async function main() {
   );
 
   const business = signToken({
+    aud: BUSINESS_TOKEN_AUDIENCE,
     userId: ownerRows[0].id,
     tenantId: tenant.id,
     role: ownerRows[0].role,

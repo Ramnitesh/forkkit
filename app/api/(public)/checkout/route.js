@@ -1,6 +1,6 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { formatDateTime } from "@/lib/utils";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
@@ -38,12 +38,15 @@ import {
   createNotification,
 } from "@/lib/notifications";
 import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
+import {
+  resolveCheckoutMode,
+  validateCheckoutModeDetails,
+  resolveStorefrontIdentity,
+} from "@/lib/checkout-domain.mjs";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
   const db = getDb();
-
-  await ensureSchema();
 
   const body = await request.json();
 
@@ -175,22 +178,11 @@ export async function POST(request) {
    */
   const availableModes = getStorefrontOrderModes(tenant);
 
-  const requestedOrderMode = String(requestedMode || "")
-    .trim()
-    .toLowerCase();
+  const mode = resolveCheckoutMode(availableModes, requestedMode);
+  const modeValidation = validateCheckoutModeDetails(mode, customer);
 
-  const mode = availableModes.includes(requestedOrderMode)
-    ? requestedOrderMode
-    : availableModes.includes("pickup")
-      ? "pickup"
-      : availableModes[0] || "pickup";
-
-  if (mode === "dine-in" && !customer?.tableNumber) {
-    return err("table number is required", 400);
-  }
-
-  if (mode === "delivery" && !String(customer?.address || "").trim()) {
-    return err("delivery address is required", 400);
+  if (!modeValidation.ok) {
+    return err(modeValidation.error, 400);
   }
 
   /* Platform access control: no new orders for a suspended store. */
@@ -378,47 +370,27 @@ export async function POST(request) {
     phone: customerPhone,
   });
 
-  if (!jwtCustomerId && accountRow) {
-    return err(
-      "Please verify the OTP sent to this number to continue",
-      409,
-      "otp_required",
-    );
+  const identity = resolveStorefrontIdentity({
+    jwtCustomerId,
+    jwtPhone,
+    submittedPhone: customerPhone,
+    accountRow,
+    typedName,
+    jwtName,
+  });
+
+  if (!identity.ok) {
+    if (identity.code === "phone_mismatch") {
+      return err(
+        "You are signed in with a different number. Use your own number, or sign out to order with another one.",
+        409,
+        "phone_mismatch",
+      );
+    }
+    return err(identity.error, identity.code === "otp_required" ? 409 : 400, identity.code);
   }
 
-  /*
-   * A verified token and a freshly typed number must describe the same
-   * person, or the order gets an identity that contradicts itself: linked to
-   * the token's account, but stamped with a number the owner of that account
-   * has never heard of.
-   *
-   * This is not hypothetical - a signed-in customer who edits the prefilled
-   * phone field produces exactly that order, and neither account can then
-   * make sense of it. So it is refused with an actionable message instead,
-   * and the storefront offers to put their own number back.
-   */
-  if (jwtCustomerId && jwtPhone && jwtPhone !== customerPhone) {
-    return err(
-      "You are signed in with a different number. Use your own number, or sign out to order with another one.",
-      409,
-      "phone_mismatch",
-    );
-  }
-
-  /*
-   * The name is a label on the phone, not part of the identity.
-   *
-   * The forms ask for it only when the number is new, so a repeat customer
-   * submits no name at all. Take it from the account instead of failing the
-   * order - and never let an unverified caller's typed name stand in for the
-   * account's, so nobody can relabel a known customer's orders by typing a
-   * different name at checkout.
-   */
-  const resolvedName = typedName || accountRow?.name || jwtName || "";
-
-  if (!resolvedName) {
-    return err("Please enter your name", 400, "name_required");
-  }
+  const resolvedName = identity.resolvedName;
 
   const deliveryAddress =
     mode === "delivery" &&

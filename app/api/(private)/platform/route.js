@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { extractToken, verifyToken } from "@/lib/auth";
+import { isPlatformToken, verifyToken } from "@/lib/auth";
+import {
+  getPlatformSessionToken,
+  isPlatformSessionActive,
+} from "@/lib/platform-session.mjs";
 import { normalizePhone } from "@/lib/phone";
 import {
   getWhatsappMessagingConfig,
@@ -18,6 +22,7 @@ import { normalizeProductValue } from "@/lib/product-types";
 import { backfillProductSlugs, migrateProductSlugs } from "@/lib/product-slug";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platformAuth";
+import { getPlatformActionPermissions } from "@/lib/platform-action-permissions.mjs";
 import {
   getPlatformFeatureCatalog,
   getFeatureRecord,
@@ -222,7 +227,7 @@ function parseBadges(value) {
 
 async function getAuthenticatedUser(request) {
   try {
-    const token = extractToken(request);
+    const token = getPlatformSessionToken(request);
 
     if (!token) {
       console.error("PLATFORM AUTH: Token not found");
@@ -231,12 +236,16 @@ async function getAuthenticatedUser(request) {
 
     const payload = verifyToken(token);
 
-    if (!payload?.userId) {
+    if (!payload?.userId || !isPlatformToken(payload)) {
       console.error("PLATFORM AUTH: Invalid token payload");
       return null;
     }
 
     const db = getDb();
+    if (!(await isPlatformSessionActive(db, payload))) {
+      console.error("PLATFORM AUTH: Session revoked or missing");
+      return null;
+    }
 
     const result = await db.query(
       `
@@ -246,7 +255,9 @@ async function getAuthenticatedUser(request) {
           email,
           name,
           phone,
-          role
+          role,
+          "platformPermissions",
+          "isActive"
         FROM users
         WHERE id = $1
         LIMIT 1
@@ -292,6 +303,23 @@ async function requirePlatformAdmin(request) {
   };
 }
 
+function authorizePlatformAction(user, action) {
+  const permissions = getPlatformActionPermissions(action);
+
+  if (permissions === undefined) {
+    return json(
+      { error: "Platform action is not configured for access control." },
+      403,
+    );
+  }
+
+  const authorization = requirePlatformAdminUser(user, permissions);
+
+  return authorization.ok
+    ? null
+    : json({ error: authorization.error }, authorization.status);
+}
+
 /* =========================================================
    GET
 ========================================================= */
@@ -309,6 +337,11 @@ export async function GET(request) {
     const url = new URL(request.url);
 
     const action = url.searchParams.get("action") || "dashboard";
+    const permissionError = authorizePlatformAction(auth.user, action);
+
+    if (permissionError) {
+      return permissionError;
+    }
 
     const db = getDb();
 
@@ -1374,6 +1407,11 @@ export async function POST(request) {
     const body = await request.json();
 
     const action = body.action;
+    const permissionError = authorizePlatformAction(auth.user, action);
+
+    if (permissionError) {
+      return permissionError;
+    }
 
     const db = getDb();
 
@@ -2566,6 +2604,11 @@ export async function PUT(request) {
     const url = new URL(request.url);
 
     const action = body.action || url.searchParams.get("action");
+    const permissionError = authorizePlatformAction(auth.user, action);
+
+    if (permissionError) {
+      return permissionError;
+    }
 
     const db = getDb();
 
@@ -3680,7 +3723,7 @@ export async function PUT(request) {
     ===================================================== */
 
     if (action === "create-platform-user") {
-      const { name, phone, pin, platformPermissions } = body;
+      const { name, phone, platformPermissions } = body;
 
       if (!name) {
         return json({ error: "Name is required." }, 400);
@@ -3690,15 +3733,19 @@ export async function PUT(request) {
         return json({ error: "Phone number is required." }, 400);
       }
 
-      const normalizedPin = pin ? pin.trim() : null;
+      const cleanPhone = normalizePhone(phone);
+
+      if (!cleanPhone) {
+        return json({ error: "A valid phone number is required." }, 400);
+      }
 
       const result = await db.query(
         `
-          INSERT INTO users (name, phone, "passwordHash", role, "tenantId", platformPermissions, isActive, "createdAt")
-          VALUES ($1, $2, $3, 'admin', NULL, $4, true, NOW())
+          INSERT INTO users (name, phone, role, "tenantId", platformPermissions, isActive, "createdAt")
+          VALUES ($1, $2, 'admin', NULL, $3, true, NOW())
           RETURNING id, name, phone, role, "tenantId", platformPermissions, isActive
         `,
-        [name, normalizePhone(phone), normalizedPin || null, platformPermissions || []]
+        [name, cleanPhone, platformPermissions || []]
       );
 
       return json({
@@ -3712,7 +3759,7 @@ export async function PUT(request) {
     ===================================================== */
 
     if (action === "update-platform-user") {
-      const { userId, name, phone, platformPermissions, isActive, pin } = body;
+      const { userId, name, phone, platformPermissions, isActive } = body;
 
       if (!userId) {
         return json({ error: "userId is required." }, 400);
@@ -3729,8 +3776,14 @@ export async function PUT(request) {
       }
 
       if (phone !== undefined) {
+        const cleanPhone = normalizePhone(phone);
+
+        if (!cleanPhone) {
+          return json({ error: "A valid phone number is required." }, 400);
+        }
+
         updateFields.push(`phone = $${paramIndex}`);
-        values.push(normalizePhone(phone));
+        values.push(cleanPhone);
         paramIndex++;
       }
 
@@ -3743,12 +3796,6 @@ export async function PUT(request) {
       if (isActive !== undefined) {
         updateFields.push(`isActive = $${paramIndex}`);
         values.push(isActive);
-        paramIndex++;
-      }
-
-      if (pin !== undefined && pin.trim() !== "") {
-        updateFields.push(`"passwordHash" = $${paramIndex}`);
-        values.push(pin.trim());
         paramIndex++;
       }
 
@@ -4741,6 +4788,11 @@ export async function DELETE(request) {
     const body = await request.json();
 
     const { action, userId, tenantId, planId } = body;
+    const permissionError = authorizePlatformAction(auth.user, action);
+
+    if (permissionError) {
+      return permissionError;
+    }
 
     const db = getDb();
 

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { extractToken, verifyToken } from "@/lib/auth";
+import {
+  extractToken,
+  isBusinessApiToken,
+  verifyToken,
+} from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
 import { toE164 } from "@/lib/supabase";
 import { tokenHasPermission, hasPermission } from "@/lib/permissions";
@@ -49,7 +53,7 @@ export async function requireAuth(request, roles = null) {
   const token = extractToken(request);
   const payload = verifyToken(token);
 
-  if (!payload) {
+  if (!isBusinessApiToken(payload)) {
     return {
       error: err("unauthorized", 401),
     };

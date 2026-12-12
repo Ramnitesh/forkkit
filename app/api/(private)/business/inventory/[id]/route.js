@@ -1,4 +1,4 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
@@ -27,8 +27,6 @@ export async function PATCH(request, ctx) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const { id } = await ctx.params;
@@ -201,8 +199,6 @@ export async function DELETE(request, ctx) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const { id } = await ctx.params;
@@ -242,8 +238,6 @@ export async function GET(request, ctx) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const { id } = await ctx.params;

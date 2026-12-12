@@ -1,4 +1,4 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
@@ -27,8 +27,6 @@ export async function GET(request, { params }) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const { id } = await params;
@@ -219,8 +217,6 @@ export async function PATCH(request, { params }) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const { id } = await params;

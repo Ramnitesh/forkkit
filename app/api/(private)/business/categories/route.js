@@ -1,6 +1,6 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
 import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
 import { requireAuth, requirePermission } from "@/api/_lib/auth";
@@ -13,8 +13,6 @@ import {
 /** GET/POST /api/business/categories */
 export async function GET(request) {
   const db = getDb();
-
-  await ensureSchema();
 
   const { user, error } = await requireAuth(request);
 
@@ -58,8 +56,6 @@ export async function GET(request) {
 
 export async function POST(request) {
   const db = getDb();
-
-  await ensureSchema();
 
   const { user, error } = await requirePermission(request, "products", "create");
 

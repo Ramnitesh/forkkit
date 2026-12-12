@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  local-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      CI: true
+      NODE_ENV: production
+      JWT_SECRET: ci-only-high-entropy-secret-for-build-verification
+      DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/indocia_ci
+      NEXT_PUBLIC_SUPABASE_URL: https://ci.invalid
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key
+      CORS_ORIGINS: http://localhost:3000
+      ALLOW_DEMO_SEED: false
+      ALLOW_LIVE_DATABASE_TESTS: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Safe local closeout
+        run: npm run verify:closeout
+
+      - name: Production build
+        run: npm run build

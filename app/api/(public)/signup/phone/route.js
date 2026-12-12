@@ -1,10 +1,15 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
+import { persistPhoneSignup } from "@/lib/signup/phone-persistence.mjs";
 import { buildStarter } from "@/lib/templates";
 import { createStarterCatalog } from "@/lib/catalog";
 import { seedDefaultAccommodationResources } from "@/lib/accommodation-resources";
-import { signToken, verifyToken } from "@/lib/auth";
+import {
+  BUSINESS_TOKEN_AUDIENCE,
+  signToken,
+  verifyToken,
+} from "@/lib/auth";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getIndustryTemplate,
@@ -96,8 +101,6 @@ function sanitizeSignupLocation(location, address) {
 /** POST /api/signup/phone - OTP-verified phone signup. */
 export async function POST(request) {
   const db = getDb();
-
-  await ensureSchema();
 
   try {
     const body = await request.json();
@@ -246,44 +249,10 @@ export async function POST(request) {
     const tenantId = uuid();
     const userId = uuid();
 
-    await db.query("BEGIN");
-
     try {
-      await db.query(
-        `
-          INSERT INTO tenants (
-            id,
-            slug,
-            name,
-            tagline,
-            template,
-            industry,
-            "industrySetup",
-            logo,
-            banner,
-            "primaryColor",
-            "accentColor",
-            "bgTint",
-            "whatsappNumber",
-            phone,
-            email,
-            address,
-            location,
-            "businessHours",
-            "deliveryFee",
-            "minOrder",
-            "prepTimeMins",
-            "socialLinks",
-            "seoTitle",
-            "seoDesc",
-            "whatsappSettings"
-          )
-          VALUES (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
-            $15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25
-          )
-        `,
-        [
+      await persistPhoneSignup({
+        pool: db,
+        tenantValues: [
           tenantId,
           cleanSlug,
           businessName.trim(),
@@ -319,38 +288,7 @@ export async function POST(request) {
             getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
           jsonValue(DEFAULT_WHATSAPP_SETTINGS),
         ],
-      );
-
-      /* Fresh "Other" tenants start with an empty catalogue - their business
-       * type is unknown, so placeholder categories would be guesswork. */
-      if (cleanIndustry !== CUSTOM_INDUSTRY_SLUG) {
-        await createStarterCatalog(db, tenantId, resolvedTemplate);
-      }
-
-      /*
-       * Hotels and guest houses are built around rooms, so start them with
-       * two room types instead of an empty Resources screen.
-       */
-      await seedDefaultAccommodationResources(db, tenantId, {
-        template: resolvedTemplate,
-        industry: cleanIndustry,
-      });
-
-      await db.query(
-        `
-          INSERT INTO users (
-            id,
-            "tenantId",
-            email,
-            "passwordHash",
-            "loginPinHash",
-            name,
-            role,
-            phone
-          )
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-        `,
-        [
+        userValues: [
           userId,
           tenantId,
           email,
@@ -360,12 +298,18 @@ export async function POST(request) {
           "owner",
           cleanPhone,
         ],
-      );
-
-      await db.query("COMMIT");
+        createCatalog:
+          cleanIndustry === CUSTOM_INDUSTRY_SLUG
+            ? null
+            : (client) =>
+                createStarterCatalog(client, tenantId, resolvedTemplate),
+        seedResources: (client) =>
+          seedDefaultAccommodationResources(client, tenantId, {
+            template: resolvedTemplate,
+            industry: cleanIndustry,
+          }),
+      });
     } catch (databaseError) {
-      await db.query("ROLLBACK");
-
       console.error("Phone signup database error:", databaseError);
 
       throw databaseError;
@@ -412,6 +356,7 @@ export async function POST(request) {
     }
 
     const token = signToken({
+      aud: BUSINESS_TOKEN_AUDIENCE,
       userId,
       tenantId,
       role: "owner",

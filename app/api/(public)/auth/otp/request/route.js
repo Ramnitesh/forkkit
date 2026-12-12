@@ -1,19 +1,21 @@
 import { NextResponse } from "next/server";
 import { requestPhoneOtp } from "@hexatech-dev/shared/auth-client";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { supabase, toE164 } from "@/lib/supabase";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 
 /**
  * POST /api/auth/otp/request
  *
- * Sends a phone OTP. The `users` table is only consulted for the two
- * merchant flows:
+ * Sends a phone OTP. The `users` table is consulted for account sign-in and
+ * signup flows:
  *
- *   requireUserExists: true   → store login, the number must exist
- *   requireUserExists: false  → store signup, the number must be new
+ *   requireUserExists: true   → account sign-in
+ *   requireUserExists: false  → signup; the number must be new unless the
+ *                                shared flow explicitly allows existing users
  *
- * `forPartner: true` opts out of that check entirely. Partner accounts
+ * Platform sign-in uses its dedicated OTP endpoint.
+ * `forPartner: true` opts out of the check entirely. Partner accounts
  * live in their own table (`partner_accounts`), so the SAME phone may
  * legitimately own a store AND a partner login. A tenant owner joining
  * the partner portal must not be rejected because their number is
@@ -37,7 +39,6 @@ export async function POST(request) {
     }
 
     if (!forPartner) {
-      await ensureSchema();
       const db = getDb();
 
       const { rows } = await db.query(
@@ -66,7 +67,7 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Business OTP request failed:", error);
+    console.error("Phone OTP request failed:", error);
     return NextResponse.json(
       {
         error:

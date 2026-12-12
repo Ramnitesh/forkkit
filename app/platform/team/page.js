@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Pencil, Shield, KeyRound } from "lucide-react";
+import { Plus, Pencil, Shield } from "lucide-react";
 
 import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import PlatformSearch from "@/components/platform/ui/PlatformSearch";
@@ -29,7 +29,7 @@ const PERMISSION_OPTIONS = [
 ];
 
 function emptyForm() {
-  return { name: "", phone: "", pin: "", platformPermissions: ["platform_super_admin"], isActive: true };
+  return { name: "", phone: "", platformPermissions: ["platform_super_admin"], isActive: true };
 }
 
 export default function PlatformTeamPage() {
@@ -79,7 +79,6 @@ export default function PlatformTeamPage() {
     setForm({
       name: user.name || "",
       phone: user.phone || "",
-      pin: "",
       platformPermissions: Array.isArray(user.platformPermissions) && user.platformPermissions.length ? user.platformPermissions : ["platform_super_admin"],
       isActive: user.isActive !== false,
     });
@@ -113,7 +112,6 @@ export default function PlatformTeamPage() {
           platformPermissions: form.platformPermissions,
           isActive: form.isActive,
         };
-        if (form.pin.trim()) body.pin = form.pin.trim();
         await platformApi("update-platform-user", { method: "PUT", body });
       } else {
         await platformApi("create-platform-user", {
@@ -121,7 +119,6 @@ export default function PlatformTeamPage() {
           body: {
             name: form.name,
             phone: form.phone,
-            pin: form.pin,
             platformPermissions: form.platformPermissions,
           },
         });
@@ -203,7 +200,7 @@ export default function PlatformTeamPage() {
       {modalOpen && (
         <Modal
           title={editing ? "Edit team member" : "Add team member"}
-          description={editing ? "Update access, phone number, or reset PIN." : "Create a platform admin team member and choose what they can access."}
+          description={editing ? "Update access, phone number, or account status." : "Create a platform admin team member. They sign in with a phone verification code."}
           onClose={() => !saving && setModalOpen(false)}
           maxWidth="max-w-3xl"
           footer={
@@ -226,12 +223,6 @@ export default function PlatformTeamPage() {
                 <input value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} className="mt-1 w-full h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-500" placeholder="Login mobile number" />
               </label>
             </div>
-
-            <label className="block">
-              <span className="text-sm font-medium text-slate-700 flex items-center gap-2"><KeyRound className="h-4 w-4" />{editing ? "Reset PIN (optional)" : "Login PIN (4 digits)"}</span>
-              <input value={form.pin} onChange={(e) => setForm((s) => ({ ...s, pin: e.target.value.replace(/\D/g, "").slice(0, 4) }))} className="mt-1 w-full max-w-xs h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-500" placeholder={editing ? "Leave blank to keep current PIN" : "1234"} inputMode="numeric" />
-              <span className="mt-1 block text-xs text-slate-400">Team member will sign in using mobile number + this PIN (same as platform login).</span>
-            </label>
 
             {editing && (
               <label className="flex items-center gap-3 text-sm text-slate-700">

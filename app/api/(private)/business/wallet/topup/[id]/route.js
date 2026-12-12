@@ -1,4 +1,4 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import {
   applyWalletTransaction,
   syncCustomerMembershipTier,
@@ -42,8 +42,6 @@ export async function POST(request, { params }) {
     if (!["approve", "reject"].includes(action)) {
       return err("action must be approve or reject", 400);
     }
-
-    await ensureSchema();
 
     const db = getDb();
 

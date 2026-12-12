@@ -1,4 +1,4 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
@@ -28,8 +28,6 @@ export async function PATCH(request, { params }) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const { id } = await params;

@@ -1,4 +1,4 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
 import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
@@ -17,8 +17,6 @@ import {
 /** PUT/DELETE /api/business/categories/:id */
 export async function PUT(request, { params }) {
   const db = getDb();
-
-  await ensureSchema();
 
   const { user, error } = await requirePermission(request, "products", "edit");
 

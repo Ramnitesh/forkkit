@@ -1,10 +1,15 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
+import { withTransaction } from "@/lib/transaction.mjs";
 import { buildStarter } from "@/lib/templates";
 import { createStarterCatalog } from "@/lib/catalog";
 import { seedDefaultAccommodationResources } from "@/lib/accommodation-resources";
-import { hashPassword, signToken } from "@/lib/auth";
+import {
+  BUSINESS_TOKEN_AUDIENCE,
+  hashPassword,
+  signToken,
+} from "@/lib/auth";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { checkSlug, normalizeSlug } from "@/api/_lib/slug";
@@ -63,8 +68,6 @@ function getDefaultTagline(industry, template, businessName) {
 /** POST /api/signup - email-based storefront signup. */
 export async function POST(request) {
   const db = getDb();
-
-  await ensureSchema();
 
   const body = await request.json();
 
@@ -203,129 +206,128 @@ export async function POST(request) {
   const tenantId = uuid();
   const userId = uuid();
 
-  await db.query("BEGIN");
-
   try {
-    /* TENANT */
+    await withTransaction(db, async (client) => {
+      const db = client;
 
-    await db.query(
-      `
-        INSERT INTO tenants (
-          id,
+      /* TENANT */
+
+      await db.query(
+        `
+          INSERT INTO tenants (
+            id,
+            slug,
+            name,
+            tagline,
+            template,
+            industry,
+            "industrySetup",
+            logo,
+            banner,
+            "primaryColor",
+            "accentColor",
+            "bgTint",
+            "whatsappNumber",
+            phone,
+            email,
+            address,
+            "businessHours",
+            "deliveryFee",
+            "minOrder",
+            "prepTimeMins",
+            "socialLinks",
+            "seoTitle",
+            "seoDesc",
+            "whatsappSettings"
+          )
+          VALUES (
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
+            $15,$16,$17,$18,$19,$20,$21,$22,$23,$24
+          )
+        `,
+        [
+          tenantId,
           slug,
-          name,
-          tagline,
-          template,
-          industry,
-          "industrySetup",
-          logo,
-          banner,
-          "primaryColor",
-          "accentColor",
-          "bgTint",
-          "whatsappNumber",
-          phone,
-          email,
-          address,
-          "businessHours",
-          "deliveryFee",
-          "minOrder",
-          "prepTimeMins",
-          "socialLinks",
-          "seoTitle",
-          "seoDesc",
-          "whatsappSettings"
-        )
-        VALUES (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
-          $15,$16,$17,$18,$19,$20,$21,$22,$23,$24
-        )
-      `,
-      [
-        tenantId,
-        slug,
-        businessName.trim(),
-        tagline?.trim() ||
-          getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
-        resolvedTemplate,
-        cleanIndustry,
-        jsonValue(industrySetup),
-        "",
-        theme.banner,
-        theme.primary,
-        theme.accent,
-        theme.tint,
-        cleanBusinessWhatsapp,
-        cleanBusinessPhone,
-        cleanBusinessEmail,
-        address?.trim() || "",
-        jsonValue({
-          open: "09:00",
-          close: "21:00",
-          days: "Mon-Sun",
-        }),
-        40,
-        199,
-        30,
-        jsonValue({
-          instagram: "",
-          facebook: "",
-        }),
-        businessName.trim(),
-        tagline?.trim() ||
-          getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
-        jsonValue(DEFAULT_WHATSAPP_SETTINGS),
-      ],
-    );
+          businessName.trim(),
+          tagline?.trim() ||
+            getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
+          resolvedTemplate,
+          cleanIndustry,
+          jsonValue(industrySetup),
+          "",
+          theme.banner,
+          theme.primary,
+          theme.accent,
+          theme.tint,
+          cleanBusinessWhatsapp,
+          cleanBusinessPhone,
+          cleanBusinessEmail,
+          address?.trim() || "",
+          jsonValue({
+            open: "09:00",
+            close: "21:00",
+            days: "Mon-Sun",
+          }),
+          40,
+          199,
+          30,
+          jsonValue({
+            instagram: "",
+            facebook: "",
+          }),
+          businessName.trim(),
+          tagline?.trim() ||
+            getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
+          jsonValue(DEFAULT_WHATSAPP_SETTINGS),
+        ],
+      );
 
-    /* Fresh "Other" tenants get a genuinely empty catalogue - their
-     * business type is unknown, so even generic placeholder categories
-     * would be guesswork. An admin who later changes an existing store to
-     * "Other" with catalog replacement still gets the generic placeholder
-     * catalog (see the platform type-change route). */
-    if (cleanIndustry !== CUSTOM_INDUSTRY_SLUG) {
-      await createStarterCatalog(db, tenantId, resolvedTemplate);
-    }
+      /* Fresh "Other" tenants get a genuinely empty catalogue - their
+       * business type is unknown, so even generic placeholder categories
+       * would be guesswork. An admin who later changes an existing store to
+       * "Other" with catalog replacement still gets the generic placeholder
+       * catalog (see the platform type-change route). */
+      if (cleanIndustry !== CUSTOM_INDUSTRY_SLUG) {
+        await createStarterCatalog(db, tenantId, resolvedTemplate);
+      }
 
-    /*
-     * Hotels and guest houses are built around rooms, so start them with
-     * two room types instead of an empty Resources screen.
-     */
-    await seedDefaultAccommodationResources(db, tenantId, {
-      template: resolvedTemplate,
-      industry: cleanIndustry,
+      /*
+       * Hotels and guest houses are built around rooms, so start them with
+       * two room types instead of an empty Resources screen.
+       */
+      await seedDefaultAccommodationResources(db, tenantId, {
+        template: resolvedTemplate,
+        industry: cleanIndustry,
+      });
+
+      /* USER */
+
+      await db.query(
+        `
+          INSERT INTO users (
+            id,
+            "tenantId",
+            email,
+            "passwordHash",
+            name,
+            phone,
+            role
+          )
+          VALUES ($1,$2,$3,$4,$5,$6,$7)
+        `,
+        [
+          userId,
+          tenantId,
+          cleanOwnerEmail,
+          hashPassword(password),
+          ownerName.trim(),
+          cleanOwnerPhone,
+          "owner",
+        ],
+      );
+
     });
-
-    /* USER */
-
-    await db.query(
-      `
-        INSERT INTO users (
-          id,
-          "tenantId",
-          email,
-          "passwordHash",
-          name,
-          phone,
-          role
-        )
-        VALUES ($1,$2,$3,$4,$5,$6,$7)
-      `,
-      [
-        userId,
-        tenantId,
-        cleanOwnerEmail,
-        hashPassword(password),
-        ownerName.trim(),
-        cleanOwnerPhone,
-        "owner",
-      ],
-    );
-
-    await db.query("COMMIT");
   } catch (databaseError) {
-    await db.query("ROLLBACK");
-
     console.error("Signup database error:", databaseError);
 
     return err(databaseError?.message || "Signup failed", 500);
@@ -382,6 +384,7 @@ export async function POST(request) {
   });
 
   const token = signToken({
+    aud: BUSINESS_TOKEN_AUDIENCE,
     userId,
     tenantId,
     role: "owner",

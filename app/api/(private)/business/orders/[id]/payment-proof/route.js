@@ -1,4 +1,4 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
@@ -37,8 +37,6 @@ export async function POST(request, { params }) {
   const { id: orderId } = await params;
 
   if (!orderId) return err("Order is required", 400);
-
-  await ensureSchema();
 
   try {
     const db = getDb();

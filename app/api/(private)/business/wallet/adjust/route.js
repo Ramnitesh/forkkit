@@ -1,4 +1,4 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import {
   applyWalletTransaction,
   adjustCustomerPoints,
@@ -29,8 +29,6 @@ export async function POST(request) {
     if (!hasWallet) {
       return err("Upgrade your plan to use the customer wallet", 403);
     }
-
-    await ensureSchema();
 
     const db = getDb();
 

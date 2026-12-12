@@ -138,6 +138,12 @@ export default function BusinessLogin() {
     router.replace(data.redirect || "/business");
   };
 
+  const redirectPlatformAdmin = (data) => {
+    if (data.code !== "platform_login_required") return false;
+    router.replace("/platform/login");
+    return true;
+  };
+
   // --------------------------------------------------
   // VERIFY OTP
   // --------------------------------------------------
@@ -174,6 +180,7 @@ export default function BusinessLogin() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (redirectPlatformAdmin(data)) return;
         throw new Error(data.error || "Login failed");
       }
 
@@ -226,6 +233,7 @@ export default function BusinessLogin() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (redirectPlatformAdmin(data)) return;
         if (data.code === "pin_not_set") {
           setFlow("otp");
           setOtpSent(false);
@@ -270,7 +278,10 @@ export default function BusinessLogin() {
       });
       const data = await res.json();
 
-      if (!res.ok) throw new Error(data.error || "Could not save your PIN");
+      if (!res.ok) {
+        if (redirectPlatformAdmin(data)) return;
+        throw new Error(data.error || "Could not save your PIN");
+      }
 
       if (signupAfterPin) {
         if (!data.needsSignup || !data.pinSetupToken) {
@@ -520,12 +531,10 @@ export default function BusinessLogin() {
     if (token) {
       try {
         const storedUser = localStorage.getItem("indocia-user");
-
         const user = storedUser ? JSON.parse(storedUser) : null;
 
         if (user?.role) {
           router.replace(user.role === "admin" ? "/platform" : "/business");
-
           setCheckingAuth(true);
           return;
         }
@@ -787,6 +796,12 @@ export default function BusinessLogin() {
           </button>
         )}
         <div className="mt-7 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-success" />{flow === "pin" ? "Sign in securely with your PIN" : "Secure OTP verification"}</div>
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          Platform administrator?{" "}
+          <Link href="/platform/login" className="font-semibold text-primary underline">
+            Sign in here
+          </Link>
+        </p>
       </Card>
         </section>
       </div>

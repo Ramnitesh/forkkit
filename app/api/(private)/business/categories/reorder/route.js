@@ -1,12 +1,10 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 
 /** PUT /api/business/categories/reorder */
 export async function PUT(request) {
   const db = getDb();
-  await ensureSchema();
-
   const { user, error } = await requirePermission(request, "products", "edit");
   if (error) return error;
 
