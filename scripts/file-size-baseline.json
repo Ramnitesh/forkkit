@@ -1,7 +1,6 @@
 {
   "app/(marketing)/signup/page.js": 1672,
   "app/business/categories/page.js": 1743,
-  "app/business/customers/[id]/page.js": 1257,
   "app/business/features/page.js": 4128,
   "app/business/marketing/page.js": 1288,
   "app/business/orders/page.js": 8928,
