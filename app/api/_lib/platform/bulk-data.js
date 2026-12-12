@@ -297,6 +297,15 @@ export async function bulkDataPost(context) {
           continue;
         }
 
+        if (productPrice < 0) {
+          skippedProducts.push({
+            row: product?.row ?? null,
+            product,
+            reason: "Price cannot be negative.",
+          });
+          continue;
+        }
+
         const categoryRecord = finalCategoryMap.get(
           normalizeName(productCategory),
         );
@@ -312,6 +321,15 @@ export async function bulkDataPost(context) {
         }
 
         const discountPrice = parseOptionalNumber(product?.discountPrice);
+
+        if (discountPrice !== null && discountPrice < 0) {
+          skippedProducts.push({
+            row: product?.row ?? null,
+            product,
+            reason: "Discount price cannot be negative.",
+          });
+          continue;
+        }
 
         if (
           discountPrice !== null &&
