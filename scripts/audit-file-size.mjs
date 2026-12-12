@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
   auditFileSizes,
+  findGrowth,
   HARD_LIMIT_LINES,
   WARNING_LIMIT_LINES,
 } from "../lib/file-size-audit.mjs";
@@ -38,6 +40,25 @@ if (!result.hard.length && !result.warning.length) {
   console.log("No file-size violations found.");
 }
 
-if (failOnLimit && result.hard.length) {
-  process.exitCode = 1;
+const baselinePath = path.join(rootDir, "scripts", "file-size-baseline.json");
+
+if (process.argv.includes("--update-baseline")) {
+  const baseline = Object.fromEntries(
+    result.hard.map(({ file, lines }) => [file, lines]).sort(),
+  );
+  fs.writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
+  console.log(`\nBaseline written: ${result.hard.length} files.`);
+} else if (failOnLimit) {
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+  const grown = findGrowth(result.hard, baseline);
+  if (grown.length) {
+    console.error(
+      `\nOver ${HARD_LIMIT_LINES} lines and new or larger than the baseline:`,
+    );
+    for (const { file, lines } of grown) {
+      console.error(`  ${file}: ${baseline[file] ?? "new"} -> ${lines}`);
+    }
+    console.error("Move the new code into its own module.");
+    process.exitCode = 1;
+  }
 }

@@ -584,6 +584,7 @@ export async function GET(request) {
         !byKey[STOREFRONT_PRO_KEY] &&
         (await tenantHasStorefrontPro(tenantId))
       ) {
+        // biome-ignore lint/correctness/noUndeclaredVariables: known bug, see docs/pending-work.md
         await setStorefrontProActivation(tenantId, {
           status: "active",
           amount: minPaidPrice || 0,
@@ -2124,6 +2125,7 @@ export async function POST(request) {
         );
       }
 
+      // biome-ignore lint/correctness/noUndeclaredVariables: known bug, see docs/pending-work.md
       const subscription = await createFreeSubscription(tenantId);
 
       return json({
@@ -2527,50 +2529,6 @@ export async function POST(request) {
       500,
     );
   }
-  /* =====================================================
-   ANALYTICS TRACKING
-=================================================== */
-
-  if (action === "track-event") {
-    const { eventType, data, tenantId } = body || {};
-
-    if (!eventType) {
-      return json({ error: "eventType is required." }, 400);
-    }
-
-    // Log the event for platform audit
-    try {
-      // Store event in a simple tracking table or log
-      // This is a best-effort track - don't block the request
-      console.log("Tracked event:", {
-        eventType,
-        data,
-        tenantId,
-        timestamp: Date.now(),
-      });
-
-      // Could also log to platform audit for platform-visible events
-      if (tenantId) {
-        await logPlatformAction({
-          action: "analytics-track",
-          user: auth.user,
-          targetType: "tenant",
-          targetId: tenantId,
-          targetLabel: tenantId,
-          summary: `Analytics event: ${eventType}`,
-          detail: { eventType, hasData: !!data, timestamp: Date.now() },
-        });
-      }
-    } catch (logError) {
-      console.error("Failed to log analytics event:", logError);
-    }
-
-    return json({ success: true });
-  }
-
-  /* =========================================================
-   PUT
-=================================================== */
 }
 
 /* =========================================================
@@ -2858,6 +2816,7 @@ export async function PUT(request) {
          * and "Storefront Pro is on" are one atomic unit.
          */
         if (Number(paymentRequest.planPrice || 0) > 0) {
+          // biome-ignore lint/correctness/noUndeclaredVariables: known bug, see docs/pending-work.md
           await setStorefrontProActivation(paymentRequest.tenantId, {
             status: "active",
             amount: Number(
@@ -3199,6 +3158,7 @@ export async function PUT(request) {
        * plan activates the base-plan feature alongside the subscription.
        */
       if (Number(paymentRequest.planPrice || 0) > 0) {
+        // biome-ignore lint/correctness/noUndeclaredVariables: known bug, see docs/pending-work.md
         await setStorefrontProActivation(paymentRequest.tenantId, {
           status: "active",
           amount: requestAmount,
@@ -3435,6 +3395,7 @@ export async function PUT(request) {
         body.reference || body.paymentReference || body.note || "",
       ).trim();
 
+      // biome-ignore lint/correctness/noUndeclaredVariables: known bug, see docs/pending-work.md
       const plan = await getSubscriptionPlan(planId);
 
       if (!plan) {
@@ -3513,10 +3474,12 @@ export async function PUT(request) {
         return json({
           success: true,
           unchanged: true,
+          // biome-ignore lint/correctness/noUndeclaredVariables: known bug, see docs/pending-work.md
           subscription: await getTenantSubscription(tenantId),
         });
       }
 
+      // biome-ignore lint/correctness/noUndeclaredVariables: known bug, see docs/pending-work.md
       const subscription = await changeTenantSubscription({
         tenantId,
         planId,

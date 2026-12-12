@@ -1,0 +1,51 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.5.12/schema.json",
+  "files": {
+    "includes": [
+      "app/**",
+      "components/**",
+      "hooks/**",
+      "lib/**",
+      "scripts/**",
+      "tests/**",
+      "*.js",
+      "*.ts",
+      "!**/*.css"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "correctness": {
+        "noUndeclaredVariables": "error",
+        "noUnreachable": "error",
+        "noConstAssign": "error",
+        "noInvalidConstructorSuper": "error",
+        "noSwitchDeclarations": "error",
+        "useHookAtTopLevel": "error",
+        "useIsNan": "error",
+        "useValidTypeof": "error",
+        "noUnsafeOptionalChaining": "error"
+      },
+      "suspicious": {
+        "noDuplicateCase": "error",
+        "noDuplicateObjectKeys": "error",
+        "noDuplicateClassMembers": "error",
+        "noDuplicateParameters": "error",
+        "noImportAssign": "error"
+      }
+    }
+  },
+  "javascript": {
+    "globals": [
+      "React"
+    ]
+  }
+}

@@ -9,6 +9,11 @@ const checks = [
     args: ["--test", "tests/*.test.mjs"],
   },
   {
+    name: "lint",
+    command: process.execPath,
+    args: ["node_modules/@biomejs/biome/bin/biome", "lint"],
+  },
+  {
     name: "api-inventory",
     command: process.execPath,
     args: ["scripts/inventory-api-routes.mjs"],
@@ -16,7 +21,7 @@ const checks = [
   {
     name: "file-size-audit",
     command: process.execPath,
-    args: ["scripts/audit-file-size.mjs"],
+    args: ["scripts/audit-file-size.mjs", "--fail"],
   },
   {
     name: "dependency-audit",

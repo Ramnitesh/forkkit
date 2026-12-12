@@ -462,6 +462,21 @@ export default function PlatformPartnersPage() {
       await loadOverview();
     });
 
+  const confirmMarkPaid = () =>
+    run(async () => {
+      await platformApi("mark-partner-payout-paid", {
+        method: "PUT",
+        body: {
+          payoutId: markPaidModal.id,
+          reference: markPaidReference.trim() || undefined,
+        },
+      });
+
+      setMarkPaidModal(null);
+      await loadPayouts();
+      await loadOverview();
+    });
+
   const saveSettings = () =>
     run(async () => {
       await platformApi("update-partner-commission-settings", {

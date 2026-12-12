@@ -7,6 +7,7 @@ import test from "node:test";
 import {
   auditFileSizes,
   countFileLines,
+  findGrowth,
   findSourceFiles,
 } from "../lib/file-size-audit.mjs";
 
@@ -59,4 +60,19 @@ test("source discovery excludes generated and migration directories", () => {
   );
 
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("only new or grown oversized files fail the baseline check", () => {
+  const hard = [
+    { file: "same.js", lines: 1200 },
+    { file: "shrunk.js", lines: 1100 },
+    { file: "grown.js", lines: 1201 },
+    { file: "new.js", lines: 1001 },
+  ];
+  const baseline = { "same.js": 1200, "shrunk.js": 1200, "grown.js": 1200 };
+
+  assert.deepEqual(
+    findGrowth(hard, baseline).map((item) => item.file),
+    ["grown.js", "new.js"],
+  );
 });

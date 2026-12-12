@@ -57,7 +57,6 @@ function getBusinessType(template) {
 
     case "home_baker":
     case "cloud_kitchen":
-    case "cloud_kitchen":
       return "CloudKitchen";
 
     case "salon":

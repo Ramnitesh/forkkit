@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";

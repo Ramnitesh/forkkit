@@ -1,6 +1,6 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";

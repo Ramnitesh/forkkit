@@ -32,7 +32,7 @@ import {
 import { getIndustry } from "@/lib/industries";
 import { getTenantUrl } from "@/lib/navigation";
 import { normalizePhone } from "@/lib/phone";
-import { getCurrentLocation } from "@/lib/utils";
+import { getCurrentLocation, getLocationErrorMessage } from "@/lib/utils";
 import DeliveryLocationPicker from "@/components/slug/common/delivery-location-picker";
 import { requestLoginOtp } from "@/lib/phone-auth";
 import {
