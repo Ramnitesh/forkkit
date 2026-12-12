@@ -28,6 +28,5 @@
   "components/slug/templates/industry/hotel-template.jsx": 1653,
   "components/slug/templates/restaurant-template.jsx": 1479,
   "components/ui/download-menu-qr.jsx": 1265,
-  "lib/mongodb.js": 6934,
-  "lib/seed.js": 1361
+  "lib/mongodb.js": 6934
 }
