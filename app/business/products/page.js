@@ -91,6 +91,7 @@ import {
 
 import { toast } from "sonner";
 import { useOutletStore } from "@/lib/outlet-context";
+import { useBarcodeCamera } from "@/hooks/use-barcode-camera";
 import { isServiceTemplate, normalizeProductValue } from "@/lib/product-types";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import { resolveProductMessage } from "@/lib/product-message";
@@ -552,10 +553,10 @@ function ProductsInner() {
   const [barcodeFilter, setBarcodeFilter] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanInput, setScanInput] = useState("");
-  const [cameraState, setCameraState] = useState("idle");
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
-  const scanTimerRef = useRef(null);
+  const { cameraState, startCamera, stopCamera } = useBarcodeCamera({
+    elementId: "product-barcode-reader",
+    onDetect: setScanInput,
+  });
   const [bulkStockOpen, setBulkStockOpen] = useState(false);
   const [bulkDraft, setBulkDraft] = useState({});
   const [bulkProductIds, setBulkProductIds] = useState([]);
@@ -2082,154 +2083,6 @@ function ProductsInner() {
       null
     );
   }, [scanInput, items, cats, hasProductBarcode]);
-
-  const stopCamera = () => {
-    if (scanTimerRef.current) window.clearInterval(scanTimerRef.current);
-    scanTimerRef.current = null;
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    setCameraState("idle");
-  };
-
-  const startCamera = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      toast.error(
-        "This browser does not support camera scanning. Use a scanner or enter the code.",
-      );
-      return;
-    }
-    if (!("BarcodeDetector" in window)) {
-      toast.error(
-        "Camera barcode scanning is not supported in this browser. Use Chrome/Edge or enter the code.",
-      );
-      return;
-    }
-    try {
-      setCameraState("starting");
-      await new Promise((resolve) => window.requestAnimationFrame(resolve));
-      if (scannerRequestRef.current !== requestId) return;
-      const { Html5Qrcode, Html5QrcodeSupportedFormats } =
-        await import("html5-qrcode");
-      if (scannerRequestRef.current !== requestId) return;
-      let cameras = [];
-      try {
-        cameras = await Html5Qrcode.getCameras();
-      } catch (error) {
-        console.warn(
-          "Could not enumerate cameras; trying browser camera selection.",
-          error,
-        );
-      }
-      if (scannerRequestRef.current !== requestId) return;
-      const rearCamera = cameras.find((camera) =>
-        /back|rear|environment|world/i.test(camera.label),
-      );
-      const cameraSources = [
-        { facingMode: "environment" },
-        ...(rearCamera ? [rearCamera.id] : []),
-        { facingMode: "user" },
-        ...cameras
-          .filter((camera) => camera.id !== rearCamera?.id)
-          .map((camera) => camera.id),
-      ];
-      const scannerConfig = {
-        fps: 10,
-        qrbox: (viewfinderWidth, viewfinderHeight) => ({
-          width: Math.min(280, Math.floor(viewfinderWidth * 0.9)),
-          height: Math.min(120, Math.floor(viewfinderHeight * 0.75)),
-        }),
-        aspectRatio: 1.777,
-      };
-      let lastCameraError;
-
-      for (const cameraSource of cameraSources) {
-        if (scannerRequestRef.current !== requestId) return;
-        const currentScanner = new Html5Qrcode("product-barcode-reader", {
-          verbose: false,
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.QR_CODE,
-          ],
-        });
-        scanner = currentScanner;
-        scannerRef.current = currentScanner;
-
-        try {
-          await currentScanner.start(
-            cameraSource,
-            scannerConfig,
-            (decodedText) => {
-              if (scannerRef.current !== currentScanner) return;
-              setScanInput(decodedText);
-              void stopCamera();
-              toast.success("Barcode detected");
-            },
-            () => {},
-          );
-          break;
-        } catch (error) {
-          lastCameraError = error;
-          if (scannerRef.current === currentScanner) scannerRef.current = null;
-          try {
-            if (currentScanner.isScanning) await currentScanner.stop();
-            currentScanner.clear();
-          } catch (cleanupError) {
-            console.error("Barcode scanner retry cleanup error:", cleanupError);
-          }
-          scanner = null;
-        }
-      }
-      if (!scanner)
-        throw lastCameraError || new Error("No camera is available.");
-      if (
-        scannerRef.current !== scanner ||
-        scannerRequestRef.current !== requestId
-      ) {
-        if (scanner.isScanning) await scanner.stop();
-        scanner.clear();
-        return;
-      }
-      const detector = new window.BarcodeDetector({
-        formats: [
-          "ean_13",
-          "ean_8",
-          "code_128",
-          "code_39",
-          "upc_a",
-          "upc_e",
-          "qr_code",
-        ],
-      });
-      setCameraState("active");
-      scanTimerRef.current = window.setInterval(async () => {
-        if (!videoRef.current || videoRef.current.readyState < 2) return;
-        try {
-          const results = await detector.detect(videoRef.current);
-          if (results[0]?.rawValue) {
-            setScanInput(results[0].rawValue);
-            stopCamera();
-            toast.success("Barcode detected");
-          }
-        } catch {
-          /* A blurred frame is normal; keep scanning. */
-        }
-      }, 350);
-    } catch (error) {
-      stopCamera();
-      toast.error(
-        error?.name === "NotAllowedError"
-          ? "Camera access was denied. Allow camera permission and try again."
-          : "Could not start the camera. Check that it is not in use by another app.",
-      );
-    }
-  };
-
-  useEffect(() => () => stopCamera(), []);
 
   const openLabelCustomizer = (product = null, format = labelFormat) => {
     if (!hasProductBarcode) return;
