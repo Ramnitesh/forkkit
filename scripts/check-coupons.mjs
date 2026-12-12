@@ -501,6 +501,13 @@ check(
 );
 
 check(
+  "a qualified coupon with no sharer reward keeps its bonus",
+  evaluateClawback({
+    coupon: { ...CREDITED, qualifiedAt: "2026-01-03T00:00:00.000Z" },
+  }).reason === "already_qualified",
+);
+
+check(
   "a zero-amount bonus is not reversed",
   evaluateClawback({ coupon: { ...CREDITED, redeemerRewardAmount: 0 } })
     .reason === "zero_amount",

@@ -53,6 +53,12 @@ Found in booking availability:
   are saved that way and dashboard times in UTC, so a server not on the store's
   zone compares the two hours apart.
 
+Found in coupons:
+
+- **An order covered entirely by wallet balance does not pay the referrer** when
+  the program requires payment: it stays marked `unpaid`. Decide first whether an
+  order paid wholly with the friend's own bonus should count.
+
 ## Must do
 
 1. **Apply migrations on the live database and verify.** Platform login fails
@@ -66,7 +72,7 @@ Found in booking availability:
 
 ## Should do
 
-9. **Split large files.** 38 are over 1,000 lines. CI fails if one grows or a new
+9. **Split large files.** 37 are over 1,000 lines. CI fails if one grows or a new
    one appears (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.**
