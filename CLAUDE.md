@@ -40,11 +40,12 @@ Validate bodies with `parseJsonRequest(request, schema)` (zod). Business, platfo
 - `npm run dev`: dev server on :3000
 - `node --test tests/<file>.test.mjs`: run ONE test file (prefer this over the full suite)
 - `npm test`: all unit tests (`tests/*.test.mjs`) · `npm run verify:closeout`: what CI runs (tests + audits) · `npm run build`: production build
-- A Stop hook (`.claude/hooks/stop-check.sh`) runs the unit tests when code has uncommitted changes
+- `npm run lint`: Biome, bug-level rules only (no formatting) · `npm run test:integration`: needs `TEST_DATABASE_URL` pointing at a disposable database
+- A Stop hook (`.claude/hooks/stop-check.sh`) runs lint and the unit tests when code has uncommitted changes
 - `npm run migrate`: apply SQL migrations · `npm run audit:file-size`: file-size report (warn 800, hard limit 1000 lines)
 
 ## Rules
-- Don't add new code to files already over 1000 lines (e.g. `app/business/orders/page.js`, `lib/mongodb.js`); put new logic in a new module and import it. Use the `split-large-file` skill only when asked to split.
+- CI fails if a file over 1000 lines grows. Don't add new code to files already over 1000 lines (e.g. `app/business/orders/page.js`, `lib/mongodb.js`); put new logic in a new module and import it. Use the `split-large-file` skill only when asked to split.
 - Before reading a large file, grep for the symbol and read only that range (`Read` with offset/limit).
 - Schema changes go in a new `migrations/NNNN_*.up.sql` + `.down.sql` pair.
 - Never read or print `.env`; use `.env.example` for variable names.

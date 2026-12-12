@@ -9,9 +9,11 @@
   password hash, platform-admin authorization, session audience, and
   platform-action permission validation.
 - `npm test` runs every `tests/*.test.mjs` file. A Claude Code Stop hook runs the
-  same tests when code has uncommitted changes.
-- The `scripts/check-*.mjs` rule checks need no database but are not yet part of
-  `npm test`.
+  same tests, plus lint, when code has uncommitted changes.
+- `npm run test:integration` runs `tests/integration/` against a disposable
+  PostgreSQL database; CI runs it in its own job.
+- `tests/rule-checks.test.mjs` runs the database-free `scripts/check-*.mjs` rule
+  checks. Add a new one to its list.
 - Broad unit, API, integration, and E2E coverage remains to be added.
 
 ## Required Test Layers
