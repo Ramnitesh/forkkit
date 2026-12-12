@@ -603,3 +603,32 @@ test("a refused order edit takes no wallet money", async () => {
   assert.equal((await holdings(store)).wallet, before.wallet - 100);
 });
 
+const businessOrders = await import("../../app/api/(private)/business/orders/route.js");
+
+test("a counter booking that fails to save holds no table", async () => {
+  const store = await shop("salon");
+  const owner = signToken({ userId: "u", tenantId: store.tenantId, role: "owner", aud: "business" });
+  const counter = (extra) =>
+    businessOrders.POST(
+      request(
+        {
+          customer: { name: "Asha" },
+          items: [{ name: "Haircut", qty: 1, unitPrice: 300 }],
+          mode: "booking",
+          scheduledAt: "2030-01-01T10:00:00",
+          ...extra,
+        },
+        owner,
+      ),
+    );
+
+  /* PostgreSQL refuses a NUL character, and only the order stores this field. */
+  assert.equal((await counter({ cakeMessage: "a\u0000b" })).status, 500);
+  const failed = await holdings(store);
+  assert.equal(failed.orders, 0);
+  assert.equal(failed.bookings, 0);
+
+  assert.equal((await counter({})).status, 201);
+  assert.equal((await holdings(store)).bookings, 1);
+});
+

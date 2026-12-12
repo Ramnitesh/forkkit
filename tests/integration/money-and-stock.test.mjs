@@ -20,6 +20,7 @@ const { grantFeature } = await import("../../lib/features.js");
 const coupons = await import("../../lib/coupons.js");
 const inventory = await import("../../lib/inventory.js");
 const payouts = await import("../../lib/partner-payouts.js");
+const { cleanupDuplicateEnrollments } = await import("../../lib/membership.js");
 
 let db;
 
@@ -262,3 +263,35 @@ test("rejecting a payout returns its commission for a later batch", async () => 
   assert.deepEqual(await commission(), { status: "qualified", payoutId: null });
   assert.equal((await batch()).payouts.length, 1);
 });
+
+test("a duplicate enrolment is refunded once, however many clean-ups overlap", async () => {
+  const tenantId = randomUUID();
+  const customerId = randomUUID();
+  const planId = randomUUID();
+  await db.query(
+    `INSERT INTO tenants (id, slug, name, "whatsappNumber") VALUES ($1, $1, 'Store', '+919800000000')`,
+    [tenantId],
+  );
+  await db.query(
+    `INSERT INTO customers (id, "tenantId", phone, name, "walletBalance", "createdAt") VALUES ($1, $2, '+919811111111', 'Asha', 0, $3)`,
+    [customerId, tenantId, now()],
+  );
+  await db.query(
+    `INSERT INTO membership_plans (id, "tenantId", name, price, "walletCredit", "createdAt") VALUES ($1, $2, 'Gold', 100, 0, $3)`,
+    [planId, tenantId, now()],
+  );
+  const bought = now();
+  for (const id of [randomUUID(), randomUUID()]) {
+    await db.query(
+      `INSERT INTO customer_memberships (id, "tenantId", "customerId", "planId", status, "startedAt", "pricePaid", "paymentType", "createdAt")
+       VALUES ($1, $2, $3, $4, 'active', $5, 100, 'wallet', $5)`,
+      [id, tenantId, customerId, planId, bought],
+    );
+  }
+
+  const removed = await times(5, () => cleanupDuplicateEnrollments(tenantId));
+
+  assert.deepEqual(removed.sort(), [0, 0, 0, 0, 1]);
+  assert.equal(Number((await one(`SELECT "walletBalance" FROM customers WHERE id = $1`, [customerId])).walletBalance), 100);
+});
+
