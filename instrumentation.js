@@ -1,4 +1,5 @@
 import { getJwtSecret } from "./lib/jwt-secret.mjs";
+import { checkStartupConfig } from "./lib/startup-config.mjs";
 
 export async function register() {
   if (
@@ -10,4 +11,5 @@ export async function register() {
   }
 
   getJwtSecret();
+  for (const warning of checkStartupConfig()) console.warn(`[config] ${warning}`);
 }
