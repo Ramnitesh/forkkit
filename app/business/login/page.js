@@ -1,4 +1,5 @@
 "use client";
+import { storeBusinessSession } from "@/lib/business-session";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -130,7 +131,7 @@ export default function BusinessLogin() {
   };
 
   const completeLogin = (data) => {
-    localStorage.setItem("indocia-token", data.token);
+    storeBusinessSession();
     localStorage.setItem("indocia-user", JSON.stringify(data.user));
     localStorage.setItem("indocia-tenant", JSON.stringify(data.tenant));
     toast.success(`Welcome, ${data.user.name}`);

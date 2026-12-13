@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  businessSessionToken,
   isSameOrigin,
   readCookie,
   sessionCookieOptions,
@@ -44,4 +45,17 @@ test("the cookie cannot be read by page scripts", () => {
   assert.equal(options.httpOnly, true);
   assert.equal(options.sameSite, "lax");
   assert.equal(options.domain, undefined);
+});
+
+test("the dashboard's cookie is used only when the page asks for it", () => {
+  const held = { cookie: "indocia-business-session=tok.en.sig" };
+  const asks = { ...held, authorization: "Bearer cookie" };
+
+  assert.equal(businessSessionToken(request(held, "GET")).token, null);
+  assert.equal(businessSessionToken(request(asks, "GET")).token, "tok.en.sig");
+  assert.equal(businessSessionToken(request({ ...asks, ...ours })).token, "tok.en.sig");
+  assert.deepEqual(businessSessionToken(request(asks)), { token: null, refused: true });
+  /* A token stored before the cookie still signs in. */
+  const old = request({ authorization: "Bearer abc" });
+  assert.deepEqual(businessSessionToken(old), { token: "abc", refused: false });
 });

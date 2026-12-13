@@ -1,7 +1,8 @@
+import { BUSINESS_SESSION_COOKIE, isSameOrigin, setSessionCookie } from "@/lib/session-cookies.mjs";
 import { NextResponse } from "next/server";
 
 import { getDb } from "@/lib/mongodb";
-import { BUSINESS_TOKEN_AUDIENCE, signToken } from "@/lib/auth";
+import { BUSINESS_TOKEN_AUDIENCE, signToken, verifyToken } from "@/lib/auth";
 import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
@@ -213,7 +214,7 @@ export async function POST(request) {
     pagePath: "/business/login",
   });
 
-  return json({
+  const response = json({
     token,
 
     user: {
@@ -232,4 +233,11 @@ export async function POST(request) {
 
     redirect: "/business",
   });
+
+  /* Not for a sign-in posted by another site, which would plant its account. */
+  if (isSameOrigin(request)) {
+    setSessionCookie(response, BUSINESS_SESSION_COOKIE, token, verifyToken(token).exp);
+  }
+
+  return response;
 }

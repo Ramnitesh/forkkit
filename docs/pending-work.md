@@ -9,7 +9,7 @@ live database or an external provider.
 
 ## Progress
 
-6 of 16 items done, 5 partly done, 5 open (12 Dec 2026).
+6 of 16 items done, 6 partly done, 4 open (13 Dec 2026).
 
 | # | Item | Status |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ live database or an external provider.
 | 7 | Rule checks in `npm test` | **Done** |
 | 8 | Linter | **Done** |
 | 9 | Split large files | Partly: growth is blocked |
-| 10 | Tokens out of `localStorage` | Open |
+| 10 | Tokens out of `localStorage` | Partly: cookies in use; old header still accepted |
 | 11 | Request validation | Partly: JSON routes done; Cashfree and uploads left |
 | 12 | Browser end-to-end tests | Open |
 | 13 | Performance baselines | Partly: slow queries logged; baselines need live data |
@@ -86,8 +86,9 @@ Found in store templates:
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.** See the
     [plan](security/session-cookie-plan.md). Done: the
-    phone-verification session is no longer saved, and partners and shoppers use
-    a cookie. Left: business tokens, then closing the header.
+    phone-verification session is no longer saved, and partners, shoppers and
+    businesses use a cookie. Left, a week after release: stop accepting tokens in
+    the header.
 11. **Request validation.** Public, sign-in and signed-in routes that take JSON
     check field types and sizes (`lib/public-body-schemas.mjs`,
     `lib/private-body-schemas.mjs`; platform login has its own schema). A new

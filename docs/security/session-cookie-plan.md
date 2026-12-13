@@ -1,6 +1,6 @@
 # Plan: move sign-in tokens out of `localStorage`
 
-Status: stages 0 to 2 done; stages 3 and 4 proposed. Pending-work item 10.
+Status: stages 0 to 3 done; stage 4 proposed. Pending-work item 10.
 
 ## Problem
 
@@ -80,21 +80,19 @@ Same steps. In the browser a session's `token` is now the marker
 `cookie:<customer id>`, and `customerAuthHeaders()` builds the headers. Covers the public routes that read a customer token when there is
 one: checkout, booking, membership and payment proof.
 
-### 3. Business
+### 3. Business (done)
 
-Same steps, and the largest: about 80 browser files send the header. Deleting it
-is mechanical, because same-origin `fetch` sends cookies by itself. Also covers:
-
-- POS calls and printing (`lib/pos/api.js`, `lib/pos/print.js`)
-- visit and activity tracking
-- the last-page restore script in `app/layout.js`, which looks for the token
-- phone signup, which signs the new owner in
+About 80 browser files build the header from `indocia-token`, so they were left
+alone: that key now holds the word `cookie`, and `Authorization: Bearer cookie`
+tells the server to use the cookie. The cookie is used only when a page asks, so
+one left behind after sign-out does nothing. A stored token is moved when the
+dashboard loads, and phone signup sets the cookie too.
 
 ### 4. Close the old way
 
 At least 7 days after stage 3, once no old token can still be valid: helpers stop
-accepting the header, sign-in responses stop returning the token, and the swap
-routes are removed.
+accepting tokens in the header (`Bearer cookie` stays), sign-in responses stop
+returning the token, and the swap routes are removed.
 
 ## Tests for each stage
 

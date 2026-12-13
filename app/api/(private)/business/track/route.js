@@ -1,5 +1,6 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { extractToken, verifyToken } from "@/lib/auth";
+import { verifyToken } from "@/lib/auth";
+import { businessSessionToken } from "@/lib/session-cookies.mjs";
 
 import { err, json, refuseBody } from "@/api/_lib/helpers";
 import {
@@ -52,7 +53,7 @@ export async function POST(request) {
   try {
     await ensureSchema();
 
-    const token = extractToken(request);
+    const { token } = businessSessionToken(request);
 
     const payload = token ? verifyToken(token) : null;
 

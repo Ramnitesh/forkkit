@@ -9,10 +9,12 @@
 | Partner | `_lib/partner-auth.js` | share a business helper |
 | Platform admin | platform audience and its HttpOnly cookie | accept a bearer token from `localStorage` |
 
-Partner and customer sessions are HttpOnly cookies (`lib/session-cookies.mjs`).
-Read the token with `sessionToken()` or `customerSessionToken()`, which refuse a
-cookie-signed write from another origin. There is one customer cookie per store,
-picked by the `X-Store-Slug` header.
+Business, partner and customer sessions are HttpOnly cookies
+(`lib/session-cookies.mjs`). Read the token with `businessSessionToken()`,
+`sessionToken()` (partner) or `customerSessionToken()`, which refuse a
+cookie-signed write from another origin. The dashboard asks for its cookie with
+`Authorization: Bearer cookie`; there is one customer cookie per store, picked
+by the `X-Store-Slug` header.
 
 A public route that resolves a store calls `tenantSuspendedGuard` (`_lib/tenant-guard.js`).
 

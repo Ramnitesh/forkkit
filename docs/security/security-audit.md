@@ -12,7 +12,7 @@ logging, and tenant isolation.
 | --- | --- | --- | --- |
 | JWT fallback secret | Critical | Production now requires `JWT_SECRET` at startup and token use; development fallback is isolated to non-production | Mitigated |
 | Wildcard CORS and permissive framing | High | API CORS uses an exact `CORS_ORIGINS` allowlist in middleware; wildcard entries are ignored; page/API responses set frame denial | Mitigated; tenant/approved embedding origins remain deployment decisions |
-| Browser-stored bearer tokens | High | Business/customer/partner sessions remain in localStorage; platform JWT now uses an eight-hour HttpOnly cookie and its OTP provider session is non-persistent | Remaining actor sessions and server-side revocation are open |
+| Browser-stored bearer tokens | High | All sessions use HttpOnly cookies and the OTP provider session is non-persistent; old tokens in the Authorization header are still accepted until stage 4 of the [plan](session-cookie-plan.md) | Header removal and server-side revocation are open |
 | Runtime signup transaction misuse | Critical | Signup and seed transactions now use dedicated PostgreSQL clients | Code fix; PostgreSQL integration coverage open |
 | Public mutation abuse controls | High | Platform OTP and login have PostgreSQL fixed-window limits; business and partner login lock after wrong PINs; OTP requests are limited per phone and IP; signup, checkout, booking and OTP verification have no app-level limit | Partial; live migration adoption and remaining mutation coverage |
 | Incomplete/malformed password hash handling | Medium | Password format is validated before scrypt and timing-safe comparison | Mitigated; hash algorithm migration remains open |

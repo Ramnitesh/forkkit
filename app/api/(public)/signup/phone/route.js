@@ -1,3 +1,4 @@
+import { BUSINESS_SESSION_COOKIE, isSameOrigin, setSessionCookie } from "@/lib/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
 import { getDb } from "@/lib/mongodb";
@@ -382,7 +383,7 @@ export async function POST(request) {
       ip: clientIpFromRequest(request),
     });
 
-    return json({
+    const response = json({
       token,
 
       user: {
@@ -404,6 +405,13 @@ export async function POST(request) {
         accentColor: theme.accent,
       },
     });
+
+    /* Not for a sign-in posted by another site, which would plant its account. */
+    if (isSameOrigin(request)) {
+      setSessionCookie(response, BUSINESS_SESSION_COOKIE, token, verifyToken(token).exp);
+    }
+
+    return response;
   } catch (error) {
     console.error("Phone signup error:", error);
 

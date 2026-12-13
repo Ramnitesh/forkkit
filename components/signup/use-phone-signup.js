@@ -1,5 +1,6 @@
 "use client";
 
+import { storeBusinessSession } from "@/lib/business-session";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { CUSTOM_INDUSTRY_SLUG } from "@/lib/industry-setup";
@@ -170,7 +171,7 @@ export function usePhoneSignup({
       localStorage.removeItem(STEP_KEY);
       sessionStorage.removeItem("indocia-verified-signup");
 
-      localStorage.setItem("indocia-token", data.token);
+      storeBusinessSession();
 
       localStorage.setItem("indocia-user", JSON.stringify(data.user));
 
