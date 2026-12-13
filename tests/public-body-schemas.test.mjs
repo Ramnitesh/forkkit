@@ -113,7 +113,6 @@ test("sign-up, sign-in and the other public forms are accepted as sent", () => {
   }
   accepts("partnerRegister", { name: "Asha", phone: "+919876543210", email: null, accessToken });
   accepts("loginOtpRequest", { phone: "9876543210", requireUserExists: false, allowExistingUser: false, forPartner: true });
-  accepts("loginOtpVerify", { phone: "9876543210", code: "123456" });
   accepts("customerOtpRequest", { phone: "9876543210", tenantSlug: "shop" });
   accepts("customerOtpVerify", { phone: "9876543210", code: "123456", tenantSlug: "shop", couponCode: "ASHA-10" });
   accepts("couponCheck", { tenantSlug: "shop", code: "ASHA-10" });
@@ -150,5 +149,4 @@ test("wrong types and oversized values are refused", () => {
   refuses("phoneSignup", { businessName: "x".repeat(201) });
   refuses("businessLogin", { phone: "1".repeat(33) });
   refuses("partnerLogin", { accessToken: "x".repeat(4097) });
-  refuses("loginOtpVerify", { code: 123456 });
 });

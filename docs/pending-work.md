@@ -84,7 +84,9 @@ Found in store templates:
    item 1. CI fails if it grows or a new one appears
    (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
-10. **Move business, customer and partner tokens out of `localStorage`.**
+10. **Move business, customer and partner tokens out of `localStorage`.** See the
+    [plan](security/session-cookie-plan.md). The first step (no longer
+    saving the phone-verification session) is done; the tokens are still there.
 11. **Request validation.** Public, sign-in and signed-in routes that take JSON
     check field types and sizes (`lib/public-body-schemas.mjs`,
     `lib/private-body-schemas.mjs`; platform login has its own schema). A new

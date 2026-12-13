@@ -57,7 +57,6 @@ const phone = "+919800000001";
 const routes = [
   ["auth/otp/request", "otp-request", { phone }],
   ["customer/auth/otp/request", "otp-request", { phone, tenantSlug: "none" }, "none"],
-  ["auth/otp/verify", "otp-verify", { phone, code: "000000" }],
   ["customer/auth/otp/verify", "otp-verify", { phone, code: "000000", tenantSlug: "none" }],
   ["signup/phone", "signup", {}],
   ["checkout", "checkout", { tenantSlug: "none" }, "none"],
