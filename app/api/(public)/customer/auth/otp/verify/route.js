@@ -7,9 +7,10 @@ import { bindCoupon } from "@/lib/coupons";
 import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
 import { normalizeAddresses } from "@/lib/addresses";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { signCustomerToken } from "@/api/_lib/customer-auth";
 import { publicLimitResponse } from "@/api/_lib/public-limit";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /**
  * POST /api/customer/auth/otp/verify
@@ -22,7 +23,10 @@ import { publicLimitResponse } from "@/api/_lib/public-limit";
  */
 export async function POST(request) {
   try {
-    const { phone, code, tenantSlug, couponCode } = await request.json();
+    const body = await request.json();
+    const invalid = refuseBody(publicBodies.customerOtpVerify, body);
+    if (invalid) return invalid;
+    const { phone, code, tenantSlug, couponCode } = body;
 
     const cleanPhone = normalizePhone(phone);
 

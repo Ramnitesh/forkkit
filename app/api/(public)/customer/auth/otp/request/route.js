@@ -4,10 +4,11 @@ import { normalizePhone } from "@/lib/phone";
 import { supabase, toE164 } from "@/lib/supabase";
 import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { publicLimitResponse } from "@/api/_lib/public-limit";
 import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /**
  * POST /api/customer/auth/otp/request
@@ -20,7 +21,10 @@ import { clientIpFromRequest } from "@/lib/geo";
  */
 export async function POST(request) {
   try {
-    const { phone, tenantSlug } = await request.json();
+    const body = await request.json();
+    const invalid = refuseBody(publicBodies.customerOtpRequest, body);
+    if (invalid) return invalid;
+    const { phone, tenantSlug } = body;
 
     const cleanPhone = normalizePhone(phone);
 

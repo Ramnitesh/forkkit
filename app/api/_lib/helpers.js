@@ -42,6 +42,10 @@ export async function parseJsonRequest(request, schema) {
 
 export { phoneRequestSchema };
 
+/** The response to send when a body has the wrong shape, else null. */
+export const refuseBody = (schema, body) =>
+  schema.safeParse(body).success ? null : err("Invalid request body", 400);
+
 export function jsonValue(value) {
   if (value === undefined || value === null) return null;
 

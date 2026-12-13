@@ -1,7 +1,8 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { resolveCouponCode } from "@/lib/coupons";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /**
  * POST /api/customer/coupons/validate
@@ -26,6 +27,8 @@ export async function POST(request) {
   try {
     const body = await request.json().catch(() => null);
     if (body === null) return err("Invalid request body", 400);
+    const invalid = refuseBody(publicBodies.couponCheck, body);
+    if (invalid) return invalid;
     const { tenantSlug, code } = body;
 
     if (!tenantSlug) return err("tenantSlug is required", 400);

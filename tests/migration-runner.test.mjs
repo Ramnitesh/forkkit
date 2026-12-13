@@ -86,7 +86,6 @@ test("signup and auth entry routes do not run runtime schema bootstrap", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const root = path.resolve(here, "..");
   const routes = [
-    "app/api/(public)/signup/route.js",
     "app/api/(public)/signup/phone/route.js",
     "app/api/(public)/auth/otp/request/route.js",
     "app/api/(private)/platform/login/route.js",

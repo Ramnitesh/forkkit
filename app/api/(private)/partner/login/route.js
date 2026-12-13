@@ -1,4 +1,4 @@
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { signPartnerToken } from "@/api/_lib/partner-auth";
 import { getDb } from "@/lib/mongodb";
@@ -11,6 +11,7 @@ import {
   recordLoginPinFailure,
   verifyLoginPin,
 } from "@/lib/login-pin";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /**
  * POST /api/partner/login - OTP setup/reset or phone-and-PIN sign-in.
@@ -28,6 +29,9 @@ export async function POST(request) {
   } catch {
     return err("Invalid request body", 400);
   }
+
+  const invalid = refuseBody(publicBodies.partnerLogin, body || {});
+  if (invalid) return invalid;
 
   const { phone, accessToken, pin, setupPin = false } = body || {};
 

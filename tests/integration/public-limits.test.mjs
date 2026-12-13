@@ -59,7 +59,6 @@ const routes = [
   ["customer/auth/otp/request", "otp-request", { phone, tenantSlug: "none" }, "none"],
   ["auth/otp/verify", "otp-verify", { phone, code: "000000" }],
   ["customer/auth/otp/verify", "otp-verify", { phone, code: "000000", tenantSlug: "none" }],
-  ["signup", "signup", {}],
   ["signup/phone", "signup", {}],
   ["checkout", "checkout", { tenantSlug: "none" }, "none"],
   ["booking", "booking", { tenantSlug: "none" }, "none"],
@@ -101,7 +100,7 @@ test("no request gets through when the limit cannot be checked", async () => {
 
 const unreadable = { "not JSON": "{oops", empty: "", null: "null" };
 
-for (const path of ["booking", "signup", "signup/phone", "checkout", "customer/coupons/validate"]) {
+for (const path of ["booking", "signup/phone", "checkout", "customer/coupons/validate"]) {
   test(`POST /api/${path} answers 400 to a body it cannot read`, async () => {
     const { POST } = await import(`../../app/api/(public)/${path}/route.js`);
     for (const [name, body] of Object.entries(unreadable)) {

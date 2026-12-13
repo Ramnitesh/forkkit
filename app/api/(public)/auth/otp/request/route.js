@@ -4,6 +4,8 @@ import { getDb } from "@/lib/mongodb";
 import { supabase, toE164 } from "@/lib/supabase";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 import { publicLimitResponse } from "@/api/_lib/public-limit";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
+import { refuseBody } from "@/api/_lib/helpers";
 
 /**
  * POST /api/auth/otp/request
@@ -24,12 +26,15 @@ import { publicLimitResponse } from "@/api/_lib/public-limit";
  */
 export async function POST(request) {
   try {
+    const body = await request.json();
+    const invalid = refuseBody(publicBodies.loginOtpRequest, body);
+    if (invalid) return invalid;
     const {
       phone,
       requireUserExists = true,
       forPartner = false,
       allowExistingUser = false,
-    } = await request.json();
+    } = body;
     const cleanPhone = normalizePhone(phone);
 
     if (!cleanPhone) {

@@ -2,7 +2,7 @@ import { v4 as uuid } from "uuid";
 
 import { getDb } from "@/lib/mongodb";
 
-import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import {
@@ -46,6 +46,7 @@ import {
   resolveStorefrontIdentity,
 } from "@/lib/checkout-domain.mjs";
 import { readPublicBody } from "@/api/_lib/public-limit";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
@@ -53,6 +54,8 @@ export async function POST(request) {
 
   const { body, refused } = await readPublicBody(request, "checkout", { scopeByStore: true });
   if (refused) return refused;
+  const invalid = refuseBody(publicBodies.checkout, body);
+  if (invalid) return invalid;
 
   const {
     tenantSlug,

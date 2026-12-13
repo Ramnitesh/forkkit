@@ -1,6 +1,6 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
@@ -10,6 +10,7 @@ import {
   getSharedRunView,
   topUpShare,
 } from "@/lib/membership";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /**
  * GET /api/tenant/:slug/membership - active membership plans for the
@@ -246,6 +247,8 @@ export async function POST(request, { params }) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(publicBodies.membership, body);
+    if (invalid) return invalid;
 
     /*
      * Self-service: top up their own share of a shared membership.

@@ -17,7 +17,7 @@ import {
   sanitizeIndustrySetup,
 } from "@/lib/industry-setup";
 
-import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { checkSlug, normalizeSlug, isReservedSlug } from "@/api/_lib/slug";
 import { logTrafficEvent } from "@/lib/platform-analytics";
@@ -27,6 +27,7 @@ import { normalizePhone } from "@/lib/phone";
 import { sendTenantWelcomeWhatsapp } from "@/lib/whatsapp-messaging";
 import { DEFAULT_WHATSAPP_SETTINGS } from "@/lib/whatsapp-settings";
 import { readPublicBody } from "@/api/_lib/public-limit";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 function getDefaultTagline(industry, template, businessName) {
   const name = businessName?.trim() || "Your Business";
@@ -106,6 +107,8 @@ export async function POST(request) {
   try {
     const { body, refused } = await readPublicBody(request, "signup");
     if (refused) return refused;
+    const invalid = refuseBody(publicBodies.phoneSignup, body);
+    if (invalid) return invalid;
 
     const {
       accessToken,

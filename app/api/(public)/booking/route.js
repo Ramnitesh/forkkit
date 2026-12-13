@@ -13,7 +13,7 @@ import {
   normalizeStayDetails,
 } from "@/lib/stay-details";
 
-import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
@@ -38,6 +38,7 @@ import {
 import { chargeAndRecord } from "@/lib/storefront-charge";
 import { resolveStorefrontIdentity } from "@/lib/checkout-domain.mjs";
 import { readPublicBody } from "@/api/_lib/public-limit";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /** POST /api/booking - reservations / appointments with WhatsApp notification. */
 export async function POST(request) {
@@ -45,6 +46,8 @@ export async function POST(request) {
 
   const { body, refused } = await readPublicBody(request, "booking", { scopeByStore: true });
   if (refused) return refused;
+  const invalid = refuseBody(publicBodies.booking, body);
+  if (invalid) return invalid;
 
   const {
     tenantSlug,
