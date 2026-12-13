@@ -11,6 +11,7 @@ import {
 } from "@/lib/feature-payments";
 import { getCouponDiscount } from "@/lib/coupon-codes";
 import { logTenantActivity } from "@/lib/platform-analytics";
+import { addFreeFeature } from "@/lib/feature-free";
 
 /*
  * =========================================================
@@ -20,8 +21,9 @@ import { logTenantActivity } from "@/lib/platform-analytics";
  * feature. This route is the tenant-side counterpart of
  * /platform/features: it reads the catalog joined with the
  * tenant's activation rows (state, expiry, payment reference)
- * and records the two mutations the Features page performs -
- * a payment request for a bundle, and switching a feature off.
+ * and records the mutations the Features page performs - a
+ * payment request for a bundle, turning on a free feature, and
+ * switching a feature off.
  *
  * Reads are for the Features page only, so staff cannot browse
  * billing or the marketplace. Staff pages gate on the tenant's
@@ -120,7 +122,7 @@ export async function GET(request) {
   }
 }
 
-/** POST /api/business/features - request a bundle or switch a feature off. */
+/** POST /api/business/features - request a bundle, add a free feature or switch one off. */
 export async function POST(request) {
   try {
     await ensureSchema();
@@ -142,10 +144,10 @@ export async function POST(request) {
     /* =====================================================
        REQUEST A FEATURE BUNDLE
 
-       There is deliberately no instant self-serve activation.
-       A feature switches on only after a platform admin
-       confirms the payment, so the tenant's job here is to
-       submit proof, not to grant themselves access.
+       There is deliberately no instant activation of anything
+       that costs money. A paid feature switches on only after a
+       platform admin confirms the payment, so the tenant's job
+       here is to submit proof, not to grant themselves access.
     ===================================================== */
 
     if (action === "request-feature") {
@@ -191,6 +193,37 @@ export async function POST(request) {
     }
 
     /* =====================================================
+       ADD A FREE FEATURE
+
+       Priced at zero in the catalog, so it switches on at once.
+    ===================================================== */
+
+    if (action === "add-free-feature") {
+      const featureKey = String(body.featureKey || "");
+
+      const result = await addFreeFeature({
+        tenantId,
+        featureKey,
+        userId: user.userId,
+      });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      logTenantActivity({
+        tenantId,
+        actorId: user.userId,
+        actorName: user.name || null,
+        eventType: "feature_activated",
+        pagePath: "/business/features",
+        detail: { key: featureKey },
+      });
+
+      return json({ success: true });
+    }
+
+    /* =====================================================
        SWITCH A FEATURE OFF
 
        The activation row is kept (status deactivated) so the
@@ -222,7 +255,7 @@ export async function POST(request) {
     return json(
       {
         error: "Unknown features action.",
-        availableActions: ["request-feature", "deactivate-feature"],
+        availableActions: ["request-feature", "add-free-feature", "deactivate-feature"],
       },
       400,
     );
