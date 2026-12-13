@@ -89,8 +89,11 @@ export default function PartnerLayout({ children }) {
     verifyAuthentication();
   }, [verifyAuthentication]);
 
-  const logout = () => {
-    clearPartnerSession();
+  const logout = async () => {
+    if (!(await clearPartnerSession())) {
+      window.alert("Could not sign out. Check your connection and try again.");
+      return;
+    }
     router.replace("/partner/login");
   };
 

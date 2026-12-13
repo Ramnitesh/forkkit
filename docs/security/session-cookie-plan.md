@@ -1,6 +1,6 @@
 # Plan: move sign-in tokens out of `localStorage`
 
-Status: stage 0 done; stages 1 to 4 proposed. Pending-work item 10.
+Status: stages 0 and 1 done; stages 2 to 4 proposed. Pending-work item 10.
 
 ## Problem
 
@@ -46,9 +46,9 @@ signed-in user. `SameSite=Lax` is not enough here: `<store>.indocia.in` and
 `indocia.in` count as the same site.
 
 So a `POST`, `PUT`, `PATCH` or `DELETE` that authenticates by cookie is refused
-with 403 unless its `Origin` matches the request's host. Before release, confirm
-the production proxy passes the real `Host`. Also check that no `GET` route
-changes data.
+with 403 unless the browser says it came from the same origin
+(`Sec-Fetch-Site: same-origin`, or for older browsers an `Origin` matching
+`Host`). Check in each stage that no `GET` route changes data.
 
 ## Stages
 
@@ -63,11 +63,12 @@ Each stage ships on its own and can be reverted on its own.
 No server change and nobody is signed out. A copy already taken stays valid until
 it is revoked in Supabase.
 
-### 1. Partner (smallest, proves the pattern)
+### 1. Partner (smallest, proves the pattern) (done)
 
 1. Server: sign-in sets the cookie and still returns the token. The helper reads
-   the cookie first, then the `Authorization` header. Add the origin check, a
-   sign-out route and a "swap my stored token for a cookie" route.
+   the `Authorization` header if there is one, else the cookie. Add the origin
+   check, and `/api/partner/session`: `POST` swaps a stored token for the cookie,
+   `DELETE` signs out. The shared code is `lib/session-cookies.mjs`.
 2. Browser: on load, swap any stored token and delete it. Stop sending the header
    (`components/partner/partnerApi.js`). Sign-out calls the new route.
 

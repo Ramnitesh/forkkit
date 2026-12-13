@@ -1,3 +1,5 @@
+import { verifyToken } from "@/lib/auth";
+import { isSameOrigin, PARTNER_SESSION_COOKIE, setSessionCookie } from "@/lib/session-cookies.mjs";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { signPartnerToken } from "@/api/_lib/partner-auth";
@@ -131,7 +133,7 @@ export async function POST(request) {
 
   const token = signPartnerToken(account);
 
-  return json({
+  const response = json({
     token,
     account: {
       id: account.id,
@@ -143,4 +145,11 @@ export async function POST(request) {
     },
     redirect: "/partner",
   });
+
+  /* Not for a sign-in posted by another site, which would plant its account. */
+  if (isSameOrigin(request)) {
+    setSessionCookie(response, PARTNER_SESSION_COOKIE, token, verifyToken(token).exp);
+  }
+
+  return response;
 }

@@ -136,8 +136,8 @@ export default function PartnerRegisterPage() {
 
       const loginData = await loginRes.json().catch(() => ({}));
 
-      if (loginRes.ok && loginData.token) {
-        storePartnerSession(loginData.token, loginData.account);
+      if (loginRes.ok && loginData.account) {
+        storePartnerSession(loginData.account);
         router.replace("/partner");
         return;
       }

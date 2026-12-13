@@ -9,6 +9,10 @@
 | Partner | `_lib/partner-auth.js` | share a business helper |
 | Platform admin | platform audience and its HttpOnly cookie | accept a bearer token from `localStorage` |
 
+Partner sessions are an HttpOnly cookie (`lib/session-cookies.mjs`). Read the
+token with `sessionToken()`, which refuses a cookie-signed write from another
+origin.
+
 A public route that resolves a store calls `tenantSuspendedGuard` (`_lib/tenant-guard.js`).
 
 ## Tenant and outlet
