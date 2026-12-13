@@ -22,6 +22,11 @@ test("guest houses and fruit and vegetable stores get their own look", () => {
   assert.equal(buildStarter("fresh_market").label, "Fruits & Vegetables");
 });
 
+test("cafés and spas are not given the restaurant and salon settings", () => {
+  assert.equal(buildStarter("cafe").label, "Café");
+  assert.equal(buildStarter("spa").label, "Spa");
+});
+
 test("the fruit and vegetable catalogue fits what signup creates", () => {
   /* lib/catalog.js keeps the first 2 categories and 8 products. */
   const { categories, products } = buildStarter("fresh_market");
