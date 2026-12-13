@@ -1,3 +1,4 @@
+import { isSafeFolder } from "@/lib/media-paths.mjs";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
@@ -43,7 +44,7 @@ export async function DELETE(request) {
 
     const safeFolder = folder.replace(/^\/+/, "").replace(/\/+$/, "");
 
-    if (safeFolder.includes("..")) {
+    if (!isSafeFolder(safeFolder)) {
       return err("Invalid Cloudinary folder", 400);
     }
 

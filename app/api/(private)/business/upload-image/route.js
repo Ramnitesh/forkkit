@@ -1,3 +1,4 @@
+import { isSafeFolder } from "@/lib/media-paths.mjs";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
@@ -47,6 +48,10 @@ export async function POST(request) {
 
     if (String(storefrontId) !== String(user.tenantId)) {
       return err("Unauthorized storefront", 403);
+    }
+
+    if (!isSafeFolder(String(folder || "general")) || !isSafeFolder(String(type))) {
+      return err("Invalid image folder", 400);
     }
 
     const bytes = await file.arrayBuffer();

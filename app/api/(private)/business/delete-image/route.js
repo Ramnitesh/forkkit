@@ -1,3 +1,4 @@
+import { isStoreImage } from "@/lib/media-paths.mjs";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
@@ -48,6 +49,16 @@ export async function DELETE(request) {
           imageUrl,
           success: false,
           error: "Invalid Cloudinary image URL",
+        });
+
+        continue;
+      }
+
+      if (!isStoreImage(imageUrl, user.tenantId)) {
+        results.push({
+          imageUrl,
+          success: false,
+          error: "This image does not belong to your store",
         });
 
         continue;
