@@ -77,8 +77,9 @@ Found in store templates:
 
 ## Should do
 
-9. **Split large files.** 2 are over 1,000 lines. CI fails if one grows or a new
-   one appears (`scripts/file-size-baseline.json`; after a split, run
+9. **Split large files.** Only `lib/mongodb.js` is over 1,000 lines; it waits for
+   item 1. CI fails if it grows or a new one appears
+   (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.**
 11. **Request validation.** Public routes refuse unreadable bodies, but only the

@@ -45,7 +45,7 @@ Validate bodies with `parseJsonRequest(request, schema)` (zod). Business, platfo
 - `npm run migrate`: apply SQL migrations · `npm run audit:file-size`: file-size report (warn 800, hard limit 1000 lines)
 
 ## Rules
-- CI fails if a file over 1000 lines grows. Don't add new code to files already over 1000 lines (e.g. `app/business/orders/page.js`, `lib/mongodb.js`); put new logic in a new module and import it. Use the `split-large-file` skill only when asked to split.
+- CI fails if a file over 1000 lines grows. Don't add new code to files already over 1000 lines (e.g. `lib/mongodb.js`); put new logic in a new module and import it. Use the `split-large-file` skill only when asked to split.
 - Before reading a large file, grep for the symbol and read only that range (`Read` with offset/limit).
 - Schema changes go in a new `migrations/NNNN_*.up.sql` + `.down.sql` pair.
 - Never read or print `.env`; use `.env.example` for variable names.

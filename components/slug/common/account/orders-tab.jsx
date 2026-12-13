@@ -300,7 +300,7 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
          * to write has no `qty` at all, and counting those as zero printed
          * "0 items" under a booking the customer had just made. The
          * business list has always read it this way (see
-         * app/business/orders/page.js).
+         * components/business/orders/order-table.jsx).
          */
         const itemCount = (order.items || []).reduce(
           (sum, item) => sum + Number(item.qty || 1),
