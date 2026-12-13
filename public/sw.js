@@ -23,6 +23,12 @@ self.addEventListener("push", (event) => {
         type: "window",
         includeUncontrolled: true,
       });
+      // Open pages reload the feed this push belongs to.
+      const forCustomer = Boolean(payload.customerNotification);
+      windows.forEach((client) =>
+        client.postMessage({ type: "indocia:push", forCustomer }),
+      );
+
       const pageIsVisible = windows.some(
         (client) => client.visibilityState === "visible",
       );

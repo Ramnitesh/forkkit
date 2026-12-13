@@ -5,14 +5,15 @@ import { toast } from "sonner";
 import { notificationBody } from "./notification-format";
 import NotificationToast from "./notification-toast";
 import { toastStyles } from "./toast-styles";
+import { usePushRefresh } from "@/components/common/use-push-refresh";
 
 export default function useNotificationFeed({
   canViewNotifications,
   title,
-  pathname,
   router,
   ding,
   stopRing,
+  bellOpen,
   setBellOpen,
 }) {
   const [feed, setFeed] = useState({ notifications: [], unread: 0 });
@@ -154,10 +155,12 @@ export default function useNotificationFeed({
 
       const list = Array.isArray(data.notifications) ? data.notifications : [];
 
-      setFeed({
-        notifications: list,
-        unread: Number(data.unread || 0),
-      });
+      const next = { notifications: list, unread: Number(data.unread || 0) };
+
+      // Most checks find nothing new; keeping the old object skips a redraw.
+      setFeed((previous) =>
+        JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
+      );
 
       const unreadIds = list
         .filter((notification) => !notification.read)
@@ -185,16 +188,15 @@ export default function useNotificationFeed({
     // Seen ids are kept across page changes, so an alert that arrives just
     // before one is still announced.
     load();
+    // Once per sign-in: `load` changes with the page title, which is no reason
+    // to ask again.
+  }, [canViewNotifications]);
 
-    const timer = window.setInterval(load, 20000);
+  usePushRefresh(load, { enabled: canViewNotifications });
 
-    window.addEventListener("focus", load);
-
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", load);
-    };
-  }, [canViewNotifications, load, pathname]);
+  useEffect(() => {
+    if (bellOpen) load();
+  }, [bellOpen]);
 
   /*
    * Browser tab title.

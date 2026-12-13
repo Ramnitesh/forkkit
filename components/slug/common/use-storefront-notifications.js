@@ -8,6 +8,7 @@
 import { customerAuthHeaders } from "@/lib/customer-session";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getTenantUrl } from "@/lib/navigation";
+import { usePushRefresh } from "@/components/common/use-push-refresh";
 
 function applicationServerKeyBytes(value) {
   const padded = value + "=".repeat((4 - (value.length % 4)) % 4);
@@ -129,6 +130,7 @@ export function useStorefrontNotifications({ slug, session }) {
       const nextNotifications = data.notifications || [];
       const nextIds = new Set(nextNotifications.map((item) => item.id));
       const previousIds = seenNotificationIdsRef.current;
+      seenNotificationIdsRef.current = nextIds;
 
       if (
         previousIds &&
@@ -165,8 +167,12 @@ export function useStorefrontNotifications({ slug, session }) {
         }
       }
 
-      seenNotificationIdsRef.current = nextIds;
-      setNotifications(nextNotifications);
+      // Most checks find nothing new; keeping the old list skips a redraw.
+      setNotifications((previous) =>
+        JSON.stringify(previous) === JSON.stringify(nextNotifications)
+          ? previous
+          : nextNotifications,
+      );
       setUnreadNotifications(Number(data.unread || 0));
       setNotificationError("");
     } catch (error) {
@@ -186,10 +192,17 @@ export function useStorefrontNotifications({ slug, session }) {
 
     loadNotifications();
 
-    const interval = window.setInterval(loadNotifications, 30_000);
-
-    return () => window.clearInterval(interval);
+    return undefined;
   }, [session?.token, loadNotifications]);
+
+  usePushRefresh(loadNotifications, {
+    enabled: Boolean(session?.token),
+    forCustomer: true,
+  });
+
+  useEffect(() => {
+    if (notificationsOpen) loadNotifications();
+  }, [notificationsOpen, loadNotifications]);
 
   useEffect(() => {
     if (!session?.token) {

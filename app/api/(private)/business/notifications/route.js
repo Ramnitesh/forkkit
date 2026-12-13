@@ -11,7 +11,7 @@ import { privateBodies } from "@/lib/private-body-schemas.mjs";
  * GET /api/business/notifications - the header bell's feed.
  *
  * Latest 30 for the signed-in tenant plus the unread count. Polled by the
- * header every half minute; cheap by design (two indexed queries).
+ * header when the page opens, a web push arrives or the bell is clicked.
  */
 export async function GET(request) {
   const { user, error } = await requirePermission(request, [

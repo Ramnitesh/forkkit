@@ -132,13 +132,6 @@ export default function PlatformWhatsappPage() {
     load();
   }, [load]);
 
-  /* Delivery status can change after the send, so poll the history. */
-  useEffect(() => {
-    const timer = setInterval(() => loadHistory({ silent: true }), 20000);
-
-    return () => clearInterval(timer);
-  }, [loadHistory]);
-
   const recipients = recipientType === "tenant" ? tenants : users;
 
   const filteredRecipients = useMemo(() => {

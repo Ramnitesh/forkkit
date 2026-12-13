@@ -22,9 +22,6 @@ export function useOrderLoading({
   setTeamsEnabled,
   hasLoadedOnce,
   loading,
-  refreshing,
-  searchInput,
-  searchTerm,
   page,
   totalPages,
   applyFilters,
@@ -120,27 +117,6 @@ export function useOrderLoading({
   useEffect(() => {
     loadOrders(!hasLoadedOnce.current);
   }, [loadOrders]);
-
-  /*
-   * Live auto-refresh: the tab line promises it, so the list delivers it -
-   * a silent reload every 10 seconds. Silent means no full-screen loader,
-   * and there are no fetches while the tab is hidden. The
-   * request-id guard inside loadOrders already drops stale responses, so
-   * a slow poll can never race a filter change.
-   */
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      if (loading || refreshing) return;
-
-      // Don't interrupt an unfinished search.
-      if (searchInput !== searchTerm) return;
-
-      loadOrders(false);
-    }, 10000);
-
-    return () => window.clearInterval(timer);
-  }, [loadOrders, loading, refreshing, searchInput, searchTerm]);
 
   /*
    * A filter change can leave the user on a page number that no longer

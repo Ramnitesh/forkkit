@@ -21,7 +21,7 @@ export default function PushStatus({ push }) {
                 ? "Notifications are blocked. Allow them in browser or device settings."
                 : pushState === "unsupported"
                   ? "Background alerts are unsupported here. On iPhone, use the Home Screen app on iOS 16.4+."
-                  : "Get new order and booking alerts when this page is closed."}
+                  : "Turn on alerts to hear new orders and bookings as they arrive."}
           </p>
           {pushState === "default" && pushPublicKey && (
             <button

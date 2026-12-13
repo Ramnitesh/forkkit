@@ -7,6 +7,7 @@ import { Menu, Settings } from "lucide-react";
 import { isServiceTemplate } from "@/lib/product-types";
 import { canAccess } from "@/lib/permissions";
 import { getBusinessPageMeta } from "@/components/business/header/page-meta";
+import AlertsOffNotice from "@/components/business/header/alerts-off-notice";
 import usePushNotifications from "@/components/business/header/use-push-notifications";
 import useHeaderSlots from "@/components/business/header/use-header-slots";
 import useRingtone from "@/components/business/header/use-ringtone";
@@ -61,10 +62,10 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const { feed, openNotification, markAllRead } = useNotificationFeed({
     canViewNotifications,
     title,
-    pathname,
     router,
     ding,
     stopRing,
+    bellOpen,
     setBellOpen,
   });
 
@@ -103,108 +104,111 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   };
 
   return (
-    <header className="relative z-20 flex h-14 w-full shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-neutral-200 bg-white/95 px-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur sm:px-5">
-      {/* LEFT - menu (mobile), page icon + page name */}
-      <div className="flex min-w-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={onMenuClick}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 shadow-sm transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 lg:hidden"
-          aria-label="Open menu"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
+    <>
+      <header className="relative z-20 flex h-14 w-full shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-neutral-200 bg-white/95 px-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur sm:px-5">
+        {/* LEFT - menu (mobile), page icon + page name */}
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onMenuClick}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 shadow-sm transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 lg:hidden"
+            aria-label="Open menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
 
-        <span
-          className={`${isDashboard ? "hidden sm:flex" : "flex"} h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm`}
-        >
-          <PageIcon className="h-4 w-4" />
-        </span>
-
-        <span
-          className={`${isDashboard ? "hidden sm:block" : "block"} min-w-0`}
-        >
-          <span className="flex items-center gap-2">
-            <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-neutral-900 sm:text-[15px]">
-              {title}
-            </h1>
+          <span
+            className={`${isDashboard ? "hidden sm:flex" : "flex"} h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm`}
+          >
+            <PageIcon className="h-4 w-4" />
           </span>
 
-          {subtitle?.text && (
-            <p className="truncate text-[10px] font-medium leading-tight text-neutral-500">
-              {subtitle.text}
-            </p>
-          )}
-        </span>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
-        <HeaderActions
-          headerAction={headerAction}
-          posActions={posActions}
-          canUsePos={canUsePos}
-          isOrdersPage={isOrdersPage}
-        />
-
-        {/* NOTIFICATIONS */}
-        {canViewNotifications && (
-          <NotificationBell
-            bellRef={bellRef}
-            bellOpen={bellOpen}
-            openBell={openBell}
-            feed={feed}
-            markAllRead={markAllRead}
-            openNotification={openNotification}
-            push={push}
-          />
-        )}
-
-        {/* SETTINGS */}
-        {!isSettingsPage && (
-          <Link
-            href="/business/settings"
-            onClick={() => {
-              setBellOpen(false);
-              setProfileOpen(false);
-            }}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
-            title="Settings"
-            aria-label="Settings"
+          <span
+            className={`${isDashboard ? "hidden sm:block" : "block"} min-w-0`}
           >
-            <Settings className="h-[18px] w-[18px]" />
+            <span className="flex items-center gap-2">
+              <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-neutral-900 sm:text-[15px]">
+                {title}
+              </h1>
+            </span>
+
+            {subtitle?.text && (
+              <p className="truncate text-[10px] font-medium leading-tight text-neutral-500">
+                {subtitle.text}
+              </p>
+            )}
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+          <HeaderActions
+            headerAction={headerAction}
+            posActions={posActions}
+            canUsePos={canUsePos}
+            isOrdersPage={isOrdersPage}
+          />
+
+          {/* NOTIFICATIONS */}
+          {canViewNotifications && (
+            <NotificationBell
+              bellRef={bellRef}
+              bellOpen={bellOpen}
+              openBell={openBell}
+              feed={feed}
+              markAllRead={markAllRead}
+              openNotification={openNotification}
+              push={push}
+            />
+          )}
+
+          {/* SETTINGS */}
+          {!isSettingsPage && (
+            <Link
+              href="/business/settings"
+              onClick={() => {
+                setBellOpen(false);
+                setProfileOpen(false);
+              }}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
+              title="Settings"
+              aria-label="Settings"
+            >
+              <Settings className="h-[18px] w-[18px]" />
+            </Link>
+          )}
+
+          {/* PROFILE */}
+          <ProfileMenu
+            user={user}
+            profileRef={profileRef}
+            profileOpen={profileOpen}
+            openProfile={openProfile}
+            setProfileOpen={setProfileOpen}
+            logout={push.logout}
+          />
+        </div>
+
+        {/* DASHBOARD LOGO */}
+        {isDashboard && (
+          <Link
+            href="/business"
+            className="absolute left-1/2 top-2 z-10 -translate-x-1/2 lg:hidden"
+            aria-label="Indocia dashboard"
+          >
+            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
+              <img
+                src="/indocia.webp?v=2"
+                alt="Indocia"
+                className="h-12 w-28 rounded-xl object-cover"
+              />
+            </span>
           </Link>
         )}
 
-        {/* PROFILE */}
-        <ProfileMenu
-          user={user}
-          profileRef={profileRef}
-          profileOpen={profileOpen}
-          openProfile={openProfile}
-          setProfileOpen={setProfileOpen}
-          logout={push.logout}
-        />
-      </div>
-
-      {/* DASHBOARD LOGO */}
-      {isDashboard && (
-        <Link
-          href="/business"
-          className="absolute left-1/2 top-2 z-10 -translate-x-1/2 lg:hidden"
-          aria-label="Indocia dashboard"
-        >
-          <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
-            <img
-              src="/indocia.webp?v=2"
-              alt="Indocia"
-              className="h-12 w-28 rounded-xl object-cover"
-            />
-          </span>
-        </Link>
-      )}
-
-      {/* PUSH NOTIFICATION PROMPT */}
-      <PushPromptDialog push={push} />
-    </header>
+        {/* PUSH NOTIFICATION PROMPT */}
+        <PushPromptDialog push={push} />
+      </header>
+      {canViewNotifications && <AlertsOffNotice push={push} />}
+    </>
   );
 }
