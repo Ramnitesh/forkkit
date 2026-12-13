@@ -51,17 +51,6 @@ Found by reading checkout:
 - **Storefront orders placed before 12 Dec 2026 do not return stock** when
   cancelled: what they took was not recorded. Correct those counts by hand.
 
-Found in coupons:
-
-- **An order covered entirely by wallet balance does not pay the referrer** when
-  the program requires payment: it stays marked `unpaid`. Decide first whether an
-  order paid wholly with the friend's own bonus should count.
-
-Found in store templates:
-
-- **The `cafe` and `spa` settings are never used**; both are replaced by the
-  restaurant and salon ones.
-
 ## Must do
 
 1. **Apply migrations on the live database and verify.** Platform login fails

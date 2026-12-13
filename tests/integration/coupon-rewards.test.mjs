@@ -124,3 +124,26 @@ test("cancelling before anything qualified still takes the bonus back", async ()
 
   assert.equal(await wallet(store.friend), 0);
 });
+
+/* A completed order the friend's wallet covered in full. */
+async function walletOrder(amount, { redeemerRewardAmount = 50 } = {}) {
+  const store = await referral({ sharerRewardAmount: 100, redeemerRewardAmount, requirePaid: true });
+  const id = await order(store);
+  await db.query(`UPDATE orders SET total = $2, "walletApplied" = $2 WHERE id = $1`, [id, amount]);
+  await setStatus(store, id, "completed");
+
+  return store;
+}
+
+test("an order covered by wallet money beyond the bonus pays the referrer", async () => {
+  const store = await walletOrder(200);
+
+  assert.equal(await wallet(store.referrer), 100);
+});
+
+test("an order the bonus alone could cover does not pay the referrer", async () => {
+  const store = await walletOrder(50);
+
+  assert.equal(await wallet(store.referrer), 0);
+});
+
