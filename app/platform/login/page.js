@@ -2,17 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { PinInput } from "@/components/ui/pin-input";
 import {
   requestPlatformLoginOtp,
   verifyPlatformLoginOtp,
 } from "@/lib/platform-phone-auth";
+import { PLATFORM_PIN_LENGTH, platformPinProblem } from "@/lib/platform-pin.mjs";
 import { normalizePhone } from "@/lib/phone";
 
 const OTP_LENGTH = 6;
@@ -22,6 +23,10 @@ export default function PlatformLoginPage() {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [useOtp, setUseOtp] = useState(false);
+  const [pin, setPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [pinVisible, setPinVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -56,6 +61,60 @@ export default function PlatformLoginPage() {
     }
   }
 
+  async function signIn(credentials) {
+    const response = await fetch("/api/platform/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, ...credentials }),
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Platform sign-in failed.");
+    }
+
+    if (data.user?.role !== "admin" || data.user?.tenantId) {
+      throw new Error("The verified account is not a platform administrator.");
+    }
+
+    router.replace("/platform");
+  }
+
+  async function submitPin(event) {
+    event.preventDefault();
+    setError("");
+
+    if (!normalizePhone(phone)) {
+      setError("Enter a valid mobile number.");
+      return;
+    }
+
+    if (pin.length !== PLATFORM_PIN_LENGTH) {
+      setError("Enter your 4-digit PIN.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await signIn({ pin });
+    } catch (signInError) {
+      setError(signInError.message || "Unable to sign in.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function switchMethod() {
+    setUseOtp(!useOtp);
+    setOtpSent(false);
+    setOtp("");
+    setPin("");
+    setNewPin("");
+    setError("");
+  }
+
   async function verifyOtp(event) {
     event.preventDefault();
     setError("");
@@ -65,27 +124,17 @@ export default function PlatformLoginPage() {
       return;
     }
 
+    const problem = newPin ? platformPinProblem(newPin) : null;
+    if (problem) {
+      setError(problem);
+      return;
+    }
+
     setBusy(true);
 
     try {
       const accessToken = await verifyPlatformLoginOtp(phone, otp);
-      const response = await fetch("/api/platform/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, accessToken }),
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Platform sign-in failed.");
-      }
-
-      if (data.user?.role !== "admin" || data.user?.tenantId) {
-        throw new Error("The verified account is not a platform administrator.");
-      }
-
-      router.replace("/platform");
+      await signIn({ accessToken, ...(newPin ? { newPin } : {}) });
     } catch (verificationError) {
       setError(
         verificationError instanceof Error
@@ -110,7 +159,7 @@ export default function PlatformLoginPage() {
           </p>
         </div>
 
-        <form className="space-y-5" onSubmit={otpSent ? verifyOtp : sendOtp}>
+        <form className="space-y-5" onSubmit={!useOtp ? submitPin : otpSent ? verifyOtp : sendOtp}>
           <div className="space-y-2">
             <Label htmlFor="platform-phone">Mobile number</Label>
             <PhoneInput
@@ -123,6 +172,19 @@ export default function PlatformLoginPage() {
               required
             />
           </div>
+
+          {!useOtp && (
+            <PinInput
+              id="platform-pin"
+              label="4-digit PIN"
+              value={pin}
+              onChange={setPin}
+              visible={pinVisible}
+              onVisibleChange={setPinVisible}
+              autoComplete="current-password"
+              disabled={busy}
+            />
+          )}
 
           {otpSent && (
             <>
@@ -147,6 +209,15 @@ export default function PlatformLoginPage() {
                   required
                 />
               </div>
+              <PinInput
+                id="platform-new-pin"
+                label="New 4-digit PIN (optional)"
+                value={newPin}
+                onChange={setNewPin}
+                visible={pinVisible}
+                onVisibleChange={setPinVisible}
+                disabled={busy}
+              />
             </>
           )}
 
@@ -159,11 +230,22 @@ export default function PlatformLoginPage() {
           <Button className="w-full" type="submit" disabled={busy}>
             {busy
               ? "Please wait..."
-              : otpSent
+              : !useOtp
+                ? "Sign in"
+                : otpSent
                 ? "Verify and sign in"
                 : "Send verification code"}
           </Button>
         </form>
+
+        <button
+          type="button"
+          className="w-full text-center text-sm text-primary underline"
+          onClick={switchMethod}
+          disabled={busy}
+        >
+          {useOtp ? "Sign in with PIN" : "Sign in with OTP instead"}
+        </button>
 
         {otpSent && (
           <button
@@ -180,13 +262,6 @@ export default function PlatformLoginPage() {
             Change phone number
           </button>
         )}
-
-        <p className="text-center text-sm text-muted-foreground">
-          Business account?{" "}
-          <Link className="font-semibold text-primary underline" href="/business/login">
-            Sign in here
-          </Link>
-        </p>
       </Card>
     </main>
   );

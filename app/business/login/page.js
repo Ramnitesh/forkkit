@@ -797,12 +797,6 @@ export default function BusinessLogin() {
           </button>
         )}
         <div className="mt-7 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-success" />{flow === "pin" ? "Sign in securely with your PIN" : "Secure OTP verification"}</div>
-        <p className="mt-4 text-center text-sm text-muted-foreground">
-          Platform administrator?{" "}
-          <Link href="/platform/login" className="font-semibold text-primary underline">
-            Sign in here
-          </Link>
-        </p>
       </Card>
         </section>
       </div>

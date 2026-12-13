@@ -12,12 +12,23 @@ import {
 } from "@/lib/platform-session.mjs";
 import { consumeDistributedFixedWindow, getRequestIp } from "@/lib/rate-limit.mjs";
 
+import {
+  clearLoginPinFailures,
+  isLoginPinLocked,
+  recordLoginPinFailure,
+} from "@/lib/login-pin";
+import { hashPassword, verifyPassword } from "@/lib/password.mjs";
+import { platformPinProblem } from "@/lib/platform-pin.mjs";
+
 import { err, json, parseJsonRequest, phoneRequestSchema } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { z } from "zod";
 
+/* Either `pin`, or the OTP `accessToken` with an optional `newPin` to save. */
 const requestSchema = phoneRequestSchema({
-  accessToken: z.string().min(1).max(4096),
+  accessToken: z.string().min(1).max(4096).optional(),
+  pin: z.string().max(16).optional(),
+  newPin: z.string().max(16).optional(),
 });
 
 export async function POST(request) {
@@ -27,8 +38,15 @@ export async function POST(request) {
 
   const phone = normalizePhone(body?.phone);
 
-  if (!phone || !body?.accessToken) {
-    return err("A valid phone number and verified OTP are required", 400);
+  const withOtp = Boolean(body.accessToken);
+
+  if (!phone || (!withOtp && !body.pin)) {
+    return err("A valid phone number and a PIN or verified OTP are required", 400);
+  }
+
+  if (withOtp && body.newPin) {
+    const problem = platformPinProblem(body.newPin);
+    if (problem) return err(problem, 400);
   }
 
   const db = getDb();
@@ -59,19 +77,44 @@ export async function POST(request) {
     );
   }
 
-  try {
-    await verifyPhoneAccessToken(body.accessToken, phone);
-  } catch (verificationError) {
-    return err(
-      verificationError.message || "Phone verification failed",
-      401,
-    );
+  if (withOtp) {
+    try {
+      await verifyPhoneAccessToken(body.accessToken, phone);
+    } catch (verificationError) {
+      return err(
+        verificationError.message || "Phone verification failed",
+        401,
+      );
+    }
   }
 
   const user = await findPlatformAdminLoginUserByPhone(db, phone);
 
+  if (!withOtp) {
+    /* One answer for an unknown number, no PIN and a wrong PIN. */
+    const wrong = () => err("Invalid phone number or PIN", 401);
+
+    if (!user?.loginPinHash) return wrong();
+    if (isLoginPinLocked(user)) {
+      return err("Too many incorrect PIN attempts. Try again in 15 minutes.", 429);
+    }
+    if (!verifyPassword(body.pin, user.loginPinHash)) {
+      await recordLoginPinFailure(db, "users", user.id);
+      return wrong();
+    }
+    await clearLoginPinFailures(db, "users", user.id);
+  }
+
   if (!user) {
     return err("Invalid platform administrator credentials", 401);
+  }
+
+  if (withOtp && body.newPin) {
+    await db.query(`UPDATE users SET "loginPinHash" = $1 WHERE id = $2`, [
+      hashPassword(body.newPin),
+      user.id,
+    ]);
+    await clearLoginPinFailures(db, "users", user.id);
   }
 
   const token = signToken(

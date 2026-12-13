@@ -170,7 +170,10 @@ export default function PlatformLayout({ children }) {
       } catch (error) {
         if (isAbortError(error)) return;
 
-        console.error("Platform authentication error:", error);
+        /* Signed out is normal here: just go to sign-in. */
+        if (error.status !== 401 && error.status !== 403) {
+          console.error("Platform authentication error:", error);
+        }
         localStorage.removeItem("indocia-platform-user");
         router.replace("/platform/login");
       } finally {

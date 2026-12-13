@@ -2,6 +2,14 @@
 
 ## User Flow
 
+The administrator signs in with a 4-digit PIN or with OTP.
+
+PIN: `/platform/login` sends the phone and PIN to the login endpoint, which
+checks the PIN hash of the live administrator. Five wrong PINs lock PIN sign-in
+for 15 minutes; OTP still works.
+
+OTP:
+
 1. `/platform/login` validates the phone and requests a platform OTP.
 2. The OTP endpoint sends a code only when `users` contains an active
    tenantless `admin`.
@@ -11,6 +19,9 @@
    signs an eight-hour `platform` JWT, and sets
    `indocia-platform-session` as an HttpOnly `SameSite=Lax` cookie.
 5. `/platform/logout` expires only the platform cookie.
+
+A PIN is saved during OTP sign-in (the optional "New 4-digit PIN" field), or with
+`npm run platform:pin`, which writes to the database named by `DATABASE_URL`.
 
 ## UI
 
@@ -24,7 +35,7 @@
 | Route | Method | Request | Success | Failure |
 | --- | --- | --- | --- | --- |
 | `/api/platform/login/otp` | POST | `{ phone }` | `200 { success: true }` | `400 { error }`, `429 { error }` |
-| `/api/platform/login` | POST | `{ phone, accessToken }` | `200 { user, redirect: "/platform" }` plus HttpOnly cookie | `400/401/403/429 { error }` |
+| `/api/platform/login` | POST | `{ phone, pin }` or `{ phone, accessToken, newPin? }` | `200 { user, redirect: "/platform" }` plus HttpOnly cookie | `400/401/403/429 { error }` |
 | `/api/platform/logout` | POST | No body | `200 { success: true }` plus cleared cookie | No authentication dependency |
 
 The login response does not expose the platform JWT. The cookie is the session
@@ -47,7 +58,8 @@ platform OTP or login session.
 
 - Primary table: `users`
 - Relevant fields: `id`, `tenantId`, `email`, `name`, `phone`, `role`,
-  `platformPermissions`, `isActive`
+  `platformPermissions`, `isActive`, `loginPinHash`, `loginPinFailedAttempts`,
+  `loginPinLockedUntil`
 - No platform login transaction or session table is currently used.
 - Live admin state is queried rather than trusted from browser storage.
 

@@ -68,9 +68,11 @@ export async function platformApi(action, options = {}) {
   }
 
   if (response.status === 401 || response.status === 403) {
-    throw new Error(
+    const refused = new Error(
       data.error || "You are not authorized to access the platform dashboard.",
     );
+    refused.status = response.status;
+    throw refused;
   }
 
   if (!response.ok) {

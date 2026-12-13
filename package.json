@@ -12,6 +12,7 @@
     "test:integration": "node --test --test-concurrency=1 \"tests/integration/*.test.mjs\"",
     "migrate": "node scripts/migrate.mjs",
     "errors": "node scripts/errors.mjs",
+    "platform:pin": "node --no-warnings scripts/set-platform-pin.mjs",
     "inventory:api": "node scripts/inventory-api-routes.mjs",
     "lint": "biome lint",
     "audit:file-size": "node scripts/audit-file-size.mjs",
