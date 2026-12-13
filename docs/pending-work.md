@@ -27,7 +27,7 @@ live database or an external provider.
 | 12 | Browser end-to-end tests | Open |
 | 13 | Performance baselines | Partly: slow queries logged; baselines need live data |
 | 14 | Background jobs | Open |
-| 15 | Error tracking and data retention | Partly: slow-query log only |
+| 15 | Error tracking and data retention | Partly: errors recorded; new retention periods need approval |
 | 16 | Unbuilt module ideas | Open |
 
 ## Known bugs
@@ -103,7 +103,9 @@ Found in store templates:
 
 14. **Background jobs** for push and WhatsApp messages, then invoices, analytics
     and payouts.
-15. Error tracking and data retention rules.
+15. **Data retention.** Errors are now recorded (`npm run errors`, see the
+    [runbook](deployment/deploy-runbook.md)). Approve the periods proposed in
+    [data retention](security/data-retention.md); those tables keep rows for ever.
 16. Module ideas not yet built: emailed invoices, server-side invoice PDFs,
     monthly coupon payout caps, email-match fraud checks.
 

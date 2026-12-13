@@ -74,6 +74,7 @@ test("security migration artifacts are ordered and have down migrations", async 
       "0002_create_platform_sessions",
       "0003_create_auth_rate_limits",
       "0004_add_traffic_event_referrer",
+      "0005_create_error_events",
     ],
   );
 

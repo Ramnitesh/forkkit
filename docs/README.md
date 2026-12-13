@@ -39,6 +39,7 @@ implementation.
 ## Security and performance
 
 - [Security audit](security/security-audit.md)
+- [Data retention](security/data-retention.md)
 - [Plan: sign-in tokens to cookies](security/session-cookie-plan.md)
 - [Security recommendations](security/security-recommendations.md)
 - [Security best practices](security/security-best-practices.md)

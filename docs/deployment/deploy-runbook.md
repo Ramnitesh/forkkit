@@ -60,6 +60,20 @@ that differs from Cashfree's documented one; see [pending work](../pending-work.
 After a suspected leak, rotate the secret, then check platform audit records and
 recent payments, wallet transactions and payouts.
 
+## Errors
+
+A production server records errors in the `error_events` table (migration 0005).
+This covers every `Error` passed to `console.error`, uncaught request errors, and
+pages that crash in the browser.
+
+```bash
+npm run errors          # last 7 days, using DATABASE_URL
+npm run errors -- 30    # last 30 days
+```
+
+Until the migration is applied, the server warns once and only logs as before.
+See [data retention](../security/data-retention.md).
+
 ## Slow queries
 
 The log line `[slow-query]` gives the duration and the SQL without its values.
