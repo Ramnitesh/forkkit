@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { after, before } from "node:test";
+import { storeInstant } from "../../lib/store-time.mjs";
 import "./resolve-aliases.mjs";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -71,7 +72,7 @@ async function counterBooking(store, { mode, scheduledAt = slot, checkOut = null
 const online = (store, extra) =>
   checkBookingAvailability(db, {
     tenant: { id: store.tenantId },
-    scheduledDate: new Date(slot),
+    scheduledDate: new Date(storeInstant(slot)),
     scheduledAt: slot,
     isStay: false,
     selectedResources: [{ id: store.resourceId, quantity: 1 }],

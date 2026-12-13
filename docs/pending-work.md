@@ -53,9 +53,9 @@ Found by reading checkout:
 
 Found in booking availability:
 
-- **Times saved without a zone are read in the server's zone.** Storefront times
-  are saved that way and dashboard times in UTC, so a server not on the store's
-  zone compares the two hours apart.
+- **The orders "needs attention" view reads plain booking times in the database's
+  zone.** It only decides which bookings are listed there; overlap checks and
+  slots use the store's clock (`lib/store-time.mjs`).
 
 Found in coupons:
 

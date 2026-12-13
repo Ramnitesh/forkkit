@@ -48,6 +48,7 @@ import {
 } from "@/lib/checkout-domain.mjs";
 import { readPublicBody } from "@/api/_lib/public-limit";
 import { publicBodies } from "@/lib/public-body-schemas.mjs";
+import { storeInstant } from "@/lib/store-time.mjs";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
@@ -235,14 +236,14 @@ export async function POST(request) {
         return err("Please pick a date and time for your appointment", 400);
       }
     } else {
-      const parsed = new Date(raw);
+      const at = storeInstant(raw);
 
-      if (Number.isNaN(parsed.getTime())) {
+      if (Number.isNaN(at)) {
         return err("Please pick a valid date and time", 400);
       }
 
       /* A minute of slack absorbs clock skew between client and server. */
-      if (parsed.getTime() < Date.now() - 60 * 1000) {
+      if (at < Date.now() - 60 * 1000) {
         return err("The date and time cannot be in the past", 400);
       }
 

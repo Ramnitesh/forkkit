@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { after, before } from "node:test";
+import { storeInstant } from "../../lib/store-time.mjs";
 import "./resolve-aliases.mjs";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -56,7 +57,7 @@ async function check(tenant, { at, checkOut, rooms = {} }) {
   if (!found.ok) return found;
   return checkBookingAvailability(db, {
     tenant,
-    scheduledDate: new Date(at),
+    scheduledDate: new Date(storeInstant(at)),
     scheduledAt: at,
     isStay: Boolean(checkOut),
     checkOutDate: checkOut || null,
@@ -156,7 +157,7 @@ test("a table booked at 10:00 is still taken at 10:15", async () => {
 test("times written with Z are compared as the same clock as local ones", async () => {
   const shop = await store();
   const table = await resource(shop, 1);
-  await booked(shop, { resourceId: table, at: new Date(SLOT).toISOString() });
+  await booked(shop, { resourceId: table, at: new Date(storeInstant(SLOT)).toISOString() });
   const at = (time) => check(shop, { at: time, rooms: { [table]: 1 } });
 
   assert.equal((await at(SLOT)).ok, false);

@@ -2,38 +2,18 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { getDayShifts } from "@/lib/business-hours";
 
 import { json, err } from "@/api/_lib/helpers";
+import { storeClock, storeInstant } from "@/lib/store-time.mjs";
 
 /*
- * Minutes-since-midnight for a stored `scheduledAt`.
- *
- * Bookings are normally written as naive-local text
- * ("YYYY-MM-DDTHH:mm:ss") by the storefront, where the digits already are
- * the wall clock. Older rows can carry an explicit UTC / offset suffix
- * ("...T11:33:00.000Z"), which must be converted to the server's local
- * wall clock to line up with the slots rendered on screen - same
- * treatment the previous `new Date(scheduledAt).getHours()` gave them.
+ * Minutes-since-midnight, on the store's clock, for a stored `scheduledAt`.
+ * Plain text already is that clock; a zoned value is converted to it.
  */
 function timeOfDay(value) {
   if (typeof value !== "string") return null;
 
-  if (/[Zz]$|[+-]\d{2}:?\d{2}$/.test(value)) {
-    const parsed = new Date(value);
+  const at = storeInstant(value);
 
-    if (Number.isNaN(parsed.getTime())) return null;
-
-    return parsed.getHours() * 60 + parsed.getMinutes();
-  }
-
-  const match = value.match(/^\d{4}-\d{2}-\d{2}[T ](\d{1,2}):(\d{2})/);
-
-  if (!match) return null;
-
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
-
-  return hours * 60 + minutes;
+  return Number.isNaN(at) ? null : storeClock(at).minutes;
 }
 
 function timeToMinutes(value) {

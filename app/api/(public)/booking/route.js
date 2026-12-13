@@ -40,6 +40,7 @@ import { chargeAndRecord } from "@/lib/storefront-charge";
 import { resolveStorefrontIdentity } from "@/lib/checkout-domain.mjs";
 import { readPublicBody } from "@/api/_lib/public-limit";
 import { publicBodies } from "@/lib/public-body-schemas.mjs";
+import { storeInstant } from "@/lib/store-time.mjs";
 
 /** POST /api/booking - reservations / appointments with WhatsApp notification. */
 export async function POST(request) {
@@ -200,7 +201,7 @@ export async function POST(request) {
   CHECK BOOKING AVAILABILITY
   ------------------------------------------------------- */
 
-  const scheduledDate = new Date(scheduledAt);
+  const scheduledDate = new Date(storeInstant(scheduledAt));
 
   if (Number.isNaN(scheduledDate.getTime())) {
     return err("invalid scheduledAt", 400);
