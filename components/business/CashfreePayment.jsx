@@ -127,7 +127,10 @@ export default function CashfreePayment({
 
       const orderRes = await fetch("/api/cashfree/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           orderAmount: amount,
           orderCurrency: "INR",
@@ -162,7 +165,7 @@ export default function CashfreePayment({
 
       const verifyRes = await fetch(
         `/api/cashfree/orders?orderId=${encodeURIComponent(orderId)}`,
-        { cache: "no-store" },
+        { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
       );
       const verifyPayload = await verifyRes.json();
 

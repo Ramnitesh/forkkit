@@ -76,7 +76,7 @@ route handlers.
 | /api/business/wallet | business | GET, PATCH | requireModule | yes | no | `app/api/(private)/business/wallet/route.js` |
 | /api/business/wallet/adjust | business | POST | requireModule | yes | no | `app/api/(private)/business/wallet/adjust/route.js` |
 | /api/business/wallet/topup/[id] | business | POST | requirePermission | yes | no | `app/api/(private)/business/wallet/topup/[id]/route.js` |
-| /api/cashfree/orders | payment-webhook | GET, POST | none detected | yes | no | `app/api/cashfree/orders/route.js` |
+| /api/cashfree/orders | payment-webhook | GET, POST | requireAuth | yes | no | `app/api/cashfree/orders/route.js` |
 | /api/cashfree/webhook | payment-webhook | GET, POST | none detected | no | yes | `app/api/cashfree/webhook/route.js` |
 | /api/check-slug | public | GET | none detected | no | yes | `app/api/(public)/check-slug/route.js` |
 | /api/checkout | public | POST | none detected | no | no | `app/api/(public)/checkout/route.js` |

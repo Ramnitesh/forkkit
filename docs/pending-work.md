@@ -42,8 +42,9 @@ Deferred until Cashfree is integrated (12 Dec 2026):
   who knows a payment reference can mark that order paid. Refusing them needs the
   signature fixed first, since it changes what the endpoint accepts.
 
-- **`/api/cashfree/orders` has no sign-in check**, so anyone can create payment
-  orders on the account or look one up by its ID.
+- **`/api/cashfree/orders` trusts the browser.** Only a signed-in owner can call
+  it, but the amount comes from the request, and an order is not tied to a store,
+  so an owner who knows another order's ID can look it up.
 
 Found by reading checkout:
 

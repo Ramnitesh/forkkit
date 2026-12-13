@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/api/_lib/auth";
 
 /*
  * Cashfree order API for the business features checkout.
@@ -11,6 +12,8 @@ const CLIENT_ID = process.env.CASHFREE_CLIENT_ID || "";
 const CLIENT_SECRET = process.env.CASHFREE_CLIENT_SECRET || "";
 const ENVIRONMENT = process.env.CASHFREE_ENVIRONMENT || "sandbox";
 const API_VERSION = "2025-01-01";
+/* The same people who manage feature billing (business/features). */
+const BILLING_ROLES = ["owner", "super_admin"];
 
 function baseUrl() {
   return ENVIRONMENT === "production"
@@ -54,6 +57,9 @@ function configError() {
 
 /* Create an order for the selected feature bundle. */
 export async function POST(request) {
+  const { error: refused } = await requireAuth(request, BILLING_ROLES);
+  if (refused) return refused;
+
   const missing = configError();
   if (missing) {
     return NextResponse.json({ error: missing }, { status: 503 });
@@ -121,6 +127,9 @@ export async function POST(request) {
 
 /* Verify a completed order. Cashfree marks success with order_status PAID. */
 export async function GET(request) {
+  const { error: refused } = await requireAuth(request, BILLING_ROLES);
+  if (refused) return refused;
+
   const missing = configError();
   if (missing) {
     return NextResponse.json({ error: missing }, { status: 503 });
