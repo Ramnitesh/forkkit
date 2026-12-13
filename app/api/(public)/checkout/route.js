@@ -1,3 +1,4 @@
+import { customerSessionToken } from "@/lib/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
 import { getDb } from "@/lib/mongodb";
@@ -85,14 +86,15 @@ export async function POST(request) {
    * Also limits wallet/points to logged-in accounts - every order still gets
    * linked to a customer record below (guests included).
    */
-  const authHeader = request.headers.get("authorization") || "";
+  const { token, refused: crossSite } = customerSessionToken(request);
+  if (crossSite) return err("forbidden", 403);
 
   let jwtCustomerId = null;
   let jwtPhone = null;
   let jwtName = null;
 
-  if (authHeader.startsWith("Bearer ")) {
-    const payload = verifyToken(authHeader.slice(7));
+  if (token) {
+    const payload = verifyToken(token);
 
     if (payload?.role === "customer" && payload.customerId) {
       jwtCustomerId = payload.customerId;

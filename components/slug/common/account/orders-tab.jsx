@@ -17,7 +17,10 @@ import UpiPayButton from "@/components/payment/upi-pay-button";
 import OnlinePayButton from "@/components/payment/online-pay-button";
 import { formatOrderItemOptions } from "@/lib/product-options";
 import { resolveProductMessage } from "@/lib/product-message";
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { inr } from "./format";
 
 /* =========================================================
@@ -113,7 +116,7 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${stored.token}`,
+            ...customerAuthHeaders(slug, stored.token),
           },
           body: JSON.stringify({ action: "cancel" }),
         },
@@ -155,7 +158,7 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
     setLoadError(null);
 
     fetch("/api/customer/orders?limit=50", {
-      headers: { Authorization: `Bearer ${stored.token}` },
+      headers: customerAuthHeaders(slug, stored.token),
     })
       .then(async (r) => {
         const data = await r.json().catch(() => ({}));

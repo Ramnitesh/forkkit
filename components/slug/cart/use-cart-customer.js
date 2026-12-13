@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { normalizeAddresses, getDefaultAddress } from "@/lib/addresses";
 
 /* The signed-in customer: saved addresses, wallet and membership. */
@@ -55,7 +58,7 @@ export function useCartCustomer({ setUseWallet, slug, setForm }) {
        * Load wallet/points summary for checkout options.
        */
       const walletPromise = fetch("/api/customer/wallet", {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: customerAuthHeaders(slug, token),
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
@@ -85,7 +88,7 @@ export function useCartCustomer({ setUseWallet, slug, setForm }) {
       const membershipPromise = fetch(
         `/api/tenant/${encodeURIComponent(slug)}/membership`,
         {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: customerAuthHeaders(slug, token),
         },
       )
         .then((r) => (r.ok ? r.json() : null))

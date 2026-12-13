@@ -2,7 +2,11 @@
 
 import { useState, useRef, useMemo, useEffect } from "react";
 import { toast } from "sonner";
-import { getStoredCustomer, storeCustomerSession } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  storeCustomerSession,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { newAddressId, normalizeAddresses } from "@/lib/addresses";
 import {
   extractPincode,
@@ -100,7 +104,7 @@ export function useCartDelivery({
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${stored.token}`,
+          ...customerAuthHeaders(slug, stored.token),
         },
         body: JSON.stringify({ addresses: next }),
       });

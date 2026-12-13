@@ -1,3 +1,5 @@
+import { verifyToken } from "@/lib/auth";
+import { customerSessionCookie, isSameOrigin, setSessionCookie } from "@/lib/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
 import { verifyLoginOtp } from "@/lib/phone-auth";
@@ -193,7 +195,7 @@ export async function POST(request) {
       [customer.id, now],
     );
 
-    return json({
+    const response = json({
       accessToken: token,
       ...(coupon ? { coupon } : {}),
       customer: {
@@ -213,6 +215,13 @@ export async function POST(request) {
         logo: tenant.logo,
       },
     });
+
+    /* Not for a sign-in posted by another site, which would plant its account. */
+    if (isSameOrigin(request)) {
+      setSessionCookie(response, customerSessionCookie(tenant.slug), token, verifyToken(token).exp);
+    }
+
+    return response;
   } catch (error) {
     return err(error?.message || "Invalid OTP", 401);
   }

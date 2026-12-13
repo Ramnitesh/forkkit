@@ -1,6 +1,9 @@
 import { toast } from "sonner";
 import { normalizePhone } from "@/lib/booking-membership";
-import { writeStoredOrderSuccess } from "@/lib/customer-session";
+import {
+  writeStoredOrderSuccess,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { openExternalUrl } from "@/lib/phone";
 import { getTenantUrl } from "@/lib/navigation";
 
@@ -254,7 +257,7 @@ export async function submitBookingRequest(
       headers: {
         "Content-Type": "application/json",
 
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...customerAuthHeaders(slug, token),
       },
 
       body: JSON.stringify(payload),

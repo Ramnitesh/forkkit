@@ -313,14 +313,7 @@ export default function CustomerInvoicePage() {
 
     const key = url.searchParams.get("key") || "";
 
-    const stored =
-      typeof window !== "undefined"
-        ? localStorage.getItem(`indocia-customer-token-${slug}`)
-        : null;
-
-    fetch(`/api/tenant/${slug}/invoice/${id}?key=${encodeURIComponent(key)}`, {
-      headers: stored ? { Authorization: `Bearer ${stored}` } : {},
-    })
+    fetch(`/api/tenant/${slug}/invoice/${id}?key=${encodeURIComponent(key)}`)
       .then(async (r) => {
         const payload = await r.json();
 

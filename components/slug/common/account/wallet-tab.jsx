@@ -9,7 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { inr } from "./format";
 
 /* =========================================================
@@ -43,7 +46,7 @@ export function WalletTab({ customer, slug }) {
 
     try {
       const res = await fetch("/api/customer/wallet", {
-        headers: { Authorization: `Bearer ${stored.token}` },
+        headers: customerAuthHeaders(slug, stored.token),
       });
 
       const data = await res.json();
@@ -84,7 +87,7 @@ export function WalletTab({ customer, slug }) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${stored.token}`,
+          ...customerAuthHeaders(slug, stored.token),
         },
         body: JSON.stringify({
           amount,

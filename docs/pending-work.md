@@ -86,8 +86,8 @@ Found in store templates:
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.** See the
     [plan](security/session-cookie-plan.md). Done: the
-    phone-verification session is no longer saved, and partners use a cookie. Left:
-    customer and business tokens.
+    phone-verification session is no longer saved, and partners and shoppers use
+    a cookie. Left: business tokens, then closing the header.
 11. **Request validation.** Public, sign-in and signed-in routes that take JSON
     check field types and sizes (`lib/public-body-schemas.mjs`,
     `lib/private-body-schemas.mjs`; platform login has its own schema). A new

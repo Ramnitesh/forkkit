@@ -7,7 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { inr, tintOver } from "./format";
 
 /* =========================================================
@@ -57,7 +60,7 @@ export function CouponsTab({ slug }) {
 
     try {
       const res = await fetch("/api/customer/coupons", {
-        headers: { Authorization: `Bearer ${stored.token}` },
+        headers: customerAuthHeaders(slug, stored.token),
       });
 
       const result = await res.json();
@@ -106,7 +109,7 @@ export function CouponsTab({ slug }) {
     try {
       const res = await fetch("/api/customer/coupons/share", {
         method: "POST",
-        headers: { Authorization: `Bearer ${getStoredCustomer(slug)?.token}` },
+        headers: customerAuthHeaders(slug, getStoredCustomer(slug)?.token),
       });
 
       if (!res.ok) throw new Error("Could not build your coupon link");

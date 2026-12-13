@@ -25,7 +25,10 @@ import { Input } from "@/components/ui/input";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { getTenantUrl } from "@/lib/navigation";
 import { withInvoiceReturnTo } from "@/lib/invoice-share";
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { getOrderStatusLabel } from "@/lib/order-status";
 import {
   getStatusLabel,
@@ -148,7 +151,7 @@ export default function CustomerOrderDetailPage() {
     try {
       const res = await fetch(
         `/api/customer/orders/${encodeURIComponent(id)}`,
-        { headers: { Authorization: `Bearer ${stored.token}` }, cache: "no-store" },
+        { headers: customerAuthHeaders(slug, stored.token), cache: "no-store" },
       );
 
       const data = await res.json().catch(() => ({}));
@@ -169,7 +172,7 @@ export default function CustomerOrderDetailPage() {
         fetch(
           `/api/customer/returns?orderId=${encodeURIComponent(id)}`,
           {
-            headers: { Authorization: `Bearer ${stored.token}` },
+            headers: customerAuthHeaders(slug, stored.token),
             cache: "no-store",
           },
         ),
@@ -215,7 +218,7 @@ export default function CustomerOrderDetailPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${stored.token}`,
+          ...customerAuthHeaders(slug, stored.token),
         },
         body: JSON.stringify({
           orderId: id,
@@ -271,7 +274,7 @@ export default function CustomerOrderDetailPage() {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${stored.token}`,
+            ...customerAuthHeaders(slug, stored.token),
           },
           body: JSON.stringify({ action: "cancel" }),
         },

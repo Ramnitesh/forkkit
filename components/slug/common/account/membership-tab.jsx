@@ -7,7 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getTenantUrl } from "@/lib/navigation";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { inr, formatDate, memberLabel } from "./format";
 
 /* =========================================================
@@ -37,7 +40,7 @@ export function MembershipTab({ slug }) {
     try {
       const res = await fetch(
         `/api/tenant/${encodeURIComponent(slug)}/membership`,
-        { headers: { Authorization: `Bearer ${stored.token}` } },
+        { headers: customerAuthHeaders(slug, stored.token) },
       );
 
       const result = await res.json();

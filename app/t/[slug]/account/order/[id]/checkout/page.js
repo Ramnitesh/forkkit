@@ -10,7 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
 import UpiPaymentPanel from "@/components/payment/upi-payment-panel";
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { getTenantUrl } from "@/lib/navigation";
 import { getOrderPaymentState } from "@/lib/order-payment-state";
 import {
@@ -60,7 +63,7 @@ export default function OrderCheckoutPage() {
       const res = await fetch(
         `/api/customer/orders/${encodeURIComponent(id)}`,
         {
-          headers: { Authorization: `Bearer ${stored.token}` },
+          headers: customerAuthHeaders(slug, stored.token),
           cache: "no-store",
         },
       );

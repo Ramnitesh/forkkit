@@ -5,6 +5,7 @@
  * storefront header: polling, the chime, and the permission prompt.
  */
 
+import { customerAuthHeaders } from "@/lib/customer-session";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getTenantUrl } from "@/lib/navigation";
 
@@ -90,7 +91,7 @@ export function useStorefrontNotifications({ slug, session }) {
       const response = await fetch("/api/customer/notifications/push", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${session.token}`,
+          ...customerAuthHeaders(slug, session.token),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ subscription: subscription.toJSON() }),
@@ -116,7 +117,7 @@ export function useStorefrontNotifications({ slug, session }) {
 
     try {
       const response = await fetch("/api/customer/notifications?limit=30", {
-        headers: { Authorization: `Bearer ${session.token}` },
+        headers: customerAuthHeaders(slug, session.token),
         cache: "no-store",
       });
       const data = await response.json().catch(() => ({}));
@@ -212,7 +213,7 @@ export function useStorefrontNotifications({ slug, session }) {
 
       try {
         const response = await fetch("/api/customer/notifications/push", {
-          headers: { Authorization: `Bearer ${session.token}` },
+          headers: customerAuthHeaders(slug, session.token),
           cache: "no-store",
         });
         const data = await response.json().catch(() => ({}));
@@ -399,7 +400,7 @@ export function useStorefrontNotifications({ slug, session }) {
 
       const response = await fetch("/api/customer/notifications/push/test", {
         method: "POST",
-        headers: { Authorization: `Bearer ${session.token}` },
+        headers: customerAuthHeaders(slug, session.token),
       });
       const data = await response.json().catch(() => ({}));
 
@@ -439,7 +440,7 @@ export function useStorefrontNotifications({ slug, session }) {
       const response = await fetch("/api/customer/notifications", {
         method: "PATCH",
         headers: {
-          Authorization: `Bearer ${session.token}`,
+          ...customerAuthHeaders(slug, session.token),
           "Content-Type": "application/json",
         },
         body: JSON.stringify(ids ? { ids } : { all: true }),

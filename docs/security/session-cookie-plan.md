@@ -1,6 +1,6 @@
 # Plan: move sign-in tokens out of `localStorage`
 
-Status: stages 0 and 1 done; stages 2 to 4 proposed. Pending-work item 10.
+Status: stages 0 to 2 done; stages 3 and 4 proposed. Pending-work item 10.
 
 ## Problem
 
@@ -74,9 +74,10 @@ it is revoked in Supabase.
 
 The swap keeps the token's original expiry, so nobody has to sign in again.
 
-### 2. Customer
+### 2. Customer (done)
 
-Same steps. Also covers the public routes that read a customer token when there is
+Same steps. In the browser a session's `token` is now the marker
+`cookie:<customer id>`, and `customerAuthHeaders()` builds the headers. Covers the public routes that read a customer token when there is
 one: checkout, booking, membership and payment proof.
 
 ### 3. Business

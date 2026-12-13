@@ -2,7 +2,12 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { toast } from "sonner";
-import { getStoredCustomer, tokenKey, customerKey } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  tokenKey,
+  customerKey,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 
 /* The signed-in customer: wallet, membership, unlinking. */
 export function useBookingCustomer({ slug, setPhone, setName, signOut, setNameAsked }) {
@@ -60,11 +65,11 @@ export function useBookingCustomer({ slug, setPhone, setName, signOut, setNameAs
 
       const [walletResult, membershipResult] = await Promise.allSettled([
         fetch("/api/customer/wallet", {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: customerAuthHeaders(slug, token),
         }).then((r) => (r.ok ? r.json() : null)),
 
         fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: customerAuthHeaders(slug, token),
         }).then((r) => (r.ok ? r.json() : null)),
       ]);
 

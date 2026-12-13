@@ -19,6 +19,8 @@ import { toast } from "sonner";
 import {
   clearPendingCouponCode,
   readPendingCouponCode,
+  customerAuthHeaders,
+  cookieSession,
 } from "@/lib/customer-session";
 import { getReadableColor } from "@/lib/utils";
 import { normalizePhone } from "@/lib/phone";
@@ -218,7 +220,7 @@ export default function SoftLoginSheet({
        * their wallet had just been credited.
        */
       setPending({
-        accessToken: data.accessToken,
+        accessToken: cookieSession(data.customer),
         customer: data.customer,
         coupon: data.coupon,
       });
@@ -230,7 +232,7 @@ export default function SoftLoginSheet({
        * an order ends up filed under a spelling the account never had.
        */
       if (data.customer?.name) {
-        finish(data.accessToken, data.customer, data.coupon);
+        finish(cookieSession(data.customer), data.customer, data.coupon);
       } else {
         setStep("name");
       }
@@ -266,7 +268,7 @@ export default function SoftLoginSheet({
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${pending.accessToken}`,
+          ...customerAuthHeaders(slug, pending.accessToken),
         },
         body: JSON.stringify({ name: cleanName }),
       });

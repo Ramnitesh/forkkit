@@ -1,3 +1,4 @@
+import { customerSessionToken } from "@/lib/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
 import { getDb } from "@/lib/mongodb";
@@ -285,10 +286,11 @@ export async function POST(request) {
   let jwtPhone = null;
   let jwtName = null;
 
-  const authHeader = request.headers.get("authorization") || "";
+  const { token, refused: crossSite } = customerSessionToken(request);
+  if (crossSite) return err("forbidden", 403);
 
-  if (authHeader.startsWith("Bearer ")) {
-    const payload = verifyToken(authHeader.slice(7));
+  if (token) {
+    const payload = verifyToken(token);
 
     if (payload?.role === "customer" && payload.customerId) {
       jwtCustomerId = payload.customerId;

@@ -9,7 +9,10 @@ import { normalizeAddresses } from "@/lib/addresses";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { AddressBook } from "./address-book";
 
 /* =========================================================
@@ -70,7 +73,7 @@ export function AddressesTab({ customer, slug, onSaved }) {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${stored.token}`,
+          ...customerAuthHeaders(slug || customer._slug, stored.token),
         },
         body: JSON.stringify({ addresses }),
       });

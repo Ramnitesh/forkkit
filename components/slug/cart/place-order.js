@@ -1,6 +1,9 @@
 import { toast } from "sonner";
 import { normalizePhone, openExternalUrl } from "@/lib/phone";
-import { writeStoredOrderSuccess } from "@/lib/customer-session";
+import {
+  writeStoredOrderSuccess,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { clearCartCheckout } from "@/lib/cart-checkout";
 import { getTenantUrl } from "@/lib/navigation";
 import { payForOrder } from "@/lib/order-payment-client";
@@ -176,7 +179,7 @@ export async function submitCartOrder(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...customerAuthHeaders(slug, token),
       },
       body: JSON.stringify({
         tenantSlug: slug,

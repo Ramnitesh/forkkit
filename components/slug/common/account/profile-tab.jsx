@@ -12,7 +12,10 @@ import { getReadableColor } from "@/lib/utils";
 import { normalizePhone } from "@/lib/phone";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { AddressBook } from "./address-book";
 
 /* =========================================================
@@ -59,7 +62,7 @@ export function ProfileTab({ customer, onSaved, onBack, backLabel }) {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...customerAuthHeaders(customer._slug, token),
         },
         body: JSON.stringify({
           name: name.trim(),

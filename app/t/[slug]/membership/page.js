@@ -19,7 +19,10 @@ import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 
-import { tokenKey } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -64,7 +67,7 @@ export default function StorefrontMembershipPage() {
   useEffect(() => {
     if (!slug) return;
 
-    const storedToken = localStorage.getItem(tokenKey(slug));
+    const storedToken = getStoredCustomer(slug)?.token || null;
 
     setToken(storedToken);
 
@@ -79,7 +82,7 @@ export default function StorefrontMembershipPage() {
      * otherwise a member lands here and sees the "Log in to join" card.
      */
     fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
-      headers: storedToken ? { Authorization: `Bearer ${storedToken}` } : {},
+      headers: customerAuthHeaders(slug, storedToken),
     })
       .then(async (response) => {
         const result = await response.json();
@@ -139,7 +142,7 @@ export default function StorefrontMembershipPage() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            ...customerAuthHeaders(slug, token),
             "Idempotency-Key": idempotencyKey,
           },
           body: JSON.stringify({ planId, idempotencyKey }),
@@ -160,7 +163,7 @@ export default function StorefrontMembershipPage() {
        */
       const refreshed = await fetch(
         `/api/tenant/${encodeURIComponent(slug)}/membership`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        { headers: customerAuthHeaders(slug, token) },
       );
 
       setData(await refreshed.json());
@@ -197,7 +200,7 @@ export default function StorefrontMembershipPage() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            ...customerAuthHeaders(slug, token),
           },
           body: JSON.stringify({
             action: "contribute",
@@ -220,7 +223,7 @@ export default function StorefrontMembershipPage() {
 
       const refreshed = await fetch(
         `/api/tenant/${encodeURIComponent(slug)}/membership`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        { headers: customerAuthHeaders(slug, token) },
       );
 
       setData(await refreshed.json());

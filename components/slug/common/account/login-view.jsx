@@ -12,7 +12,12 @@ import { getReadableColor } from "@/lib/utils";
 import { normalizePhone } from "@/lib/phone";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { captureCouponCode, clearPendingCouponCode, readPendingCouponCode } from "@/lib/customer-session";
+import {
+  captureCouponCode,
+  clearPendingCouponCode,
+  readPendingCouponCode,
+  cookieSession,
+} from "@/lib/customer-session";
 import { inr } from "./format";
 
 /* =========================================================
@@ -197,7 +202,7 @@ export function LoginView({ slug, onLoggedIn }) {
       if (!res.ok) throw new Error(data.error || "Invalid OTP");
 
       adoptSession({
-        accessToken: data.accessToken,
+        accessToken: cookieSession(data.customer),
         customer: data.customer,
       });
 
