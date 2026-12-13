@@ -51,12 +51,6 @@ Found by reading checkout:
 - **Storefront orders placed before 12 Dec 2026 do not return stock** when
   cancelled: what they took was not recorded. Correct those counts by hand.
 
-Found in booking availability:
-
-- **The orders "needs attention" view reads plain booking times in the database's
-  zone.** It only decides which bookings are listed there; overlap checks and
-  slots use the store's clock (`lib/store-time.mjs`).
-
 Found in coupons:
 
 - **An order covered entirely by wallet balance does not pay the referrer** when
