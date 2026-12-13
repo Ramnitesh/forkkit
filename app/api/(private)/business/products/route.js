@@ -2,7 +2,7 @@ import crypto from "crypto";
 
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
 import { hasPermission } from "@/lib/permissions";
@@ -20,6 +20,7 @@ import {
 import { normalizeProductValue } from "@/lib/product-types";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import { uniqueProductSlug } from "@/lib/product-slug";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 
@@ -236,6 +237,8 @@ export async function POST(request) {
     await ensureSchema();
     const db = getDb();
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.product, body);
+    if (invalid) return invalid;
     const variants = sanitizeVariants(body.variants);
     const combinations = sanitizeVariantCombinations(
       body.variantCombinations,

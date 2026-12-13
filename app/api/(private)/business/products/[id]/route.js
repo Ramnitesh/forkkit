@@ -15,9 +15,10 @@ import {
   uniqueProductSlug,
 } from "@/lib/product-slug";
 
-import { json, err, buildUpdate } from "@/api/_lib/helpers";
+import { json, err, buildUpdate, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** PUT/DELETE /api/business/products/:id */
 export async function PUT(request, { params }) {
@@ -32,6 +33,8 @@ export async function PUT(request, { params }) {
   const { id: productId } = await params;
 
   const body = await request.json();
+  const invalid = refuseBody(privateBodies.product, body);
+  if (invalid) return invalid;
   const hasBarcodeFields = ["barcode", "labelConfig"].some((field) =>
     Object.prototype.hasOwnProperty.call(body, field),
   );

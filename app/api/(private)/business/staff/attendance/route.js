@@ -2,8 +2,9 @@ import { v4 as uuid } from "uuid";
 
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 const ATTENDANCE_STATUSES = ["present", "absent", "leave", "half_day"];
 
@@ -97,6 +98,8 @@ export async function POST(request) {
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.attendance, body);
+    if (invalid) return invalid;
 
     const userId = String(body.userId || "");
 

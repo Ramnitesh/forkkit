@@ -6,8 +6,9 @@ import {
   tenantHasWallet,
 } from "@/lib/wallet";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * POST /api/business/wallet/adjust
@@ -33,6 +34,8 @@ export async function POST(request) {
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.walletAdjust, body);
+    if (invalid) return invalid;
 
     const customerId = String(body.customerId || "");
 

@@ -1,11 +1,12 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { extractToken, verifyToken } from "@/lib/auth";
 
-import { err, json } from "@/api/_lib/helpers";
+import { err, json, refuseBody } from "@/api/_lib/helpers";
 import {
   TENANT_ACTIVITY_EVENT_TYPES,
   logTenantActivity,
 } from "@/lib/platform-analytics";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /* =========================================================
    POST /api/business/track
@@ -62,6 +63,8 @@ export async function POST(request) {
     }
 
     const body = await request.json().catch(() => ({}));
+    const invalid = refuseBody(privateBodies.track, body);
+    if (invalid) return invalid;
 
     const eventType = String(body.eventType || "");
 

@@ -3,9 +3,10 @@ import { v4 as uuid } from "uuid";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { indiaDate, indiaTime } from "@/lib/india-time.mjs";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { STAFF_LOGIN_ROLES } from "@/lib/permissions";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * Self-service attendance for any logged-in team member
@@ -113,6 +114,8 @@ export async function POST(request) {
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.ownAttendance, body);
+    if (invalid) return invalid;
 
     const action = String(body.action || "").trim().toLowerCase();
 

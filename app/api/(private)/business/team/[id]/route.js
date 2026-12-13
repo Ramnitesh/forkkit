@@ -1,11 +1,12 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import {
   DEFAULT_STAFF_PERMISSIONS,
   sanitizePermissions,
 } from "@/lib/permissions";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 const EDITABLE_ROLES = ["staff", "manager"];
 
@@ -37,6 +38,8 @@ export async function PATCH(request, { params }) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.teamMember, body);
+    if (invalid) return invalid;
 
     /* Fetch the target member once (editable roles only). */
     const { rows: targets } = await db.query(

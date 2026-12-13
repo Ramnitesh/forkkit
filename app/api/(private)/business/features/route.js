@@ -1,6 +1,6 @@
 import { ensureSchema } from "@/lib/mongodb";
 
-import { json } from "@/api/_lib/helpers";
+import { json, refuseBody } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
 import { getTenantFeatureStates, deactivateFeature } from "@/lib/features";
 import {
@@ -12,6 +12,7 @@ import {
 import { getCouponDiscount } from "@/lib/coupon-codes";
 import { logTenantActivity } from "@/lib/platform-analytics";
 import { addFreeFeature } from "@/lib/feature-free";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /*
  * =========================================================
@@ -138,6 +139,8 @@ export async function POST(request) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.featurePurchase, body);
+    if (invalid) return invalid;
 
     const action = body.action;
 

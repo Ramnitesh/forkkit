@@ -1,6 +1,7 @@
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
 import { updatePartnerPayoutDetails } from "@/lib/partners";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * PUT /api/partner/settings - update the caller's payout details.
@@ -20,6 +21,8 @@ export async function PUT(request) {
   } catch {
     return err("Invalid request body", 400);
   }
+  const invalid = refuseBody(privateBodies.partnerSettings, body);
+  if (invalid) return invalid;
 
   const result = await updatePartnerPayoutDetails(auth.account.id, {
     payoutMethod: body?.payoutMethod,

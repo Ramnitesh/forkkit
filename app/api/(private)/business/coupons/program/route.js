@@ -1,7 +1,8 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { getOrCreateProgram, saveProgram, COUPON_FEATURE_KEY } from "@/lib/coupons";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET /api/business/coupons/program
@@ -52,6 +53,8 @@ export async function PUT(request) {
     await ensureSchema();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.couponProgram, body);
+    if (invalid) return invalid;
 
     const result = await saveProgram(user.tenantId, body || {});
     if (!result.ok) return err(result.error || "Nothing to update", 400);

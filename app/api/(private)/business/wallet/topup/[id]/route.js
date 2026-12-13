@@ -5,8 +5,9 @@ import {
   tenantHasWallet,
 } from "@/lib/wallet";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * POST /api/business/wallet/topup/:id - approve or reject a customer
@@ -36,6 +37,8 @@ export async function POST(request, { params }) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.walletTopupReview, body);
+    if (invalid) return invalid;
 
     const action = String(body.action || "").trim().toLowerCase();
 

@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/mongodb";
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** PUT /api/business/categories/reorder */
 export async function PUT(request) {
@@ -9,6 +10,8 @@ export async function PUT(request) {
   if (error) return error;
 
   const body = await request.json().catch(() => ({}));
+  const invalid = refuseBody(privateBodies.categoryOrder, body);
+  if (invalid) return invalid;
   const order = Array.isArray(body?.order) ? body.order : null;
 
   if (!order || order.length === 0) {

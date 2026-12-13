@@ -1,6 +1,11 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
+import {
+  json,
+  err,
+  normalizeCategoryTemplate,
+  refuseBody,
+} from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import {
   syncVariantsFromCategory,
@@ -13,6 +18,7 @@ import {
   syncVariantCombinations,
   variantCombinationCount,
 } from "@/lib/variant-combinations";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** PUT/DELETE /api/business/categories/:id */
 export async function PUT(request, { params }) {
@@ -25,6 +31,8 @@ export async function PUT(request, { params }) {
   const { id: categoryId } = await params;
 
   const body = await request.json();
+  const invalid = refuseBody(privateBodies.category, body);
+  if (invalid) return invalid;
 
   const setParts = [];
   const values = [];

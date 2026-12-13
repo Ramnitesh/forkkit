@@ -1,6 +1,7 @@
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
 import { createTeamMember, getVisibleTeam } from "@/lib/partners";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET  /api/partner/team  - everyone the caller may see.
@@ -41,6 +42,8 @@ export async function POST(request) {
   } catch {
     return err("Invalid request body", 400);
   }
+  const invalid = refuseBody(privateBodies.partnerMember, body);
+  if (invalid) return invalid;
 
   const result = await createTeamMember({
     recruiter: auth.account,

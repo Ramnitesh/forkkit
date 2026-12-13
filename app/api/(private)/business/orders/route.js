@@ -1,8 +1,9 @@
 import { getDb } from "@/lib/mongodb";
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { listOrders } from "@/lib/order-list";
 import { createOrder } from "@/lib/order-create";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** GET /api/business/orders - tenant's orders & bookings. */
 export async function GET(request) {
@@ -32,6 +33,8 @@ export async function POST(request) {
   try {
     const db = getDb();
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.businessOrder, body);
+    if (invalid) return invalid;
 
     const created = await createOrder({ db, user, body });
     if (created.error) return err(created.error, created.status);

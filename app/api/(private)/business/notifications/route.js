@@ -1,10 +1,11 @@
-import { json } from "@/api/_lib/helpers";
+import { json, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 import {
   listNotifications,
   markNotificationsRead,
 } from "@/lib/notifications";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET /api/business/notifications - the header bell's feed.
@@ -49,6 +50,8 @@ export async function PATCH(request) {
     await ensureSchema();
 
     const body = await request.json().catch(() => ({}));
+    const invalid = refuseBody(privateBodies.markRead, body);
+    if (invalid) return invalid;
     const staffUserId = user.role === "staff" ? user.userId : null;
 
     const updated = await markNotificationsRead(

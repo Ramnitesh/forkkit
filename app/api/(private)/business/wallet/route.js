@@ -1,8 +1,9 @@
 import { getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { tenantHasWallet, getLoyaltySettings } from "@/lib/wallet";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET /api/business/wallet
@@ -84,6 +85,8 @@ export async function PATCH(request) {
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.walletSettings, body);
+    if (invalid) return invalid;
 
     const pointsRate = Math.max(0, Math.floor(Number(body.pointsRate || 0)));
 

@@ -19,6 +19,8 @@ import {
   isKnownIndustry,
   sanitizeIndustrySetup,
 } from "@/lib/industry-setup";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { refuseBody } from "@/api/_lib/helpers";
 
 function getDefaultTagline(industry, template, businessName) {
   const name = businessName?.trim() || "Your Business";
@@ -116,6 +118,8 @@ export async function PUT(request, { params }) {
     const resolvedParams = await params;
     const tenantId = resolvedParams?.tenantId;
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.storeType, body);
+    if (invalid) return invalid;
 
     const requestedIndustry = String(body?.industry || "")
       .trim()

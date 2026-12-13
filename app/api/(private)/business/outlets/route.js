@@ -3,9 +3,10 @@ import { v4 as uuid } from "uuid";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { normalizePhone } from "@/lib/phone";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { listOutlets, getOutletAllowance, countOutlets } from "@/lib/outlets";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 const OUTLET_SLUG_RE = /^[a-z0-9-]{0,40}$/;
 
@@ -69,6 +70,8 @@ export async function POST(request) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.outlet, body);
+    if (invalid) return invalid;
 
     const name = String(body.name || "").trim();
     const phone = body.phone ? normalizePhone(body.phone) : null;

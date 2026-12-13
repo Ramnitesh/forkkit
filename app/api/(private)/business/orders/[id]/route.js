@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/mongodb";
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { deleteOrderReturningStock } from "@/lib/inventory";
 import { normalizeOrderItems } from "@/lib/order-items";
@@ -26,6 +26,7 @@ import { applyWalletPayment } from "@/lib/order-update/wallet";
 import { saveDraft } from "@/lib/order-update/save";
 import { runStatusEffects } from "@/lib/order-update/status-effects";
 import { announceEdit } from "@/lib/order-update/announce";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET /api/business/orders/:id - one record for the tenant.
@@ -253,6 +254,8 @@ export async function PATCH(request, { params }) {
   }
 
   const body = await request.json();
+  const invalid = refuseBody(privateBodies.businessOrder, body);
+  if (invalid) return invalid;
 
   /* -------------------------------------------------------
      BEFORE SNAPSHOT

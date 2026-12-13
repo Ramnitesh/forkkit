@@ -1,10 +1,11 @@
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { normalizeReturnStatus } from "@/lib/return-settings";
 import { getStaffRecordScope } from "@/lib/staff-access";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /*
  * PATCH /api/business/returns/:id
@@ -27,6 +28,8 @@ export async function PATCH(request, { params }) {
     const { id } = await params;
 
     const body = await request.json().catch(() => ({}));
+    const invalid = refuseBody(privateBodies.returnReview, body);
+    if (invalid) return invalid;
 
     const status = normalizeReturnStatus(body.status);
 

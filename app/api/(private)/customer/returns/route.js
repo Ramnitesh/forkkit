@@ -1,11 +1,12 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { phoneLookupDigits } from "@/lib/phone";
 
-import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import { canRequestReturn, OPEN_RETURN_STATUSES } from "@/lib/return-settings";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { createCustomerNotification } from "@/lib/notifications";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /*
  * Return requests, customer side.
@@ -131,6 +132,8 @@ export async function POST(request) {
     const db = getDb();
 
     const body = await request.json().catch(() => ({}));
+    const invalid = refuseBody(privateBodies.customerReturn, body);
+    if (invalid) return invalid;
 
     const orderId = String(body.orderId || "").trim();
 

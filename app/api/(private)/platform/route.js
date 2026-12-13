@@ -15,6 +15,8 @@ import { partnersGet, partnersPost, partnersPut } from "@/api/_lib/platform/part
 import { analyticsGet, analyticsPost } from "@/api/_lib/platform/analytics";
 import { messagingGet, messagingPost } from "@/api/_lib/platform/messaging";
 import { bulkDataGet, bulkDataPost } from "@/api/_lib/platform/bulk-data";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { refuseBody } from "@/api/_lib/helpers";
 
 /* Each action lives in app/api/_lib/platform; the first module that knows it answers. */
 const GET_HANDLERS = [
@@ -244,6 +246,8 @@ export async function POST(request) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.platformAction, body);
+    if (invalid) return invalid;
 
     const action = body.action;
     const permissionError = authorizePlatformAction(auth.user, action);
@@ -315,6 +319,8 @@ export async function PUT(request) {
         400,
       );
     }
+    const invalid = refuseBody(privateBodies.platformAction, body);
+    if (invalid) return invalid;
 
     const { tenantId, planId } = body;
 
@@ -387,6 +393,8 @@ export async function DELETE(request) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.platformAction, body);
+    if (invalid) return invalid;
 
     const { action, userId, tenantId, planId } = body;
     const permissionError = authorizePlatformAction(auth.user, action);

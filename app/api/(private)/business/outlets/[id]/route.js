@@ -1,9 +1,10 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getOutletById, getOutletAllowance } from "@/lib/outlets";
 import { normalizePhone } from "@/lib/phone";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * PATCH /api/business/outlets/[id] - update outlet details.
@@ -35,6 +36,8 @@ export async function PATCH(request, ctx) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.outlet, body);
+    if (invalid) return invalid;
 
     const setParts = [];
     const values = [];

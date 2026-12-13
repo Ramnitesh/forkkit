@@ -4,8 +4,9 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { getLoyaltySettings, getTenantEnabledModules } from "@/lib/wallet";
 import { getHeldRedeemerBonus } from "@/lib/coupons";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET /api/customer/wallet
@@ -145,6 +146,8 @@ export async function POST(request) {
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.customerWallet, body);
+    if (invalid) return invalid;
 
     const amount = Number(body.amount);
 

@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
 import { isAccommodationBusiness } from "@/lib/accommodation";
@@ -8,6 +8,7 @@ import {
   normalizeResourceAmenities,
   normalizeResourceDescription,
 } from "@/lib/resource-details";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 const RESOURCE_TYPES = [
   "table",
@@ -56,6 +57,8 @@ export async function PATCH(request, { params }) {
     const { id } = await params;
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.resource, body);
+    if (invalid) return invalid;
 
     const setParts = [];
 

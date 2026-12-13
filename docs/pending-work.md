@@ -23,7 +23,7 @@ live database or an external provider.
 | 8 | Linter | **Done** |
 | 9 | Split large files | Partly: growth is blocked |
 | 10 | Tokens out of `localStorage` | Open |
-| 11 | Request validation | Partly: public routes done |
+| 11 | Request validation | Partly: JSON routes done; Cashfree and uploads left |
 | 12 | Browser end-to-end tests | Open |
 | 13 | Performance baselines | Partly: slow queries logged; baselines need live data |
 | 14 | Background jobs | Open |
@@ -85,10 +85,12 @@ Found in store templates:
    (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.**
-11. **Request validation.** The public and sign-in routes check field types and
-    sizes (`lib/public-body-schemas.mjs`; platform login has its own schema).
-    Still open: the signed-in business, customer and partner routes, money
-    first. The Cashfree routes wait for that integration.
+11. **Request validation.** Public, sign-in and signed-in routes that take JSON
+    check field types and sizes (`lib/public-body-schemas.mjs`,
+    `lib/private-body-schemas.mjs`; platform login has its own schema). A new
+    body field needs an entry there to be checked. Still open: the form-upload
+    routes (images, payment proof), and the Cashfree routes, which wait for that
+    integration.
 12. **Browser end-to-end tests** for login, cart, checkout, orders and booking.
 13. **Performance baselines** (query plans, route p95, Core Web Vitals) before any
     index or caching work. Start from the `[slow-query]` log.
