@@ -1,7 +1,15 @@
 # Deploy and operate
 
-Written from the code on 12 Dec 2026. The hosting platform is not recorded in the
-repository, so platform-specific steps are not covered.
+Written from the code on 12 Dec 2026; hosting added 14 Dec 2026.
+
+## Render
+
+The app is hosted on Render. Set in its dashboard:
+
+- **Build command:** `npm ci --include=dev --legacy-peer-deps && sh scripts/render-build.sh`
+  (keeps Next's build cache between deploys).
+- **Build filters, ignored paths:** `docs/**`, `tests/**`, `.github/**`, `**/*.md`,
+  so changes to only those do not redeploy.
 
 ## Environment variables
 
@@ -11,7 +19,7 @@ Names and formats are in `.env.example`.
 | --- | --- | --- |
 | The app | `DATABASE_URL` or `POSTGRES_URL` | Startup fails |
 | Sign-in | `JWT_SECRET` | Startup fails |
-| Phone OTP | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | OTP does not work |
+| Phone OTP | `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | OTP does not work |
 | Online payments | `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET`, `CASHFREE_ENVIRONMENT`, `NEXT_PUBLIC_CASHFREE_ENVIRONMENT` | Warns if only partly set |
 | Payment webhook | `CASHFREE_WEBHOOK_SECRET` | **Unsigned webhook calls are accepted** |
 | Web push | `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` | Warns if only partly set |

@@ -4,12 +4,12 @@ The one list of open work. Remove an entry when it lands. The other documents in
 `docs/` are plans and audit snapshots; where they disagree with this page, trust
 this page and check the code.
 
-Last checked against the code: 12 Dec 2026. Nothing here was checked against a
+Last checked against the code: 14 Dec 2026. Nothing here was checked against a
 live database or an external provider.
 
 ## Progress
 
-6 of 16 items done, 6 partly done, 4 open (13 Dec 2026).
+6 of 16 items done, 7 partly done, 3 open (14 Dec 2026).
 
 | # | Item | Status |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ live database or an external provider.
 | 9 | Split large files | Partly: growth is blocked |
 | 10 | Tokens out of `localStorage` | Partly: cookies in use; old header still accepted |
 | 11 | Request validation | Partly: JSON and upload routes done; Cashfree left |
-| 12 | Browser end-to-end tests | Open |
+| 12 | Browser end-to-end tests | Partly: `npm run test:e2e`; not in CI |
 | 13 | Performance baselines | Partly: slow queries logged; baselines need live data |
 | 14 | Background jobs | Open |
 | 15 | Error tracking and data retention | Partly: errors recorded; new retention periods need approval |
@@ -37,7 +37,7 @@ Deferred until Cashfree is integrated (12 Dec 2026):
 - **The payment webhook would refuse Cashfree's real calls.** Cashfree documents a
   base64 signature of timestamp plus body in `x-webhook-signature`; the route
   expects a hex signature of the body alone. One test is marked `todo` in
-  `tests/integration/security.test.mjs`.
+  `tests/integration/security/security.test.mjs`.
 - **With `CASHFREE_WEBHOOK_SECRET` unset, unsigned calls are accepted**, so anyone
   who knows a payment reference can mark that order paid. Refusing them needs the
   signature fixed first, since it changes what the endpoint accepts.
@@ -79,7 +79,11 @@ Found by reading checkout:
     body field needs an entry there to be checked. Uploads
     require an image of at most 5 MB in a plain folder of the signed-in store.
     Still open: the Cashfree routes, which wait for that integration.
-12. **Browser end-to-end tests** for login, cart, checkout, orders and booking.
+12. **Browser end-to-end tests.** `npm run test:e2e` covers sign-in, ordering,
+    order status, booking, signup, adding a product and partner sign-up (see
+    [testing strategy](testing/testing-strategy.md)). Still open: run them in CI;
+    cover online payments, membership, coupons, wallet, staff accounts and phone
+    screens.
 13. **Performance baselines** (query plans, route p95, Core Web Vitals) before any
     index or caching work. Start from the `[slow-query]` log.
 
@@ -109,6 +113,9 @@ Found by reading checkout:
 - Traffic analytics records and reads `referrer` again (migration `0004`).
 - Removed four platform subscription actions that called functions deleted when
   subscriptions became features, and the two components only they used.
+- Browser tests with Playwright. They found, and fixes landed for, partner
+  registration crashing, opening hours following the server's clock, and a
+  notification setup race (14 Dec 2026).
 - Node test runner, CI (checks and production build), and a Claude Code Stop hook
   that runs lint and tests.
 - Signup and seed transactions use a dedicated client.
