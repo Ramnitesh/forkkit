@@ -21,6 +21,7 @@ import { StoreTab } from "@/components/business/settings/store-tab";
 import { PaymentsTab } from "@/components/business/settings/payments-tab";
 import { StatusesTab } from "@/components/business/settings/statuses-tab";
 import { ProfileTab } from "@/components/business/settings/profile-tab";
+import { NotificationSoundsTab } from "@/components/business/settings/notification-sounds-tab";
 
 export default function BusinessSettings() {
   const [t, setT] = useState(null);
@@ -562,6 +563,10 @@ export default function BusinessSettings() {
             toggleStep={toggleStep}
             removeStep={removeStep}
           />
+        )}
+
+        {activeTab === "alerts" && (
+          <NotificationSoundsTab userId={user?.userId || user?.id} />
         )}
 
         {activeTab === "profile" && (

@@ -1,9 +1,12 @@
 import { json, refuseBody } from "@/api/_lib/helpers";
 import { requireAuth, requirePermission } from "@/api/_lib/auth";
 import {
+  getBusinessNotificationSound,
   removePushSubscription,
+  saveBusinessNotificationSound,
   savePushSubscription,
 } from "@/lib/messaging/notifications";
+import { isNotificationSound } from "@/lib/notification-sounds";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 const PUSH_SERVICE_HOSTS = new Set([
@@ -45,10 +48,7 @@ function isValidSubscription(subscription) {
  * subscription. The private key is never sent to the client.
  */
 export async function GET(request) {
-  const { error } = await requirePermission(request, [
-    "orders",
-    "customers",
-  ]);
+  const { user, error } = await requireAuth(request);
 
   if (error) return error;
 
@@ -59,7 +59,57 @@ export async function GET(request) {
       process.env.WEB_PUSH_SUBJECT,
   );
 
-  return json({ enabled, publicKey: enabled ? publicKey : null });
+  try {
+    const soundPreference = await getBusinessNotificationSound(
+      user.tenantId,
+      user.userId,
+    );
+
+    return json({
+      enabled,
+      publicKey: enabled ? publicKey : null,
+      soundPreference,
+    });
+  } catch (caught) {
+    console.error("Push preference read failed:", caught);
+    return json({ error: "Could not load notification settings" }, 500);
+  }
+}
+
+export async function PATCH(request) {
+  const { user, error } = await requireAuth(request);
+
+  if (error) return error;
+
+  let body;
+
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid request body" }, 400);
+  }
+  const invalid = refuseBody(privateBodies.pushSoundPreference, body);
+  if (invalid) return invalid;
+
+  if (!isNotificationSound(body?.soundPreference)) {
+    return json({ error: "Invalid notification sound preference" }, 400);
+  }
+
+  try {
+    await saveBusinessNotificationSound(
+      user.tenantId,
+      user.userId,
+      body.soundPreference,
+    );
+
+    return json({
+      success: true,
+      soundPreference: body.soundPreference,
+    });
+  } catch (caught) {
+    console.error("Push preference save failed:", caught);
+    return json({ error: "Could not save notification settings" }, 500);
+  }
 }
 
 export async function POST(request) {

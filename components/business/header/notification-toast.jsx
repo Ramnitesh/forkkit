@@ -62,11 +62,17 @@ export default function NotificationToast({
           </span>
         )}
 
+        {(meta.phone || meta.address) && (
+          <span className="mt-1 grid gap-0.5 text-[10px] leading-snug text-neutral-500">
+            {meta.phone && <span>Phone: {meta.phone}</span>}
+            {meta.address && (
+              <span className="line-clamp-2">Address: {meta.address}</span>
+            )}
+          </span>
+        )}
+
         {notification.type === "booking" && (
-          <BookingNotificationDetails
-            meta={meta}
-            customerName={customerName}
-          />
+          <BookingNotificationDetails meta={meta} />
         )}
 
         {items.length > 0 && (

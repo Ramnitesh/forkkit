@@ -41,6 +41,18 @@ notification**. A test-only push is sent to that signed-in business device after
 about 12 seconds. It does not create an order, a customer alert, or a regular
 business notification-feed entry.
 
+## Business alert sounds
+
+Open **Settings → Alerts** to choose and preview the new-order sound. The
+selected sound repeats for up to 60 seconds while the business app is open;
+payments, bookings, and other alerts use a short normal chime. **Off** disables
+in-app alert sounds and requests silent push notifications where supported.
+The short customer-side chime is also available as a business sound choice.
+
+Browsers do not let a PWA choose a custom lock-screen sound. With the app
+closed, the operating system uses its configured notification sound (or keeps
+the alert silent when the browser supports the Off preference).
+
 ## Customer storefront alerts
 
 After signing in to a storefront, choose **Allow notifications** when prompted.

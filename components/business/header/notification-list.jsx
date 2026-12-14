@@ -1,9 +1,10 @@
 "use client";
 
 import { Bell, ClipboardList, ReceiptText, Sparkles, XCircle } from "lucide-react";
-import { timeAgo, notificationBody, inr } from "./notification-format";
-import BookingNotificationDetails from "./booking-notification-details";
-import { metaItems } from "./notification-meta-items";
+import {
+  compactNotificationSummary,
+  timeAgo,
+} from "./notification-format";
 
 export default function NotificationList({ feed, openNotification }) {
   return (
@@ -24,10 +25,29 @@ export default function NotificationList({ feed, openNotification }) {
           </p>
         </div>
       ) : (
-        feed.notifications.map((notification) => {
-          const meta = notification.meta || null;
+        feed.notifications
+          .filter((notification, index, notifications) => {
+            const signature = [
+              notification.orderId || "",
+              notification.type,
+              notification.title,
+              notification.body,
+            ].join("|");
 
-          return (
+            return !notifications
+              .slice(0, index)
+              .some(
+                (previous) =>
+                  [
+                    previous.orderId || "",
+                    previous.type,
+                    previous.title,
+                    previous.body,
+                  ].join("|") === signature,
+              );
+          })
+          .slice(0, 12)
+          .map((notification) => (
             <button
               key={notification.id}
               type="button"
@@ -79,7 +99,7 @@ export default function NotificationList({ feed, openNotification }) {
                   <span
                     className={`min-w-0 flex-1 truncate ${notification.read ? "text-xs font-semibold text-neutral-600" : "text-xs font-bold text-neutral-900"}`}
                   >
-                    {meta?.customer || notification.title}
+                    {notification.meta?.customer || notification.title}
                   </span>
 
                   {!notification.read && (
@@ -94,58 +114,15 @@ export default function NotificationList({ feed, openNotification }) {
                 </span>
 
                 <span className="mt-0.5 block truncate text-[11px] text-neutral-500">
-                  {meta
-                    ? notification.title.replace(
-                        `${meta.customer} · `,
-                        "",
-                      )
-                    : notificationBody(notification)}
+                  {compactNotificationSummary(notification)}
                 </span>
-
-                {notification.type === "booking" && (
-                  <BookingNotificationDetails
-                    meta={meta}
-                    customerName={meta?.customer}
-                  />
-                )}
-
-                {metaItems(meta, notification.type)}
-
-                {meta && (
-                  <span className="mt-1.5 flex items-center gap-2">
-                    {meta.total !== undefined && (
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-700">
-                        {inr(meta.total)}
-                      </span>
-                    )}
-
-                    {meta.mode && (
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-500">
-                        {String(meta.mode).replace("-", " ")}
-                      </span>
-                    )}
-
-                    {meta.status && (
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-500">
-                        {String(meta.status)}
-                      </span>
-                    )}
-
-                    {meta.amount !== undefined && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                        {inr(meta.amount)} received
-                      </span>
-                    )}
-                  </span>
-                )}
               </span>
 
               {!notification.read && (
                 <span className="mt-2.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" />
               )}
             </button>
-          );
-        })
+          ))
       )}
     </div>
   );

@@ -62,3 +62,23 @@ test("the shopper feed counts unread rows and clears old read ones", async () =>
   assert.deepEqual(titles(feed), ["new"]);
   assert.equal(feed.unread, 1);
 });
+
+test("business notification sound preferences are saved per tenant and user", async () => {
+  const userId = `user-${randomUUID()}`;
+  const otherTenantId = `tenant-${randomUUID()}`;
+
+  await notifications.saveBusinessNotificationSound(
+    tenantId,
+    userId,
+    "storefront",
+  );
+
+  assert.equal(
+    await notifications.getBusinessNotificationSound(tenantId, userId),
+    "storefront",
+  );
+  assert.equal(
+    await notifications.getBusinessNotificationSound(otherTenantId, userId),
+    "classic",
+  );
+});
