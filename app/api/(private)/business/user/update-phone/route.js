@@ -1,8 +1,9 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 import { verifyLoginOtp } from "@/lib/phone-auth";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * POST /api/business/user/update-phone
@@ -22,6 +23,8 @@ export async function POST(request) {
   if (error) return error;
 
   const body = await request.json();
+  const invalid = refuseBody(privateBodies.phoneChange, body);
+  if (invalid) return invalid;
   const phone = normalizePhone(body.phone);
   const code = String(body.code || "").replace(/\D/g, "");
 

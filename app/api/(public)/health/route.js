@@ -1,8 +1,26 @@
 import { json } from "@/api/_lib/helpers";
+import { getDb } from "@/lib/mongodb";
+import { getDeploymentInfo } from "@/lib/deployment-info.mjs";
 
 export async function GET() {
-  return json({
-    status: "ok",
-    timestamp: new Date().toISOString(),
-  });
+  let databaseStatus = "ok";
+
+  try {
+    await getDb().query("SELECT 1");
+  } catch (error) {
+    databaseStatus = "degraded";
+    console.error("Health database check failed:", error);
+  }
+
+  return json(
+    {
+      status: databaseStatus === "ok" ? "ok" : "degraded",
+      timestamp: new Date().toISOString(),
+      database: {
+        status: databaseStatus,
+      },
+      deployment: getDeploymentInfo(),
+    },
+    databaseStatus === "ok" ? 200 : 503,
+  );
 }

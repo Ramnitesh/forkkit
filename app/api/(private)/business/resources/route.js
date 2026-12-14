@@ -1,8 +1,8 @@
 import { v4 as uuid } from "uuid";
 
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
 import {
@@ -16,6 +16,7 @@ import {
   normalizeResourceDescription,
 } from "@/lib/resource-details";
 import { resolveResourceAmenities } from "@/lib/resource-settings";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 const RESOURCE_TYPES = [
   "table",
@@ -48,8 +49,6 @@ export async function GET(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const modules = await getTenantEnabledModules(user.tenantId);
@@ -381,8 +380,6 @@ export async function POST(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     /*
@@ -426,6 +423,8 @@ export async function POST(request) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.resource, body);
+    if (invalid) return invalid;
 
     const name = String(body.name || "").trim();
 

@@ -1,0 +1,245 @@
+"use client";
+
+import {
+  Maximize2,
+  ReceiptText,
+  RotateCcw,
+  Split,
+  XCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
+import PaymentMethodGrid from "./payment-method-grid";
+import CashTender from "./cash-tender";
+
+/* Choosing how to collect an unpaid bill. */
+export default function PaymentPanel({
+  cart,
+  splitPayments,
+  splitTotal,
+  splitMismatch,
+  chargeAmount,
+  onOpenSplit,
+  onClearSplit,
+  onOpenInvoice,
+  membershipFeatureEnabled,
+  walletFeatureEnabled,
+  membership,
+  membershipAvailable,
+  membershipCredit,
+  membershipShort,
+  walletInfo,
+  walletShort,
+  paymentMode,
+  onPaymentModeChange,
+  chargedMode,
+  alreadyPaid,
+  isTopUp,
+  isCancelledDraft,
+  cancelledTookMoney,
+  lockEdits,
+  controlsDisabled,
+  busy,
+  charging,
+  orderId,
+  paymentScreenshot,
+  setProofOpen,
+  suggestions,
+  exactCash,
+  tender,
+  onTenderChange,
+  change,
+}) {
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        {splitPayments?.length > 0 &&
+        (!alreadyPaid || isTopUp) &&
+        !isCancelledDraft ? (
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={onClearSplit}
+              disabled={controlsDisabled}
+              className="rounded-md border border-input bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Clear split
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {splitPayments?.length > 0 ? (
+        <div className="rounded-xl border border-border bg-muted p-2">
+          <div className="space-y-1">
+            {splitPayments.map((payment, index) => (
+              <div
+                key={`${payment.method}-${index}`}
+                className="flex items-center justify-between text-[10px]"
+              >
+                <span className="font-medium text-muted-foreground">
+                  {paymentLabel(payment.method)}
+                </span>
+                <span className="font-bold text-foreground">
+                  {inr(payment.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-8 rounded-lg text-[10px] font-semibold"
+                onClick={onOpenInvoice}
+                disabled={
+                  !cart.length || busy || charging || lockEdits
+                }
+                title="Open invoice preview (same as invoice page)"
+              >
+                <ReceiptText className="mr-1 h-3.5 w-3.5" />
+                Invoice
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-8 rounded-lg text-[10px] font-semibold"
+                onClick={onOpenSplit}
+                disabled={
+                  !cart.length || busy || charging || lockEdits
+                }
+                title="Edit split payments"
+              >
+                Edit split
+              </Button>
+            </>
+          ) : null}
+
+          {splitMismatch &&
+          (!alreadyPaid || isTopUp) &&
+          !isCancelledDraft ? (
+            <p className="mt-1.5 rounded-lg bg-danger-surface px-2 py-1 text-[9px] font-medium text-danger">
+              Split totals {inr(splitTotal)}. Update it to{" "}
+              {inr(chargeAmount)}.
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <PaymentMethodGrid
+            membershipFeatureEnabled={membershipFeatureEnabled}
+            walletFeatureEnabled={walletFeatureEnabled}
+            membership={membership}
+            membershipAvailable={membershipAvailable}
+            walletInfo={walletInfo}
+            paymentMode={paymentMode}
+            onPaymentModeChange={onPaymentModeChange}
+            chargedMode={chargedMode}
+            alreadyPaid={alreadyPaid}
+            isTopUp={isTopUp}
+            isCancelledDraft={isCancelledDraft}
+            lockEdits={lockEdits}
+          />
+
+          {cancelledTookMoney ? (
+            <p className="flex items-center justify-center gap-1 rounded-lg bg-info-surface px-2 py-1.5 text-[9px] font-semibold text-info">
+              <RotateCcw className="h-3 w-3" />
+              Payment refunded - money went back
+            </p>
+          ) : isCancelledDraft ? (
+            <p className="flex items-center justify-center gap-1 rounded-lg bg-muted px-2 py-1.5 text-[9px] font-semibold text-muted-foreground">
+              <XCircle className="h-3 w-3" />
+              Nothing to pay - no payment was taken
+            </p>
+          ) : null}
+
+          {(chargedMode === "upi" || paymentScreenshot) &&
+          orderId ? (
+            <button
+              type="button"
+              onClick={() => setProofOpen(true)}
+              className="flex w-full items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-2 text-left transition hover:bg-emerald-50"
+            >
+              <span className="flex items-center gap-2 text-[10px] font-semibold text-emerald-800">
+                <ReceiptText className="h-3.5 w-3.5" />
+                UPI payment proof
+              </span>
+
+              <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+                {paymentScreenshot ? "View proof" : "Add proof"}
+                <Maximize2 className="h-3 w-3" />
+              </span>
+            </button>
+          ) : null}
+
+          <CashTender
+            paymentMode={paymentMode}
+            isCancelledDraft={isCancelledDraft}
+            suggestions={suggestions}
+            exactCash={exactCash}
+            tender={tender}
+            onTenderChange={onTenderChange}
+            change={change}
+          />
+
+          {paymentMode === "membership" && membershipShort ? (
+            <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
+              Membership credit is short by{" "}
+              {inr(chargeAmount - membershipCredit)}. Use split
+              payment or another method.
+            </p>
+          ) : null}
+
+          {paymentMode === "wallet" && walletShort ? (
+            <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
+              Wallet balance is short by{" "}
+              {inr(chargeAmount - Number(walletInfo?.balance || 0))}
+              . Use split payment or another method.
+            </p>
+          ) : null}
+
+          {paymentMode === "membership" && membership ? (
+            <div className="rounded-lg border border-success/20 bg-success-surface px-2 py-1.5 text-[9px] text-success">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Membership</span>
+                <span className="font-bold">
+                  {inr(membershipCredit)} credit
+                </span>
+              </div>
+            </div>
+          ) : null}
+
+          {paymentMode === "wallet" && walletInfo ? (
+            <div className="rounded-lg border border-info/20 bg-info-surface px-2 py-1.5 text-[9px] text-info">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Wallet</span>
+                <span className="font-bold">
+                  {inr(walletInfo.balance || 0)} balance
+                </span>
+              </div>
+              <div className="mt-0.5 text-[8px]">
+                Points: {Number(walletInfo.points || 0)}
+              </div>
+            </div>
+          ) : null}
+        </>
+      )}
+
+      {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
+        <button
+          type="button"
+          onClick={onOpenSplit}
+          disabled={controlsDisabled}
+          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-input bg-secondary py-1.5 text-[9px] font-semibold text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Split className="h-3 w-3" />
+          Split payment
+        </button>
+      ) : null}
+    </>
+  );
+}

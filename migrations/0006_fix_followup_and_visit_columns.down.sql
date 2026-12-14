@@ -1,0 +1,1 @@
+-- Nothing to undo: dropping these columns would lose notes and visit data.

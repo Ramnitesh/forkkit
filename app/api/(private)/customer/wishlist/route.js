@@ -1,7 +1,8 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET/PATCH /api/customer/wishlist
@@ -82,6 +83,8 @@ export async function PATCH(request) {
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.wishlist, body);
+    if (invalid) return invalid;
 
     const ids = normalizeIds(body?.ids);
 

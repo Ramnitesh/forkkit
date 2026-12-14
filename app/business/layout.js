@@ -1,4 +1,5 @@
 "use client";
+import { endBusinessSession, moveStoredBusinessToken } from "@/lib/business-session";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -249,7 +250,8 @@ export default function BusinessLayout({ children }) {
     if (!t || !businessRoles.includes(currentUser?.role)) {
       router.replace("/business/login");
       return;
-    } else
+    } else {
+      moveStoredBusinessToken();
       fetch("/api/business/me", {
         headers: { Authorization: `Bearer ${t}` },
       }).then(async (r) => {
@@ -276,6 +278,7 @@ export default function BusinessLayout({ children }) {
           }
 
           localStorage.removeItem("indocia-token");
+          endBusinessSession();
           router.replace("/business/login");
           return;
         }
@@ -324,6 +327,7 @@ export default function BusinessLayout({ children }) {
 
         setReady(true);
       });
+    }
   }, [pathname]);
 
   useEffect(() => {
@@ -443,6 +447,7 @@ export default function BusinessLayout({ children }) {
     );
 
   const logout = () => {
+    endBusinessSession();
     localStorage.clear();
     router.replace("/business/login");
   };

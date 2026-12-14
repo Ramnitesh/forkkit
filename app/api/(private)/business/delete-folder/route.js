@@ -1,8 +1,10 @@
+import { isSafeFolder } from "@/lib/media-paths.mjs";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { deleteFolder } from "@/api/_lib/media";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** DELETE /api/business/delete-folder - delete a Cloudinary folder. */
 export async function DELETE(request) {
@@ -16,6 +18,8 @@ export async function DELETE(request) {
 
   try {
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.deleteFiles, body);
+    if (invalid) return invalid;
 
     const storefrontId = body.storefrontId;
 
@@ -40,7 +44,7 @@ export async function DELETE(request) {
 
     const safeFolder = folder.replace(/^\/+/, "").replace(/\/+$/, "");
 
-    if (safeFolder.includes("..")) {
+    if (!isSafeFolder(safeFolder)) {
       return err("Invalid Cloudinary folder", 400);
     }
 

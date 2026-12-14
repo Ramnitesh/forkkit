@@ -1,8 +1,9 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err, buildUpdate } from "@/api/_lib/helpers";
+import { json, err, buildUpdate, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import { normalizeAddresses } from "@/lib/addresses";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET /api/customer/me
@@ -80,6 +81,8 @@ export async function PATCH(request) {
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.customerAddresses, body);
+    if (invalid) return invalid;
 
     /*
      * Sanitize before it reaches `buildUpdate`: the column is JSONB but an

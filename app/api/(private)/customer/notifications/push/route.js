@@ -1,4 +1,4 @@
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import {
   hasCustomerPushSubscription,
@@ -6,6 +6,7 @@ import {
   saveCustomerPushSubscription,
 } from "@/lib/notifications";
 import { ROOT_DOMAIN } from "@/lib/navigation";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 const PUSH_SERVICE_HOSTS = new Set([
   "android.googleapis.com",
@@ -89,6 +90,8 @@ export async function POST(request) {
   } catch {
     return err("Invalid request body", 400);
   }
+  const invalid = refuseBody(privateBodies.pushSubscribe, body);
+  if (invalid) return invalid;
 
   if (!isValidSubscription(body?.subscription)) {
     return err("Invalid push subscription", 400);
@@ -129,6 +132,8 @@ export async function DELETE(request) {
   } catch {
     return err("Invalid request body", 400);
   }
+  const invalid = refuseBody(privateBodies.pushRemove, body);
+  if (invalid) return invalid;
 
   const endpoint = body?.endpoint;
 

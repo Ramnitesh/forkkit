@@ -2,7 +2,8 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { phoneLookupDigits } from "@/lib/phone";
 
 import { err, json } from "@/api/_lib/helpers";
-import { extractToken, verifyToken } from "@/lib/auth";
+import { verifyToken } from "@/lib/auth";
+import { customerSessionToken } from "@/lib/session-cookies.mjs";
 import {
   attachPaymentProof,
   settleUpiPaymentFromProof,
@@ -56,7 +57,10 @@ export async function POST(request) {
 
   if (!orderId) return err("orderId is required", 400);
 
-  const payload = verifyToken(extractToken(request));
+  const { token, refused } = customerSessionToken(request);
+  if (refused) return err("forbidden", 403);
+
+  const payload = verifyToken(token);
   const hasCustomerToken =
     payload?.role === "customer" && Boolean(payload.customerId);
 

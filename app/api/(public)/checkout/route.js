@@ -1,16 +1,14 @@
+import { customerSessionToken } from "@/lib/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { formatDateTime } from "@/lib/utils";
+import { getDb } from "@/lib/mongodb";
 
-import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import {
   tenantHasWallet,
   getLoyaltySettings,
-  applyWalletTransaction,
-  adjustCustomerPoints,
   computePointsDiscount,
   getTenantEnabledModules,
   getCustomerWalletBalance,
@@ -18,8 +16,13 @@ import {
 import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
 import { buildWhatsAppUrl, normalizePhone } from "@/lib/phone";
 import { applyMembershipDiscount } from "@/lib/membership";
-import { getHeldRedeemerBonus, applyRedeemerBonusToOrder } from "@/lib/coupons";
-import { isServiceTemplate } from "@/lib/product-types";
+import { getHeldRedeemerBonus } from "@/lib/coupons";
+import {
+  chargeAndRecord,
+  outOfStockMessage,
+  takeStock,
+} from "@/lib/storefront-charge";
+import { buildCheckoutMessage } from "@/lib/checkout-message";
 import {
   supportsScheduling,
   requiresScheduling,
@@ -37,15 +40,24 @@ import {
   createCustomerNotification,
   createNotification,
 } from "@/lib/notifications";
-import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
+import { priceCartItems } from "@/lib/storefront-pricing";
+import {
+  resolveCheckoutMode,
+  validateCheckoutModeDetails,
+  resolveStorefrontIdentity,
+} from "@/lib/checkout-domain.mjs";
+import { readPublicBody } from "@/api/_lib/public-limit";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
+import { storeInstant } from "@/lib/store-time.mjs";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
   const db = getDb();
 
-  await ensureSchema();
-
-  const body = await request.json();
+  const { body, refused } = await readPublicBody(request, "checkout", { scopeByStore: true });
+  if (refused) return refused;
+  const invalid = refuseBody(publicBodies.checkout, body);
+  if (invalid) return invalid;
 
   const {
     tenantSlug,
@@ -75,14 +87,15 @@ export async function POST(request) {
    * Also limits wallet/points to logged-in accounts - every order still gets
    * linked to a customer record below (guests included).
    */
-  const authHeader = request.headers.get("authorization") || "";
+  const { token, refused: crossSite } = customerSessionToken(request);
+  if (crossSite) return err("forbidden", 403);
 
   let jwtCustomerId = null;
   let jwtPhone = null;
   let jwtName = null;
 
-  if (authHeader.startsWith("Bearer ")) {
-    const payload = verifyToken(authHeader.slice(7));
+  if (token) {
+    const payload = verifyToken(token);
 
     if (payload?.role === "customer" && payload.customerId) {
       jwtCustomerId = payload.customerId;
@@ -95,7 +108,8 @@ export async function POST(request) {
     !tenantSlug ||
     !customer?.phone ||
     !Array.isArray(items) ||
-    !items.length
+    !items.length ||
+    items.some((item) => !item)
   ) {
     return err("missing required fields", 400);
   }
@@ -148,21 +162,10 @@ export async function POST(request) {
     return err("tenant not found", 404);
   }
 
-  const combinationPricing = await applyVariantCombinationPricing(
-    db,
-    tenant.id,
-    items,
-  );
-
-  if (!combinationPricing.ok) {
-    return err(
-      combinationPricing.error,
-      400,
-      "variant_combination_unavailable",
-    );
-  }
-
-  items = combinationPricing.items;
+  /* Prices and names come from the catalog, never from the request. */
+  const pricing = await priceCartItems(db, tenant.id, items);
+  if (!pricing.ok) return err(pricing.error, pricing.status, pricing.code);
+  items = pricing.items;
 
   /*
    * The storefront cart follows the order types selected in Settings ->
@@ -175,22 +178,11 @@ export async function POST(request) {
    */
   const availableModes = getStorefrontOrderModes(tenant);
 
-  const requestedOrderMode = String(requestedMode || "")
-    .trim()
-    .toLowerCase();
+  const mode = resolveCheckoutMode(availableModes, requestedMode);
+  const modeValidation = validateCheckoutModeDetails(mode, customer);
 
-  const mode = availableModes.includes(requestedOrderMode)
-    ? requestedOrderMode
-    : availableModes.includes("pickup")
-      ? "pickup"
-      : availableModes[0] || "pickup";
-
-  if (mode === "dine-in" && !customer?.tableNumber) {
-    return err("table number is required", 400);
-  }
-
-  if (mode === "delivery" && !String(customer?.address || "").trim()) {
-    return err("delivery address is required", 400);
+  if (!modeValidation.ok) {
+    return err(modeValidation.error, 400);
   }
 
   /* Platform access control: no new orders for a suspended store. */
@@ -244,14 +236,14 @@ export async function POST(request) {
         return err("Please pick a date and time for your appointment", 400);
       }
     } else {
-      const parsed = new Date(raw);
+      const at = storeInstant(raw);
 
-      if (Number.isNaN(parsed.getTime())) {
+      if (Number.isNaN(at)) {
         return err("Please pick a valid date and time", 400);
       }
 
       /* A minute of slack absorbs clock skew between client and server. */
-      if (parsed.getTime() < Date.now() - 60 * 1000) {
+      if (at < Date.now() - 60 * 1000) {
         return err("The date and time cannot be in the past", 400);
       }
 
@@ -378,47 +370,27 @@ export async function POST(request) {
     phone: customerPhone,
   });
 
-  if (!jwtCustomerId && accountRow) {
-    return err(
-      "Please verify the OTP sent to this number to continue",
-      409,
-      "otp_required",
-    );
+  const identity = resolveStorefrontIdentity({
+    jwtCustomerId,
+    jwtPhone,
+    submittedPhone: customerPhone,
+    accountRow,
+    typedName,
+    jwtName,
+  });
+
+  if (!identity.ok) {
+    if (identity.code === "phone_mismatch") {
+      return err(
+        "You are signed in with a different number. Use your own number, or sign out to order with another one.",
+        409,
+        "phone_mismatch",
+      );
+    }
+    return err(identity.error, identity.code === "otp_required" ? 409 : 400, identity.code);
   }
 
-  /*
-   * A verified token and a freshly typed number must describe the same
-   * person, or the order gets an identity that contradicts itself: linked to
-   * the token's account, but stamped with a number the owner of that account
-   * has never heard of.
-   *
-   * This is not hypothetical - a signed-in customer who edits the prefilled
-   * phone field produces exactly that order, and neither account can then
-   * make sense of it. So it is refused with an actionable message instead,
-   * and the storefront offers to put their own number back.
-   */
-  if (jwtCustomerId && jwtPhone && jwtPhone !== customerPhone) {
-    return err(
-      "You are signed in with a different number. Use your own number, or sign out to order with another one.",
-      409,
-      "phone_mismatch",
-    );
-  }
-
-  /*
-   * The name is a label on the phone, not part of the identity.
-   *
-   * The forms ask for it only when the number is new, so a repeat customer
-   * submits no name at all. Take it from the account instead of failing the
-   * order - and never let an unverified caller's typed name stand in for the
-   * account's, so nobody can relabel a known customer's orders by typing a
-   * different name at checkout.
-   */
-  const resolvedName = typedName || accountRow?.name || jwtName || "";
-
-  if (!resolvedName) {
-    return err("Please enter your name", 400, "name_required");
-  }
+  const resolvedName = identity.resolvedName;
 
   const deliveryAddress =
     mode === "delivery" &&
@@ -517,15 +489,15 @@ export async function POST(request) {
 
      Only for logged-in customers on plans with the wallet module.
      Points first (discount), then wallet covers part of the rest.
-     Debits happen before the order row is written; on any failure
-     earlier debits are reversed.
+     Nothing is taken here: the debits are made in the same
+     transaction that saves the order.
   ========================================================= */
 
   let walletApplied = 0;
   let pointsRedeemed = 0;
   let pointsDiscount = 0;
-  let walletBalanceAfter = null;
   let couponBonusApplied = 0;
+  let couponId = null;
 
   if (jwtCustomerId) {
     const hasWallet = await tenantHasWallet(tenant.id);
@@ -590,9 +562,10 @@ export async function POST(request) {
 
           pointsDiscount = Math.min(rawDiscount, total);
 
+          /* Capped: dividing fractions can round up past what was asked. */
           pointsRedeemed =
             loyalty.pointValue > 0 && pointsDiscount > 0
-              ? Math.ceil(pointsDiscount / loyalty.pointValue)
+              ? Math.min(requestedPoints, Math.ceil(pointsDiscount / loyalty.pointValue))
               : 0;
         }
 
@@ -612,60 +585,9 @@ export async function POST(request) {
            when the order is cheaper than the bonus. */
         couponBonusApplied = Math.min(couponBonusApplied, walletApplied);
 
-        if (pointsRedeemed > 0) {
-          const result = await adjustCustomerPoints(
-            tenant.id,
-            jwtCustomerId,
-            -pointsRedeemed,
-          );
-
-          if (!result.ok) {
-            return err(result.error || "Unable to redeem points", 400);
-          }
-        }
-
-        if (walletApplied > 0) {
-          const result = await applyWalletTransaction({
-            tenantId: tenant.id,
-            customerId: jwtCustomerId,
-            type: "debit",
-            amount: walletApplied,
-            reason: "Order payment",
-            orderId,
-          });
-
-          if (!result.ok) {
-            /*
-             * Reverse the points debit so nothing is half-charged.
-             */
-            if (pointsRedeemed > 0) {
-              await adjustCustomerPoints(
-                tenant.id,
-                jwtCustomerId,
-                pointsRedeemed,
-              );
-            }
-
-            return err(result.error || "Wallet payment failed", 400);
-          }
-
-          walletBalanceAfter = result.balance;
-        }
-
-        /*
-         * Stop offering the bonus now that it has been drawn. Without this
-         * the next order would offer it again, and the balance clamp would
-         * quietly take the customer's own topped-up cash while reporting it
-         * as the reward.
-         */
-        if (heldBonus && couponBonusApplied > 0) {
-          await applyRedeemerBonusToOrder({
-            tenantId: tenant.id,
-            couponId: heldBonus.couponId,
-            amount: couponBonusApplied,
-            db,
-          });
-        }
+        /* Recorded with the debits, so the bonus stops being offered once it
+           has been drawn and cannot later take the customer's own cash. */
+        if (heldBonus && couponBonusApplied > 0) couponId = heldBonus.couponId;
       }
     }
   }
@@ -695,6 +617,9 @@ export async function POST(request) {
     );
   }
 
+  /* Products with a stock count, to be taken when the order is saved. */
+  const trackedStock = [];
+
   if (requestedByProduct.size > 0) {
     const productIds = [...requestedByProduct.keys()];
 
@@ -713,15 +638,10 @@ export async function POST(request) {
       const requested = requestedByProduct.get(row.id) || 0;
 
       if (Number(row.stockQty) < requested) {
-        return err(
-          `"${row.name}" is out of stock (only ${Math.max(
-            0,
-            Number(row.stockQty),
-          )} left). Please update your cart.`,
-          409,
-          "out_of_stock",
-        );
+        return err(outOfStockMessage(row), 409, "out_of_stock");
       }
+
+      trackedStock.push([row.id, requested]);
     }
   }
 
@@ -774,7 +694,7 @@ export async function POST(request) {
    */
   const paymentSourceValue = onlinePayment ? "external" : "membership";
 
-  await db.query(
+  const insertOrder = (client) => client.query(
     `
       INSERT INTO orders (
         id,
@@ -863,24 +783,31 @@ export async function POST(request) {
   );
 
   /*
-   * Decrement tracked stock now the order exists. Guarded with
-   * `"stockQty" >= $3` so two concurrent orders can never drive a count
-   * below zero; the pre-check above is what produces a friendly message in
-   * the normal case.
+   * The charge, the order and the stock are saved together. The pre-check
+   * above answers the usual case; `takeStock` refuses the order if the stock
+   * was sold while this one was being prepared.
    */
-  for (const [productId, qty] of requestedByProduct) {
-    await db.query(
-      `
-        UPDATE products
-        SET "stockQty" = "stockQty" - $3
-        WHERE id = $1
-          AND "tenantId" = $2
-          AND "stockQty" IS NOT NULL
-          AND "stockQty" >= $3
-      `,
-      [productId, tenant.id, qty],
-    );
-  }
+  const saved = await chargeAndRecord(
+    db,
+    {
+      tenantId: tenant.id,
+      customerId: jwtCustomerId,
+      orderId,
+      reason: "Order payment",
+      points: pointsRedeemed,
+      wallet: walletApplied,
+      couponId,
+      couponAmount: couponBonusApplied,
+    },
+    async (client) => {
+      await insertOrder(client);
+      await takeStock(client, tenant.id, orderId, trackedStock);
+    },
+  );
+
+  if (!saved.ok) return err(saved.error, saved.status, saved.code);
+
+  const { walletBalanceAfter } = saved;
 
   /*
    * Membership usage is NOT recorded here - the discounted amount is
@@ -940,164 +867,27 @@ export async function POST(request) {
     }
   }
 
-  const lines = [];
-  const isSalon = isServiceTemplate(tenant.template);
-
-  lines.push(
-    isSalon
-      ? `📅 *New Appointment #${orderId.slice(0, 8).toUpperCase()}*`
-      : `🎉 *New Order #${orderId.slice(0, 8).toUpperCase()}*`,
-  );
-
-  lines.push("");
-
-  lines.push(`👋 *Hi ${tenant.name}!*`);
-
-  lines.push("");
-
-  if (mode === "delivery") {
-    lines.push(`📍 ${customerDetails.address || "-"}`);
-
-    if (deliveryEvaluation?.pin) {
-      lines.push(`📮 PIN: ${deliveryEvaluation.pin}`);
-    }
-
-    lines.push(`🔗 ${customer.googleMapsUrl || "-"}`);
-  }
-
-  if (mode === "dine-in") {
-    lines.push(`🪑 *Table Number:* ${customer.tableNumber || "-"}`);
-  }
-
-  const modeLabel =
-    mode === "delivery"
-      ? "Delivery"
-      : mode === "dine-in"
-        ? "Dine-in"
-        : mode === "appointment"
-          ? "Appointment"
-          : "Pickup";
-
-  const modeIcon = isSalon
-    ? "💆"
-    : mode === "delivery"
-      ? "🚚"
-      : mode === "dine-in"
-        ? "🍽️"
-        : "🏪";
-
-  lines.push(
-    `${modeIcon} *${isSalon ? "Booking" : "Mode"}:* ${isSalon ? "Appointment" : modeLabel}`,
-  );
-
-  if (scheduledAtValue) {
-    lines.push(`🕐 *Scheduled:* ${formatDateTime(scheduledAtValue)}`);
-  }
-
-  if (paymentMethodValue === "cod") {
-    lines.push(`💵 *Payment:* Cash on delivery`);
-  }
-
-  if (onlinePayment) {
-    lines.push(`💳 *Payment:* Online (pending confirmation)`);
-  }
-
-  if (occasion) {
-    lines.push(`🎉 *Occasion:* ${occasion}`);
-  }
-
-  lines.push("");
-  lines.push(isSalon ? "💆 *Services:*" : "🍽️ *Items:*");
-
-  for (const item of items) {
-    const options = [];
-
-    if (item.variantLabel) {
-      options.push(`📏 ${item.variantLabel}`);
-    }
-
-    if (Array.isArray(item.addons) && item.addons.length) {
-      options.push(`➕ ${item.addons.map((addon) => addon.name).join(", ")}`);
-    }
-
-    lines.push(`🔹 *${item.qty} × ${item.name}*`);
-
-    for (const option of options) {
-      lines.push(`   ${option}`);
-    }
-
-    if (item.cakeMessage) {
-      lines.push(`   💬 ${item.cakeMessage}`);
-    }
-
-    lines.push(
-      `   💰 ₹${(
-        Number(item.unitPrice || 0) * Number(item.qty || 0)
-      ).toLocaleString("en-IN")}`,
-    );
-  }
-
-  lines.push("");
-
-  lines.push(
-    isSalon
-      ? `🧾 Services total: ₹${subtotal.toLocaleString("en-IN")}`
-      : `🧾 Subtotal: ₹${subtotal.toLocaleString("en-IN")}`,
-  );
-
-  if (deliveryFee) {
-    lines.push(`🚚 Delivery: ₹${deliveryFee.toLocaleString("en-IN")}`);
-  }
-
-  if (membershipDiscount > 0) {
-    lines.push(
-      `👑 Membership discount (-₹${membershipDiscount.toLocaleString("en-IN")})`,
-    );
-  }
-
-  if (pointsDiscount > 0) {
-    lines.push(
-      `⭐ Points redeemed (-${pointsDiscount.toLocaleString("en-IN")})`,
-    );
-  }
-
-  if (walletApplied > 0) {
-    lines.push(
-      `💳 Paid from wallet: ₹${walletApplied.toLocaleString("en-IN")}`,
-    );
-  }
-
-  /* Named separately so the tenant can see a coupon bonus came off an
-     order they were never told about, and so the customer recognises where
-     the reduction came from. */
-  if (couponBonusApplied > 0) {
-    lines.push(
-      `🎁 Coupon bonus applied: -₹${couponBonusApplied.toLocaleString("en-IN")}`,
-    );
-  }
-
-  /*
-   * total is already the discounted total (membership discount was
-   * subtracted above), so only points and wallet remain to settle.
-   */
-  const amountDue = Math.max(0, total - pointsDiscount - walletApplied);
-
-  lines.push(`💰 *TOTAL: ₹${total.toLocaleString("en-IN")}*`);
-
-  if (amountDue > 0) {
-    lines.push(`✅ *Payable: ₹${amountDue.toLocaleString("en-IN")}*`);
-  }
-
-  if (notes) {
-    lines.push("");
-    lines.push("📝 *Customer Notes*");
-    lines.push(notes);
-  }
-
-  lines.push("");
-  lines.push("✨ *Looking forward to it! Thank you!*");
-
-  const message = lines.join("\n");
+  const { message, amountDue } = buildCheckoutMessage({
+    tenant,
+    orderId,
+    mode,
+    customer,
+    customerDetails,
+    deliveryEvaluation,
+    scheduledAtValue,
+    paymentMethodValue,
+    onlinePayment,
+    occasion,
+    notes,
+    items,
+    subtotal,
+    deliveryFee,
+    membershipDiscount,
+    pointsDiscount,
+    walletApplied,
+    couponBonusApplied,
+    total,
+  });
 
   const whatsappUrl = buildWhatsAppUrl(tenant.whatsappNumber, message);
 

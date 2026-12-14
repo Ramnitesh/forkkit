@@ -1,10 +1,16 @@
+import { BUSINESS_SESSION_COOKIE, isSameOrigin, setSessionCookie } from "@/lib/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
+import { persistPhoneSignup } from "@/lib/signup/phone-persistence.mjs";
 import { buildStarter } from "@/lib/templates";
 import { createStarterCatalog } from "@/lib/catalog";
 import { seedDefaultAccommodationResources } from "@/lib/accommodation-resources";
-import { signToken, verifyToken } from "@/lib/auth";
+import {
+  BUSINESS_TOKEN_AUDIENCE,
+  signToken,
+  verifyToken,
+} from "@/lib/auth";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getIndustryTemplate,
@@ -12,7 +18,7 @@ import {
   sanitizeIndustrySetup,
 } from "@/lib/industry-setup";
 
-import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { checkSlug, normalizeSlug, isReservedSlug } from "@/api/_lib/slug";
 import { logTrafficEvent } from "@/lib/platform-analytics";
@@ -21,6 +27,8 @@ import { bindMerchantReferral, parseReferralCookie } from "@/lib/partners";
 import { normalizePhone } from "@/lib/phone";
 import { sendTenantWelcomeWhatsapp } from "@/lib/whatsapp-messaging";
 import { DEFAULT_WHATSAPP_SETTINGS } from "@/lib/whatsapp-settings";
+import { readPublicBody } from "@/api/_lib/public-limit";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 function getDefaultTagline(industry, template, businessName) {
   const name = businessName?.trim() || "Your Business";
@@ -97,10 +105,11 @@ function sanitizeSignupLocation(location, address) {
 export async function POST(request) {
   const db = getDb();
 
-  await ensureSchema();
-
   try {
-    const body = await request.json();
+    const { body, refused } = await readPublicBody(request, "signup");
+    if (refused) return refused;
+    const invalid = refuseBody(publicBodies.phoneSignup, body);
+    if (invalid) return invalid;
 
     const {
       accessToken,
@@ -246,44 +255,10 @@ export async function POST(request) {
     const tenantId = uuid();
     const userId = uuid();
 
-    await db.query("BEGIN");
-
     try {
-      await db.query(
-        `
-          INSERT INTO tenants (
-            id,
-            slug,
-            name,
-            tagline,
-            template,
-            industry,
-            "industrySetup",
-            logo,
-            banner,
-            "primaryColor",
-            "accentColor",
-            "bgTint",
-            "whatsappNumber",
-            phone,
-            email,
-            address,
-            location,
-            "businessHours",
-            "deliveryFee",
-            "minOrder",
-            "prepTimeMins",
-            "socialLinks",
-            "seoTitle",
-            "seoDesc",
-            "whatsappSettings"
-          )
-          VALUES (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
-            $15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25
-          )
-        `,
-        [
+      await persistPhoneSignup({
+        pool: db,
+        tenantValues: [
           tenantId,
           cleanSlug,
           businessName.trim(),
@@ -319,38 +294,7 @@ export async function POST(request) {
             getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
           jsonValue(DEFAULT_WHATSAPP_SETTINGS),
         ],
-      );
-
-      /* Fresh "Other" tenants start with an empty catalogue - their business
-       * type is unknown, so placeholder categories would be guesswork. */
-      if (cleanIndustry !== CUSTOM_INDUSTRY_SLUG) {
-        await createStarterCatalog(db, tenantId, resolvedTemplate);
-      }
-
-      /*
-       * Hotels and guest houses are built around rooms, so start them with
-       * two room types instead of an empty Resources screen.
-       */
-      await seedDefaultAccommodationResources(db, tenantId, {
-        template: resolvedTemplate,
-        industry: cleanIndustry,
-      });
-
-      await db.query(
-        `
-          INSERT INTO users (
-            id,
-            "tenantId",
-            email,
-            "passwordHash",
-            "loginPinHash",
-            name,
-            role,
-            phone
-          )
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-        `,
-        [
+        userValues: [
           userId,
           tenantId,
           email,
@@ -360,12 +304,18 @@ export async function POST(request) {
           "owner",
           cleanPhone,
         ],
-      );
-
-      await db.query("COMMIT");
+        createCatalog:
+          cleanIndustry === CUSTOM_INDUSTRY_SLUG
+            ? null
+            : (client) =>
+                createStarterCatalog(client, tenantId, resolvedTemplate),
+        seedResources: (client) =>
+          seedDefaultAccommodationResources(client, tenantId, {
+            template: resolvedTemplate,
+            industry: cleanIndustry,
+          }),
+      });
     } catch (databaseError) {
-      await db.query("ROLLBACK");
-
       console.error("Phone signup database error:", databaseError);
 
       throw databaseError;
@@ -412,6 +362,7 @@ export async function POST(request) {
     }
 
     const token = signToken({
+      aud: BUSINESS_TOKEN_AUDIENCE,
       userId,
       tenantId,
       role: "owner",
@@ -432,7 +383,7 @@ export async function POST(request) {
       ip: clientIpFromRequest(request),
     });
 
-    return json({
+    const response = json({
       token,
 
       user: {
@@ -454,6 +405,13 @@ export async function POST(request) {
         accentColor: theme.accent,
       },
     });
+
+    /* Not for a sign-in posted by another site, which would plant its account. */
+    if (isSameOrigin(request)) {
+      setSessionCookie(response, BUSINESS_SESSION_COOKIE, token, verifyToken(token).exp);
+    }
+
+    return response;
   } catch (error) {
     console.error("Phone signup error:", error);
 

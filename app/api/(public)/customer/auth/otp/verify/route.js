@@ -1,14 +1,18 @@
+import { verifyToken } from "@/lib/auth";
+import { customerSessionCookie, isSameOrigin, setSessionCookie } from "@/lib/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
 import { verifyLoginOtp } from "@/lib/phone-auth";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { bindCoupon } from "@/lib/coupons";
 import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
 import { normalizeAddresses } from "@/lib/addresses";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { signCustomerToken } from "@/api/_lib/customer-auth";
+import { publicLimitResponse } from "@/api/_lib/public-limit";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /**
  * POST /api/customer/auth/otp/verify
@@ -21,7 +25,10 @@ import { signCustomerToken } from "@/api/_lib/customer-auth";
  */
 export async function POST(request) {
   try {
-    const { phone, code, tenantSlug, couponCode } = await request.json();
+    const body = await request.json();
+    const invalid = refuseBody(publicBodies.customerOtpVerify, body);
+    if (invalid) return invalid;
+    const { phone, code, tenantSlug, couponCode } = body;
 
     const cleanPhone = normalizePhone(phone);
 
@@ -33,7 +40,9 @@ export async function POST(request) {
       return err("OTP code and tenantSlug are required", 400);
     }
 
-    await ensureSchema();
+    const limited = await publicLimitResponse(request, "otp-verify", { subject: cleanPhone });
+    if (limited) return limited;
+
 
     const db = getDb();
 
@@ -186,7 +195,7 @@ export async function POST(request) {
       [customer.id, now],
     );
 
-    return json({
+    const response = json({
       accessToken: token,
       ...(coupon ? { coupon } : {}),
       customer: {
@@ -206,6 +215,13 @@ export async function POST(request) {
         logo: tenant.logo,
       },
     });
+
+    /* Not for a sign-in posted by another site, which would plant its account. */
+    if (isSameOrigin(request)) {
+      setSessionCookie(response, customerSessionCookie(tenant.slug), token, verifyToken(token).exp);
+    }
+
+    return response;
   } catch (error) {
     return err(error?.message || "Invalid OTP", 401);
   }

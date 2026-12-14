@@ -1,15 +1,17 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { phoneLookupDigits } from "@/lib/phone";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import { logOrderEvent, ORDER_EVENT_TYPES } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { createInvoiceForOrder } from "@/lib/invoices";
+import { syncProductStockForOrder } from "@/lib/inventory";
 import {
   createCustomerNotification,
   createNotification,
 } from "@/lib/notifications";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /*
  * The single-order twin of the list join in
@@ -183,6 +185,8 @@ export async function PATCH(request, { params }) {
     const { id } = await params;
 
     const body = await request.json().catch(() => ({}));
+    const invalid = refuseBody(privateBodies.customerOrderAction, body);
+    if (invalid) return invalid;
 
     if (String(body.action || "cancel").toLowerCase() !== "cancel") {
       return err("Unsupported action", 400);
@@ -256,6 +260,12 @@ export async function PATCH(request, { params }) {
       `,
       [id, customer.tenantId],
     );
+
+    try {
+      await syncProductStockForOrder(customer.tenantId, id);
+    } catch (stockError) {
+      console.error("Product stock update failed:", stockError);
+    }
 
     await logOrderEvent({
       tenantId: customer.tenantId,

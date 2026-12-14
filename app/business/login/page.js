@@ -1,4 +1,5 @@
 "use client";
+import { storeBusinessSession } from "@/lib/business-session";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -130,12 +131,18 @@ export default function BusinessLogin() {
   };
 
   const completeLogin = (data) => {
-    localStorage.setItem("indocia-token", data.token);
+    storeBusinessSession();
     localStorage.setItem("indocia-user", JSON.stringify(data.user));
     localStorage.setItem("indocia-tenant", JSON.stringify(data.tenant));
     toast.success(`Welcome, ${data.user.name}`);
     setCheckingAuth(true);
     router.replace(data.redirect || "/business");
+  };
+
+  const redirectPlatformAdmin = (data) => {
+    if (data.code !== "platform_login_required") return false;
+    router.replace("/platform/login");
+    return true;
   };
 
   // --------------------------------------------------
@@ -174,6 +181,7 @@ export default function BusinessLogin() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (redirectPlatformAdmin(data)) return;
         throw new Error(data.error || "Login failed");
       }
 
@@ -226,6 +234,7 @@ export default function BusinessLogin() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (redirectPlatformAdmin(data)) return;
         if (data.code === "pin_not_set") {
           setFlow("otp");
           setOtpSent(false);
@@ -270,7 +279,10 @@ export default function BusinessLogin() {
       });
       const data = await res.json();
 
-      if (!res.ok) throw new Error(data.error || "Could not save your PIN");
+      if (!res.ok) {
+        if (redirectPlatformAdmin(data)) return;
+        throw new Error(data.error || "Could not save your PIN");
+      }
 
       if (signupAfterPin) {
         if (!data.needsSignup || !data.pinSetupToken) {
@@ -520,12 +532,10 @@ export default function BusinessLogin() {
     if (token) {
       try {
         const storedUser = localStorage.getItem("indocia-user");
-
         const user = storedUser ? JSON.parse(storedUser) : null;
 
         if (user?.role) {
           router.replace(user.role === "admin" ? "/platform" : "/business");
-
           setCheckingAuth(true);
           return;
         }

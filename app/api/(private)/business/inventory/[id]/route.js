@@ -1,8 +1,9 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { tenantHasInventory, applyStockMovement } from "@/lib/inventory";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 const ADJUSTMENT_TYPES = [
   "purchase",
@@ -27,8 +28,6 @@ export async function PATCH(request, ctx) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const { id } = await ctx.params;
@@ -40,6 +39,8 @@ export async function PATCH(request, ctx) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.inventory, body);
+    if (invalid) return invalid;
 
     /* ---------------------------------------------------------
        STOCK ADJUSTMENT MODE
@@ -201,8 +202,6 @@ export async function DELETE(request, ctx) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const { id } = await ctx.params;
@@ -242,8 +241,6 @@ export async function GET(request, ctx) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const { id } = await ctx.params;

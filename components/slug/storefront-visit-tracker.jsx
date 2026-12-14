@@ -4,7 +4,10 @@ import { useEffect, useRef } from "react";
 
 import { usePathname } from "next/navigation";
 
-import { getStoredCustomer } from "@/lib/customer-session";
+import {
+  getStoredCustomer,
+  customerAuthHeaders,
+} from "@/lib/customer-session";
 import { createId } from "@/lib/id";
 
 /**
@@ -92,7 +95,7 @@ export default function StorefrontVisitTracker({ slug }) {
 
     const headers = { "Content-Type": "application/json" };
 
-    if (session?.token) headers.Authorization = `Bearer ${session.token}`;
+    Object.assign(headers, customerAuthHeaders(slug, session?.token));
 
     const body = JSON.stringify({
       slug,

@@ -88,3 +88,10 @@ node_modules/@next/swc-linux-arm64-musl/next-swc.linux-arm64-musl.node
 
 # local database backups
 backups/
+
+# Claude Code (personal settings)
+.claude/settings.local.json
+
+# Browser test output
+/test-results/
+/playwright-report/

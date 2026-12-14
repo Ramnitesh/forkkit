@@ -1,0 +1,185 @@
+"use client";
+
+/* The customer's name, contact details and actions, or the edit form. */
+
+import { CheckCircle2, Edit3, Loader2, Mail, Phone } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { date, getTimeAgo } from "./format";
+
+export function CustomerProfileCard({
+  customer,
+  editing,
+  setEditing,
+  form,
+  setForm,
+  initials,
+  phone,
+  membershipEnabled,
+  activeMembership,
+  saving,
+  save,
+  startEditing,
+  toggleActive,
+}) {
+  return (
+    <Card className="border-border shadow-none">
+      {editing ? (
+        <div className="p-4 sm:p-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground sm:h-14 sm:w-14 sm:text-xl">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-xl font-bold text-foreground">
+                {customer.name || "Unnamed customer"}
+              </h1>
+              <p className="text-sm text-muted-foreground">Edit profile</p>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div>
+              <Label>Name</Label>
+              <Input
+                value={form.name}
+                onChange={(event) =>
+                  setForm({ ...form, name: event.target.value })
+                }
+                placeholder="Name"
+              />
+            </div>
+            <div>
+              <Label>Phone</Label>
+              <PhoneInput
+                value={form.phone}
+                onChange={(value) => setForm({ ...form, phone: value })}
+              />
+            </div>
+            {/* Email input removed */}
+          </div>
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setEditing(false);
+                setForm({
+                  name: customer.name || "",
+                  phone: customer.phone || "",
+                  email: customer.email || "",
+                });
+              }}
+            >
+              Cancel
+            </Button>
+            <Button size="sm" onClick={save} disabled={saving}>
+              {saving && (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              )}
+              Save changes
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground sm:h-14 sm:w-14 sm:text-xl">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                {customer.name || "Unnamed customer"}
+              </h1>
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                <span className="inline-flex min-w-0 items-center gap-1">
+                  <Phone className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{customer.phone}</span>
+                </span>
+                {customer.email && (
+                  <span className="inline-flex min-w-0 items-center gap-1">
+                    <Mail className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{customer.email}</span>
+                  </span>
+                )}
+              </div>
+              {membershipEnabled && activeMembership && (
+                <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-foreground">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {activeMembership.planName} member · valid until{" "}
+                    {date(activeMembership.expiresAt)}
+                  </span>
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
+              <Button asChild size="sm" className="h-10 flex-1 sm:h-9">
+                <a href={`tel:${phone}`}>
+                  <Phone className="mr-1.5 h-3.5 w-3.5" />
+                  Call
+                </a>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-10 flex-1 sm:h-9"
+              >
+                <a
+                  href={`https://web.whatsapp.com/send?phone=${phone.replace(/\D/g, "")}`}
+                  rel="noopener noreferrer"
+                >
+                  WhatsApp
+                </a>
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-10 sm:h-9"
+                onClick={startEditing}
+              >
+                <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+                Edit
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className={`h-10 sm:h-9 ${customer.isActive === false ? "text-success" : "text-danger"}`}
+                onClick={toggleActive}
+              >
+                {customer.isActive === false ? "Activate" : "Deactivate"}
+              </Button>
+            </div>
+            <div className="flex w-full flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border pt-2 text-xs sm:justify-end">
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-muted-foreground">Joined</span>
+                <span className="font-semibold text-foreground">
+                  {date(customer.createdAt)}
+                </span>
+              </span>
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-muted-foreground">Source</span>
+                <span className="font-semibold capitalize text-foreground">
+                  {customer.source || "-"}
+                </span>
+              </span>
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-muted-foreground">Last seen</span>
+                <span className="font-semibold text-foreground">
+                  {getTimeAgo(customer.lastSeenAt)}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}

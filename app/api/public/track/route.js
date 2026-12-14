@@ -2,7 +2,8 @@ import { v4 as uuid } from "uuid";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { getTenantAccess } from "@/lib/tenant-access";
-import { extractToken, verifyToken } from "@/lib/auth";
+import { verifyToken } from "@/lib/auth";
+import { customerSessionToken } from "@/lib/session-cookies.mjs";
 import { logVisit, purgeOldActivity } from "@/lib/customer-activity";
 
 import { json } from "@/api/_lib/helpers";
@@ -66,7 +67,7 @@ export async function POST(request) {
     let customerId = null;
 
     try {
-      const payload = verifyToken(extractToken(request));
+      const payload = verifyToken(customerSessionToken(request).token);
 
       if (
         payload &&

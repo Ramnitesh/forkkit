@@ -1,5 +1,5 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import {
   bindCoupon,
@@ -8,6 +8,7 @@ import {
   COUPON_FEATURE_KEY,
   BOUND_BY_STAFF,
 } from "@/lib/coupons";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * POST /api/business/coupons/apply
@@ -45,6 +46,8 @@ export async function POST(request) {
     if (error) return error;
 
     const body = await request.json().catch(() => ({}));
+    const invalid = refuseBody(privateBodies.couponApply, body);
+    if (invalid) return invalid;
 
     const customerId = String(body?.customerId || "").trim();
     const code = String(body?.code || "").trim();

@@ -1,4 +1,5 @@
 import { ensureSchema, getDb } from "@/lib/mongodb";
+import { indiaDate } from "@/lib/india-time.mjs";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
@@ -33,7 +34,7 @@ export async function GET(request) {
 
     const url = new URL(request.url);
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = indiaDate();
 
     const date = String(url.searchParams.get("date") || today).slice(0, 10);
 

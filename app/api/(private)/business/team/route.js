@@ -1,15 +1,16 @@
 import { v4 as uuid } from "uuid";
 
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/mongodb";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import {
   PERMISSION_KEYS,
   DEFAULT_STAFF_PERMISSIONS,
   sanitizePermissions,
 } from "@/lib/permissions";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * The whole Team & Staff area - this page and every tab on it - is one
@@ -36,8 +37,6 @@ export async function GET(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const [members, outlets] = await Promise.all([
@@ -106,6 +105,8 @@ export async function POST(request) {
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.teamMember, body);
+    if (invalid) return invalid;
 
     const name = String(body.name || "").trim();
 

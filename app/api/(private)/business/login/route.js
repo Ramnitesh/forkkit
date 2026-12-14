@@ -1,10 +1,11 @@
+import { BUSINESS_SESSION_COOKIE, isSameOrigin, setSessionCookie } from "@/lib/session-cookies.mjs";
 import { NextResponse } from "next/server";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { signToken } from "@/lib/auth";
+import { getDb } from "@/lib/mongodb";
+import { BUSINESS_TOKEN_AUDIENCE, signToken, verifyToken } from "@/lib/auth";
 import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
 import {
@@ -22,12 +23,11 @@ import {
   recordLoginPinFailure,
   verifyLoginPin,
 } from "@/lib/login-pin";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /** POST /api/business/login - OTP setup/reset or phone-and-PIN sign-in. */
 export async function POST(request) {
   const db = getDb();
-
-  await ensureSchema();
 
   let body;
 
@@ -36,6 +36,9 @@ export async function POST(request) {
   } catch {
     return err("Invalid request body", 400);
   }
+
+  const invalid = refuseBody(publicBodies.businessLogin, body || {});
+  if (invalid) return invalid;
 
   const { phone, accessToken, pin, setupPin = false } = body || {};
   const cleanPhone = normalizePhone(phone);
@@ -116,13 +119,15 @@ export async function POST(request) {
     );
   }
 
-  /*
-   * Role gate. A platform admin (role "admin", no tenant) is allowed
-   * in here even though "admin" is not a STAFF_LOGIN_ROLE - it lands on
-   * the /platform branch below instead of a business dashboard. Testing
-   * STAFF_LOGIN_ROLES alone rejected every platform admin with
-   * "Invalid credentials", which made that branch unreachable.
-   */
+  if (isPlatformAdmin(user)) {
+    return err(
+      "Use the platform administrator sign-in.",
+      403,
+      "platform_login_required",
+    );
+  }
+
+  /* The platform role is denied above; only tenant business accounts sign in here. */
   if (!canLogin(user)) {
     return err("Invalid credentials", 401);
   }
@@ -172,6 +177,7 @@ export async function POST(request) {
   const effectivePermissions = getEffectivePermissions(user);
 
   const token = signToken({
+    aud: BUSINESS_TOKEN_AUDIENCE,
     userId: user.id,
     tenantId: user.tenantId,
     role: user.role,
@@ -180,27 +186,6 @@ export async function POST(request) {
     phone: user.phone || "",
     permissions: effectivePermissions,
   });
-
-  /* PLATFORM ADMIN */
-
-  if (isPlatformAdmin(user)) {
-    return json({
-      token,
-
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone || "",
-        role: user.role,
-        tenantId: null,
-      },
-
-      tenant: null,
-
-      redirect: "/platform",
-    });
-  }
 
   /* BUSINESS */
 
@@ -229,7 +214,7 @@ export async function POST(request) {
     pagePath: "/business/login",
   });
 
-  return json({
+  const response = json({
     token,
 
     user: {
@@ -248,4 +233,11 @@ export async function POST(request) {
 
     redirect: "/business",
   });
+
+  /* Not for a sign-in posted by another site, which would plant its account. */
+  if (isSameOrigin(request)) {
+    setSessionCookie(response, BUSINESS_SESSION_COOKIE, token, verifyToken(token).exp);
+  }
+
+  return response;
 }

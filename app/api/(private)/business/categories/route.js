@@ -1,20 +1,24 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
-import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
+import {
+  json,
+  err,
+  normalizeCategoryTemplate,
+  refuseBody,
+} from "@/api/_lib/helpers";
 import { requireAuth, requirePermission } from "@/api/_lib/auth";
 import { getCatalogEntitlement } from "@/lib/plan-limits";
 import {
   MAX_VARIANT_GROUPS,
   sanitizeVariantDefinitions,
 } from "@/lib/variant-combinations";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** GET/POST /api/business/categories */
 export async function GET(request) {
   const db = getDb();
-
-  await ensureSchema();
 
   const { user, error } = await requireAuth(request);
 
@@ -59,13 +63,13 @@ export async function GET(request) {
 export async function POST(request) {
   const db = getDb();
 
-  await ensureSchema();
-
   const { user, error } = await requirePermission(request, "products", "create");
 
   if (error) return error;
 
   const body = await request.json();
+  const invalid = refuseBody(privateBodies.category, body);
+  if (invalid) return invalid;
 
   const name = String(body.name || "").trim();
 

@@ -1,8 +1,9 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
 import { normalizePhone } from "@/lib/phone";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** PUT /api/business/user - update the authenticated user's profile. */
 export async function PUT(request) {
@@ -15,6 +16,8 @@ export async function PUT(request) {
   if (error) return error;
 
   const body = await request.json();
+  const invalid = refuseBody(privateBodies.userProfile, body);
+  if (invalid) return invalid;
 
   const name =
     body.name !== undefined ? String(body.name || "").trim() : undefined;

@@ -4,6 +4,12 @@ import {
   orderItemOptionSignature,
 } from "@/lib/product-options";
 
+export {
+  findProductByCode,
+  normalizeScanCode,
+  productMatchesCode,
+} from "@/lib/pos/scan-match.mjs";
+
 export const inr = (value) =>
   `₹${Number(value || 0).toLocaleString("en-IN", {
     maximumFractionDigits: 2,
@@ -61,33 +67,6 @@ export function firstImageUrl(value) {
   }
 
   return null;
-}
-
-export function normalizeScanCode(value) {
-  return String(value ?? "")
-    .trim()
-    .replace(/\s+/g, "")
-    .toLowerCase();
-}
-
-export function productMatchesCode(product, code) {
-  const value = normalizeScanCode(code);
-
-  if (!value) return false;
-
-  const fields = [product?.barcode, product?.id, product?.sku];
-
-  for (const field of fields) {
-    const normalized = normalizeScanCode(field);
-
-    if (!normalized) continue;
-
-    if (normalized === value) return true;
-    if (normalized.includes(value) && value.length >= 3) return true;
-    if (value.includes(normalized) && normalized.length >= 3) return true;
-  }
-
-  return false;
 }
 
 export function productPrice(product) {

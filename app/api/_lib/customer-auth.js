@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { extractToken, signToken, verifyToken } from "@/lib/auth";
+import { signToken, verifyToken } from "@/lib/auth";
+import { customerSessionToken } from "@/lib/session-cookies.mjs";
 import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
 import { err } from "./helpers";
 
@@ -40,7 +41,11 @@ export function signCustomerToken(customer, tenant) {
  * ready-to-send NextResponse) on failure.
  */
 export async function requireCustomer(request, expectedTenantId = null) {
-  const payload = verifyToken(extractToken(request));
+  const { token, refused } = customerSessionToken(request);
+
+  if (refused) return { error: err("forbidden", 403) };
+
+  const payload = verifyToken(token);
 
   if (!payload || payload.role !== "customer" || !payload.customerId) {
     return { error: err("unauthorized", 401) };

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { extractToken, verifyToken } from "@/lib/auth";
+import { isBusinessApiToken, verifyToken } from "@/lib/auth";
+import { businessSessionToken } from "@/lib/session-cookies.mjs";
 import { getDb } from "@/lib/mongodb";
 import { toE164 } from "@/lib/supabase";
 import { tokenHasPermission, hasPermission } from "@/lib/permissions";
@@ -46,10 +47,13 @@ export function suspendedResponse(access) {
  * NextResponse) on failure.
  */
 export async function requireAuth(request, roles = null) {
-  const token = extractToken(request);
+  const { token, refused } = businessSessionToken(request);
+
+  if (refused) return { error: err("forbidden", 403) };
+
   const payload = verifyToken(token);
 
-  if (!payload) {
+  if (!isBusinessApiToken(payload)) {
     return {
       error: err("unauthorized", 401),
     };
@@ -117,7 +121,10 @@ async function staffHasLivePermission(payload, keys, action) {
  * Returns `{ user }` or `{ error }`.
  */
 export async function requirePermission(request, permissionKey, action = "read") {
-  const token = extractToken(request);
+  const { token, refused } = businessSessionToken(request);
+
+  if (refused) return { error: err("forbidden", 403) };
+
   const payload = verifyToken(token);
 
   if (!payload) {

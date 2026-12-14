@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import {
   inr,
   parseArray,
-  productMatchesCode,
+  findProductByCode,
   productPrice,
   resourceAvailableLimit,
 } from "@/components/pos/shared/pos-utils";
@@ -427,14 +427,13 @@ export default function PosCatalog({
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
+              data-pos-search
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key !== "Enter") return;
 
-                const match = products.find((product) =>
-                  productMatchesCode(product, search),
-                );
+                const match = findProductByCode(products, search);
 
                 if (!match) return;
 

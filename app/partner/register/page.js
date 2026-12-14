@@ -111,7 +111,6 @@ export default function PartnerRegisterPage() {
         body: JSON.stringify({
           name: form.name.trim(),
           phone: cleanPhone,
-          email: form.email.trim() || null,
           accessToken,
         }),
       });
@@ -136,8 +135,8 @@ export default function PartnerRegisterPage() {
 
       const loginData = await loginRes.json().catch(() => ({}));
 
-      if (loginRes.ok && loginData.token) {
-        storePartnerSession(loginData.token, loginData.account);
+      if (loginRes.ok && loginData.account) {
+        storePartnerSession(loginData.account);
         router.replace("/partner");
         return;
       }
@@ -255,10 +254,6 @@ export default function PartnerRegisterPage() {
               className="mt-1"
             />
             {fieldErrors.phone ? <p id="partner-register-phone-error" className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.phone}</p> : null}
-          </div>
-
-          <div>
-            {/* Email input removed */}
           </div>
 
           {otpSent ? (
