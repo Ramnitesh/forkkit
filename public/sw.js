@@ -56,7 +56,7 @@ self.addEventListener("push", (event) => {
               : "New business notification"),
         ).slice(0, 160),
         {
-          body: String(payload.body || "").slice(0, 300),
+          body: String(payload.body || "").slice(0, 420),
           icon: "/indocia_logo.webp",
           badge: "/favicon.webp",
           tag: String(payload.tag || "indocia-notification"),

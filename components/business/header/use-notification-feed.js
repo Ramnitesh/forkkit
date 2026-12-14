@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { notificationBody } from "./notification-format";
+import { notificationTitle } from "@/lib/messaging/notification-message";
+import {
+  detailedNotificationSummary,
+  notificationBody,
+} from "./notification-format";
 import NotificationToast from "./notification-toast";
 import { toastStyles } from "./toast-styles";
 import { usePushRefresh } from "@/components/common/use-push-refresh";
@@ -34,9 +38,12 @@ export default function useNotificationFeed({
         return;
       }
 
-      const popup = new Notification(notification.title, {
-        body: notificationBody(notification),
+      const popup = new Notification(notificationTitle(notification), {
+        body: detailedNotificationSummary(notification)
+          .join("\n")
+          .slice(0, 420),
         tag: notification.id,
+        silent: true,
       });
 
       popup.onclick = () => {
@@ -87,7 +94,7 @@ export default function useNotificationFeed({
 
     if (!loud.length) return;
 
-    ding();
+    ding({ urgent: loud.some((notification) => notification.type === "order") });
 
     loud.slice(0, 3).forEach((notification) => {
       const styles = toastStyles(notification.type);
@@ -104,7 +111,7 @@ export default function useNotificationFeed({
               : notificationBody(notification);
 
       const items = Array.isArray(meta.items)
-        ? meta.items.slice(0, notification.type === "booking" ? 4 : 2)
+        ? meta.items.slice(0, 5)
         : [];
 
       const extraItems = Math.max(

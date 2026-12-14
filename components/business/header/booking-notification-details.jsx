@@ -1,4 +1,4 @@
-export default function BookingNotificationDetails({ meta, customerName }) {
+export default function BookingNotificationDetails({ meta }) {
   const details = [
     ["Booking", meta?.bookingType],
     ["Date & time", meta?.when],
@@ -16,10 +16,6 @@ export default function BookingNotificationDetails({ meta, customerName }) {
 
   return (
     <span className="mt-2 grid gap-1 rounded-lg bg-violet-50/70 px-2.5 py-2 text-[10px] leading-snug text-neutral-600">
-      <span>
-        <span className="font-semibold text-neutral-800">Your details:</span>{" "}
-        {customerName || "Customer"}
-      </span>
       {details.map(([label, value]) => (
         <span key={label}>
           <span className="font-semibold text-neutral-800">{label}:</span>{" "}

@@ -2,12 +2,21 @@
 
 import { useCallback, useEffect, useRef } from "react";
 
+const RING_PATTERN = [
+  { frequency: 1046, start: 0, duration: 0.22 },
+  { frequency: 1318, start: 0.28, duration: 0.22 },
+  { frequency: 1568, start: 0.56, duration: 0.35 },
+  { frequency: 1318, start: 1.15, duration: 0.48 },
+  { frequency: 1046, start: 1.75, duration: 0.48 },
+];
+
 export default function useRingtone({ isDashboard }) {
   const audioCtxRef = useRef(null);
 
   // Ringtone timers and active sounds.
   const ringTimerRef = useRef(null);
   const ringTimeoutRef = useRef(null);
+  const chimeTimerRef = useRef(null);
   const activeOscillatorsRef = useRef(new Set());
 
   /*
@@ -33,15 +42,6 @@ export default function useRingtone({ isDashboard }) {
     }
   };
 
-  useEffect(() => {
-    const wake = () => ensureAudio();
-
-    window.addEventListener("pointerdown", wake, { once: true });
-
-    return () => window.removeEventListener("pointerdown", wake);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   /*
    * STOP RINGTONE
    *
@@ -59,6 +59,11 @@ export default function useRingtone({ isDashboard }) {
       ringTimeoutRef.current = null;
     }
 
+    if (chimeTimerRef.current) {
+      clearTimeout(chimeTimerRef.current);
+      chimeTimerRef.current = null;
+    }
+
     activeOscillatorsRef.current.forEach((oscillator) => {
       try {
         oscillator.stop();
@@ -71,6 +76,14 @@ export default function useRingtone({ isDashboard }) {
     activeOscillatorsRef.current.clear();
   }, []);
 
+  useEffect(() => {
+    const wake = () => ensureAudio();
+
+    window.addEventListener("pointerdown", wake, { once: true });
+
+    return () => window.removeEventListener("pointerdown", wake);
+  }, []);
+
   /*
    * DING
    *
@@ -80,57 +93,28 @@ export default function useRingtone({ isDashboard }) {
    * 3. Dashboard is opened.
    * 4. 60 seconds have passed.
    */
-  const ding = () => {
+  const ding = useCallback(({ urgent = false } = {}) => {
     try {
       const context = ensureAudio();
 
       if (!context) return;
 
-      // Prevent multiple ringtone loops.
-      if (ringTimerRef.current || ringTimeoutRef.current) return;
-
-      const pattern = [
-        { frequency: 1046, start: 0, duration: 0.22 },
-        { frequency: 1318, start: 0.28, duration: 0.22 },
-        { frequency: 1568, start: 0.56, duration: 0.35 },
-        { frequency: 1318, start: 1.15, duration: 0.48 },
-        { frequency: 1046, start: 1.75, duration: 0.48 },
-      ];
-
-      const ringAgainIn = (delay) => {
-        ringTimerRef.current = setTimeout(() => {
-          ringTimerRef.current = null;
-          playRingBurst();
-        }, delay);
-      };
-
-      const playRingBurst = () => {
-        // The browser may not allow sound until the page is clicked. Keep
-        // checking, so the waiting alert rings as soon as it is allowed.
-        if (context.state !== "running") {
-          ringAgainIn(500);
-          return;
-        }
-
-        pattern.forEach(({ frequency, start, duration }) => {
+      const play = (volume) => {
+        RING_PATTERN.forEach(({ frequency, start, duration }) => {
           const oscillator = context.createOscillator();
           const gain = context.createGain();
-
           const playAt = context.currentTime + start;
 
           oscillator.type = "triangle";
           oscillator.frequency.value = frequency;
-
           gain.gain.setValueAtTime(0.0001, playAt);
-          gain.gain.exponentialRampToValueAtTime(0.22, playAt + 0.025);
-          gain.gain.setValueAtTime(0.22, playAt + duration - 0.05);
+          gain.gain.exponentialRampToValueAtTime(volume, playAt + 0.025);
+          gain.gain.setValueAtTime(volume, playAt + duration - 0.05);
           gain.gain.exponentialRampToValueAtTime(0.0001, playAt + duration);
 
           oscillator.connect(gain);
           gain.connect(context.destination);
-
           activeOscillatorsRef.current.add(oscillator);
-
           oscillator.onended = () => {
             activeOscillatorsRef.current.delete(oscillator);
             oscillator.disconnect();
@@ -140,22 +124,47 @@ export default function useRingtone({ isDashboard }) {
           oscillator.start(playAt);
           oscillator.stop(playAt + duration);
         });
-
-        // Repeat the complete ringtone every 2.5 seconds.
-        ringAgainIn(2500);
       };
 
-      // Start ringtone immediately.
-      playRingBurst();
+      // The browser may not allow sound until the page is clicked, so both
+      // kinds of alert keep checking and sound as soon as it is allowed.
+      if (!urgent) {
+        if (chimeTimerRef.current) return;
 
-      // Automatically stop after 60 seconds.
-      ringTimeoutRef.current = setTimeout(() => {
-        stopRing();
-      }, 60000);
+        const giveUpAt = Date.now() + 60000;
+        const chime = () => {
+          chimeTimerRef.current = null;
+          if (context.state === "running") {
+            play(0.16);
+          } else if (Date.now() < giveUpAt) {
+            chimeTimerRef.current = setTimeout(chime, 500);
+          }
+        };
+        chime();
+        return;
+      }
+
+      if (ringTimerRef.current || ringTimeoutRef.current) return;
+
+      const playRingBurst = () => {
+        const running = context.state === "running";
+        if (running) play(0.22);
+
+        ringTimerRef.current = setTimeout(
+          () => {
+            ringTimerRef.current = null;
+            playRingBurst();
+          },
+          running ? 2500 : 500,
+        );
+      };
+
+      ringTimeoutRef.current = setTimeout(stopRing, 60000);
+      playRingBurst();
     } catch {
       // Silence is an acceptable fallback.
     }
-  };
+  }, [stopRing]);
 
   /*
    * Stop ringtone when dashboard opens.

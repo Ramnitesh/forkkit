@@ -848,6 +848,8 @@ export async function POST(request) {
       link: `/business/orders?view=pos&orderId=${orderId}`,
       meta: {
         customer: customerDetails.name,
+        phone: customerDetails.phone,
+        address: customerDetails.address || null,
         mode,
         total,
         items: (items || []).slice(0, 8).map((item) => ({
