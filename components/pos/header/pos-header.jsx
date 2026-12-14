@@ -16,11 +16,11 @@ import {
   canonicalStatusKey,
   getStatusLabel,
   kindForMode,
-} from "@/lib/order-status-config";
+} from "@/lib/orders/order-status-config";
 import {
   FALLBACK_STYLE,
   STATUS_STYLES,
-} from "@/components/business/OrderStatusBadge";
+} from "@/components/business/orders/OrderStatusBadge";
 
 export default function PosHeader({
   orderId,

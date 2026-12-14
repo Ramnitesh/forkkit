@@ -5,10 +5,10 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, ShoppingBag } from "lucide-react";
 
-import { useCart } from "@/lib/cart-store";
-import { getTenantUrl } from "@/lib/navigation";
+import { useCart } from "@/lib/storefront/cart-store";
+import { getTenantUrl } from "@/lib/business/navigation";
 import { getReadableColor } from "@/lib/utils";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

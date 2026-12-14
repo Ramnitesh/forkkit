@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import Modal from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { TYPES } from "./resource-form";
+import SelectField from "@/components/common/select-field";
+import FormField from "@/components/common/form-field";
 
 export function ResourceDialog({
   showAdd,
@@ -40,35 +42,19 @@ export function ResourceDialog({
       bodyClassName="space-y-3"
     >
         <div className="space-y-3">
-          <div className="space-y-2">
-            <Label htmlFor="res-name">Name</Label>
+          <FormField label="Name" htmlFor="res-name">
             <Input
               id="res-name"
               placeholder="Table 4 / Room 2 / Bed A"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
-          </div>
+          </FormField>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="res-type">Type</Label>
-              <select
-                id="res-type"
-                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                value={form.type}
-                onChange={(e) => setForm({ ...form, type: e.target.value })}
-              >
-                {TYPES.map((type) => (
-                  <option key={type.value} value={type.value}>
-                    {type.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField form label="Type" value={form.type} onChange={(next) => setForm({ ...form, type: next })} options={TYPES.map((type) => [type.value, type.label])} />
 
-            <div className="space-y-2">
-              <Label htmlFor="res-capacity">Seats / capacity</Label>
+            <FormField label="Seats / capacity" htmlFor="res-capacity">
               <Input
                 id="res-capacity"
                 type="number"
@@ -78,7 +64,7 @@ export function ResourceDialog({
                   setForm({ ...form, capacity: e.target.value })
                 }
               />
-            </div>
+            </FormField>
           </div>
 
           {/*
@@ -88,8 +74,7 @@ export function ResourceDialog({
            * several rooms without duplicating the row.
            */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="res-stock">Quantity</Label>
+            <FormField label="Quantity" htmlFor="res-stock">
               <Input
                 id="res-stock"
                 type="number"
@@ -99,10 +84,9 @@ export function ResourceDialog({
                   setForm({ ...form, stockQty: e.target.value })
                 }
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-2">
-              <Label htmlFor="res-price">Price / night</Label>
+            <FormField label="Price / night" htmlFor="res-price">
               <Input
                 id="res-price"
                 type="number"
@@ -113,23 +97,19 @@ export function ResourceDialog({
                   setForm({ ...form, price: e.target.value })
                 }
               />
-            </div>
+            </FormField>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="res-zone">Zone (optional)</Label>
+          <FormField label="Zone (optional)" htmlFor="res-zone">
             <Input
               id="res-zone"
               placeholder="Indoor / Outdoor / 1st floor"
               value={form.zone}
               onChange={(e) => setForm({ ...form, zone: e.target.value })}
             />
-          </div>
+          </FormField>
 
-          <div className="space-y-2">
-            <Label htmlFor="res-description">
-              Description (optional)
-            </Label>
+          <FormField label="Description (optional)" htmlFor="res-description" hint="Shown under the room name on the booking page.">
             <Textarea
               id="res-description"
               rows={3}
@@ -140,10 +120,7 @@ export function ResourceDialog({
                 setForm({ ...form, description: e.target.value })
               }
             />
-            <p className="text-[11px] text-muted-foreground">
-              Shown under the room name on the booking page.
-            </p>
-          </div>
+          </FormField>
 
           {resourceSettings.applyCommonAmenities &&
             resourceSettings.commonAmenities.length > 0 && (
@@ -209,24 +186,7 @@ export function ResourceDialog({
           </div>
 
           {outlets.length > 0 && (
-            <div className="space-y-2">
-              <Label htmlFor="res-outlet">Outlet</Label>
-              <select
-                id="res-outlet"
-                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                value={form.outletId}
-                onChange={(e) =>
-                  setForm({ ...form, outletId: e.target.value })
-                }
-              >
-                <option value="">All outlets</option>
-                {outlets.map((outlet) => (
-                  <option key={outlet.id} value={outlet.id}>
-                    {outlet.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField form label="Outlet" value={form.outletId} onChange={(next) => setForm({ ...form, outletId: next })} options={[["", "All outlets"], ...outlets.map((outlet) => [outlet.id, outlet.name])]} />
           )}
 
           {/* PHOTOS */}

@@ -1,6 +1,6 @@
 import { json } from "@/api/_lib/helpers";
-import { getDb } from "@/lib/mongodb";
-import { getDeploymentInfo } from "@/lib/deployment-info.mjs";
+import { getDb } from "@/lib/core/mongodb";
+import { getDeploymentInfo } from "@/lib/core/deployment-info.mjs";
 
 export async function GET() {
   let databaseStatus = "ok";

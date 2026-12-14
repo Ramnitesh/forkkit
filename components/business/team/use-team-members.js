@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/permissions";
+import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/auth/permissions";
 import { token } from "@/components/business/team/helpers";
 
 export default function useTeamMembers({ confirm }) {

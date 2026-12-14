@@ -2,7 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { storefrontShowsVariantPriceDelta } from "@/lib/storefront-settings";
+import { storefrontShowsVariantPriceDelta } from "@/lib/storefront/storefront-settings";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 

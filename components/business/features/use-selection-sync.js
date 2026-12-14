@@ -6,7 +6,7 @@ import {
   consumeUpgradeParams,
   FEATURE_DETAILS_PARAM,
   FEATURE_UPGRADE_PATH,
-} from "@/lib/feature-upgrade";
+} from "@/lib/growth/feature-upgrade";
 import { CHECKOUT_FEATURES_PARAM } from "./catalog";
 import { turnsOnWithoutPayment } from "./feature-utils";
 

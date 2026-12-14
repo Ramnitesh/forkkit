@@ -1,5 +1,9 @@
 "use client";
 
+import DataList from "@/components/common/data-list";
+import FilterChips from "@/components/common/filter-chips";
+import StatusBadge from "@/components/common/status-badge";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
@@ -12,8 +16,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
-import LoadingState from "@/components/platform/ui/LoadingState";
+import PageHeader from "@/components/common/page-header";
+import PageSkeleton from "@/components/common/page-skeleton";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -31,22 +35,22 @@ const STATUS_META = {
   pending: {
     label: "Pending",
     icon: Clock3,
-    className: "bg-amber-50 text-amber-700",
+    tone: "warning",
   },
   sent: {
     label: "Sent",
     icon: Send,
-    className: "bg-blue-50 text-blue-700",
+    tone: "info",
   },
   delivered: {
     label: "Delivered",
     icon: CheckCircle2,
-    className: "bg-green-50 text-green-700",
+    tone: "success",
   },
   failed: {
     label: "Failed",
     icon: XCircle,
-    className: "bg-red-50 text-red-700",
+    tone: "danger",
   },
 };
 
@@ -64,6 +68,50 @@ function formatDate(value) {
     minute: "2-digit",
   });
 }
+
+const HISTORY_COLUMNS = [
+  {
+    key: "recipient",
+    header: "Recipient",
+    cell: (item) => (
+      <>
+        <p className="font-semibold text-foreground">{item.recipientLabel || item.phone}</p>
+        <p className="text-xs text-muted-foreground">{item.phone}</p>
+      </>
+    ),
+  },
+  { key: "template", header: "Template", cell: (item) => item.template },
+  { key: "sender", header: "Sender", cell: (item) => item.sender },
+  {
+    key: "status",
+    header: "Status",
+    cell: (item) => {
+      const meta = STATUS_META[item.status] || STATUS_META.pending;
+      const StatusIcon = meta.icon;
+      return (
+        <StatusBadge tone={meta.tone}>
+          <StatusIcon className="h-3.5 w-3.5" />
+          {meta.label}
+        </StatusBadge>
+      );
+    },
+  },
+  { key: "sent", header: "Sent", cell: (item) => <span className="text-xs">{formatDate(item.sentAt)}</span> },
+  { key: "delivered", header: "Delivered", cell: (item) => <span className="text-xs">{formatDate(item.deliveredAt)}</span> },
+  {
+    key: "details",
+    header: "Details",
+    cell: (item) => (
+      <span className="text-xs text-muted-foreground">
+        {item.error ||
+          Object.entries(item.variables || {})
+            .map(([key, value]) => `${key}: ${value}`)
+            .join(" · ") ||
+          "—"}
+      </span>
+    ),
+  },
+];
 
 export default function PlatformWhatsappPage() {
   const [loading, setLoading] = useState(true);
@@ -237,13 +285,15 @@ export default function PlatformWhatsappPage() {
     }
   }
 
+  const { pageRows, pagination } = useClientPagination(history);
+
   if (loading) {
-    return <LoadingState cards={2} />;
+    return <PageSkeleton cards={2} />;
   }
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Send WhatsApp Message"
         description="Manually send a configured WhatsApp template to a store or user"
         onRefresh={load}
@@ -253,26 +303,18 @@ export default function PlatformWhatsappPage() {
         <Card className="p-5 sm:p-6">
           <div className="space-y-6">
             <section>
-              <h2 className="text-sm font-bold text-slate-900">1. Recipient</h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <h2 className="text-sm font-bold text-foreground">1. Recipient</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
                 Send to a store owner (tenant) or an individual platform user.
               </p>
 
-              <div className="mt-3 inline-flex rounded-xl border bg-muted/40 p-1">
-                {[
-                  { key: "tenant", label: "Store" },
-                  { key: "user", label: "User" },
-                ].map((option) => (
-                  <button
-                    key={option.key}
-                    type="button"
-                    onClick={() => changeRecipientType(option.key)}
-                    className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${ recipientType === option.key ? "bg-background text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700" }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
+              <FilterChips
+                label="Recipient type"
+                className="mt-3"
+                value={recipientType}
+                onChange={changeRecipientType}
+                options={[["tenant", "Store"], ["user", "User"]]}
+              />
 
               <div className="mt-4 space-y-3">
                 <div>
@@ -313,16 +355,16 @@ export default function PlatformWhatsappPage() {
                     </SelectContent>
                   </Select>
                   {!filteredRecipients.length && (
-                    <p className="mt-1.5 text-xs text-slate-500">
+                    <p className="mt-1.5 text-xs text-muted-foreground">
                       No matching {recipientType === "tenant" ? "stores" : "users"}.
                     </p>
                   )}
                 </div>
 
                 {selectedRecipient && (
-                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
                     WhatsApp number on file:{" "}
-                    <span className="font-semibold text-slate-800">
+                    <span className="font-semibold text-foreground">
                       {recipientPhone || "none - add a number first"}
                     </span>
                   </p>
@@ -331,8 +373,8 @@ export default function PlatformWhatsappPage() {
             </section>
 
             <section className="border-t pt-6">
-              <h2 className="text-sm font-bold text-slate-900">2. Message</h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <h2 className="text-sm font-bold text-foreground">2. Message</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
                 Sender accounts and templates come from your deployment config.
               </p>
 
@@ -402,32 +444,32 @@ export default function PlatformWhatsappPage() {
 
         <Card className="h-fit p-5 sm:p-6">
           <div className="flex items-center gap-2">
-            <MessageCircle className="h-5 w-5 text-green-600" />
-            <h2 className="text-sm font-bold text-slate-900">Ready to send</h2>
+            <MessageCircle className="h-5 w-5 text-success" />
+            <h2 className="text-sm font-bold text-foreground">Ready to send</h2>
           </div>
 
           <dl className="mt-4 space-y-3 text-sm">
             <div>
-              <dt className="text-xs text-slate-500">Recipient</dt>
-              <dd className="font-semibold text-slate-800">
+              <dt className="text-xs text-muted-foreground">Recipient</dt>
+              <dd className="font-semibold text-foreground">
                 {selectedRecipient?.name || "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Number</dt>
-              <dd className="font-semibold text-slate-800">
+              <dt className="text-xs text-muted-foreground">Number</dt>
+              <dd className="font-semibold text-foreground">
                 {recipientPhone || "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Sender</dt>
-              <dd className="font-semibold text-slate-800">
+              <dt className="text-xs text-muted-foreground">Sender</dt>
+              <dd className="font-semibold text-foreground">
                 {config.senders.find((item) => item.id === sender)?.label || "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Template</dt>
-              <dd className="font-semibold text-slate-800">
+              <dt className="text-xs text-muted-foreground">Template</dt>
+              <dd className="font-semibold text-foreground">
                 {selectedTemplate?.label || "—"}
               </dd>
             </div>
@@ -435,7 +477,7 @@ export default function PlatformWhatsappPage() {
 
           <Button
             type="button"
-            className="mt-6 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            className="mt-6 w-full"
             disabled={sending || !recipientId || !sender || !template}
             onClick={handleSend}
           >
@@ -447,7 +489,7 @@ export default function PlatformWhatsappPage() {
             {sending ? "Sending..." : "Send WhatsApp message"}
           </Button>
 
-          <p className="mt-3 text-xs leading-5 text-slate-500">
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">
             Delivery uses the shared Hexatech WhatsApp template API (the same
             account as the welcome message), not the login OTP hook. Every
             attempt is logged below and in the activity log.
@@ -458,8 +500,8 @@ export default function PlatformWhatsappPage() {
       <Card className="mt-6 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">Delivery history</h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <h2 className="text-sm font-bold text-foreground">Delivery history</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
               Latest 50 messages. Status updates as the WhatsApp hook reports
               delivery.
             </p>
@@ -478,66 +520,15 @@ export default function PlatformWhatsappPage() {
           </Button>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs uppercase tracking-wide text-slate-500">
-                <th className="py-2 pr-3 font-semibold">Recipient</th>
-                <th className="py-2 pr-3 font-semibold">Template</th>
-                <th className="py-2 pr-3 font-semibold">Sender</th>
-                <th className="py-2 pr-3 font-semibold">Status</th>
-                <th className="py-2 pr-3 font-semibold">Sent</th>
-                <th className="py-2 pr-3 font-semibold">Delivered</th>
-                <th className="py-2 font-semibold">Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((item) => {
-                const meta = STATUS_META[item.status] || STATUS_META.pending;
-                const StatusIcon = meta.icon;
-
-                const details = item.error
-                  ? item.error
-                  : Object.entries(item.variables || {})
-                      .map(([key, value]) => `${key}: ${value}`)
-                      .join(" · ");
-
-                return (
-                  <tr key={item.id} className="border-b last:border-0">
-                    <td className="py-3 pr-3">
-                      <p className="font-semibold text-slate-800">
-                        {item.recipientLabel || item.phone}
-                      </p>
-                      <p className="text-xs text-slate-500">{item.phone}</p>
-                    </td>
-                    <td className="py-3 pr-3 text-slate-700">{item.template}</td>
-                    <td className="py-3 pr-3 text-slate-700">{item.sender}</td>
-                    <td className="py-3 pr-3">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${meta.className}`}
-                      >
-                        <StatusIcon className="h-3.5 w-3.5" />
-                        {meta.label}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-3 text-xs text-slate-600">
-                      {formatDate(item.sentAt)}
-                    </td>
-                    <td className="py-3 pr-3 text-xs text-slate-600">
-                      {formatDate(item.deliveredAt)}
-                    </td>
-                    <td className="py-3 text-xs text-slate-500">{details || "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          {!history.length && (
-            <p className="py-8 text-center text-sm text-slate-500">
-              No messages sent yet.
-            </p>
-          )}
+        <div className="mt-4">
+          <DataList
+            bare
+            columns={HISTORY_COLUMNS}
+            rows={pageRows}
+            pagination={pagination}
+            itemLabel="messages"
+            empty={{ icon: MessageCircle, title: "No messages sent yet" }}
+          />
         </div>
       </Card>
     </main>

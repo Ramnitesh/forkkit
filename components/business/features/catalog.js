@@ -1,13 +1,13 @@
-import WalletPanel from "@/components/business/WalletPanel";
-import MembershipPanel from "@/components/business/MembershipPanel";
-import CouponPanel from "@/components/business/CouponPanel";
+import WalletPanel from "@/components/business/wallet/WalletPanel";
+import MembershipPanel from "@/components/business/membership/MembershipPanel";
+import CouponPanel from "@/components/business/coupons/CouponPanel";
 
 export const CHECKOUT_FEATURES_PARAM = "checkoutFeatures";
 
 /*
  * Features most businesses add first, whatever their industry. These are the
  * "Recommended for you" picks on the Discover tab. The tenant's own industry
- * recommendations (lib/industry-setup.js `recommendedFeatures`) are shown in a
+ * recommendations (lib/business/industry-setup.js `recommendedFeatures`) are shown in a
  * separate section and take precedence, so a feature never appears twice.
  */
 export const POPULAR_FEATURE_KEYS = [
@@ -63,7 +63,7 @@ export const FEATURE_CATEGORIES = [
  * Customer Wallet, Membership and Referral Rewards are dependent on the
  * customer feature set, so their setup lives here beside the activation that
  * unlocks them - the Manage panel on the feature card opens the matching panel
- * below the grid. Keys must match the catalog in lib/modules.js.
+ * below the grid. Keys must match the catalog in lib/business/modules.js.
  */
 export const CONFIGURABLE = {
   customerWallet: {

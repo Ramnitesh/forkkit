@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 
-import { signToken, verifyToken } from "@/lib/auth";
-import { getPartnerAccountById } from "@/lib/partners";
-import { PARTNER_SESSION_COOKIE, sessionToken } from "@/lib/session-cookies.mjs";
+import { signToken, verifyToken } from "@/lib/auth/auth";
+import { getPartnerAccountById } from "@/lib/partner/partners";
+import { PARTNER_SESSION_COOKIE, sessionToken } from "@/lib/auth/session-cookies.mjs";
 import { err } from "./helpers";
 
 /**
  * Shared auth helpers for the partner portal API.
  *
  * Partner tokens use the same HS256 JWT format as business and customer
- * tokens (lib/auth.js), but carry role "partner", a `scope` claim, and a
+ * tokens (lib/auth/auth.js), but carry role "partner", a `scope` claim, and a
  * partnerId. They are deliberately NOT interchangeable with any other
  * session: a partner cannot reach a merchant route (role mismatch), a
  * customer cannot reach a partner route (scope mismatch), and a platform

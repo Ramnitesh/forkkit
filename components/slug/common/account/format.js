@@ -1,4 +1,4 @@
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone } from "@/lib/core/phone";
 
 export const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

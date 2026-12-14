@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { today } from "@/components/business/team/constants";
 import DailyLogCard from "@/components/business/team/daily-log-card";
 import AttendanceHistory from "@/components/business/team/attendance-history";
+import EmptyState from "@/components/common/empty-state";
 
 export default function DailyAttendance({
   history,
@@ -60,13 +61,7 @@ export default function DailyAttendance({
       </div>
 
       {!staffData?.staff.length ? (
-        <Card className="p-10 text-center">
-          <UserCheck className="mx-auto h-10 w-10 text-muted-foreground/30" />
-          <p className="mt-3 text-sm text-muted-foreground">
-            No team members yet. Add them from the Members &amp; Roles
-            tab.
-          </p>
-        </Card>
+        <EmptyState icon={UserCheck} title="No team members yet" description="Add them from the Members & Roles tab." />
       ) : (
         <section>
           <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useEffect } from "react";
-import { getDayShifts, getDayKey } from "@/lib/business-hours";
+import { getDayShifts, getDayKey } from "@/lib/business/business-hours";
 import { timeToMinutes, minutesToTime, getTimeSlotGroup } from "./date-utils";
 import { PERIODS } from "./config";
 

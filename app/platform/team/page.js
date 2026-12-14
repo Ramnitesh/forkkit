@@ -1,13 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Pencil, Shield } from "lucide-react";
+import { Plus, Pencil, Shield, Users } from "lucide-react";
 
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
-import PlatformSearch from "@/components/platform/ui/PlatformSearch";
-import LoadingState from "@/components/platform/ui/LoadingState";
-import EmptyState from "@/components/platform/ui/EmptyState";
-import Modal from "@/components/platform/ui/Modal";
+import PageHeader from "@/components/common/page-header";
+import SearchInput from "@/components/common/search-input";
+import DataList from "@/components/common/data-list";
+import ErrorAlert from "@/components/common/error-alert";
+import FormField from "@/components/common/form-field";
+import StatusBadge from "@/components/common/status-badge";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import Modal from "@/components/ui/modal";
 import { platformApi } from "@/components/platform/ui/platformApi";
 
 const PERMISSION_OPTIONS = [
@@ -132,70 +137,77 @@ export default function PlatformTeamPage() {
     }
   }
 
-  if (loading) return <LoadingState />;
+  const { pageRows, pagination } = useClientPagination(filtered, search.trim());
+
+  const columns = [
+    {
+      key: "member",
+      header: "Member",
+      cell: (user) => (
+        <>
+          <div className="font-medium text-foreground">{user.name || "Unnamed"}</div>
+          <div className="mt-1 text-xs text-muted-foreground">{user.phone || "-"}</div>
+        </>
+      ),
+    },
+    {
+      key: "access",
+      header: "Access",
+      cell: (user) => {
+        const perms = Array.isArray(user.platformPermissions) && user.platformPermissions.length ? user.platformPermissions : ["platform_super_admin"];
+        const isSuper = user.isSuperAdmin || perms.includes("platform_super_admin");
+        return (
+          <div className="flex flex-wrap gap-1.5">
+            {isSuper ? (
+              <StatusBadge tone="primary"><Shield className="h-3 w-3" />Super Admin</StatusBadge>
+            ) : (
+              perms.map((p) => <StatusBadge key={p}>{PERMISSION_OPTIONS.find((o) => o.key === p)?.label || p}</StatusBadge>)
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (user) => (
+        <StatusBadge tone={user.isActive === false ? "danger" : "success"}>{user.isActive === false ? "Disabled" : "Active"}</StatusBadge>
+      ),
+    },
+    {
+      key: "action",
+      header: "Action",
+      className: "text-right",
+      cell: (user) => (
+        <Button type="button" variant="secondary" size="sm" onClick={() => openEdit(user)}>
+          <Pencil className="h-3.5 w-3.5" /> Edit
+        </Button>
+      ),
+    },
+  ];
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Team & Access"
         description="Add platform admins and control which sections they can access."
         onRefresh={() => load(false)}
         refreshing={refreshing}
-        action={<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"><Plus className="h-4 w-4" />Add team member</button>}
+        actions={<Button type="button" onClick={openCreate}><Plus className="h-4 w-4" />Add team member</Button>}
       />
 
-      {error && <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      <ErrorAlert>{error}</ErrorAlert>
 
-      <PlatformSearch value={search} onChange={setSearch} placeholder="Search team members..." />
+      <SearchInput value={search} onChange={setSearch} placeholder="Search team members..." label="Search team" className="mb-4 max-w-xl" />
 
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b">
-              <tr>
-                <th className="text-left px-5 py-4 font-semibold">Member</th>
-                <th className="text-left px-5 py-4 font-semibold">Access</th>
-                <th className="text-left px-5 py-4 font-semibold">Status</th>
-                <th className="text-right px-5 py-4 font-semibold">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {filtered.map((user) => {
-                const perms = Array.isArray(user.platformPermissions) && user.platformPermissions.length ? user.platformPermissions : ["platform_super_admin"];
-                const isSuper = user.isSuperAdmin || perms.includes("platform_super_admin");
-                return (
-                  <tr key={user.id} className="hover:bg-slate-50">
-                    <td className="px-5 py-4">
-                      <div className="font-medium text-slate-900">{user.name || "Unnamed"}</div>
-                      <div className="text-xs text-slate-400 mt-1">{user.phone || "-"}</div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-wrap gap-1.5">
-                        {isSuper ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700"><Shield className="h-3 w-3" />Super Admin</span>
-                        ) : (
-                          perms.map((p) => <span key={p} className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">{PERMISSION_OPTIONS.find((o) => o.key === p)?.label || p}</span>)
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${user.isActive === false ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
-                        {user.isActive === false ? "Disabled" : "Active"}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <button type="button" onClick={() => openEdit(user)} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs font-medium">
-                        <Pencil className="h-3.5 w-3.5" /> Edit
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {!filtered.length && <EmptyState text="No team members found." />}
-      </div>
+      <DataList
+        columns={columns}
+        rows={pageRows}
+        loading={loading}
+        pagination={pagination}
+        itemLabel="members"
+        empty={{ icon: Users, title: "No team members found", description: search.trim() ? "Try a different search." : undefined }}
+      />
 
       {modalOpen && (
         <Modal
@@ -203,48 +215,43 @@ export default function PlatformTeamPage() {
           description={editing ? "Update access, phone number, or account status." : "Create a platform admin team member. They sign in with a phone verification code."}
           onClose={() => !saving && setModalOpen(false)}
           maxWidth="max-w-3xl"
-          footer={
-            <div className="flex justify-end gap-3">
-              <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border text-sm bg-secondary text-secondary-foreground" disabled={saving}>Cancel</button>
-              <button type="button" onClick={save} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium disabled:opacity-50" disabled={saving}>{saving ? "Saving..." : editing ? "Save changes" : "Create member"}</button>
-            </div>
-          }
+          onSave={save}
+          saving={saving}
+          saveLabel={editing ? "Save changes" : "Create member"}
         >
           <div className="space-y-5">
-            {saveError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{saveError}</div>}
+            <ErrorAlert>{saveError}</ErrorAlert>
 
             <div className="grid sm:grid-cols-2 gap-4">
-              <label className="block">
-                <span className="text-sm font-medium text-slate-700">Name</span>
-                <input value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} className="mt-1 w-full h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-500" />
-              </label>
-              <label className="block">
-                <span className="text-sm font-medium text-slate-700">Mobile number</span>
-                <input value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} className="mt-1 w-full h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-500" placeholder="Login mobile number" />
-              </label>
+              <FormField label="Name" htmlFor="member-name">
+                <Input id="member-name" value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} />
+              </FormField>
+              <FormField label="Mobile number" htmlFor="member-phone">
+                <Input id="member-phone" value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} placeholder="Login mobile number" />
+              </FormField>
             </div>
 
             {editing && (
-              <label className="flex items-center gap-3 text-sm text-slate-700">
-                <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((s) => ({ ...s, isActive: e.target.checked }))} className="h-4 w-4 rounded border-slate-300" />
+              <label className="flex items-center gap-3 text-sm text-foreground">
+                <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((s) => ({ ...s, isActive: e.target.checked }))} className="h-4 w-4 rounded border-border" />
                 Account active
               </label>
             )}
 
             <div>
-              <div className="text-sm font-medium text-slate-700 mb-2">Access</div>
+              <div className="text-sm font-medium text-foreground mb-2">Access</div>
               <div className="grid sm:grid-cols-2 gap-2">
                 {PERMISSION_OPTIONS.map((opt) => {
                   const checked = (form.platformPermissions || []).includes(opt.key);
                   return (
-                    <label key={opt.key} className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-sm cursor-pointer ${checked ? "border-indigo-200 bg-indigo-50/50" : "border-slate-200 bg-white"}`}>
-                      <input type="checkbox" checked={checked} onChange={() => togglePerm(opt.key)} className="h-4 w-4 rounded border-slate-300" />
-                      <span className="text-slate-800">{opt.label}</span>
+                    <label key={opt.key} className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-sm cursor-pointer ${checked ? "border-primary/30 bg-primary/10" : "border-border bg-card"}`}>
+                      <input type="checkbox" checked={checked} onChange={() => togglePerm(opt.key)} className="h-4 w-4 rounded border-border" />
+                      <span className="text-foreground">{opt.label}</span>
                     </label>
                   );
                 })}
               </div>
-              <p className="mt-2 text-xs text-slate-400">Super Admin gets full access. If you uncheck Super Admin, select specific sections.</p>
+              <p className="mt-2 text-xs text-muted-foreground">Super Admin gets full access. If you uncheck Super Admin, select specific sections.</p>
             </div>
           </div>
         </Modal>

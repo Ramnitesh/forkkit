@@ -1,5 +1,9 @@
 "use client";
 
+import ErrorAlert from "@/components/common/error-alert";
+import FormField from "@/components/common/form-field";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
 import { AlertTriangle, ShieldCheck, ShieldOff } from "lucide-react";
 
@@ -63,28 +67,28 @@ export default function TenantAccessPanel({ tenant, onChanged }) {
   return (
     <div>
       <div
-        className={`rounded-xl border p-4 ${ isSuspended ? "border-red-200 bg-red-50/60" : "border-emerald-200 bg-emerald-50/60" }`}
+        className={`rounded-xl border p-4 ${ isSuspended ? "border-danger/20 bg-danger-surface" : "border-success/20 bg-success-surface" }`}
       >
         <div className="flex items-start gap-3">
           <div
-            className={`shrink-0 h-9 w-9 rounded-full flex items-center justify-center ${ isSuspended ? "bg-red-100" : "bg-emerald-100" }`}
+            className={`shrink-0 h-9 w-9 rounded-full flex items-center justify-center ${ isSuspended ? "bg-danger-surface" : "bg-success-surface" }`}
           >
             {isSuspended ? (
-              <ShieldOff className="h-4.5 w-4.5 text-red-600" />
+              <ShieldOff className="h-4.5 w-4.5 text-danger" />
             ) : (
-              <ShieldCheck className="h-4.5 w-4.5 text-emerald-600" />
+              <ShieldCheck className="h-4.5 w-4.5 text-success" />
             )}
           </div>
 
           <div className="min-w-0 flex-1">
             <h3
-              className={`font-semibold ${ isSuspended ? "text-red-900" : "text-emerald-900" }`}
+              className={`font-semibold ${ isSuspended ? "text-danger" : "text-success" }`}
             >
               {isSuspended ? "Access suspended" : "Access active"}
             </h3>
 
             <p
-              className={`mt-1 text-sm ${ isSuspended ? "text-red-700" : "text-emerald-700" }`}
+              className={`mt-1 text-sm ${ isSuspended ? "text-danger" : "text-success" }`}
             >
               {isSuspended
                 ? "This business cannot sign in, and its storefront, checkout and bookings are closed. All of its data is kept."
@@ -92,7 +96,7 @@ export default function TenantAccessPanel({ tenant, onChanged }) {
             </p>
 
             {isSuspended && tenant?.suspendedAt && (
-              <p className="mt-1.5 text-xs text-red-600">
+              <p className="mt-1.5 text-xs text-danger">
                 Since {new Date(tenant.suspendedAt).toLocaleString("en-IN")}
               </p>
             )}
@@ -100,55 +104,30 @@ export default function TenantAccessPanel({ tenant, onChanged }) {
         </div>
       </div>
 
-      {error && (
-        <p className="mt-4 text-sm font-medium text-red-600">{error}</p>
-      )}
+      <div className="mt-4"><ErrorAlert>{error}</ErrorAlert></div>
 
       {message && (
-        <p className="mt-4 text-sm font-medium text-emerald-700">{message}</p>
+        <p className="mt-4 text-sm font-medium text-success">{message}</p>
       )}
 
       {!isSuspended && (
         <div className="mt-5">
-          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-            Reason (shown to the business)
-          </label>
+          <FormField label="Reason (shown to the business)" htmlFor="suspend-reason" hint="The owner sees this on the login screen. Leave blank for a generic message.">
+            <Textarea id="suspend-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder="e.g. Payment overdue - contact support to restore" />
+          </FormField>
 
-          <textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            rows={2}
-            placeholder="e.g. Payment overdue - contact support to restore"
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-400 resize-none"
-          />
-
-          <p className="mt-1.5 text-xs text-slate-400">
-            The owner sees this on the login screen. Leave blank for a
-            generic message.
-          </p>
-
-          <button
-            type="button"
-            disabled={working}
-            onClick={() => setConfirm("suspended")}
-            className="mt-4 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <Button type="button" variant="destructive" className="mt-4" disabled={working} onClick={() => setConfirm("suspended")}>
             <ShieldOff className="h-4 w-4" />
             {working ? "Working..." : "Suspend access"}
-          </button>
+          </Button>
         </div>
       )}
 
       {isSuspended && (
-        <button
-          type="button"
-          disabled={working}
-          onClick={() => setConfirm("active")}
-          className="mt-5 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
+        <Button type="button" className="mt-5" disabled={working} onClick={() => setConfirm("active")}>
           <ShieldCheck className="h-4 w-4" />
           {working ? "Working..." : "Restore access"}
-        </button>
+        </Button>
       )}
 
       <ConfirmDialog
@@ -156,7 +135,7 @@ export default function TenantAccessPanel({ tenant, onChanged }) {
         title="Suspend this business?"
         message={
           <>
-            <span className="font-semibold text-red-600">{tenant?.name}</span>{" "}
+            <span className="font-semibold text-danger">{tenant?.name}</span>{" "}
             will immediately lose access everywhere - the owner and
             staff cannot sign in, the dashboard is closed, and the
             public storefront, checkout and bookings all return an

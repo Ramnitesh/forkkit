@@ -7,21 +7,21 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Store } from "lucide-react";
-import { getIndustry } from "@/lib/industries";
+import { getIndustry } from "@/lib/business/industries";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getIndustrySetup,
   getIndustryTemplate,
   getDefaultIndustrySetup,
   isKnownIndustry,
-} from "@/lib/industry-setup";
-import { normalizePhone } from "@/lib/phone";
+} from "@/lib/business/industry-setup";
+import { normalizePhone } from "@/lib/core/phone";
 import { getCurrentLocation } from "@/lib/utils";
 import SignupHeader from "@/components/signup/signup-header";
 import StepBar from "@/components/signup/step-bar";
-import BusinessStep from "@/components/signup/business-step";
-import StorefrontStep from "@/components/signup/storefront-step";
-import VerifyStep from "@/components/signup/verify-step";
+import BusinessStep from "@/components/signup/steps/business-step";
+import StorefrontStep from "@/components/signup/steps/storefront-step";
+import VerifyStep from "@/components/signup/steps/verify-step";
 import SignupNavigation from "@/components/signup/signup-navigation";
 import {
   FALLBACK_STYLE,
@@ -29,11 +29,11 @@ import {
   INITIAL_FORM,
   slugify,
 } from "@/components/signup/constants";
-import { usePhoneSignup } from "@/components/signup/use-phone-signup";
-import { useReferral } from "@/components/signup/use-referral";
-import { useSignupDraft } from "@/components/signup/use-signup-draft";
-import { useSignupOtp } from "@/components/signup/use-signup-otp";
-import { useSlugAvailability } from "@/components/signup/use-slug-availability";
+import { usePhoneSignup } from "@/components/signup/hooks/use-phone-signup";
+import { useReferral } from "@/components/signup/hooks/use-referral";
+import { useSignupDraft } from "@/components/signup/hooks/use-signup-draft";
+import { useSignupOtp } from "@/components/signup/hooks/use-signup-otp";
+import { useSlugAvailability } from "@/components/signup/hooks/use-slug-availability";
 
 /* Splits a "Step N of 3" label so the intro step (no industry) still reads
  * consistently with an industry-first signup. */

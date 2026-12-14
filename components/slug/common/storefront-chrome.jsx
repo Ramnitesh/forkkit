@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { usePathname } from "next/navigation";
 
-import { useCart } from "@/lib/cart-store";
+import { useCart } from "@/lib/storefront/cart-store";
 
 import StorefrontHeader from "./storefront-header";
 import StorefrontMoreSheet from "./storefront-more-sheet";

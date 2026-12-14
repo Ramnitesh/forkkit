@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/business/navigation";
 
 export function CheckoutHeader({ slug, isSalon, brandSolidStyle }) {
   return (

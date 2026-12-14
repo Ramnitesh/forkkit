@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/business/navigation";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

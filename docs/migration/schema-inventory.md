@@ -3,11 +3,11 @@
 ## Purpose
 
 Record the current schema surface and data-changing bootstrap operations in
-`lib/mongodb.js` before extracting them into versioned migrations.
+`lib/core/mongodb.js` before extracting them into versioned migrations.
 
 ## Audit Scope and Confidence
 
-- Source reviewed: `lib/mongodb.js`
+- Source reviewed: `lib/core/mongodb.js`
 - 47 `CREATE TABLE IF NOT EXISTS` declarations were found.
 - Additional schema changes use helper-generated `ALTER TABLE` statements,
   conditional renames, index creation, and data backfills.

@@ -1,11 +1,11 @@
 ---
 name: split-large-file
-description: Split an oversized source file (over 800–1000 lines, e.g. app/business/orders/page.js or lib/mongodb.js) into smaller modules without changing behaviour. Use only when the user asks to split, break up or refactor a large file.
+description: Split an oversized source file (over 800–1000 lines, e.g. app/business/orders/page.js or lib/core/mongodb.js) into smaller modules without changing behaviour. Use only when the user asks to split, break up or refactor a large file.
 ---
 
 # Split a large file
 
-Goal: shrink one oversized file below the hard limit of 1000 lines (`lib/file-size-audit.mjs`) with zero behaviour change. Do one file per task or PR.
+Goal: shrink one oversized file below the hard limit of 1000 lines (`lib/core/file-size-audit.mjs`) with zero behaviour change. Do one file per task or PR.
 
 ## 1. Map it without reading it whole
 - Run `wc -l <file>` and `npm run audit:file-size` to see the current size and limits.

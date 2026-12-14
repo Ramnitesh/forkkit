@@ -14,7 +14,7 @@ elsewhere. Two kinds of secret are there today:
 | Customer token | `indocia-customer-token-<slug>` | 7 days | One customer at one store, wallet included |
 | Phone-verification (Supabase) session | `jalkhata-auth` | Refreshes itself | **A new business or partner sign-in, with no PIN** |
 
-The last row is the most serious. `lib/supabase.js` keeps the OTP session, nothing
+The last row is the most serious. `lib/core/supabase.js` keeps the OTP session, nothing
 signs it out, and `/api/business/login` and `/api/partner/login` accept its access
 token in place of the PIN. Moving only our own tokens would leave this open.
 
@@ -56,7 +56,7 @@ Each stage ships on its own and can be reverted on its own.
 
 ### 0. Stop keeping the OTP session (done)
 
-- `persistSession: false` in `lib/supabase.js`, as `lib/platform-supabase.js` does.
+- `persistSession: false` in `lib/core/supabase.js`, as `lib/platform/platform-supabase.js` does.
 - Remove the stored `jalkhata-auth` entry when the app loads.
 - Check OTP sign-in and signup for business and partner.
 
@@ -68,7 +68,7 @@ it is revoked in Supabase.
 1. Server: sign-in sets the cookie and still returns the token. The helper reads
    the `Authorization` header if there is one, else the cookie. Add the origin
    check, and `/api/partner/session`: `POST` swaps a stored token for the cookie,
-   `DELETE` signs out. The shared code is `lib/session-cookies.mjs`.
+   `DELETE` signs out. The shared code is `lib/auth/session-cookies.mjs`.
 2. Browser: on load, swap any stored token and delete it. Stop sending the header
    (`components/partner/partnerApi.js`). Sign-out calls the new route.
 

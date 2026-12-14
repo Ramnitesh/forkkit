@@ -13,8 +13,8 @@ import {
   Activity,
 } from "lucide-react";
 
-import { getTenantUrl } from "@/lib/navigation";
-import { createId } from "@/lib/id";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { createId } from "@/lib/core/id";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
@@ -22,7 +22,7 @@ import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import {
   getStoredCustomer,
   customerAuthHeaders,
-} from "@/lib/customer-session";
+} from "@/lib/auth/customer-session";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

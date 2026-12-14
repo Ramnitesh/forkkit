@@ -1,19 +1,8 @@
+import StatusBadge from "@/components/common/status-badge";
+
 export default function RoleBadge({ role }) {
   const normalized = String(role || "").toLowerCase();
+  const tone = ["admin", "superadmin", "owner"].includes(normalized) ? "primary" : "info";
 
-  let classes = "bg-blue-50 text-blue-700";
-
-  if (normalized === "admin" || normalized === "superadmin") {
-    classes = "bg-purple-50 text-primary";
-  } else if (normalized === "owner") {
-    classes = "bg-indigo-50 text-indigo-700";
-  }
-
-  return (
-    <span
-      className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${classes}`}
-    >
-      {role || "user"}
-    </span>
-  );
+  return <StatusBadge tone={tone}>{role || "user"}</StatusBadge>;
 }

@@ -1,22 +1,22 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { getTenantEnabledModules } from "@/lib/wallet";
+import { getTenantEnabledModules } from "@/lib/growth/wallet";
 import {
   ACCOMMODATION_RESOURCE_LIMIT,
   isAccommodationBusiness,
-} from "@/lib/accommodation";
-import { getStaffRecordScope } from "@/lib/staff-access";
+} from "@/lib/bookings/accommodation";
+import { getStaffRecordScope } from "@/lib/auth/staff-access";
 import {
   makeUnmappedResource,
   normalizeResourceAmenities,
   normalizeResourceDescription,
-} from "@/lib/resource-details";
-import { resolveResourceAmenities } from "@/lib/resource-settings";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/bookings/resource-details";
+import { resolveResourceAmenities } from "@/lib/bookings/resource-settings";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 const RESOURCE_TYPES = [
   "table",

@@ -4,13 +4,13 @@
  * checked the permission. A handler returns nothing when the action is not one
  * of its own.
  *
- * An empty permission list means full access (see lib/platform-permissions.js),
+ * An empty permission list means full access (see lib/platform/platform-permissions.js),
  * so only a full-access admin may save one, and nobody can hand out a section
  * they cannot open themselves.
  */
 import crypto from "node:crypto";
-import { normalizePhone, phoneLookupValues } from "@/lib/phone";
-import { isPlatformSuperAdmin, normalizePlatformPermissions } from "@/lib/platform-permissions";
+import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
+import { isPlatformSuperAdmin, normalizePlatformPermissions } from "@/lib/platform/platform-permissions";
 import { json } from "@/api/_lib/platform/shared";
 
 const TEAM_COLUMNS = `

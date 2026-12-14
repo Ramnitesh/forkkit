@@ -6,7 +6,7 @@ import {
   isCustomerLinked as computeCustomerLinked,
   getMembershipBlocker,
   estimateMembershipDiscount,
-} from "@/lib/booking-membership";
+} from "@/lib/bookings/booking-membership";
 
 /* Display-only money figures; /api/booking re-computes all of them. */
 export function useBookingPricing({

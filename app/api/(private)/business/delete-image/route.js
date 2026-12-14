@@ -1,10 +1,10 @@
-import { isStoreImage } from "@/lib/media-paths.mjs";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { isStoreImage } from "@/lib/core/media-paths.mjs";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { deleteImage } from "@/api/_lib/media";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /** DELETE /api/business/delete-image - delete one or more Cloudinary images. */
 export async function DELETE(request) {

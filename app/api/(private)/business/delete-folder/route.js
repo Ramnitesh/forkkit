@@ -1,10 +1,10 @@
-import { isSafeFolder } from "@/lib/media-paths.mjs";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { isSafeFolder } from "@/lib/core/media-paths.mjs";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { deleteFolder } from "@/api/_lib/media";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /** DELETE /api/business/delete-folder - delete a Cloudinary folder. */
 export async function DELETE(request) {

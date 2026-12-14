@@ -1,6 +1,6 @@
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
-import { sendCustomerPushTest } from "@/lib/notifications";
+import { sendCustomerPushTest } from "@/lib/messaging/notifications";
 
 export async function POST(request) {
   const { customer, error } = await requireCustomer(request);

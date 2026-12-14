@@ -1,7 +1,7 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { toDisplayName } from "@/lib/display-name";
+import { toDisplayName } from "@/lib/core/display-name";
 import { initialsOf } from "./notification-format";
 
 export default function ProfileMenu({

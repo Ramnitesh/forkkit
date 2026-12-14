@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { kindForMode, canonicalStatusKey } from "@/lib/order-status-config";
-import { canEditRecord } from "@/lib/order-status";
+import { kindForMode, canonicalStatusKey } from "@/lib/orders/order-status-config";
+import { canEditRecord } from "@/lib/orders/order-status";
 import { DEFAULT_TAX_RATE, orderEditSnapshot, cartSnapshot } from "./helpers";
 
 /* The register's own state and what counts as an unsaved edit. */

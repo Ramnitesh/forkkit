@@ -1,5 +1,5 @@
 "use client";
-import { endBusinessSession, moveStoredBusinessToken } from "@/lib/business-session";
+import { endBusinessSession, moveStoredBusinessToken } from "@/lib/auth/business-session";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -33,26 +33,26 @@ import {
   BedDouble,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import LoadingScreen from "@/components/loading-screen";
-import { getTenantUrl } from "@/lib/navigation";
-import { toDisplayName } from "@/lib/display-name";
-import { useTenantStore } from "@/lib/tenant-store";
+import LoadingScreen from "@/components/common/loading-screen";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { toDisplayName } from "@/lib/core/display-name";
+import { useTenantStore } from "@/lib/business/tenant-store";
 import {
   useOutletStore,
   loadSavedOutletId,
   saveOutletId,
-} from "@/lib/outlet-context";
-import { isServiceTemplate } from "@/lib/product-types";
-import { getDayShifts, WEEK_DAYS } from "@/lib/business-hours";
-import { isAlwaysOpenTemplate } from "@/lib/business-capabilities";
-import { isAccommodationBusiness } from "@/lib/accommodation";
-import { getIndustry } from "@/lib/industries";
-import { canAccess } from "@/lib/permissions";
-import { canAccessBusinessRoute } from "@/lib/business-route-access";
-import { resolveReturnSettings } from "@/lib/return-settings";
+} from "@/lib/business/outlet-context";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
+import { getDayShifts, WEEK_DAYS } from "@/lib/business/business-hours";
+import { isAlwaysOpenTemplate } from "@/lib/business/business-capabilities";
+import { isAccommodationBusiness } from "@/lib/bookings/accommodation";
+import { getIndustry } from "@/lib/business/industries";
+import { canAccess } from "@/lib/auth/permissions";
+import { canAccessBusinessRoute } from "@/lib/auth/business-route-access";
+import { resolveReturnSettings } from "@/lib/business/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
 import BusinessErrorTracker from "@/components/analytics/BusinessErrorTracker";
-import AppHeader from "@/components/business/app-header";
+import AppHeader from "@/components/business/header/app-header";
 
 const BUSINESS_PAGE_NAMES = {
   activity: "Activity",
@@ -351,7 +351,7 @@ export default function BusinessLayout({ children }) {
    * One gate for every business page. The sidebar hides links a user cannot
    * use, but that is only cosmetic - this uses the authoritative role and
    * permissions from /business/me to bounce deep links and typed URLs before
-   * the page content is rendered. See lib/business-route-access.js for the
+   * the page content is rendered. See lib/auth/business-route-access.js for the
    * route -> role/permission map (deny-by-default for unknown routes).
    */
   useEffect(() => {

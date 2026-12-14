@@ -1,10 +1,10 @@
-import { verifyToken } from "@/lib/auth";
-import { isSameOrigin, PARTNER_SESSION_COOKIE, setSessionCookie } from "@/lib/session-cookies.mjs";
+import { verifyToken } from "@/lib/auth/auth";
+import { isSameOrigin, PARTNER_SESSION_COOKIE, setSessionCookie } from "@/lib/auth/session-cookies.mjs";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { signPartnerToken } from "@/api/_lib/partner-auth";
-import { getDb } from "@/lib/mongodb";
-import { normalizePhone, phoneLookupValues } from "@/lib/phone";
+import { getDb } from "@/lib/core/mongodb";
+import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 import {
   clearLoginPinFailures,
   hashLoginPin,
@@ -12,8 +12,8 @@ import {
   isValidLoginPin,
   recordLoginPinFailure,
   verifyLoginPin,
-} from "@/lib/login-pin";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
+} from "@/lib/auth/login-pin";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 
 /**
  * POST /api/partner/login - OTP setup/reset or phone-and-PIN sign-in.

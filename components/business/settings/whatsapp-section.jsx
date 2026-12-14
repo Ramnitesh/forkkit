@@ -6,8 +6,9 @@ import { Switch } from "@/components/ui/switch";
 import {
   DEFAULT_ENQUIRY_WHATSAPP_MESSAGE,
   formatEnquiryWhatsAppMessage,
-} from "@/lib/whatsapp-settings";
+} from "@/lib/messaging/whatsapp-settings";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 export function WhatsappSection({ whatsappSettings, isBusy, setEnquirySettings, t, setAfterOrderSettings }) {
   return (
@@ -50,8 +51,8 @@ export function WhatsappSection({ whatsappSettings, isBusy, setEnquirySettings, 
                 {"{phone}"}, {"{notes}"}, {"{mode}"}.
               </p>
 
-              <textarea
-                className="mt-2 min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              <Textarea
+                className="mt-2 min-h-[100px]"
                 maxLength={2000}
                 disabled={isBusy}
                 value={whatsappSettings.enquiry.message}

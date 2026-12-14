@@ -1,4 +1,4 @@
-import { errorRecorder } from "@/lib/server-error-tracking";
+import { errorRecorder } from "@/lib/core/server-error-tracking";
 import { json } from "@/api/_lib/helpers";
 import { readPublicBody } from "@/api/_lib/public-limit";
 

@@ -3,8 +3,8 @@ import { requireCustomer } from "@/api/_lib/customer-auth";
 import {
   listCustomerNotifications,
   markCustomerNotificationsRead,
-} from "@/lib/notifications";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/messaging/notifications";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 export async function GET(request) {
   const { customer, error } = await requireCustomer(request);

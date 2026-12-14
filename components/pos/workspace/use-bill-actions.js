@@ -3,12 +3,12 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { printKitchenTicket, printOrderBill } from "@/lib/pos/print";
-import { buildInvoiceShareUrl, withInvoiceReturnTo } from "@/lib/invoice-share";
-import { canEditRecord } from "@/lib/order-status";
-import { orderBalanceDue } from "@/lib/order-payments";
-import { formatInvoiceWhatsAppMessage, resolvePaymentSettings } from "@/lib/payment-settings";
+import { buildInvoiceShareUrl, withInvoiceReturnTo } from "@/lib/orders/invoice-share";
+import { canEditRecord } from "@/lib/orders/order-status";
+import { orderBalanceDue } from "@/lib/payments/order-payments";
+import { formatInvoiceWhatsAppMessage, resolvePaymentSettings } from "@/lib/payments/payment-settings";
 import { inr, recordKindLabel } from "@/components/pos/shared/pos-utils";
-import { buildWhatsAppUrl, openExternalUrl } from "@/lib/phone";
+import { buildWhatsAppUrl, openExternalUrl } from "@/lib/core/phone";
 
 /* Kitchen ticket, bill, invoice and hold. */
 export function useBillActions({

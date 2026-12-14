@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ROOT_DOMAIN, getTenantUrl } from "@/lib/navigation";
-import { toDisplayName } from "@/lib/display-name";
-import { hasPermission } from "@/lib/permissions";
-import { canAccessBusinessRoute } from "@/lib/business-route-access";
-import { isServiceTemplate } from "@/lib/product-types";
-import { getBusinessStatusLabel } from "@/lib/business-hours";
-import { isAlwaysOpenTemplate } from "@/lib/business-capabilities";
+import { ROOT_DOMAIN, getTenantUrl } from "@/lib/business/navigation";
+import { toDisplayName } from "@/lib/core/display-name";
+import { hasPermission } from "@/lib/auth/permissions";
+import { canAccessBusinessRoute } from "@/lib/auth/business-route-access";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
+import { getBusinessStatusLabel } from "@/lib/business/business-hours";
+import { isAlwaysOpenTemplate } from "@/lib/business/business-capabilities";
 import { DashboardCharts } from "@/components/business/dashboard/lazy";
 import { getGreeting } from "@/components/business/dashboard/greeting";
 import { getDashboardLabels } from "@/components/business/dashboard/labels";

@@ -1,6 +1,6 @@
 import { Utensils, BedDouble, Armchair, Car, Monitor, CalendarClock } from "lucide-react";
-import { stayDetailsFromOrder } from "@/lib/stay-details";
-import { formatTimeShort } from "@/lib/business-hours";
+import { stayDetailsFromOrder } from "@/lib/bookings/stay-details";
+import { formatTimeShort } from "@/lib/business/business-hours";
 import { parseBookingMoment, getBookingEndMoment } from "./booking-time";
 import { formatCalendarDate, formatTime, sameDay } from "./format";
 

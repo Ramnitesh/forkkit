@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 
-import { isBusinessApiToken, verifyToken } from "@/lib/auth";
-import { businessSessionToken } from "@/lib/session-cookies.mjs";
-import { getDb } from "@/lib/mongodb";
-import { toE164 } from "@/lib/supabase";
-import { tokenHasPermission, hasPermission } from "@/lib/permissions";
-import { MODULES } from "@/lib/modules";
-import { getTenantEnabledModules } from "@/lib/wallet";
-import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
+import { isBusinessApiToken, verifyToken } from "@/lib/auth/auth";
+import { businessSessionToken } from "@/lib/auth/session-cookies.mjs";
+import { getDb } from "@/lib/core/mongodb";
+import { toE164 } from "@/lib/core/supabase";
+import { tokenHasPermission, hasPermission } from "@/lib/auth/permissions";
+import { MODULES } from "@/lib/business/modules";
+import { getTenantEnabledModules } from "@/lib/growth/wallet";
+import { getTenantAccess, tenantSuspendedError } from "@/lib/auth/tenant-access";
 import { err } from "./helpers";
 
 /**

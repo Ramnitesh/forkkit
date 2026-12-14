@@ -17,18 +17,18 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { normalizeProductValue } from "@/lib/product-types";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
-import { badgeList } from "@/lib/badges";
-import { resolveProductLabel } from "@/lib/storefront-settings";
+import { badgeList } from "@/lib/business/badges";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
 import {
   LabelChips,
   productLabelValueText,
 } from "@/components/slug/common/product-label";
 
-import { getTenantUrl } from "@/lib/navigation";
-import { productRef } from "@/lib/product-slug";
-import { toDisplayName } from "@/lib/display-name";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { productRef } from "@/lib/catalog/product-slug";
+import { toDisplayName } from "@/lib/core/display-name";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -79,7 +79,7 @@ export default function OrderPage({
   /*
    * Whether to show a Veg/Non-Veg or Men/Women label is an industry-level
    * decision (with optional custom option names), not a hard-coded
-   * template check. See lib/storefront-settings.js.
+   * template check. See lib/storefront/storefront-settings.js.
    */
   const productLabel = resolveProductLabel(t);
 

@@ -1,7 +1,7 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { listCoupons, COUPON_FEATURE_KEY } from "@/lib/coupons";
+import { listCoupons, COUPON_FEATURE_KEY } from "@/lib/growth/coupons";
 
 /**
  * GET /api/business/coupons

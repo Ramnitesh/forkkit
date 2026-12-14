@@ -10,11 +10,11 @@ import {
   Utensils,
   Star,
 } from "lucide-react";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone } from "@/lib/core/phone";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
-import { getGoogleMapsUrl } from "@/lib/navigation";
+import { getGoogleMapsUrl } from "@/lib/business/navigation";
 
 /* Banner header and the delivery, pickup and table buttons. */
 export default function RestaurantHero({

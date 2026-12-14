@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { buildStageStatusMap } from "@/lib/order-status-config";
+import { buildStageStatusMap } from "@/lib/orders/order-status-config";
 
 /* The rows shown for the open stage. */
 export function useVisibleOrders({ orders, typeFilter, getRecordType, paymentFilter, stages, activeStage }) {

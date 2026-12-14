@@ -2,13 +2,13 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { getTenantUrl } from "@/lib/navigation";
-import { productRef } from "@/lib/product-slug";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { productRef } from "@/lib/catalog/product-slug";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getReadableTextColor } from "@/lib/utils";
-import { resolveProductLabel } from "@/lib/storefront-settings";
-import { normalizeProductValue } from "@/lib/product-types";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
 import {
   LabelChips,
   filterByProductLabel,
@@ -213,7 +213,7 @@ function ThaliCategory({
 export default function ThaliMode({ data, slug, dietFilter, setDietFilter }) {
   const t = data?.tenant || {};
 
-  /* Industry-level decision (see lib/storefront-settings.js). */
+  /* Industry-level decision (see lib/storefront/storefront-settings.js). */
   const productLabel = resolveProductLabel(t);
 
   /* =======================================================

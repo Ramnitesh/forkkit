@@ -2,7 +2,7 @@
 
 import { Settings2, Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { trackBusinessEvent } from "@/lib/client-track";
+import { trackBusinessEvent } from "@/lib/core/client-track";
 
 export function CardFooter({
   isActive,

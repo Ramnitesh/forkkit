@@ -1,11 +1,11 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import {
   attachPaymentProof,
   settleUpiPaymentFromProof,
-} from "@/lib/payment-proof";
+} from "@/lib/payments/payment-proof";
 
 const ORDER_QUERY = `
   SELECT

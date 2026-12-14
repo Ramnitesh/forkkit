@@ -1,6 +1,6 @@
-import { normalizeBadges } from "@/lib/badges";
-import { normalizeProductValue } from "@/lib/product-types";
-import { resolveVariantPricingMode } from "@/lib/variant-combinations";
+import { normalizeBadges } from "@/lib/business/badges";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
+import { resolveVariantPricingMode } from "@/lib/catalog/variant-combinations";
 import { BLANK } from "./blank-product";
 
 /* Editing or copying an item, and changing its category. */

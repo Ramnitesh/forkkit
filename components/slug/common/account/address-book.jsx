@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { newAddressId } from "@/lib/addresses";
+import { newAddressId } from "@/lib/core/addresses";
 import { getReadableColor } from "@/lib/utils";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 
 /* =========================================================
    ADDRESS BOOK

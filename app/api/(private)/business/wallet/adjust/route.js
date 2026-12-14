@@ -1,14 +1,14 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 import {
   applyWalletTransaction,
   adjustCustomerPoints,
   syncCustomerMembershipTier,
   tenantHasWallet,
-} from "@/lib/wallet";
+} from "@/lib/growth/wallet";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * POST /api/business/wallet/adjust

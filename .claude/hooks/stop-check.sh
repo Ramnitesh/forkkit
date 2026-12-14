@@ -13,7 +13,7 @@ if ! out=$(npx --no-install biome lint 2>&1); then
   exit 2
 fi
 # Same files as `npm test`; the spec reporter lists failures at the end.
-if ! out=$(node --test --test-reporter=spec "tests/*.test.mjs" 2>&1); then
+if ! out=$(node --test --test-reporter=spec "tests/unit/**/*.test.mjs" 2>&1); then
   printf 'npm test failed - fix before finishing:\n%s\n' "$(printf '%s' "$out" | tail -40)" >&2
   exit 2
 fi

@@ -4,8 +4,8 @@ import {
   getCommissionTotals,
   listCommissionsForAccount,
   qualifyPendingCommissions,
-} from "@/lib/partner-commission";
-import { getPartnerSettings } from "@/lib/partners";
+} from "@/lib/partner/partner-commission";
+import { getPartnerSettings } from "@/lib/partner/partners";
 
 /**
  * GET /api/partner/earnings - commission history + running totals.

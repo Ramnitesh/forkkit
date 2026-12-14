@@ -1,14 +1,14 @@
 "use client";
 
 import { useMemo, useEffect, useCallback } from "react";
-import { supportsDelivery } from "@/lib/business-capabilities";
+import { supportsDelivery } from "@/lib/business/business-capabilities";
 import {
   orderItemsFromCart,
   resourceQuantitiesFromCart,
   computeCartPricing,
 } from "@/components/pos/shared/pos-utils";
 import { quoteOrder, apiJson, refreshHeldOrders } from "@/lib/pos/api";
-import { getRecordKind } from "@/lib/record-access";
+import { getRecordKind } from "@/lib/auth/record-access";
 import { isResourceMode } from "./helpers";
 
 /* Prices the cart and keeps held orders and resources current. */

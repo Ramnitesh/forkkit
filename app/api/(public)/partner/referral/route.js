@@ -1,5 +1,5 @@
 import { json, err } from "@/api/_lib/helpers";
-import { getPartnerAccountByCode, getPartnerSettings } from "@/lib/partners";
+import { getPartnerAccountByCode, getPartnerSettings } from "@/lib/partner/partners";
 
 /**
  * GET /api/partner/referral?code=XXXX

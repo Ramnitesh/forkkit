@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 
-import { signToken, verifyToken } from "@/lib/auth";
-import { customerSessionToken } from "@/lib/session-cookies.mjs";
-import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
+import { signToken, verifyToken } from "@/lib/auth/auth";
+import { customerSessionToken } from "@/lib/auth/session-cookies.mjs";
+import { getTenantAccess, tenantSuspendedError } from "@/lib/auth/tenant-access";
 import { err } from "./helpers";
 
 /**
  * Shared auth helpers for customer (storefront) API routes.
  *
  * Customer tokens use the same HS256 JWT format as business tokens
- * (lib/auth.js) but carry role "customer", a customerId claim, and are
+ * (lib/auth/auth.js) but carry role "customer", a customerId claim, and are
  * scoped to exactly one tenant via tenantId + tenantSlug.
  */
 

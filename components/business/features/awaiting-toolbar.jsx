@@ -1,6 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
+import SearchInput from "@/components/common/search-input";
 
 export function AwaitingToolbar({ searchQuery, setSearchQuery }) {
   return (
@@ -13,17 +14,7 @@ export function AwaitingToolbar({ searchQuery, setSearchQuery }) {
           Track features from all your pending payment requests.
         </p>
       </div>
-      <label className="relative block w-full sm:w-64">
-        <span className="sr-only">Search awaiting features</span>
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Find an awaiting feature"
-          className="h-10 w-full rounded-xl border bg-background pl-9 pr-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
-        />
-      </label>
+      <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Find an awaiting feature" label="Search awaiting features" className="w-full sm:w-64 sm:flex-none" />
     </section>
   );
 }

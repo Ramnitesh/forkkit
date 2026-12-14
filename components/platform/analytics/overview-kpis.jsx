@@ -1,7 +1,7 @@
 "use client";
 
 import { Eye, Users, Store, LogIn, UserPlus } from "lucide-react";
-import Kpi from "@/components/platform/analytics/kpi";
+import StatCard from "@/components/common/stat-card";
 
 export default function OverviewKpis({
   kpis,
@@ -10,43 +10,37 @@ export default function OverviewKpis({
   signupDropOffs,
 }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-      <Kpi icon={Eye} label="Views in period" value={kpis.views} />
-      <Kpi
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <StatCard large icon={Eye} label="Views in period" value={Number(kpis.views || 0).toLocaleString("en-IN")} />
+      <StatCard large
         icon={Users}
         label="Unique visitors"
-        value={kpis.visitors}
-        accent="text-indigo-500"
+        value={Number(kpis.visitors || 0).toLocaleString("en-IN")}
       />
-      <Kpi
+      <StatCard large
         icon={Store}
         label={`Active stores · ${days}d`}
-        value={kpis.activeStores}
-        accent="text-primary"
+        value={Number(kpis.activeStores || 0).toLocaleString("en-IN")}
       />
-      <Kpi
+      <StatCard large
         icon={LogIn}
         label="Login attempts"
-        value={kpis.loginAttempts}
-        accent="text-emerald-500"
+        value={Number(kpis.loginAttempts || 0).toLocaleString("en-IN")}
       />
-      <Kpi
+      <StatCard large
         icon={UserPlus}
         label="Signup starts"
-        value={kpis.signupAttempts}
-        accent="text-fuchsia-500"
+        value={Number(kpis.signupAttempts || 0).toLocaleString("en-IN")}
       />
-      <Kpi
+      <StatCard large
         icon={UserPlus}
         label="Signup completed"
-        value={signupCompleted}
-        accent="text-emerald-500"
+        value={Number(signupCompleted || 0).toLocaleString("en-IN")}
       />
-      <Kpi
+      <StatCard large
         icon={UserPlus}
         label="Signup drop-offs"
-        value={signupDropOffs}
-        accent="text-rose-500"
+        value={Number(signupDropOffs || 0).toLocaleString("en-IN")}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 import { toast } from "sonner";
-import { normalizePhone } from "@/lib/booking-membership";
-import { isServiceTemplate } from "@/lib/product-types";
+import { normalizePhone } from "@/lib/bookings/booking-membership";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
 
 /*
  * `identity` overrides the name and number this checks.

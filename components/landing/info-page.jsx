@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Footer, Navbar } from "@/components/landing/IndustryLandingPage";
 import JsonLd from "@/components/seo/json-ld";
-import { getIndustryLanding } from "@/lib/industry-landing-data";
+import { getIndustryLanding } from "@/lib/marketing/industry-landing-data";
 import {
   breadcrumbJsonLd,
   faqJsonLd,
-} from "@/lib/seo";
+} from "@/lib/marketing/seo";
 
 /*
  * Server-rendered template for product / use-case pages

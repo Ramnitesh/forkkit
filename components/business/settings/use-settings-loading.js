@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { resolveDeliverySettings } from "@/lib/delivery";
+import { resolveDeliverySettings } from "@/lib/orders/delivery";
 
 /* Loads the business and user, and keeps the open tab in the URL. */
 export function useSettingsLoading({

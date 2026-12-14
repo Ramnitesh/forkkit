@@ -2,16 +2,20 @@
 
 /* Commission rates and programme rules. */
 
+import FormField from "@/components/common/form-field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
 export function PartnerSettingsTab({
   settings,
   updateSetting,
   saveSettings,
 }) {
   return (
-    <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-6">
+    <div className="space-y-6 rounded-xl border border-border bg-card p-6">
       <div>
-        <h2 className="font-semibold text-slate-900">Commission rates</h2>
-        <p className="text-sm text-slate-500">
+        <h2 className="font-semibold text-foreground">Commission rates</h2>
+        <p className="text-sm text-muted-foreground">
           Percent of an eligible payment. Defaults: 20% direct partner,
           15% agent + 5% team owner.
         </p>
@@ -24,23 +28,9 @@ export function PartnerSettingsTab({
           ["teamOwnerRate", "Team owner %"],
           ["managerRate", "Manager %"],
         ].map(([key, label]) => (
-          <div key={key}>
-            <label className="text-sm font-medium text-slate-700">
-              {label}
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              max="1"
-              value={settings[key]}
-              onChange={(e) => updateSetting(key, Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-            <div className="mt-1 text-xs text-slate-400">
-              {Math.round(Number(settings[key] || 0) * 100)}%
-            </div>
-          </div>
+          <FormField key={key} label={label} htmlFor={key} hint={`${Math.round(Number(settings[key] || 0) * 100)}%`}>
+            <Input id={key} type="number" step="0.01" min="0" max="1" value={settings[key]} onChange={(e) => updateSetting(key, Number(e.target.value))} />
+          </FormField>
         ))}
       </div>
 
@@ -51,18 +41,9 @@ export function PartnerSettingsTab({
           ["attributionWindowDays", "Attribution window (days)"],
           ["qualificationHoldDays", "Hold before payable (days)"],
         ].map(([key, label]) => (
-          <div key={key}>
-            <label className="text-sm font-medium text-slate-700">
-              {label}
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={settings[key]}
-              onChange={(e) => updateSetting(key, Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
+          <FormField key={key} label={label} htmlFor={key}>
+            <Input id={key} type="number" min="0" value={settings[key]} onChange={(e) => updateSetting(key, Number(e.target.value))} />
+          </FormField>
         ))}
       </div>
 
@@ -76,7 +57,7 @@ export function PartnerSettingsTab({
         ].map(([key, label]) => (
           <label
             key={key}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"
           >
             <input
               type="checkbox"
@@ -88,11 +69,9 @@ export function PartnerSettingsTab({
         ))}
       </div>
 
-      <div>
-        <label className="text-sm font-medium text-slate-700">
-          Excluded module keys (comma separated)
-        </label>
-        <input
+      <FormField label="Excluded module keys (comma separated)" htmlFor="excluded-keys">
+        <Input
+          id="excluded-keys"
           value={(settings.excludedFeatureKeys || []).join(", ")}
           onChange={(e) =>
             updateSetting(
@@ -103,16 +82,10 @@ export function PartnerSettingsTab({
                 .filter(Boolean),
             )
           }
-          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
         />
-      </div>
+      </FormField>
 
-      <button
-        onClick={saveSettings}
-        className="rounded-lg px-5 py-2 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
-      >
-        Save settings
-      </button>
+      <Button type="button" onClick={saveSettings}>Save settings</Button>
     </div>
   );
 }

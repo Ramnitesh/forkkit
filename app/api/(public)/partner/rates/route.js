@@ -1,5 +1,5 @@
 import { json } from "@/api/_lib/helpers";
-import { getPublicPartnerRates } from "@/lib/partners";
+import { getPublicPartnerRates } from "@/lib/partner/partners";
 
 export const dynamic = "force-dynamic";
 

@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { toDisplayName } from "@/lib/display-name";
-import { withReturnTo } from "@/lib/invoice-share";
+import { toDisplayName } from "@/lib/core/display-name";
+import { withReturnTo } from "@/lib/orders/invoice-share";
 import { inr, formatShortDate } from "@/components/business/dashboard/format";
 
 export default function DashboardHeader({

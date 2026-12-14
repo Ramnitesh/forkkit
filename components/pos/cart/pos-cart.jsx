@@ -14,7 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { resolveProductMessage } from "@/lib/product-message";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
 import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import FullScreenCart from "./parts/full-screen-cart";
 import CustomerCard from "./parts/customer-card";
@@ -88,7 +88,7 @@ export default function PosCart({
   onProofUploaded,
   /*
    * The resolved payment-state key from THE shared resolver
-   * (lib/order-payment-state.js) - "refunded" / "nothing" / ... - so the
+   * (lib/payments/order-payment-state.js) - "refunded" / "nothing" / ... - so the
    * register wordings agree by construction with the orders list row and
    * the detail view for the same record.
    */

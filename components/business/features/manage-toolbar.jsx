@@ -2,6 +2,7 @@
 
 import { Search, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import SearchInput from "@/components/common/search-input";
 
 export function ManageToolbar({ searchQuery, setSearchQuery, openBillingHistory }) {
   return (
@@ -16,21 +17,11 @@ export function ManageToolbar({ searchQuery, setSearchQuery, openBillingHistory 
         </p>
       </div>
       <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-        <label className="relative block w-full sm:w-64">
-          <span className="sr-only">Search your features</span>
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Find a feature you have"
-            className="h-10 w-full rounded-xl border bg-background pl-9 pr-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
-          />
-        </label>
+        <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Find a feature you have" label="Search your features" className="w-full sm:w-64 sm:flex-none" />
         <Button
           type="button"
           variant="outline"
-          className="h-10 shrink-0 rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+          className="h-11 shrink-0"
           onClick={openBillingHistory}
         >
           <ReceiptText className="mr-2 h-4 w-4" />

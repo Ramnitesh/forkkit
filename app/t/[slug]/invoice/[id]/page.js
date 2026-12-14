@@ -7,8 +7,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
-import { safeInvoiceReturnTo } from "@/lib/invoice-share";
-import { getUpiPaymentForOrder } from "@/lib/payment-settings";
+import { safeInvoiceReturnTo } from "@/lib/orders/invoice-share";
+import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
 import UpiPayButton from "@/components/payment/upi-pay-button";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;

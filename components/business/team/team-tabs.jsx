@@ -1,26 +1,19 @@
 "use client";
 
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 export default function TeamTabs({ tabs, setTab, tab }) {
   return (
-    <div className="flex gap-1 rounded-xl bg-muted p-1 sm:border sm:bg-card">
-      {tabs.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          onClick={() => setTab(t.id)}
-          className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm ${
-            tab === t.id
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:bg-muted"
-          }`}
-        >
-          <t.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-          <span className="sm:hidden">
-            {t.id === "members" ? "Members" : t.label}
-          </span>
-          <span className="hidden sm:inline">{t.label}</span>
-        </button>
-      ))}
-    </div>
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsList className="flex h-auto w-full">
+        {tabs.map((t) => (
+          <TabsTrigger key={t.id} value={t.id} className="min-w-0 flex-1 flex-col gap-1 px-1 py-2 text-[11px] sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm">
+            <t.icon className="h-4 w-4" />
+            <span className="sm:hidden">{t.id === "members" ? "Members" : t.label}</span>
+            <span className="hidden sm:inline">{t.label}</span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }

@@ -1,6 +1,6 @@
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { sendBusinessPushTest } from "@/lib/notifications";
+import { sendBusinessPushTest } from "@/lib/messaging/notifications";
 
 export const maxDuration = 30;
 

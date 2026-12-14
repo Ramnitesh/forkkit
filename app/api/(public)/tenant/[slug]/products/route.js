@@ -1,10 +1,10 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
-import { resolveProductLabel } from "@/lib/storefront-settings";
-import { sanitizeVariants } from "@/lib/product-sync";
-import { sanitizeVariantCombinations } from "@/lib/variant-combinations";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
+import { sanitizeVariants } from "@/lib/catalog/product-sync";
+import { sanitizeVariantCombinations } from "@/lib/catalog/variant-combinations";
 
 /**
  * GET /api/tenant/:slug/products - the paginated public catalogue.
@@ -80,7 +80,7 @@ export async function GET(request, { params }) {
     /*
      * Product-label filter (`label=veg|nonveg|men|women`), resolved
      * against the store's label kind. The predicates mirror
-     * normalizeProductValue() (lib/product-types.js) exactly, so this
+     * normalizeProductValue() (lib/catalog/product-types.js) exactly, so this
      * list agrees with every client-side filter: anything that isn't the
      * opposite value normalizes to the neutral fallback (veg / unisex),
      * legacy "non-veg" spellings count as nonveg, and gender labels

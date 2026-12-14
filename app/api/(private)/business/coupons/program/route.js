@@ -1,8 +1,8 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { getOrCreateProgram, saveProgram, COUPON_FEATURE_KEY } from "@/lib/coupons";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { getOrCreateProgram, saveProgram, COUPON_FEATURE_KEY } from "@/lib/growth/coupons";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * GET /api/business/coupons/program

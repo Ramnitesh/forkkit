@@ -1,9 +1,9 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { publicJson, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
-import { sanitizeVariants } from "@/lib/product-sync";
-import { sanitizeVariantCombinations } from "@/lib/variant-combinations";
+import { sanitizeVariants } from "@/lib/catalog/product-sync";
+import { sanitizeVariantCombinations } from "@/lib/catalog/variant-combinations";
 
 /**
  * GET /api/tenant/:slug/product/:product - public product detail. Accepts

@@ -1,8 +1,9 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Receipt, ChevronRight } from "lucide-react";
-import { hasStayDetails, formatStaySummary, stayDetailsFromOrder } from "@/lib/stay-details";
-import { stageKeyForStatus } from "@/lib/order-status-config";
+import { hasStayDetails, formatStaySummary, stayDetailsFromOrder } from "@/lib/bookings/stay-details";
+import { stageKeyForStatus } from "@/lib/orders/order-status-config";
 import { STAGE_THEMES, DEFAULT_STAGE_THEME, getPaymentState } from "./stage-theme";
 import { formatRowTime, formatRowDate, formatCalendarDate, inr } from "./format";
 import { getDurationMinutes } from "./booking-time";
@@ -17,54 +18,47 @@ export function BookingTable({
 }) {
   return (
     <div className="hidden overflow-x-auto lg:block">
-      <table className="min-w-full divide-y divide-border">
-        <thead className="bg-muted/80 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          <tr>
-            <th
-              className="py-3 px-5 text-left w-72"
+      <Table className="min-w-full">
+        <TableHeader className="bg-muted">
+          <TableRow>
+            <TableHead className="px-4 text-[11px] font-semibold uppercase tracking-wide w-72"
               scope="col"
             >
               Order / Customer Details
-            </th>
-            <th
-              className="py-3 px-4 text-left w-56"
+            </TableHead>
+            <TableHead className="px-4 text-[11px] font-semibold uppercase tracking-wide w-56"
               scope="col"
             >
               Lifecycle Progression
-            </th>
-            <th
-              className="py-3 px-4 text-left"
+            </TableHead>
+            <TableHead className="px-4 text-[11px] font-semibold uppercase tracking-wide"
               scope="col"
             >
               Schedule &amp; Duration
-            </th>
-            <th
-              className="py-3 px-3 text-center"
+            </TableHead>
+            <TableHead className="px-4 text-[11px] font-semibold uppercase tracking-wide text-center"
               scope="col"
             >
               Items
-            </th>
-            <th
-              className="py-3 px-3 text-right"
+            </TableHead>
+            <TableHead className="px-4 text-[11px] font-semibold uppercase tracking-wide text-right"
               scope="col"
             >
               Payment
-            </th>
-            <th
-              className="py-3 px-5 text-right"
+            </TableHead>
+            <TableHead className="px-4 text-[11px] font-semibold uppercase tracking-wide text-right"
               scope="col"
             >
               Total Amount
-            </th>
-            <th
-              className="py-3 px-3 text-right"
+            </TableHead>
+            <TableHead className="px-4 text-[11px] font-semibold uppercase tracking-wide text-right"
               scope="col"
             >
               Actions
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border text-sm">
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className="text-sm">
           {paged.map(
             ({ booking, start, end }, index) => {
               const o = booking;
@@ -115,7 +109,7 @@ export function BookingTable({
               );
 
               return (
-                <tr
+                <TableRow
                   key={recordId || index}
                   onClick={() =>
                     o.orderId || o.id
@@ -126,7 +120,7 @@ export function BookingTable({
                   }
                   className="group cursor-pointer transition-colors even:bg-muted/40 hover:bg-primary/5/40"
                 >
-                  <td className="py-4 px-5">
+                  <TableCell className="py-4 px-5">
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-foreground">
@@ -154,9 +148,9 @@ export function BookingTable({
                         </span>
                       </div>
                     </div>
-                  </td>
+                  </TableCell>
 
-                  <td className="py-4 px-4">
+                  <TableCell className="py-4 px-4">
                     <div className="w-48">
                       {bookingSteps.length > 0 ? (
                         <div
@@ -196,9 +190,9 @@ export function BookingTable({
                         />
                       )}
                     </div>
-                  </td>
+                  </TableCell>
 
-                  <td className="py-4 px-4">
+                  <TableCell className="py-4 px-4">
                     <div className="text-foreground font-semibold text-xs md:text-sm">
                       {rowTime
                         ? formatRowTime(rowTime)
@@ -230,13 +224,13 @@ export function BookingTable({
                         {staySummary}
                       </div>
                     )}
-                  </td>
-                  <td className="py-4 px-3 text-center">
+                  </TableCell>
+                  <TableCell className="py-4 px-3 text-center">
                     <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-muted text-xs font-semibold text-foreground">
                       {itemCount > 0 ? itemCount : 0}
                     </span>
-                  </td>
-                  <td className="py-4 px-3 text-right">
+                  </TableCell>
+                  <TableCell className="py-4 px-3 text-right">
                     {(() => {
                       const ps = getPaymentState(o);
                       if (ps.key === "paid")
@@ -284,13 +278,13 @@ export function BookingTable({
                         </span>
                       );
                     })()}
-                  </td>
-                  <td className="py-4 px-5 text-right">
+                  </TableCell>
+                  <TableCell className="py-4 px-5 text-right">
                     <span className="text-base font-bold text-foreground">
                       {inr(rowTotal)}
                     </span>
-                  </td>
-                  <td className="py-4 px-3 text-right">
+                  </TableCell>
+                  <TableCell className="py-4 px-3 text-right">
                     <div className="inline-flex items-center justify-end gap-1">
                       {(rowIsCompleted ||
                         (o.invoiceId &&
@@ -318,13 +312,13 @@ export function BookingTable({
                         <ChevronRight className="w-5 h-5" />
                       </button>
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             },
           )}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

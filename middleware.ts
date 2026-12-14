@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isCorsOriginAllowed } from "./lib/cors.mjs";
-import { createRequestId } from "./lib/request-context.mjs";
+import { isCorsOriginAllowed } from "./lib/core/cors.mjs";
+import { createRequestId } from "./lib/core/request-context.mjs";
 
 const BASE_DOMAIN = "indocia.in";
 

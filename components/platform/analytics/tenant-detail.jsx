@@ -1,5 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import StatusBadge from "@/components/common/status-badge";
+
 import { ArrowLeft } from "lucide-react";
 import TenantActivityFeed from "@/components/platform/ui/TenantActivityFeed";
 import StoreSlugLink from "@/components/ui/store-slug-link";
@@ -13,36 +16,30 @@ export default function TenantDetail({
 }) {
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setSelectedTenant(null)}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
-      >
+      <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setSelectedTenant(null)}>
         <ArrowLeft className="h-4 w-4" />
         Back to stores
-      </button>
+      </Button>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="rounded-2xl border border-border bg-card p-5">
         <div className="mb-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h3 className="text-lg font-bold text-slate-900">
+            <h3 className="text-lg font-bold text-foreground">
               {selectedTenant.name || "Unnamed store"}
             </h3>
 
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               <StoreSlugLink slug={selectedTenant.slug} />
             </p>
 
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-muted-foreground">
               What {selectedTenant.name || "this tenant"} is doing in
               their dashboard - which features they explore and when
               they sign in.
             </p>
           </div>
 
-          <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-            {templateLabel(selectedTenant.template)}
-          </span>
+          <StatusBadge>{templateLabel(selectedTenant.template)}</StatusBadge>
         </div>
 
         <TenantActivityFeed

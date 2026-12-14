@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { toast } from "sonner";
-import { canEditRecord } from "@/lib/order-status";
+import { canEditRecord } from "@/lib/orders/order-status";
 import { orderEditSnapshot, DEFAULT_TAX_RATE } from "./helpers";
 
 /* Warns before leaving with edits, and keeps the refs the actions read. */

@@ -14,8 +14,8 @@ import {
   getStoredCustomer,
   storeCustomerSession,
   moveStoredCustomerToken,
-} from "@/lib/customer-session";
-import { mergeWishlistOnLogin } from "@/lib/wishlist-store";
+} from "@/lib/auth/customer-session";
+import { mergeWishlistOnLogin } from "@/lib/storefront/wishlist-store";
 
 import ProductDetailSheet from "./product-detail-sheet";
 import SoftLoginSheet from "./soft-login-sheet";

@@ -1,14 +1,14 @@
 import { requestPhoneOtp } from "@hexatech-dev/shared/auth-client";
-import { getDb } from "@/lib/mongodb";
-import { normalizePhone } from "@/lib/phone";
-import { supabase, toE164 } from "@/lib/supabase";
-import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
+import { getDb } from "@/lib/core/mongodb";
+import { normalizePhone } from "@/lib/core/phone";
+import { supabase, toE164 } from "@/lib/core/supabase";
+import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/business/customer-activity";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { publicLimitResponse } from "@/api/_lib/public-limit";
-import { logTrafficEvent } from "@/lib/platform-analytics";
-import { clientIpFromRequest } from "@/lib/geo";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
+import { logTrafficEvent } from "@/lib/platform/platform-analytics";
+import { clientIpFromRequest } from "@/lib/core/geo";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 
 /**
  * POST /api/customer/auth/otp/request

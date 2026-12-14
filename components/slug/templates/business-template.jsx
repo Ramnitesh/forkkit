@@ -1,15 +1,15 @@
 "use client";
 
-import { getTenantUrl } from "@/lib/navigation";
-import { canUseStorefrontBookings } from "@/lib/business-capabilities";
-import { getBusinessStatusLabel } from "@/lib/business-hours";
-import { BOOKINGS_KEY } from "@/lib/modules";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { canUseStorefrontBookings } from "@/lib/business/business-capabilities";
+import { getBusinessStatusLabel } from "@/lib/business/business-hours";
+import { BOOKINGS_KEY } from "@/lib/business/modules";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { BUSINESS_CONFIGS } from "./business/configs";
 import { BusinessHero } from "./business/hero-section";
 import { BusinessCatalog } from "./business/catalog-sections";
 import { BusinessVisit } from "./business/visit-sections";
-import { storeNow } from "@/lib/store-time.mjs";
+import { storeNow } from "@/lib/core/store-time.mjs";
 
 export default function BusinessTemplate({
   data,

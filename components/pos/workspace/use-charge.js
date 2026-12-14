@@ -2,12 +2,12 @@
 
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { orderPaidTotal, orderBalanceDue } from "@/lib/order-payments";
+import { orderPaidTotal, orderBalanceDue } from "@/lib/payments/order-payments";
 import { inr } from "@/components/pos/shared/pos-utils";
-import { resolveStatusOnPayment } from "@/lib/pos-settings";
+import { resolveStatusOnPayment } from "@/lib/pos/pos-settings";
 import { updateOrder } from "@/lib/pos/api";
 import { kickCashDrawer, printInvoiceById } from "@/lib/pos/print";
-import { hasSavedPrinter } from "@/lib/printer-transport";
+import { hasSavedPrinter } from "@/lib/printing/printer-transport";
 import { orderEditSnapshot, cartSnapshot } from "./helpers";
 
 /* Taking payment. */

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarClock, Clock, ArrowRight, CalendarPlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { withReturnTo } from "@/lib/invoice-share";
+import { withReturnTo } from "@/lib/orders/invoice-share";
 import { inr, formatSlot, itemSummary } from "@/components/business/dashboard/format";
 
 export default function ScheduleCard({

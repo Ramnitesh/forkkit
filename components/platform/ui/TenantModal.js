@@ -1,9 +1,14 @@
 "use client";
 
+import ErrorAlert from "@/components/common/error-alert";
+import FormField from "@/components/common/form-field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCallback, useEffect, useState } from "react";
 
-import Modal from "./Modal";
-import StatusBadge from "./StatusBadge";
+import Modal from "@/components/ui/modal";
+import StatusBadge, { statusTone } from "@/components/common/status-badge";
 import RoleBadge from "./RoleBadge";
 import TenantAccessPanel from "./TenantAccessPanel";
 import TenantFeatureGrid from "./TenantFeatureGrid";
@@ -14,14 +19,14 @@ import StoreSlugLink from "@/components/ui/store-slug-link";
 import IndustryPicker, {
   IndustrySetupFields,
 } from "@/components/ui/industry-picker";
-import { getTemplateLabel } from "@/lib/templates";
+import { getTemplateLabel } from "@/lib/storefront/templates";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getBusinessTypeLabel,
   getIndustryLabel,
   getIndustrySetup,
   getIndustryTemplate,
-} from "@/lib/industry-setup";
+} from "@/lib/business/industry-setup";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -32,10 +37,10 @@ const TABS = [
 
 function Info({ label, value }) {
   return (
-    <div className="rounded-xl bg-slate-50 p-4">
-      <div className="text-xs text-slate-400">{label}</div>
+    <div className="rounded-xl bg-muted p-4">
+      <div className="text-xs text-muted-foreground">{label}</div>
 
-      <div className="text-sm font-medium mt-1 break-words text-slate-900">
+      <div className="text-sm font-medium mt-1 break-words text-foreground">
         {value || "-"}
       </div>
     </div>
@@ -43,16 +48,11 @@ function Info({ label, value }) {
 }
 
 function EditField({ label, value, onChange, placeholder }) {
+  const id = `store-${label.replace(/\W+/g, "-").toLowerCase()}`;
   return (
-    <label className="block">
-      <span className="text-xs text-slate-500">{label}</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="mt-1 w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500"
-      />
-    </label>
+    <FormField label={label} htmlFor={id}>
+      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+    </FormField>
   );
 }
 
@@ -240,55 +240,44 @@ export default function TenantModal({ tenantId, onClose }) {
           data?.tenant ? (
             <div className="flex flex-col items-end gap-2">
               {data.tenant.status === "suspended" && (
-                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-medium">
+                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-danger-surface text-danger font-medium">
                   Access suspended
                 </span>
               )}
 
-              <StatusBadge status={data.tenant.status || "active"} />
+              <StatusBadge tone={statusTone(data.tenant.status || "active")} className="capitalize">{data.tenant.status || "active"}</StatusBadge>
             </div>
           ) : null
         }
         footer={
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
-          >
+          <Button type="button" variant="secondary" onClick={onClose}>
             Close
-          </button>
+          </Button>
         }
       >
         {loading ? (
-          <div className="py-12 text-center text-sm text-slate-500">
+          <div className="py-12 text-center text-sm text-muted-foreground">
             Loading store...
           </div>
         ) : error ? (
           <div className="py-12 text-center">
-            <div className="text-sm text-red-600">{error}</div>
+            <div className="text-sm text-danger">{error}</div>
 
-            <button
-              type="button"
-              onClick={loadTenant}
-              className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm"
-            >
+            <Button type="button" className="mt-4" onClick={loadTenant}>
               Try Again
-            </button>
+            </Button>
           </div>
         ) : (
           <>
-            <div className="flex gap-1 mb-6 border-b border-slate-200">
-              {TABS.map((entry) => (
-                <button
-                  key={entry.key}
-                  type="button"
-                  onClick={() => setTab(entry.key)}
-                  className={`-mb-px px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${ tab === entry.key ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-700" }`}
-                >
-                  {entry.label}
-                </button>
-              ))}
-            </div>
+            <Tabs value={tab} onValueChange={setTab} className="mb-6">
+              <TabsList>
+                {TABS.map((entry) => (
+                  <TabsTrigger key={entry.key} value={entry.key}>
+                    {entry.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
 
             {tab === "features" && (
               <TenantFeatureGrid
@@ -310,21 +299,21 @@ export default function TenantModal({ tenantId, onClose }) {
               <>
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="font-semibold text-slate-900">Store contact</h3>
-                    <p className="text-xs text-slate-500 mt-1">Admin can correct business mobile numbers and contact details.</p>
+                    <h3 className="font-semibold text-foreground">Store contact</h3>
+                    <p className="text-xs text-muted-foreground mt-1">Admin can correct business mobile numbers and contact details.</p>
                   </div>
                   {!editingContact ? (
-                    <button type="button" onClick={() => { setContactError(""); setEditingContact(true); }} className="px-3 py-2 rounded-lg border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                    <Button type="button" variant="secondary" size="sm" onClick={() => { setContactError(""); setEditingContact(true); }}>
                       Edit contact
-                    </button>
+                    </Button>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={() => { setEditingContact(false); setContactError(""); loadTenant(); }} className="px-3 py-2 rounded-lg border text-sm bg-white" disabled={savingContact}>Cancel</button>
-                      <button type="button" onClick={saveContact} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium disabled:opacity-50" disabled={savingContact}>{savingContact ? "Saving..." : "Save"}</button>
+                      <Button type="button" variant="secondary" size="sm" onClick={() => { setEditingContact(false); setContactError(""); loadTenant(); }} disabled={savingContact}>Cancel</Button>
+                      <Button type="button" size="sm" onClick={saveContact} disabled={savingContact}>{savingContact ? "Saving..." : "Save"}</Button>
                     </div>
                   )}
                 </div>
-                {contactError && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{contactError}</div>}
+                <ErrorAlert>{contactError}</ErrorAlert>
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   {editingContact ? (
@@ -385,12 +374,12 @@ export default function TenantModal({ tenantId, onClose }) {
                   />
                 </div>
 
-                <div className="mt-7 rounded-xl border border-slate-200 p-4">
-                  <h3 className="font-semibold text-slate-900">
+                <div className="mt-7 rounded-xl border border-border p-4">
+                  <h3 className="font-semibold text-foreground">
                     Change Business Type
                   </h3>
 
-                  <p className="mt-2 text-sm text-slate-500">
+                  <p className="mt-2 text-sm text-muted-foreground">
                     Current Industry:{" "}
                     {getIndustryLabel(
                       currentIndustry,
@@ -398,11 +387,11 @@ export default function TenantModal({ tenantId, onClose }) {
                     )}
                   </p>
 
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Current Business Type: {currentLabel}
                   </p>
 
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Pick the same business type the customer chose at signup -
                     the industry decides the storefront layout, the theme and
                     the questions below.
@@ -430,22 +419,22 @@ export default function TenantModal({ tenantId, onClose }) {
                   />
 
                   {pending.industry && (
-                    <p className="mt-3 text-xs text-slate-500">
+                    <p className="mt-3 text-xs text-muted-foreground">
                       New storefront layout:{" "}
-                      <span className="font-medium text-slate-700">
+                      <span className="font-medium text-foreground">
                         {getTemplateLabel(pendingTemplate)}
                       </span>
                     </p>
                   )}
 
                   {customTypeMissing && (
-                    <p className="mt-3 text-sm font-medium text-red-600">
+                    <p className="mt-3 text-sm font-medium text-danger">
                       Please enter a business type.
                     </p>
                   )}
 
                   <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <button
+                    <Button
                       type="button"
                       disabled={changingType || !hasChanges}
                       onClick={() => {
@@ -454,54 +443,53 @@ export default function TenantModal({ tenantId, onClose }) {
                         setReplaceCatalog(false);
                         setChangeOpen(true);
                       }}
-                      className="h-10 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Change Business Type
-                    </button>
+                    </Button>
 
                     {pending.industry &&
                       pending.industry !== currentIndustry && (
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-muted-foreground">
                           {currentLabel} → {pendingLabel}
                         </span>
                       )}
                   </div>
 
                   {changeMessage && (
-                    <p className="mt-3 text-sm font-medium text-emerald-700">
+                    <p className="mt-3 text-sm font-medium text-success">
                       ✓ {changeMessage}
                     </p>
                   )}
 
                   {changeError && (
-                    <p className="mt-3 text-sm font-medium text-red-600">
+                    <p className="mt-3 text-sm font-medium text-danger">
                       {changeError}
                     </p>
                   )}
                 </div>
 
                 <div className="mt-7">
-                  <h3 className="font-semibold text-slate-900 mb-3">
+                  <h3 className="font-semibold text-foreground mb-3">
                     Store Users
                   </h3>
 
-                  <div className="border border-slate-200 rounded-xl divide-y">
+                  <div className="border border-border rounded-xl divide-y">
                     {(data?.users || []).map((user) => (
                       <div
                         key={user.id}
                         className="px-4 py-3 flex items-center justify-between gap-4"
                       >
                         <div className="min-w-0">
-                          <div className="font-medium text-sm text-slate-900">
+                          <div className="font-medium text-sm text-foreground">
                             {user.name || user.ownerName || "Unnamed"}
                           </div>
 
-                          <div className="text-xs text-slate-400 truncate">
+                          <div className="text-xs text-muted-foreground truncate">
                             {user.email || "-"}
                           </div>
 
                           {user.phone && (
-                            <div className="text-xs text-slate-400">
+                            <div className="text-xs text-muted-foreground">
                               {user.phone}
                             </div>
                           )}
@@ -512,7 +500,7 @@ export default function TenantModal({ tenantId, onClose }) {
                     ))}
 
                     {!data?.users?.length && (
-                      <div className="p-5 text-sm text-slate-400">
+                      <div className="p-5 text-sm text-muted-foreground">
                         No users found.
                       </div>
                     )}
@@ -520,7 +508,7 @@ export default function TenantModal({ tenantId, onClose }) {
                 </div>
 
                 <div className="mt-7">
-                  <h3 className="font-semibold text-slate-900 mb-3">
+                  <h3 className="font-semibold text-foreground mb-3">
                     Feature Activation History
                   </h3>
 
@@ -528,19 +516,19 @@ export default function TenantModal({ tenantId, onClose }) {
                     {(data?.featureActivations || []).map((activation) => (
                       <div
                         key={activation.id}
-                        className="border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-4"
+                        className="border border-border rounded-xl p-4 flex items-center justify-between gap-4"
                       >
                         <div>
-                          <div className="font-medium text-slate-900">
+                          <div className="font-medium text-foreground">
                             {activation.featureLabel || activation.featureKey}
                           </div>
 
-                          <div className="text-xs text-slate-400 mt-1">
+                          <div className="text-xs text-muted-foreground mt-1">
                             {activation.featureKey}
                           </div>
 
                           {activation.expiresAt && (
-                            <div className="text-xs text-slate-400 mt-1">
+                            <div className="text-xs text-muted-foreground mt-1">
                               Expires:{" "}
                               {new Date(
                                 activation.expiresAt,
@@ -549,12 +537,12 @@ export default function TenantModal({ tenantId, onClose }) {
                           )}
                         </div>
 
-                        <StatusBadge status={activation.status} />
+                        <StatusBadge tone={statusTone(activation.status)} className="capitalize">{activation.status}</StatusBadge>
                       </div>
                     ))}
 
                     {!data?.featureActivations?.length && (
-                      <div className="text-sm text-slate-400">
+                      <div className="text-sm text-muted-foreground">
                         No feature activation history.
                       </div>
                     )}
@@ -572,74 +560,17 @@ export default function TenantModal({ tenantId, onClose }) {
        * block for `position: fixed` children.
        */}
       {changeOpen && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setChangeOpen(false)}
-          />
-
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-semibold text-slate-900">
-              Change Business Type
-            </h3>
-            <p className="mt-2 text-sm text-slate-500">
-              {currentLabel} → {pendingLabel}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Storefront layout: {getTemplateLabel(pendingTemplate)}
-            </p>
-            <p className="mt-4 text-sm text-slate-600">
-              Changing the business type updates the storefront layout, theme
-              and the industry questions. Existing data will not be deleted
-              automatically.
-            </p>
-
-            <div className="mt-5 space-y-3">
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3">
-                <input
-                  type="radio"
-                  checked={!replaceCatalog}
-                  onChange={() => setReplaceCatalog(false)}
-                  className="mt-1"
-                />
-                <span>
-                  <span className="block text-sm font-medium text-slate-900">
-                    Change type only
-                  </span>
-                  <span className="block text-xs text-slate-500">
-                    Keep existing categories and products.
-                  </span>
-                </span>
-              </label>
-
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-red-200 bg-red-50/40 p-3">
-                <input
-                  type="radio"
-                  checked={replaceCatalog}
-                  onChange={() => setReplaceCatalog(true)}
-                  className="mt-1"
-                />
-                <span>
-                  <span className="block text-sm font-medium text-slate-900">
-                    Change type and replace catalog
-                  </span>
-                  <span className="block text-xs text-slate-600">
-                    Delete current categories/products and create the default
-                    catalog.
-                  </span>
-                </span>
-              </label>
-            </div>
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setChangeOpen(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
+        <Modal
+          maxWidth="max-w-md"
+          title="Change Business Type"
+          description={`${currentLabel} → ${pendingLabel}`}
+          onClose={() => setChangeOpen(false)}
+          footer={
+            <>
+              <Button type="button" variant="secondary" onClick={() => setChangeOpen(false)}>
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={changingType}
                 onClick={() => {
@@ -650,13 +581,59 @@ export default function TenantModal({ tenantId, onClose }) {
                     submitTypeChange(false);
                   }
                 }}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
               >
                 Continue
-              </button>
+              </Button>
+            </>
+          }
+        >
+            <p className="text-xs text-muted-foreground">
+              Storefront layout: {getTemplateLabel(pendingTemplate)}
+            </p>
+            <p className="mt-4 text-sm text-muted-foreground">
+              Changing the business type updates the storefront layout, theme
+              and the industry questions. Existing data will not be deleted
+              automatically.
+            </p>
+
+            <div className="mt-5 space-y-3">
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-border p-3">
+                <input
+                  type="radio"
+                  checked={!replaceCatalog}
+                  onChange={() => setReplaceCatalog(false)}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-foreground">
+                    Change type only
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Keep existing categories and products.
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-danger/20 bg-danger-surface p-3">
+                <input
+                  type="radio"
+                  checked={replaceCatalog}
+                  onChange={() => setReplaceCatalog(true)}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-foreground">
+                    Change type and replace catalog
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Delete current categories/products and create the default
+                    catalog.
+                  </span>
+                </span>
+              </label>
             </div>
-          </div>
-        </div>
+
+        </Modal>
       )}
 
       <ConfirmDialog

@@ -13,6 +13,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { formatValidDate, getCampaignEmoji, getCampaignTitle } from "./occasions";
+import { Button } from "@/components/ui/button";
+import EmptyState from "@/components/common/empty-state";
 
 export function CampaignList({
   campaigns,
@@ -32,35 +34,18 @@ export function CampaignList({
   return (
     <>
       {campaigns.length === 0 ? (
-        <div className="mt-8 rounded-3xl border border-dashed border-border bg-card px-6 py-16 text-center">
-          <div
-            className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl"
-            style={{
-              backgroundColor: `${primaryColor}10`,
-              color: primaryColor,
-            }}
-          >
-            <Sparkles className="h-7 w-7" />
-          </div>
-
-          <h2 className="mt-5 text-xl font-bold text-foreground">
-            Create your first advertisement
-          </h2>
-
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-            Create festive offers, promotional campaigns, special events, or
-            completely custom advertisements and share them with your
-            customers.
-          </p>
-
-          <button
-            type="button"
-            onClick={openCreate}
-            className="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Create Advertisement
-          </button>
+        <div className="mt-8">
+          <EmptyState
+            icon={Sparkles}
+            title="Create your first advertisement"
+            description="Create festive offers, promotional campaigns, special events, or completely custom advertisements and share them with your customers."
+            action={
+              <Button type="button" onClick={openCreate}>
+                <Plus className="h-4 w-4" />
+                Create Advertisement
+              </Button>
+            }
+          />
         </div>
       ) : (
         <div className="mt-8">
@@ -128,10 +113,11 @@ export function CampaignList({
                 </div>
 
                 <div className="grid grid-cols-3 border-t border-border">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => handleCopy(campaign)}
-                    className="flex items-center justify-center gap-2 px-3 py-3 text-xs font-semibold text-muted-foreground transition hover:bg-muted"
+                    variant="ghost"
+                    className="rounded-none h-auto py-3"
                   >
                     {copiedId === campaign.id ? (
                       <Check className="h-4 w-4" />
@@ -140,51 +126,55 @@ export function CampaignList({
                     )}
 
                     {copiedId === campaign.id ? "Copied" : "Copy"}
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
                     onClick={() => openEdit(campaign)}
-                    className="flex items-center justify-center gap-2 border-l border-border px-3 py-3 text-xs font-semibold text-muted-foreground transition hover:bg-muted"
+                    variant="ghost"
+                    className="rounded-none h-auto py-3 border-l border-border"
                   >
                     <Pencil className="h-4 w-4" />
                     Edit
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
                     onClick={() => deleteCampaign(campaign.id)}
-                    className="flex items-center justify-center gap-2 border-l border-border px-3 py-3 text-xs font-semibold text-danger transition hover:bg-danger-surface"
+                    variant="ghost"
+                    className="rounded-none h-auto py-3 border-l border-border text-danger hover:bg-danger-surface hover:text-danger"
                   >
                     <Trash2 className="h-4 w-4" />
                     Delete
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="grid grid-cols-2 border-t border-border">
-                  <button
+                  <Button
                     type="button"
                     disabled={downloadingId === campaign.id}
                     onClick={() => handleDownload(campaign)}
-                    className="flex items-center justify-center gap-2 px-3 py-3 text-sm font-semibold text-foreground transition hover:bg-muted disabled:opacity-50"
+                    variant="ghost"
+                    className="rounded-none h-auto py-3"
                   >
                     <Download className="h-4 w-4" />
 
                     {downloadingId === campaign.id
                       ? "Creating..."
                       : "Download"}
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
                     disabled={sharingId === campaign.id}
                     onClick={() => handleWhatsApp(campaign)}
-                    className="flex items-center justify-center gap-2 border-l border-border bg-whatsapp px-3 py-3 text-sm font-semibold text-whatsapp-foreground transition hover:bg-whatsapp/90 disabled:opacity-50"
+                    variant="ghost"
+                    className="rounded-none h-auto py-3 border-l border-border bg-whatsapp text-whatsapp-foreground hover:bg-whatsapp/90 hover:text-whatsapp-foreground"
                   >
                     <MessageCircle className="h-4 w-4" />
 
                     {sharingId === campaign.id ? "Creating..." : "WhatsApp"}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}

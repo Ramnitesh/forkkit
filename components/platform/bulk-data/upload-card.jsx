@@ -3,6 +3,7 @@
 /* The drop area for the Excel file. */
 
 import { Loader2, UploadCloud, X } from "lucide-react";
+import ErrorAlert from "@/components/common/error-alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -19,10 +20,10 @@ export function UploadCard({
     <Card className="p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3 mb-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold text-foreground">
             Upload Excel File
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted-foreground">
             Drag &amp; drop or choose .xlsx file
           </p>
         </div>
@@ -30,10 +31,9 @@ export function UploadCard({
         {selectedFile && (
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={resetImport}
-            className="border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             <X className="mr-2 h-4 w-4" />
             Reset
@@ -42,7 +42,7 @@ export function UploadCard({
       </div>
 
       <div
-        className="flex min-h-[180px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-8 text-center transition hover:border-indigo-400 hover:bg-indigo-50"
+        className="flex min-h-[180px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-muted px-6 py-8 text-center transition hover:border-primary hover:bg-primary/10"
         onClick={() => fileInputRef.current?.click()}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
@@ -60,28 +60,26 @@ export function UploadCard({
         />
 
         {readingFile ? (
-          <div className="flex flex-col items-center gap-3 text-slate-600">
+          <div className="flex flex-col items-center gap-3 text-muted-foreground">
             <Loader2 className="h-8 w-8 animate-spin" />
             <div className="font-medium">Reading Excel...</div>
           </div>
         ) : (
           <>
-            <UploadCloud className="mb-4 h-12 w-12 text-slate-400" />
-            <div className="text-base font-medium text-slate-700">
+            <UploadCloud className="mb-4 h-12 w-12 text-muted-foreground" />
+            <div className="text-base font-medium text-foreground">
               {fileName || "Choose .xlsx file"}
             </div>
-            <div className="mt-2 text-sm text-slate-500">
+            <div className="mt-2 text-sm text-muted-foreground">
               Drag &amp; drop or choose .xlsx file
             </div>
           </>
         )}
       </div>
 
-      {uploadError && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {uploadError}
-        </div>
-      )}
+      <div className="mt-4 empty:hidden">
+        <ErrorAlert>{uploadError}</ErrorAlert>
+      </div>
     </Card>
   );
 }

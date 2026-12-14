@@ -6,9 +6,9 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
-import { supportsBookings, supportsOrders } from "@/lib/business-capabilities";
-import { getTenantUrl } from "@/lib/navigation";
-import { isServiceTemplate } from "@/lib/product-types";
+import { supportsBookings, supportsOrders } from "@/lib/business/business-capabilities";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
 
 /*
  * The storefront's primary destinations, shared by the desktop header and the

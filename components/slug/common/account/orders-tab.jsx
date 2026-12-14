@@ -7,20 +7,20 @@ import { Package, Loader2, XCircle, Receipt, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { getTenantUrl } from "@/lib/navigation";
-import { withInvoiceReturnTo } from "@/lib/invoice-share";
-import { getOrderStatusLabel } from "@/lib/order-status";
-import { getStatusLabel, kindForMode, resolveOrderStatusSettings } from "@/lib/order-status-config";
-import { canPayOnline, getOrderAmountDue, getUpiPaymentForOrder } from "@/lib/payment-settings";
-import { formatStaySummary, hasStayDetails, stayDetailsFromOrder } from "@/lib/stay-details";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
+import { getOrderStatusLabel } from "@/lib/orders/order-status";
+import { getStatusLabel, kindForMode, resolveOrderStatusSettings } from "@/lib/orders/order-status-config";
+import { canPayOnline, getOrderAmountDue, getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
+import { formatStaySummary, hasStayDetails, stayDetailsFromOrder } from "@/lib/bookings/stay-details";
 import UpiPayButton from "@/components/payment/upi-pay-button";
 import OnlinePayButton from "@/components/payment/online-pay-button";
-import { formatOrderItemOptions } from "@/lib/product-options";
-import { resolveProductMessage } from "@/lib/product-message";
+import { formatOrderItemOptions } from "@/lib/catalog/product-options";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
 import {
   getStoredCustomer,
   customerAuthHeaders,
-} from "@/lib/customer-session";
+} from "@/lib/auth/customer-session";
 import { inr } from "./format";
 
 /* =========================================================

@@ -6,6 +6,8 @@ import { Armchair, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TYPE_ICONS } from "./resource-form";
+import StatusBadge from "@/components/common/status-badge";
+import EmptyState from "@/components/common/empty-state";
 
 export function ResourceList({
   resources,
@@ -42,14 +44,15 @@ export function ResourceList({
       )}
 
       {!resources.length ? (
-        <div className="py-10 text-center">
-          <Armchair className="mx-auto h-10 w-10 text-muted-foreground/30" />
-          <p className="mt-3 text-sm text-muted-foreground">
-            {resourceLimit != null
-              ? "No room types yet. Add the rooms or suites guests can book."
-              : "No resources yet. Add tables, rooms, beds, seats or parking spots - customers choose one during booking."}
-          </p>
-        </div>
+        <EmptyState
+          icon={Armchair}
+          title={resourceLimit != null ? "No room types yet" : "No resources yet"}
+          description={
+            resourceLimit != null
+              ? "Add the rooms or suites guests can book."
+              : "Add tables, rooms, beds, seats or parking spots - customers choose one during booking."
+          }
+        />
       ) : (
         <div className="divide-y">
           {resources.map((resource) => {
@@ -71,9 +74,9 @@ export function ResourceList({
                     <div className="text-sm font-bold">
                       {resource.name}
                       {resource.zone && (
-                        <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        <StatusBadge className="ml-2">
                           {resource.zone}
-                        </span>
+                        </StatusBadge>
                       )}
                     </div>
                     <div className="text-xs text-muted-foreground capitalize">

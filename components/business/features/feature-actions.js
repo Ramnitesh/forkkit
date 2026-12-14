@@ -1,6 +1,6 @@
 import { toast } from "sonner";
-import { FEATURES } from "@/lib/modules";
-import { useTenantStore } from "@/lib/tenant-store";
+import { FEATURES } from "@/lib/business/modules";
+import { useTenantStore } from "@/lib/business/tenant-store";
 import { turnsOnWithoutPayment } from "./feature-utils";
 
 /* Free features being turned on, so a double click sends one request. */
@@ -74,7 +74,7 @@ export function createFeatureActions({
 
   /*
    * Prerequisites, read from the same catalog the server enforces
-   * (lib/modules.js `requires`, mirrored in lib/features.js
+   * (lib/business/modules.js `requires`, mirrored in lib/growth/features.js
    * getMissingPrerequisites). Two directions:
    *
    *   adding    a feature whose prerequisite is neither active nor in
@@ -82,7 +82,7 @@ export function createFeatureActions({
    *   removing  a prerequisite that something in the cart needs -
    *             refused, so the cart can't be left self-contradictory.
    *
-   * Both are UX only. lib/features.js is the real gate, on activation and
+   * Both are UX only. lib/growth/features.js is the real gate, on activation and
    * on request submission; this just stops the owner building a cart that
    * is guaranteed to bounce.
    */

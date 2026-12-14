@@ -1,12 +1,12 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { getOrderEvents } from "@/lib/order-events";
+import { getOrderEvents } from "@/lib/orders/order-events";
 import {
   getStaffRecordScope,
   staffScopeAllowsRecord,
-} from "@/lib/staff-access";
+} from "@/lib/auth/staff-access";
 
 /**
  * GET /api/business/orders/:id/events

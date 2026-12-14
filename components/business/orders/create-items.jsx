@@ -1,8 +1,8 @@
 "use client";
 
 import { X, Plus } from "lucide-react";
-import { formatOrderItemOptions } from "@/lib/product-options";
-import { resolveProductMessage } from "@/lib/product-message";
+import { formatOrderItemOptions } from "@/lib/catalog/product-options";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
 import { Button } from "@/components/ui/button";
 import { inr } from "./format";
 

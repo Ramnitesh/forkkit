@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-import { pageMetadata } from "@/lib/seo";
+import { pageMetadata } from "@/lib/marketing/seo";
 
 export const metadata = pageMetadata({
   title: "About Indocia - Websites & WhatsApp Ordering for Local Businesses",

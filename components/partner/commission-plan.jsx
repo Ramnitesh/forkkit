@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Megaphone, Sparkles, TrendingUp, Users, X } from "lucide-react";
+import { Megaphone, TrendingUp, Users } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import Modal from "@/components/ui/modal";
 
 /*
  * The "refer & earn" highlight.
@@ -93,10 +95,10 @@ export function planTitle(accountType) {
 
 function Highlight({ item }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+    <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
       <div className="text-2xl font-black text-emerald-600 sm:text-3xl">{item.rate}%</div>
-      <div className="mt-1 text-sm font-semibold text-slate-800">{item.label}</div>
-      <p className="mt-1 text-xs text-slate-500">{item.hint}</p>
+      <div className="mt-1 text-sm font-semibold text-foreground">{item.label}</div>
+      <p className="mt-1 text-xs text-muted-foreground">{item.hint}</p>
     </div>
   );
 }
@@ -137,16 +139,16 @@ export function CommissionPlanCard({ accountType, rates, onMore, className = "" 
             {planTitle(accountType)}
           </div>
 
-          <div className="mt-1 font-semibold text-slate-900">{headline}</div>
+          <div className="mt-1 font-semibold text-foreground">{headline}</div>
 
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             {highlights.map((item) => (
               <span key={item.key}>
                 <span className="font-bold text-emerald-700">{item.rate}%</span> {item.label.toLowerCase()}
               </span>
             ))}
             {plan.holdDays > 0 ? (
-              <span className="text-slate-400">
+              <span className="text-muted-foreground">
                 Payable {plan.holdDays} day{plan.holdDays === 1 ? "" : "s"} after payment
               </span>
             ) : null}
@@ -154,13 +156,9 @@ export function CommissionPlanCard({ accountType, rates, onMore, className = "" 
         </div>
 
         {onMore ? (
-          <button
-            type="button"
-            onClick={onMore}
-            className="shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
-          >
+          <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={onMore}>
             How it works
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>
@@ -172,25 +170,7 @@ export function CommissionPlanCard({ accountType, rates, onMore, className = "" 
 ======================================================== */
 
 export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return undefined;
-
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose?.();
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
-  if (!open || !mounted) return null;
+  if (!open) return null;
 
   const plan = { ...DEFAULT_PARTNER_RATES, ...(rates || {}) };
   const highlights = commissionHighlights(accountType, plan);
@@ -234,38 +214,18 @@ export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-slate-900/60" onClick={onClose} />
-
-      <div className="relative z-10 max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
-              <Sparkles className="h-4 w-4" />
-            </span>
-
-            <div>
-              <div className="text-lg font-black text-slate-900">
-                {planTitle(accountType)}
-              </div>
-
-              <div className="text-xs text-slate-500">
-                Your commission plan on Indocia
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-full p-1.5 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+    <Modal
+      title={planTitle(accountType)}
+      description="Your commission plan on Indocia"
+      maxWidth="max-w-lg"
+      onClose={onClose}
+      footer={
+        <Button type="button" onClick={onClose}>
+          Got it
+        </Button>
+      }
+    >
+        <div className="grid gap-3 sm:grid-cols-2">
           {highlights.map((item) => (
             <Highlight key={item.key} item={item} />
           ))}
@@ -273,8 +233,8 @@ export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
 
         {/* EXAMPLE ON A ₹1,000 PAYMENT */}
 
-        <div className="mt-4 rounded-xl bg-slate-50 p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+        <div className="mt-4 rounded-xl bg-muted p-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <TrendingUp className="h-4 w-4 text-emerald-600" />
             What that looks like on a ₹{example.toLocaleString("en-IN")} payment
           </div>
@@ -283,8 +243,8 @@ export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
             {exampleLines.map((line) => (
               <div key={line.key} className="flex items-center justify-between gap-3 text-sm">
                 <div className="min-w-0">
-                  <div className="truncate text-slate-700">{line.label}</div>
-                  <div className="text-xs text-slate-400">{line.who}</div>
+                  <div className="truncate text-foreground">{line.label}</div>
+                  <div className="text-xs text-muted-foreground">{line.who}</div>
                 </div>
 
                 <div className="shrink-0 font-bold text-emerald-700">
@@ -297,10 +257,10 @@ export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
 
         {/* RULES */}
 
-        <div className="mt-4 space-y-2 text-xs text-slate-500">
+        <div className="mt-4 space-y-2 text-xs text-muted-foreground">
           {accountType !== "agent" ? (
             <div className="flex items-start gap-2">
-              <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+              <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span>
                 {accountType === "manager"
                   ? "Every agent you add from the Team page gets their own referral code - you keep earning on everything they bring in."
@@ -327,17 +287,7 @@ export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
           ) : null}
         </div>
 
-        <div className="mt-5 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            Got it
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

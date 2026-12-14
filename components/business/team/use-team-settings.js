@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { DEFAULT_TEAM_SETTINGS, resolveTeamSettings } from "@/lib/team-settings";
+import { DEFAULT_TEAM_SETTINGS, resolveTeamSettings } from "@/lib/business/team-settings";
 import { token } from "@/components/business/team/helpers";
 
 export default function useTeamSettings() {

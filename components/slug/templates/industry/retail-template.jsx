@@ -46,13 +46,13 @@ import {
   X,
 } from "lucide-react";
 
-import IndociaFooter from "@/components/slug/indocia-footer";
-import { useWishlistStore } from "@/lib/wishlist-store";
-import { getTenantUrl } from "@/lib/navigation";
-import { productRef } from "@/lib/product-slug";
-import { isCodEnabled } from "@/lib/payment-settings";
-import { resolveReturnSettings } from "@/lib/return-settings";
-import { whatsappNumber as waNumber } from "@/lib/phone";
+import IndociaFooter from "@/components/slug/common/indocia-footer";
+import { useWishlistStore } from "@/lib/storefront/wishlist-store";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { productRef } from "@/lib/catalog/product-slug";
+import { isCodEnabled } from "@/lib/payments/payment-settings";
+import { resolveReturnSettings } from "@/lib/business/return-settings";
+import { whatsappNumber as waNumber } from "@/lib/core/phone";
 import { useCartQty } from "./shared/cart-qty";
 import { WishlistRow } from "./shared/wishlist-row";
 import { ContactCard, ProductCard, SectionHeading } from "./shared/ui";

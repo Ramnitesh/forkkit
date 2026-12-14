@@ -1,17 +1,17 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { phoneLookupDigits } from "@/lib/phone";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { phoneLookupDigits } from "@/lib/core/phone";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
-import { logOrderEvent, ORDER_EVENT_TYPES } from "@/lib/order-events";
-import { normalizeOrderItems } from "@/lib/order-items";
-import { createInvoiceForOrder } from "@/lib/invoices";
-import { syncProductStockForOrder } from "@/lib/inventory";
+import { logOrderEvent, ORDER_EVENT_TYPES } from "@/lib/orders/order-events";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
+import { createInvoiceForOrder } from "@/lib/orders/invoices";
+import { syncProductStockForOrder } from "@/lib/orders/inventory";
 import {
   createCustomerNotification,
   createNotification,
-} from "@/lib/notifications";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/messaging/notifications";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /*
  * The single-order twin of the list join in

@@ -6,7 +6,7 @@
  * thin wrapper so existing bookmarks and shared links keep working.
  */
 
-import WalletPanel from "@/components/business/WalletPanel";
+import WalletPanel from "@/components/business/wallet/WalletPanel";
 
 export default function BusinessWalletPage() {
   return <WalletPanel />;

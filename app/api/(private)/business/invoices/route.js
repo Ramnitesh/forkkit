@@ -1,8 +1,8 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { tenantHasInvoices } from "@/lib/invoices";
+import { tenantHasInvoices } from "@/lib/orders/invoices";
 
 /**
  * GET /api/business/invoices

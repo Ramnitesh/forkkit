@@ -4,8 +4,8 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { loadPosBootstrap, apiJson } from "@/lib/pos/api";
 import { cartLineFromOrderItem, firstImageUrl, cartLineFromResource } from "@/components/pos/shared/pos-utils";
-import { getRecordKind } from "@/lib/record-access";
-import { hasSavedPrinter } from "@/lib/printer-transport";
+import { getRecordKind } from "@/lib/auth/record-access";
+import { hasSavedPrinter } from "@/lib/printing/printer-transport";
 import {
   cartSnapshot,
   DEFAULT_TAX_RATE,

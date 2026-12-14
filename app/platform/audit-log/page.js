@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
+import PageHeader from "@/components/common/page-header";
+import ErrorAlert from "@/components/common/error-alert";
+import FilterChips from "@/components/common/filter-chips";
+import AppPagination from "@/components/ui/app-pagination";
+import { Card } from "@/components/ui/card";
 import AuditLogTable from "@/components/platform/ui/AuditLogTable";
 import { platformApi } from "@/components/platform/ui/platformApi";
 
@@ -70,44 +74,27 @@ export default function PlatformAuditLogPage() {
     loadLog();
   }, [loadLog]);
 
-  const hasNext = offset + entries.length < total;
-
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Activity Log"
         description="Every price change, suspension and feature grant, with who did it"
         onRefresh={() => loadLog(false)}
         refreshing={refreshing}
       />
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <ErrorAlert>{error}</ErrorAlert>
 
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {FILTERS.map((filter) => (
-          <button
-            key={filter.value}
-            type="button"
-            onClick={() => {
-              setOffset(0);
-              setAction(filter.value);
-            }}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${ action === filter.value ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" }`}
-          >
-            {filter.label}
-          </button>
-        ))}
-
-        {total > 0 && (
-          <span className="ml-auto text-xs text-slate-400">
-            {total} {total === 1 ? "entry" : "entries"}
-          </span>
-        )}
-      </div>
+      <FilterChips
+        label="Activity type"
+        className="mb-4"
+        value={action}
+        onChange={(value) => {
+          setOffset(0);
+          setAction(value);
+        }}
+        options={FILTERS.map((filter) => [filter.value, filter.label])}
+      />
 
       <AuditLogTable
         entries={entries}
@@ -115,30 +102,19 @@ export default function PlatformAuditLogPage() {
         onRefresh={() => loadLog(false)}
       />
 
-      {total > PAGE_SIZE && (
-        <div className="mt-6 flex items-center justify-between">
-          <button
-            type="button"
-            disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-            className="h-10 px-4 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Previous
-          </button>
-
-          <span className="text-xs text-slate-400">
-            {offset + 1}–{Math.min(offset + entries.length, total)} of {total}
-          </span>
-
-          <button
-            type="button"
-            disabled={!hasNext}
-            onClick={() => setOffset(offset + PAGE_SIZE)}
-            className="h-10 px-4 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Next
-          </button>
-        </div>
+      {total > 0 && (
+        <Card className="mt-4 overflow-hidden shadow-none">
+          <AppPagination
+            page={Math.floor(offset / PAGE_SIZE) + 1}
+            totalPages={Math.ceil(total / PAGE_SIZE)}
+            totalItems={total}
+            pageSize={PAGE_SIZE}
+            onPageChange={(page) => setOffset((page - 1) * PAGE_SIZE)}
+            itemLabel="entries"
+            alwaysShow
+            className="border-t-0"
+          />
+        </Card>
       )}
     </main>
   );

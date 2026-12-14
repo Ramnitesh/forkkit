@@ -5,14 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
+import { requestLoginOtp, verifyLoginOtp } from "@/lib/auth/phone-auth";
 import { storePartnerSession } from "@/components/partner/partnerApi";
 import { DEFAULT_PARTNER_RATES } from "@/components/partner/commission-plan";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { PinInput } from "@/components/ui/pin-input";
 import { Button } from "@/components/ui/button";
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone } from "@/lib/core/phone";
 
 const PIN_LENGTH = 4;
 const PIN_PATTERN = new RegExp(`^\\d{${PIN_LENGTH}}$`);

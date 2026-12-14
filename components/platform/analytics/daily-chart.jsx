@@ -12,16 +12,16 @@ import {
 
 export default function DailyChart({ chartData, loading, maxViews }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-      <h3 className="font-bold text-slate-900">Daily page views</h3>
+    <div className="rounded-2xl border border-border bg-card p-5">
+      <h3 className="font-bold text-foreground">Daily page views</h3>
 
-      <p className="mb-4 text-xs text-slate-400">
+      <p className="mb-4 text-xs text-muted-foreground">
         Page views vs unique visitors across storefronts and the
         platform site
       </p>
 
       {chartData.length === 0 || loading ? (
-        <div className="flex h-56 items-center justify-center text-sm text-slate-400">
+        <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">
           {loading
             ? "Loading…"
             : "No traffic recorded in this window yet."}

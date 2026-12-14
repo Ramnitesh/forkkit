@@ -1,25 +1,25 @@
 import { NextResponse } from "next/server";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { isPlatformToken, verifyToken } from "@/lib/auth";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { isPlatformToken, verifyToken } from "@/lib/auth/auth";
 import {
   getPlatformSessionToken,
   isPlatformSessionActive,
-} from "@/lib/platform-session.mjs";
-import { createStarterCatalog } from "@/lib/catalog";
-import { seedDefaultAccommodationResources } from "@/lib/accommodation-resources";
-import { seedDefaultAccommodationMenu } from "@/lib/accommodation-catalog";
-import { ALLOWED_TEMPLATES, buildStarter } from "@/lib/templates";
-import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platformAuth";
-import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform-audit";
+} from "@/lib/platform/platform-session.mjs";
+import { createStarterCatalog } from "@/lib/catalog/catalog";
+import { seedDefaultAccommodationResources } from "@/lib/bookings/accommodation-resources";
+import { seedDefaultAccommodationMenu } from "@/lib/bookings/accommodation-catalog";
+import { ALLOWED_TEMPLATES, buildStarter } from "@/lib/storefront/templates";
+import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platform/platformAuth";
+import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform/platform-audit";
 import {
   CUSTOM_INDUSTRY_SLUG,
   carryOverIndustrySetup,
   getIndustryTemplate,
   isKnownIndustry,
   sanitizeIndustrySetup,
-} from "@/lib/industry-setup";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/business/industry-setup";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 import { refuseBody } from "@/api/_lib/helpers";
 
 function getDefaultTagline(industry, template, businessName) {
@@ -223,7 +223,7 @@ export async function PUT(request, { params }) {
      * (visibility + custom option names). A business type change resets it
      * to the new type's signup defaults - industry *or* template change,
      * since the template decides the label kind for legacy stores without
-     * an industry. See lib/storefront-settings.js.
+     * an industry. See lib/storefront/storefront-settings.js.
      */
     const typeChanged =
       industryChanged || template !== String(tenant.template || "");

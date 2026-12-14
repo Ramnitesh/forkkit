@@ -1,8 +1,8 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { getDayShifts } from "@/lib/business-hours";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { getDayShifts } from "@/lib/business/business-hours";
 
 import { json, err } from "@/api/_lib/helpers";
-import { storeClock, storeInstant } from "@/lib/store-time.mjs";
+import { storeClock, storeInstant } from "@/lib/core/store-time.mjs";
 
 /*
  * Minutes-since-midnight, on the store's clock, for a stored `scheduledAt`.

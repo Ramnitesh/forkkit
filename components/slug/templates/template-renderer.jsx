@@ -3,8 +3,8 @@
 import ClassicTemplate from "./classic-template";
 import MenuMode from "@/components/slug/modes/menu-mode";
 import ThaliMode from "@/components/slug/modes/thali-mode";
-import { toDisplayName } from "@/lib/display-name";
-import { PREMIUM_STOREFRONT_KEY } from "@/lib/modules";
+import { toDisplayName } from "@/lib/core/display-name";
+import { PREMIUM_STOREFRONT_KEY } from "@/lib/business/modules";
 import { getStorefrontTemplate } from "./industry-layouts";
 
 export default function TemplateRenderer({

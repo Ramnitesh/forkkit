@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { orderBalanceDue, orderPaidTotal, orderLinePaymentStates } from "@/lib/order-payments";
+import { orderBalanceDue, orderPaidTotal, orderLinePaymentStates } from "@/lib/payments/order-payments";
 import { cartLineFromOrderItem, firstImageUrl } from "@/components/pos/shared/pos-utils";
-import { getOrderPaymentState } from "@/lib/order-payment-state";
+import { getOrderPaymentState } from "@/lib/payments/order-payment-state";
 import { orderLineMatchKey } from "./helpers";
 
 /* What has been collected and how the paid bill reads. */

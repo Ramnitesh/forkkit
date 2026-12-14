@@ -2,7 +2,7 @@
 
 ## Database
 
-PostgreSQL through `pg`, exposed by `getDb()` in `lib/mongodb.js`.
+PostgreSQL through `pg`, exposed by `getDb()` in `lib/core/mongodb.js`.
 
 ## Schema Pattern
 

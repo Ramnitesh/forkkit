@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { createId } from "@/lib/id";
+import { createId } from "@/lib/core/id";
 import {
   MAX_VARIANT_GROUPS,
   variantCombinationCount,
   VARIANT_COMBINATION_WARNING_THRESHOLD,
-} from "@/lib/variant-combinations";
+} from "@/lib/catalog/variant-combinations";
 
 export default function VariantEditor({ f, setF, isService, labels }) {
   /* =========================================================

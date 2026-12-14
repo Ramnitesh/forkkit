@@ -23,7 +23,7 @@ any structural implementation.
 - Route handlers under `app/api/`
 - Public/private route groups
 - Shared auth, tenant, response, and guard helpers under `app/api/_lib/`
-- PostgreSQL access and schema bootstrap in `lib/mongodb.js`
+- PostgreSQL access and schema bootstrap in `lib/core/mongodb.js`
 - Feature/domain logic distributed across `lib/`
 
 ## State and integrations

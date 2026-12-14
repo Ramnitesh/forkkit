@@ -13,6 +13,9 @@ import { Button } from "@/components/ui/button";
 import { AvailabilityWarning } from "./stage-bits";
 import { CreateCustomerFields } from "./create-customer-fields";
 import { CreateItems } from "./create-items";
+import SelectField from "@/components/common/select-field";
+import FormField from "@/components/common/form-field";
+import { Input } from "@/components/ui/input";
 
 export function CreateOrderDialog({
   createOpen,
@@ -97,74 +100,39 @@ export function CreateOrderDialog({
 
           {!recordCaps.isService && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <div className="mb-1 text-xs text-muted-foreground">Mode</div>
+              <SelectField
+                form
+                label="Mode"
+                value={createForm.mode}
+                onChange={(mode) => setCreateForm((prev) => ({ ...prev, mode }))}
+                options={[
+                  ["pickup", "Pickup"],
+                  ["delivery", "Delivery"],
+                  ["dine-in", "Dine-in"],
+                  ...(recordCaps.hasBookings || resourcesEnabled ? [["booking", "Booking"]] : []),
+                ]}
+              />
 
-                <select
-                  value={createForm.mode}
-                  onChange={(e) =>
-                    setCreateForm((prev) => ({
-                      ...prev,
-                      mode: e.target.value,
-                    }))
-                  }
-                  className="w-full rounded-md border bg-background px-2 py-2 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
-                >
-                  {[
-                    ["pickup", "Pickup"],
-                    ["delivery", "Delivery"],
-                    ["dine-in", "Dine-in"],
-                    ...(recordCaps.hasBookings || resourcesEnabled
-                      ? [["booking", "Booking"]]
-                      : []),
-                  ].map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="mb-1 text-xs text-muted-foreground">
-                  {createForm.mode === "booking"
-                    ? "Schedule time *"
-                    : "Schedule (optional)"}
-                </div>
-
-                <input
-                  type="datetime-local"
-                  value={createForm.scheduledAt}
-                  onChange={(e) =>
-                    setCreateForm((prev) => ({
-                      ...prev,
-                      scheduledAt: e.target.value,
-                    }))
-                  }
-                  className="w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
+              <FormField label={createForm.mode === "booking" ? "Schedule time *" : "Schedule (optional)"} htmlFor="order-schedule">
+              <Input
+                id="order-schedule"
+                type="datetime-local"
+                value={createForm.scheduledAt}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, scheduledAt: e.target.value }))}
+              />
+            </FormField>
             </div>
           )}
 
           {recordCaps.isService && (
-            <div>
-              <div className="mb-1 text-xs text-muted-foreground">
-                Appointment time
-              </div>
-
-              <input
+            <FormField label={"Appointment time"} htmlFor="order-appointment">
+              <Input
+                id="order-appointment"
                 type="datetime-local"
                 value={createForm.scheduledAt}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({
-                    ...prev,
-                    scheduledAt: e.target.value,
-                  }))
-                }
-                className="w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, scheduledAt: e.target.value }))}
               />
-            </div>
+            </FormField>
           )}
 
           {/* STAFF ASSIGNMENT (all record types) */}
@@ -177,19 +145,13 @@ export function CreateOrderDialog({
 
               {staffList.length > 0 ? (
                 <>
-                  <select
+                  <SelectField
+                    form
+                    ariaLabel="Assigned staff"
                     value={createStaffId}
-                    onChange={(e) => setCreateStaffId(e.target.value)}
-                    className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    <option value="">Unassigned</option>
-
-                    {staffList.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setCreateStaffId}
+                    options={[["", "Unassigned"], ...staffList.map((member) => [member.id, member.name])]}
+                  />
 
                   <div className="mt-2">
                     <AvailabilityWarning
@@ -202,7 +164,7 @@ export function CreateOrderDialog({
               ) : (
                 /*
                  * Said rather than left out. The record is assigned to
-                 * the owner on save (see lib/assign-staff.js), so an
+                 * the owner on save (see lib/bookings/assign-staff.js), so an
                  * empty panel would read as "nobody gets this booking"
                  * - and the tenant has no staff to put there anyway.
                  */

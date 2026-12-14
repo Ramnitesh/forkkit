@@ -1,6 +1,6 @@
 import { json } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
-import { getLinkedTenant, getPublicPartnerRates } from "@/lib/partners";
+import { getLinkedTenant, getPublicPartnerRates } from "@/lib/partner/partners";
 
 /** GET /api/partner/me - the signed-in partner account. */
 export async function GET(request) {

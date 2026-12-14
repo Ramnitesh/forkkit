@@ -2,8 +2,8 @@
 
 import { useMemo, useEffect } from "react";
 import { Check, Clock3, Building2, Sparkles, Layers } from "lucide-react";
-import { getBusinessTypeLabel, getRecommendedFeatures } from "@/lib/industry-setup";
-import { getTemplateLabel } from "@/lib/templates";
+import { getBusinessTypeLabel, getRecommendedFeatures } from "@/lib/business/industry-setup";
+import { getTemplateLabel } from "@/lib/storefront/templates";
 import {
   isPurchasedFeature,
   featureSortRank,

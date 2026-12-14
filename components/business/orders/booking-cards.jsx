@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { hasStayDetails, formatStaySummary, stayDetailsFromOrder } from "@/lib/stay-details";
+import { hasStayDetails, formatStaySummary, stayDetailsFromOrder } from "@/lib/bookings/stay-details";
 import { getPaymentState, PAYMENT_STATE_STYLES } from "./stage-theme";
 import { inr, formatRowTime, formatRowDate, formatCalendarDate } from "./format";
 import { getDurationMinutes } from "./booking-time";

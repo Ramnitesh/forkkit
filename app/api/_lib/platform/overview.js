@@ -7,8 +7,8 @@ import {
   getPlatformAuditLog,
   PLATFORM_AUDIT_ACTIONS,
   PLATFORM_AUDIT_ACTION_LABELS,
-} from "@/lib/platform-audit";
-import { countPendingFeatureRequests } from "@/lib/feature-payments";
+} from "@/lib/platform/platform-audit";
+import { countPendingFeatureRequests } from "@/lib/growth/feature-payments";
 import { json } from "@/api/_lib/platform/shared";
 
 export async function overviewGet(context) {

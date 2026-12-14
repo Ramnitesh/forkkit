@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { inr } from "@/components/pos/shared/pos-utils";
-import { featureDetailsHref } from "@/lib/feature-upgrade";
+import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
 import { useDiscardGuard } from "./use-discard-guard";
 import { ConfirmDialog } from "./confirm-dialog";
 

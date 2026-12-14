@@ -1,4 +1,4 @@
-import { FEATURES } from "@/lib/modules";
+import { FEATURES } from "@/lib/business/modules";
 import { getFeatureMessaging } from "./messaging";
 import { FEATURE_GUIDES } from "./guides";
 

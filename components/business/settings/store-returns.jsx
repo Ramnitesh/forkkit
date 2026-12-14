@@ -3,6 +3,7 @@
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export function StoreReturns({ returnSettings, isBusy, setReturnSettings }) {
   return (
@@ -61,7 +62,7 @@ export function StoreReturns({ returnSettings, isBusy, setReturnSettings }) {
           <div>
             <Label>Return policy (optional)</Label>
 
-            <textarea
+            <Textarea
               rows={3}
               maxLength={800}
               disabled={isBusy}

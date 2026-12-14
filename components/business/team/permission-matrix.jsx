@@ -19,7 +19,7 @@ import {
   Boxes,
   Gift,
 } from "lucide-react";
-import { PERMISSION_ACTIONS } from "@/lib/permissions";
+import { PERMISSION_ACTIONS } from "@/lib/auth/permissions";
 import { GRANTABLE } from "@/components/business/team/constants";
 import { hasGrant, grantedModuleCount } from "@/components/business/team/helpers";
 

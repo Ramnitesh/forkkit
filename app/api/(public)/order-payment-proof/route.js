@@ -1,13 +1,13 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { phoneLookupDigits } from "@/lib/phone";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { phoneLookupDigits } from "@/lib/core/phone";
 
 import { err, json } from "@/api/_lib/helpers";
-import { verifyToken } from "@/lib/auth";
-import { customerSessionToken } from "@/lib/session-cookies.mjs";
+import { verifyToken } from "@/lib/auth/auth";
+import { customerSessionToken } from "@/lib/auth/session-cookies.mjs";
 import {
   attachPaymentProof,
   settleUpiPaymentFromProof,
-} from "@/lib/payment-proof";
+} from "@/lib/payments/payment-proof";
 
 /*
  * Customer-facing UPI proof upload.

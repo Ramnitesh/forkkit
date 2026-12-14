@@ -1,4 +1,4 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import {
   json,
@@ -10,15 +10,15 @@ import { requirePermission } from "@/api/_lib/auth";
 import {
   syncVariantsFromCategory,
   syncAddonsFromCategory,
-} from "@/lib/product-sync";
+} from "@/lib/catalog/product-sync";
 import {
   MAX_VARIANT_GROUPS,
   MAX_VARIANT_COMBINATIONS,
   sanitizeVariantDefinitions,
   syncVariantCombinations,
   variantCombinationCount,
-} from "@/lib/variant-combinations";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/catalog/variant-combinations";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /** PUT/DELETE /api/business/categories/:id */
 export async function PUT(request, { params }) {

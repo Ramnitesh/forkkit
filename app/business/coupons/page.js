@@ -15,7 +15,7 @@
  * places that can drift apart.
  */
 
-import CouponPanel from "@/components/business/CouponPanel";
+import CouponPanel from "@/components/business/coupons/CouponPanel";
 
 export default function BusinessCouponsPage() {
   return <CouponPanel />;

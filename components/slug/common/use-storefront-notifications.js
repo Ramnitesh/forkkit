@@ -5,9 +5,9 @@
  * storefront header: polling, the chime, and the permission prompt.
  */
 
-import { customerAuthHeaders } from "@/lib/customer-session";
+import { customerAuthHeaders } from "@/lib/auth/customer-session";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/business/navigation";
 import { usePushRefresh } from "@/components/common/use-push-refresh";
 
 function applicationServerKeyBytes(value) {

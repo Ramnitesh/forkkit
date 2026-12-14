@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { generateVariantCombinations, MAX_VARIANT_COMBINATIONS } from "@/lib/variant-combinations";
+import { generateVariantCombinations, MAX_VARIANT_COMBINATIONS } from "@/lib/catalog/variant-combinations";
 import { schemaFor } from "./product-codes";
 
 /* Editing variants and add-ons, and what the category offers. */

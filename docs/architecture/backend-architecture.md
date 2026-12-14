@@ -5,7 +5,7 @@
 - Route handlers under `app/api/`
 - Shared auth/response/tenant helpers
 - Domain helpers under `lib/`
-- PostgreSQL pool and schema in `lib/mongodb.js`
+- PostgreSQL pool and schema in `lib/core/mongodb.js`
 - External integrations represented in domain modules
 
 ## Recommended Separation

@@ -1,17 +1,17 @@
-import { customerSessionToken } from "@/lib/session-cookies.mjs";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { customerSessionToken } from "@/lib/auth/session-cookies.mjs";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
-import { verifyToken } from "@/lib/auth";
-import { getTenantEnabledModules } from "@/lib/wallet";
+import { verifyToken } from "@/lib/auth/auth";
+import { getTenantEnabledModules } from "@/lib/growth/wallet";
 import {
   enrollCustomerInPlan,
   getActiveCustomerMembership,
   getSharedRunView,
   topUpShare,
-} from "@/lib/membership";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
+} from "@/lib/growth/membership";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 
 /**
  * GET /api/tenant/:slug/membership - active membership plans for the

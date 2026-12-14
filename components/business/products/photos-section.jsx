@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Upload, X } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { featureDetailsHref } from "@/lib/feature-upgrade";
+import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
 
 export function PhotosSection({
   salonMode,

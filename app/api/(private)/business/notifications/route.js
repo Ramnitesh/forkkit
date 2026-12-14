@@ -1,11 +1,11 @@
 import { json, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 import {
   listNotifications,
   markNotificationsRead,
-} from "@/lib/notifications";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/messaging/notifications";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * GET /api/business/notifications - the header bell's feed.

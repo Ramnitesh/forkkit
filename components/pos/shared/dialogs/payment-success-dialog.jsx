@@ -12,14 +12,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { inr } from "@/components/pos/shared/pos-utils";
-import { buildInvoiceShareUrl, withInvoiceReturnTo } from "@/lib/invoice-share";
-import { buildWhatsAppUrl, openExternalUrl, whatsappNumber } from "@/lib/phone";
+import { buildInvoiceShareUrl, withInvoiceReturnTo } from "@/lib/orders/invoice-share";
+import { buildWhatsAppUrl, openExternalUrl, whatsappNumber } from "@/lib/core/phone";
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
   formatInvoiceWhatsAppMessage,
-} from "@/lib/payment-settings";
-import { getOrderStatusLabel } from "@/lib/order-status";
-import { getStatusLabel, kindForMode } from "@/lib/order-status-config";
+} from "@/lib/payments/payment-settings";
+import { getOrderStatusLabel } from "@/lib/orders/order-status";
+import { getStatusLabel, kindForMode } from "@/lib/orders/order-status-config";
 
 export function PaymentSuccessDialog({
   open,

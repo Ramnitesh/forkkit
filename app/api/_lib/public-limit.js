@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/mongodb";
-import { checkPublicLimit } from "@/lib/public-rate-limit.mjs";
+import { getDb } from "@/lib/core/mongodb";
+import { checkPublicLimit } from "@/lib/core/public-rate-limit.mjs";
 
 /** Returns the response to send when the request must be refused, else null. */
 export async function publicLimitResponse(request, action, { subject, scope } = {}) {

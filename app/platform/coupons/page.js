@@ -1,10 +1,18 @@
 "use client";
 
+import ErrorAlert from "@/components/common/error-alert";
+import DataList from "@/components/common/data-list";
+import FormField from "@/components/common/form-field";
+import SelectField from "@/components/common/select-field";
+import StatusBadge from "@/components/common/status-badge";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useCallback, useEffect, useState } from "react";
-import { Eye, Pencil, Trash2 } from "lucide-react";
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
-import LoadingState from "@/components/platform/ui/LoadingState";
-import Modal from "@/components/platform/ui/Modal";
+import { Eye, Pencil, Ticket, Trash2 } from "lucide-react";
+import PageHeader from "@/components/common/page-header";
+import PageSkeleton from "@/components/common/page-skeleton";
+import Modal from "@/components/ui/modal";
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import CouponCodeModal from "@/components/platform/ui/CouponCodeModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
@@ -109,154 +117,101 @@ export default function CouponCodesPage() {
     }
   }
 
-  if (loading) return <LoadingState cards={3} />;
+  const { pageRows, pagination } = useClientPagination(codes);
+
+  const columns = [
+    {
+      key: "code",
+      header: "Code",
+      cell: (code) => <span className="font-mono font-semibold text-foreground">{code.code}</span>,
+    },
+    {
+      key: "discount",
+      header: "Discount",
+      cell: (code) => (code.discountType === "percent" ? `${code.discountValue}% off` : `₹${code.discountValue} off`),
+    },
+    { key: "used", header: "Used", cell: (code) => `${code.usedCount}${code.maxUses ? `/${code.maxUses}` : ""}` },
+    {
+      key: "status",
+      header: "Status",
+      cell: (code) => <StatusBadge tone={code.active ? "success" : "neutral"}>{code.active ? "Active" : "Inactive"}</StatusBadge>,
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "text-right",
+      cell: (code) => (
+        <div className="flex items-center justify-end gap-2">
+          <Button type="button" variant="outline" size="icon" onClick={() => setViewing(code)} title="View" aria-label={`View ${code.code}`}>
+            <Eye className="h-4 w-4" />
+          </Button>
+          <Button type="button" variant="outline" size="icon" onClick={() => setEditing(code)} title="Edit" aria-label={`Edit ${code.code}`}>
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button type="button" variant="outline" size="icon" onClick={() => setPendingDelete(code)} title="Delete" aria-label={`Delete ${code.code}`}>
+            <Trash2 className="h-4 w-4" />
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => toggleCode(code)}>
+            {code.active ? "Deactivate" : "Activate"}
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  if (loading && !codes.length) return <PageSkeleton cards={3} />;
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Coupon Codes"
         description="Create instant discounts for subscription checkout"
         onRefresh={loadCodes}
         refreshing={loading}
       />
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <ErrorAlert>{error}</ErrorAlert>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <AsyncSubmitForm
           onSubmit={createCode}
           className="rounded-xl border bg-card p-5 shadow-sm"
         >
           <h2 className="text-lg font-semibold">Create code</h2>
           <div className="mt-4 space-y-3">
-            <input
-              required
-              value={form.code}
-              onChange={(e) =>
-                setForm({ ...form, code: e.target.value.toUpperCase() })
-              }
-              placeholder="WELCOME20"
-              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-            />
-            <select
+            <FormField label="Code" htmlFor="new-code">
+              <Input id="new-code" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="WELCOME20" />
+            </FormField>
+            <SelectField
+              form
+              label="Discount type"
               value={form.discountType}
-              onChange={(e) =>
-                setForm({ ...form, discountType: e.target.value })
-              }
-              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-            >
-              <option value="percent">Percentage discount</option>
-              <option value="fixed">Fixed INR discount</option>
-            </select>
-            <input
-              required
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={form.discountValue}
-              onChange={(e) =>
-                setForm({ ...form, discountValue: e.target.value })
-              }
-              placeholder="Discount value"
-              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+              onChange={(discountType) => setForm({ ...form, discountType })}
+              options={[["percent", "Percentage discount"], ["fixed", "Fixed INR discount"]]}
             />
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={form.maxUses}
-              onChange={(e) => setForm({ ...form, maxUses: e.target.value })}
-              placeholder="Max uses (optional)"
-              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-            />
-            <input
-              type="datetime-local"
-              value={form.expiresAt}
-              onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
-              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-            />
-            <button
-              disabled={saving}
-              className="h-10 w-full rounded-md bg-foreground text-sm font-semibold text-background disabled:opacity-50 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-            >
+            <FormField label="Discount value" htmlFor="new-value">
+              <Input id="new-value" required type="number" min="0.01" step="0.01" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })} />
+            </FormField>
+            <FormField label="Max uses (optional)" htmlFor="new-max">
+              <Input id="new-max" type="number" min="1" step="1" value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
+            </FormField>
+            <FormField label="Expires at (optional)" htmlFor="new-expiry">
+              <Input id="new-expiry" type="datetime-local" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} />
+            </FormField>
+            <Button type="submit" disabled={saving} className="w-full">
               {saving ? "Creating..." : "Create coupon code"}
-            </button>
+            </Button>
           </div>
         </AsyncSubmitForm>
 
-        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-          <div className="border-b px-5 py-4 font-semibold">
-            Active and previous codes
-          </div>
-          <div className="divide-y">
-            {codes.length === 0 ? (
-              <p className="p-5 text-sm text-muted-foreground">
-                No coupon codes yet.
-              </p>
-            ) : (
-              codes.map((code) => (
-                <div
-                  key={code.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-                >
-                  <div>
-                    <div className="font-semibold">{code.code}</div>
-                    <div className="text-sm text-muted-foreground">
-                      {code.discountType === "percent"
-                        ? `${code.discountValue}% off`
-                        : `₹${code.discountValue} off`}{" "}
-                      · {code.usedCount}
-                      {code.maxUses ? `/${code.maxUses}` : ""} used
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setViewing(code)}
-                      title="View"
-                      aria-label={`View ${code.code}`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-md border text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                      <Eye className="h-4 w-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setEditing(code)}
-                      title="Edit"
-                      aria-label={`Edit ${code.code}`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-md border text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(code)}
-                      title="Delete"
-                      aria-label={`Delete ${code.code}`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-input text-muted-foreground hover:bg-accent hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleCode(code)}
-                      className="rounded-md border px-3 py-1.5 text-sm font-medium"
-                    >
-                      {code.active ? "Deactivate" : "Activate"}
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+        <div className="min-w-0">
+          <DataList
+            columns={columns}
+            rows={pageRows}
+            pagination={pagination}
+            itemLabel="codes"
+            empty={{ icon: Ticket, title: "No coupon codes yet", description: "Codes you create appear here." }}
+          />
         </div>
       </div>
 
@@ -296,8 +251,8 @@ export default function CouponCodesPage() {
           saving={deleting}
           saveLabel="Delete"
         >
-          <p className="text-sm text-slate-500">
-            <span className="font-mono font-semibold text-slate-700">
+          <p className="text-sm text-muted-foreground">
+            <span className="font-mono font-semibold text-foreground">
               {pendingDelete.code}
             </span>{" "}
             will be removed permanently. Existing payments that used it are not

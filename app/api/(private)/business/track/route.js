@@ -1,13 +1,13 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { verifyToken } from "@/lib/auth";
-import { businessSessionToken } from "@/lib/session-cookies.mjs";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { verifyToken } from "@/lib/auth/auth";
+import { businessSessionToken } from "@/lib/auth/session-cookies.mjs";
 
 import { err, json, refuseBody } from "@/api/_lib/helpers";
 import {
   TENANT_ACTIVITY_EVENT_TYPES,
   logTenantActivity,
-} from "@/lib/platform-analytics";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/platform/platform-analytics";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /* =========================================================
    POST /api/business/track

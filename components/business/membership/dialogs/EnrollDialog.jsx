@@ -7,10 +7,11 @@ import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Modal from "@/components/ui/modal";
-import { ProfileCircle } from "@/components/business/ProfileCircle";
+import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 
 import { inr } from "../utils";
 import AddCustomerDialog from "./AddCustomerDialog";
+import SelectField from "@/components/common/select-field";
 
 export default function EnrollDialog({
   open,
@@ -91,22 +92,7 @@ export default function EnrollDialog({
           onSubmit={handleSubmit}
           className="space-y-4"
         >
-          <div>
-            <Label>Plan</Label>
-            <select
-              value={planId}
-              onChange={(event) => setPlanId(event.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              required
-            >
-              <option value="">Select a plan...</option>
-              {plans.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {plan.name} - {inr(plan.price)}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SelectField form label="Plan" value={planId} onChange={setPlanId} options={[["", "Select a plan..."], ...plans.map((plan) => [plan.id, `${plan.name} - ${inr(plan.price)}`])]} />
 
           <div>
             <Label>Payment</Label>
@@ -129,21 +115,7 @@ export default function EnrollDialog({
             </div>
           </div>
 
-          <div>
-            <Label>Group (optional)</Label>
-            <select
-              value={groupId}
-              onChange={(event) => setGroupId(event.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              <option value="">No group</option>
-              {groups.map((group) => (
-                <option key={group.id} value={group.id}>
-                  {group.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SelectField form label="Group (optional)" value={groupId} onChange={setGroupId} options={[["", "No group"], ...groups.map((group) => [group.id, group.name])]} />
 
           <div>
             <div className="flex items-center justify-between gap-2">

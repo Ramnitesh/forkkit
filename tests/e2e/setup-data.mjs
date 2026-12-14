@@ -1,6 +1,6 @@
 /*
  * Test stores for the browser tests, on top of the demo seed. Run by
- * scripts/e2e.mjs against its throwaway database.
+ * scripts/testing/e2e.mjs against its throwaway database.
  */
 import "../integration/resolve-aliases.mjs";
 import { ACCOUNTS } from "./accounts.mjs";
@@ -10,15 +10,15 @@ if (!url || !new URL(url).pathname.includes("e2e")) {
   throw new Error("Refusing to touch a database without 'e2e' in its name");
 }
 
-const { getDb, ensureSchema } = await import("../../lib/mongodb.js");
-const { grantFeature } = await import("../../lib/features.js");
-const { hashLoginPin } = await import("../../lib/login-pin.js");
-const { hashPassword } = await import("../../lib/password.mjs");
+const { getDb, ensureSchema } = await import("../../lib/core/mongodb.js");
+const { grantFeature } = await import("../../lib/growth/features.js");
+const { hashLoginPin } = await import("../../lib/auth/login-pin.js");
+const { hashPassword } = await import("../../lib/auth/password.mjs");
 
 await ensureSchema();
 const db = getDb();
 
-const FEATURES = ["premiumStorefront", "customers", "customerWallet", "coupons", "bookings", "membership", "teams", "inventory"];
+const FEATURES = ["premiumStorefront", "customers", "customerWallet", "coupons", "bookings", "membership", "teams", "inventory", "multiOutlet", "invoices"];
 
 for (const account of Object.values(ACCOUNTS.stores)) {
   const { rows: [store] } = await db.query(`SELECT id FROM tenants WHERE slug = $1`, [account.slug]);

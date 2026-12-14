@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, Loader2, CalendarDays } from "lucide-react";
-import { withOrphanStage, buildStages, stageKeyForStatus } from "@/lib/order-status-config";
+import { withOrphanStage, buildStages, stageKeyForStatus } from "@/lib/orders/order-status-config";
 import { RESOURCE_TYPE_META, getResourceLiveState } from "./resource-state";
 import { parseBookingMoment, getBookingEndMoment } from "./booking-time";
 import { getDateKey, getFirstDayOfMonth, getDaysInMonth } from "./format";

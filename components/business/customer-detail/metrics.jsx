@@ -11,8 +11,8 @@ import {
   ShoppingBag,
   Wallet,
 } from "lucide-react";
-import { featureDetailsHref } from "@/lib/feature-upgrade";
-import { FEATURES } from "@/lib/modules";
+import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
+import { FEATURES } from "@/lib/business/modules";
 import { inr } from "./format";
 
 function Metric({ label, value, icon: Icon, tone = "text-foreground" }) {
@@ -40,7 +40,7 @@ function Metric({ label, value, icon: Icon, tone = "text-foreground" }) {
  * same single-line `text-xl` value - so a locked tile never grows the row
  * it sits in. The value is the short word "Enable"; what the feature
  * actually does rides on the tooltip (the catalog description from
- * lib/modules.js) rather than a third line.
+ * lib/business/modules.js) rather than a third line.
  */
 function LockedMetric({ label, icon: Icon, featureKey }) {
   const description = FEATURES[featureKey]?.description;

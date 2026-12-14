@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Footer, Navbar } from "@/components/landing/IndustryLandingPage";
-import { getIndustryLanding } from "@/lib/industry-landing-data";
-import { getAllPosts } from "@/lib/blog";
-import { pageMetadata } from "@/lib/seo";
+import { getIndustryLanding } from "@/lib/marketing/industry-landing-data";
+import { getAllPosts } from "@/lib/marketing/blog";
+import { pageMetadata } from "@/lib/marketing/seo";
 
 export const metadata = pageMetadata({
   title: "Indocia Blog - WhatsApp ordering & local business guides",
