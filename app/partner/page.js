@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Check, Users, Share2, Wallet, Clock, Store } from "lucide-react";
 
+import ErrorAlert from "@/components/common/error-alert";
+import ListSkeleton from "@/components/common/list-skeleton";
+import PageHeader from "@/components/common/page-header";
+import StatCard from "@/components/common/stat-card";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { partnerApi, getStoredPartner } from "@/components/partner/partnerApi";
 import { getTenantUrl, openAppRoute } from "@/lib/business/navigation";
 import {
@@ -14,27 +20,6 @@ import {
 
 function inr(value) {
   return `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-}
-
-function StatCard({ icon: Icon, label, value, hint }) {
-  return (
-    <div className="h-auto w-full rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
-      <div className="flex min-w-0 items-center gap-2 text-neutral-700">
-        <Icon className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 truncate text-[11px] font-bold uppercase tracking-wide sm:text-xs">
-          {label}
-        </span>
-      </div>
-
-      <div className="mt-1 min-w-0 break-words text-[10px] font-medium text-foreground sm:text-[11px]">
-        {value}
-      </div>
-
-      {hint ? (
-        <div className="mt-0.5 truncate text-[9px] text-slate-400">{hint}</div>
-      ) : null}
-    </div>
-  );
 }
 
 export default function PartnerDashboardPage() {
@@ -88,47 +73,43 @@ export default function PartnerDashboardPage() {
   };
 
   if (error) {
-    return <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>;
+    return <ErrorAlert>{error}</ErrorAlert>;
   }
 
   if (!data) {
-    return <div className="text-sm text-slate-500">Loading…</div>;
+    return <ListSkeleton />;
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Dashboard</h1>
-
-        <p className="text-sm text-slate-500">
-          Your referral performance and earnings at a glance.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="Dashboard" description="Your referral performance and earnings at a glance." />
 
       {/* SAME PHONE, TWO IDENTITIES */}
 
       {data.linkedTenant ? (
-        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
-          <Store className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+        <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+          <Store className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
 
           <div className="min-w-0 text-sm">
-            <div className="font-semibold text-slate-800">
+            <div className="font-semibold text-foreground">
               You also own {data.linkedTenant.name}
             </div>
 
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Your store login and this partner login are separate accounts on the same phone
               number. Sign in to the store dashboard with the same number, or open the storefront
               below.
             </p>
 
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
+              className="mt-1 h-auto p-0"
               onClick={() => openAppRoute(getTenantUrl(data.linkedTenant.slug))}
-              className="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline"
             >
               Open storefront
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -141,17 +122,14 @@ export default function PartnerDashboardPage() {
         </div>
 
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-          <code className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-white px-3 py-2 text-xs text-slate-700 ring-1 ring-emerald-200 sm:text-sm">
+          <code className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-card px-3 py-2 text-xs text-foreground ring-1 ring-emerald-200 sm:text-sm">
             {referralLink}
           </code>
 
-          <button
-            onClick={copyLink}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-          >
+          <Button type="button" onClick={copyLink}>
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied" : "Copy link"}
-          </button>
+          </Button>
         </div>
 
         <div className="mt-2 font-mono text-sm font-bold tracking-widest text-emerald-800">
@@ -173,8 +151,9 @@ export default function PartnerDashboardPage() {
 
       {/* STATS */}
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
+          large
           icon={Share2}
           label="Referred merchants"
           value={data.referrals.total}
@@ -182,6 +161,7 @@ export default function PartnerDashboardPage() {
         />
 
         <StatCard
+          large
           icon={Wallet}
           label="Available"
           value={inr(data.earnings.available)}
@@ -189,6 +169,7 @@ export default function PartnerDashboardPage() {
         />
 
         <StatCard
+          large
           icon={Clock}
           label="Pending"
           value={inr(data.earnings.pending)}
@@ -196,6 +177,7 @@ export default function PartnerDashboardPage() {
         />
 
         <StatCard
+          large
           icon={Wallet}
           label="Total earned"
           value={inr(data.earnings.earned)}
@@ -206,29 +188,29 @@ export default function PartnerDashboardPage() {
       {/* TEAM */}
 
       {account?.accountType !== "agent" ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center gap-2 text-slate-700">
+        <Card className="p-4 shadow-none sm:p-5">
+          <div className="flex items-center gap-2 text-foreground">
             <Users className="h-4 w-4" />
             <h2 className="font-semibold">Your team</h2>
           </div>
 
           <div className="mt-4 grid grid-cols-3 gap-4 text-center">
             <div>
-              <div className="text-2xl font-black text-slate-900">{data.team.managers}</div>
-              <div className="text-xs text-slate-500">Managers</div>
+              <div className="text-2xl font-black text-foreground">{data.team.managers}</div>
+              <div className="text-xs text-muted-foreground">Managers</div>
             </div>
 
             <div>
-              <div className="text-2xl font-black text-slate-900">{data.team.agents}</div>
-              <div className="text-xs text-slate-500">Agents</div>
+              <div className="text-2xl font-black text-foreground">{data.team.agents}</div>
+              <div className="text-xs text-muted-foreground">Agents</div>
             </div>
 
             <div>
-              <div className="text-2xl font-black text-slate-900">{data.team.pendingApproval}</div>
-              <div className="text-xs text-slate-500">Pending</div>
+              <div className="text-2xl font-black text-foreground">{data.team.pendingApproval}</div>
+              <div className="text-xs text-muted-foreground">Pending</div>
             </div>
           </div>
-        </div>
+        </Card>
       ) : null}
 
       <CommissionPlanPopup
