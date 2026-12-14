@@ -1,19 +1,39 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Receipt } from "lucide-react";
 
+import DataList from "@/components/common/data-list";
+import PageHeader from "@/components/common/page-header";
+import StatCard from "@/components/common/stat-card";
+import StatusBadge, { statusTone } from "@/components/common/status-badge";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import { partnerApi } from "@/components/partner/partnerApi";
-
-const STATUS_STYLES = {
-  pending: "bg-amber-50 text-amber-700 ring-amber-200",
-  approved: "bg-sky-50 text-sky-700 ring-sky-200",
-  paid: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  rejected: "bg-red-50 text-red-700 ring-red-200",
-};
 
 function inr(value) {
   return `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
+
+const columns = [
+  { key: "period", header: "Period", cell: (payout) => <span className="font-medium text-foreground">{payout.periodMonth}</span> },
+  { key: "amount", header: "Amount", cell: (payout) => <span className="font-semibold text-foreground">{inr(payout.amount)}</span> },
+  {
+    key: "status",
+    header: "Status",
+    cell: (payout) => (
+      <StatusBadge tone={payout.status === "approved" ? "info" : statusTone(payout.status)} className="capitalize">
+        {payout.status}
+      </StatusBadge>
+    ),
+  },
+  { key: "method", header: "Method", cell: (payout) => <span className="uppercase">{payout.method || "-"}</span> },
+  { key: "reference", header: "Reference", cell: (payout) => payout.reference || "-" },
+  {
+    key: "paidAt",
+    header: "Paid on",
+    cell: (payout) => (payout.paidAt ? new Date(payout.paidAt).toLocaleDateString("en-IN") : "-"),
+  },
+];
 
 export default function PartnerPayoutsPage() {
   const [data, setData] = useState(null);
@@ -33,135 +53,29 @@ export default function PartnerPayoutsPage() {
 
   const payouts = data?.payouts || [];
   const totals = data?.totals;
+  const { pageRows, pagination } = useClientPagination(payouts);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Payouts</h1>
+    <div>
+      <PageHeader title="Payouts" description="Monthly settlements of your available commissions." />
 
-        <p className="text-sm text-slate-500">
-          Monthly settlements of your available commissions.
-        </p>
-      </div>
-
-      {totals ? (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="text-xs uppercase tracking-wide text-slate-500">Available</div>
-            <div className="mt-1 text-xl font-black text-sky-600">{inr(totals.available)}</div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="text-xs uppercase tracking-wide text-slate-500">In payouts</div>
-            <div className="mt-1 text-xl font-black text-slate-900">
-              {inr(Number(totals.pending || 0) + Number(totals.approved || 0))}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="text-xs uppercase tracking-wide text-slate-500">Paid to date</div>
-            <div className="mt-1 text-xl font-black text-emerald-600">{inr(totals.paid)}</div>
-          </div>
+      {totals && (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <StatCard large label="Available" value={inr(totals.available)} />
+          <StatCard large label="In payouts" value={inr(Number(totals.pending || 0) + Number(totals.approved || 0))} />
+          <StatCard large label="Paid to date" value={inr(totals.paid)} />
         </div>
-      ) : null}
-
-      {error ? (
-        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-      ) : !data ? (
-        <div className="text-sm text-slate-500">Loading…</div>
-      ) : payouts.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          No payouts yet. Your available commissions are settled monthly.
-        </div>
-      ) : (
-        <>
-          {/* MOBILE CARDS */}
-          <div className="space-y-3 sm:hidden">
-            {payouts.map((payout) => (
-              <div
-                key={payout.id}
-                className="rounded-xl border border-slate-200 bg-white p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="font-medium text-slate-700">{payout.periodMonth}</div>
-                    <div className="mt-1 text-lg font-black text-slate-900">
-                      {inr(payout.amount)}
-                    </div>
-                  </div>
-
-                  <span
-                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${ STATUS_STYLES[payout.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
-                  >
-                    {payout.status}
-                  </span>
-                </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <div className="text-slate-400">Method</div>
-                    <div className="uppercase text-slate-700">{payout.method || "-"}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400">Paid on</div>
-                    <div className="text-slate-700">
-                      {payout.paidAt
-                        ? new Date(payout.paidAt).toLocaleDateString("en-IN")
-                        : "-"}
-                    </div>
-                  </div>
-                  <div className="col-span-2 min-w-0">
-                    <div className="text-slate-400">Reference</div>
-                    <div className="truncate text-slate-700">{payout.reference || "-"}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* DESKTOP TABLE */}
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block">
-            <table className="w-full text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Period</th>
-                  <th className="px-4 py-3">Amount</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Method</th>
-                  <th className="px-4 py-3">Reference</th>
-                  <th className="px-4 py-3">Paid on</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {payouts.map((payout) => (
-                  <tr key={payout.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-4 py-3 font-medium text-slate-700">{payout.periodMonth}</td>
-
-                    <td className="px-4 py-3 font-semibold text-slate-900">{inr(payout.amount)}</td>
-
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${ STATUS_STYLES[payout.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
-                      >
-                        {payout.status}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3 uppercase text-slate-500">{payout.method || "-"}</td>
-
-                    <td className="px-4 py-3 text-slate-500">{payout.reference || "-"}</td>
-
-                    <td className="px-4 py-3 text-slate-500">
-                      {payout.paidAt ? new Date(payout.paidAt).toLocaleDateString("en-IN") : "-"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
       )}
+
+      <DataList
+        columns={columns}
+        rows={pageRows}
+        loading={!data && !error}
+        error={error}
+        pagination={pagination}
+        itemLabel="payouts"
+        empty={{ icon: Receipt, title: "No payouts yet", description: "Your available commissions are settled monthly." }}
+      />
     </div>
   );
 }

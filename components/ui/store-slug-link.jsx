@@ -1,6 +1,6 @@
 "use client";
 
-import { getTenantUrl, openAppRoute } from "@/lib/navigation";
+import { getTenantUrl, openAppRoute } from "@/lib/business/navigation";
 
 /**
  * A store slug rendered as a link that opens the public storefront in a new

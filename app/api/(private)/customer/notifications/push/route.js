@@ -4,9 +4,9 @@ import {
   hasCustomerPushSubscription,
   removeCustomerPushSubscription,
   saveCustomerPushSubscription,
-} from "@/lib/notifications";
-import { ROOT_DOMAIN } from "@/lib/navigation";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/messaging/notifications";
+import { ROOT_DOMAIN } from "@/lib/business/navigation";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 const PUSH_SERVICE_HOSTS = new Set([
   "android.googleapis.com",

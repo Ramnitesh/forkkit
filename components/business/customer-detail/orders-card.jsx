@@ -6,10 +6,11 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import AppPagination from "@/components/ui/app-pagination";
-import { withReturnTo } from "@/lib/invoice-share";
-import { orderBalanceDue } from "@/lib/order-payments";
+import { withReturnTo } from "@/lib/orders/invoice-share";
+import { orderBalanceDue } from "@/lib/payments/order-payments";
 import { date, inr, orderStatusTone } from "./format";
 import { Empty } from "./membership-detail";
+import StatusBadge from "@/components/common/status-badge";
 
 export function CustomerOrders({
   id,
@@ -64,11 +65,9 @@ export function CustomerOrders({
                         #{String(order.id).slice(0, 8)}
                       </p>
 
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${orderStatusTone(order.status)}`}
-                      >
+                      <StatusBadge tone={orderStatusTone(order.status)} className="capitalize">
                         {order.status || "pending"}
-                      </span>
+                      </StatusBadge>
                     </div>
 
                     <p className="mt-1 text-xs text-muted-foreground">
@@ -112,16 +111,9 @@ export function CustomerOrders({
                       </p>
 
                       {order.paymentStatus && (
-                        <span
-                          className={`mt-1 rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${
-                            String(order.paymentStatus).toLowerCase() ===
-                            "paid"
-                              ? "bg-success-surface text-success-foreground"
-                              : "bg-danger-surface text-danger-foreground"
-                          }`}
-                        >
+                        <StatusBadge tone={String(order.paymentStatus).toLowerCase() === "paid" ? "success" : "danger"} className="mt-1 capitalize">
                           {order.paymentStatus}
-                        </span>
+                        </StatusBadge>
                       )}
 
                       <div className="mt-2 space-y-1 text-[10px] text-muted-foreground">

@@ -1,7 +1,7 @@
 "use client";
 
 import { getReadableColor } from "@/lib/utils";
-import { usesVariantCombinations } from "@/lib/variant-combinations";
+import { usesVariantCombinations } from "@/lib/catalog/variant-combinations";
 
 export function ServiceOptions({
   selectedService,

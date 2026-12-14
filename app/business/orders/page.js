@@ -28,15 +28,15 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { TypeTabs } from "@/components/business/orders/type-tabs";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
-import { getRecordKind } from "@/lib/record-access";
+import { getRecordKind } from "@/lib/auth/record-access";
 import { WorkflowStages } from "@/components/business/orders/workflow-stages";
 import { FilterToolbar } from "@/components/business/orders/filter-toolbar";
 import { ResourceDirectory } from "@/components/business/orders/resource-directory";
 import { OrderList } from "@/components/business/orders/order-list";
 import { ResourceBookings } from "@/components/business/orders/resource-bookings";
 import { CreateOrderDialog } from "@/components/business/orders/create-order-dialog";
-import ServiceProductPicker from "@/components/business/ServiceProductPicker";
-import { resolveProductMessage } from "@/lib/product-message";
+import ServiceProductPicker from "@/components/business/orders/ServiceProductPicker";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
 import { CustomerPickerDialog } from "@/components/business/orders/customer-picker-dialog";
 
 export default function BusinessOrders() {

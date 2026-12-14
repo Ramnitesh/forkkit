@@ -1,7 +1,9 @@
 "use client";
 
+import { Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import MemberRow from "@/components/business/team/member-row";
+import EmptyState from "@/components/common/empty-state";
 
 export default function MembersTab({
   members,
@@ -25,9 +27,7 @@ export default function MembersTab({
 
       <Card className="space-y-2 overflow-visible border-0 bg-transparent p-0 shadow-none sm:space-y-0 sm:border sm:bg-card sm:p-5 sm:shadow-sm">
         {!members.length ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No team members yet - add your first staff member or manager.
-          </p>
+          <EmptyState icon={Users} title="No team members yet" description="Add your first staff member or manager." />
         ) : (
           <div className="relative space-y-2 overflow-visible sm:space-y-0 sm:divide-y">
             {members.map((member) => (

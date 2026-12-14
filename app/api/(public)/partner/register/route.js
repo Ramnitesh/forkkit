@@ -1,7 +1,7 @@
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
-import { normalizePhone, registerPartner } from "@/lib/partners";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
+import { normalizePhone, registerPartner } from "@/lib/partner/partners";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 
 /**
  * POST /api/partner/register - apply to join the partner program.

@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { FilterButton } from "@/components/business/filter-button";
+import { FilterButton } from "@/components/common/filter-button";
 import {
   Select,
   SelectTrigger,

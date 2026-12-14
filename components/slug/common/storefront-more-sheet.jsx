@@ -10,11 +10,11 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { getTenantUrl } from "@/lib/navigation";
-import { normalizePhone } from "@/lib/phone";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { normalizePhone } from "@/lib/core/phone";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
-import { supportsWishlist } from "@/lib/business-capabilities";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { supportsWishlist } from "@/lib/business/business-capabilities";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 import { getMenuSections } from "./account-sections";

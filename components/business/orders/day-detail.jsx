@@ -3,8 +3,8 @@
 import { CalendarDays, AlertTriangle, UserCheck, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { hasStayDetails, formatStaySummary, stayDetailsFromOrder } from "@/lib/stay-details";
-import OrderStatusBadge from "@/components/business/OrderStatusBadge";
+import { hasStayDetails, formatStaySummary, stayDetailsFromOrder } from "@/lib/bookings/stay-details";
+import OrderStatusBadge from "@/components/business/orders/OrderStatusBadge";
 import { formatCalendarDate, formatDayName, formatTime, inr } from "./format";
 import { getOverlapCount, getScheduledEnd, getDurationMinutes } from "./booking-time";
 

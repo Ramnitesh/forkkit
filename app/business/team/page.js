@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users, Loader2, Clock, UserCheck, Settings } from "lucide-react";
+import { Users, Clock, UserCheck, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { resolveTeamSettings } from "@/lib/team-settings";
+import { resolveTeamSettings } from "@/lib/business/team-settings";
 import { today } from "@/components/business/team/constants";
 import { hoursBetween, token } from "@/components/business/team/helpers";
 import ShiftsTab from "@/components/business/team/shifts-tab";
@@ -22,6 +22,7 @@ import DailyAttendance from "@/components/business/team/daily-attendance";
 import AddMemberDialog from "@/components/business/team/add-member-dialog";
 import EditMemberDialog from "@/components/business/team/edit-member-dialog";
 import OverrideDialog from "@/components/business/team/override-dialog";
+import ListSkeleton from "@/components/common/list-skeleton";
 
 export default function BusinessTeamPage() {
   const [confirm, confirmDialog] = useConfirm();
@@ -186,9 +187,7 @@ export default function BusinessTeamPage() {
 
   if (!ready) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <ListSkeleton />
     );
   }
 

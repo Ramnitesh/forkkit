@@ -5,12 +5,12 @@ import { Printer, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { buildReceiptBytes } from "@/lib/escpos";
-import { withInvoiceReturnTo } from "@/lib/invoice-share";
+import { buildReceiptBytes } from "@/lib/printing/escpos";
+import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import {
   isDirectPrintSupported,
   printToDevice,
-} from "@/lib/printer-transport";
+} from "@/lib/printing/printer-transport";
 
 /**
  * Print an invoice straight from the dashboard.

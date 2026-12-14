@@ -1,26 +1,26 @@
 import crypto from "crypto";
 
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { getTenantEnabledModules } from "@/lib/wallet";
-import { hasPermission } from "@/lib/permissions";
-import { validateOutletForWrite } from "@/lib/outlets";
-import { getImageLimit, getProductLimit } from "@/lib/plan-limits";
-import { normalizeBadges } from "@/lib/badges";
-import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
+import { getTenantEnabledModules } from "@/lib/growth/wallet";
+import { hasPermission } from "@/lib/auth/permissions";
+import { validateOutletForWrite } from "@/lib/business/outlets";
+import { getImageLimit, getProductLimit } from "@/lib/growth/plan-limits";
+import { normalizeBadges } from "@/lib/business/badges";
+import { sanitizeVariants, sanitizeAddons } from "@/lib/catalog/product-sync";
 import {
   MAX_VARIANT_GROUPS,
   sanitizeVariantDefinitions,
   sanitizeVariantCombinations,
   resolveVariantPricingMode,
   validateVariantCombinations,
-} from "@/lib/variant-combinations";
-import { normalizeProductValue } from "@/lib/product-types";
-import { resolveProductLabel } from "@/lib/storefront-settings";
-import { uniqueProductSlug } from "@/lib/product-slug";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/catalog/variant-combinations";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
+import { uniqueProductSlug } from "@/lib/catalog/product-slug";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 

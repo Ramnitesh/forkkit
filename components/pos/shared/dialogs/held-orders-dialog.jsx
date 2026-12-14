@@ -12,8 +12,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { inr, isBookingMode, recordKindLabel, recordTypeLabel } from "@/components/pos/shared/pos-utils";
-import { getOrderStatusLabel } from "@/lib/order-status";
-import { getStatusLabel, kindForMode } from "@/lib/order-status-config";
+import { getOrderStatusLabel } from "@/lib/orders/order-status";
+import { getStatusLabel, kindForMode } from "@/lib/orders/order-status-config";
 
 export function HeldOrdersDialog({
   open,

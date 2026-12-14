@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Button } from "@/components/ui/button";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone } from "@/lib/core/phone";
 import { Required } from "./settings-fields";
 
 export function ProfileTab({

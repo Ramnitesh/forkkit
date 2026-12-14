@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { requestPhoneOtp } from "@hexatech-dev/shared/auth-client";
-import { getDb } from "@/lib/mongodb";
-import { supabase, toE164 } from "@/lib/supabase";
-import { normalizePhone, phoneLookupValues } from "@/lib/phone";
+import { getDb } from "@/lib/core/mongodb";
+import { supabase, toE164 } from "@/lib/core/supabase";
+import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 import { publicLimitResponse } from "@/api/_lib/public-limit";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 import { refuseBody } from "@/api/_lib/helpers";
 
 /**

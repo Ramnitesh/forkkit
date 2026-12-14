@@ -1,4 +1,4 @@
-import { pushBackLayer, goBackWithinPage } from "@/lib/navigation";
+import { pushBackLayer, goBackWithinPage } from "@/lib/business/navigation";
 import { CHECKOUT_FEATURES_PARAM } from "./catalog";
 
 /* Opening and closing the panels, each with its own back-button layer. */

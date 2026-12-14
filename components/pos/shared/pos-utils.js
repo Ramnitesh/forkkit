@@ -1,8 +1,8 @@
-import { computeOrderPricing } from "@/lib/order-pricing";
+import { computeOrderPricing } from "@/lib/orders/order-pricing";
 import {
   buildProductSelection,
   orderItemOptionSignature,
-} from "@/lib/product-options";
+} from "@/lib/catalog/product-options";
 
 export {
   findProductByCode,

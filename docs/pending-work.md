@@ -4,12 +4,12 @@ The one list of open work. Remove an entry when it lands. The other documents in
 `docs/` are plans and audit snapshots; where they disagree with this page, trust
 this page and check the code.
 
-Last checked against the code: 12 Dec 2026. Nothing here was checked against a
+Last checked against the code: 14 Dec 2026. Nothing here was checked against a
 live database or an external provider.
 
 ## Progress
 
-6 of 16 items done, 6 partly done, 4 open (13 Dec 2026).
+6 of 16 items done, 7 partly done, 3 open (14 Dec 2026).
 
 | # | Item | Status |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ live database or an external provider.
 | 9 | Split large files | Partly: growth is blocked |
 | 10 | Tokens out of `localStorage` | Partly: cookies in use; old header still accepted |
 | 11 | Request validation | Partly: JSON and upload routes done; Cashfree left |
-| 12 | Browser end-to-end tests | Open |
+| 12 | Browser end-to-end tests | Partly: `npm run test:e2e`; not in CI |
 | 13 | Performance baselines | Partly: slow queries logged; baselines need live data |
 | 14 | Background jobs | Open |
 | 15 | Error tracking and data retention | Partly: errors recorded; new retention periods need approval |
@@ -37,7 +37,7 @@ Deferred until Cashfree is integrated (12 Dec 2026):
 - **The payment webhook would refuse Cashfree's real calls.** Cashfree documents a
   base64 signature of timestamp plus body in `x-webhook-signature`; the route
   expects a hex signature of the body alone. One test is marked `todo` in
-  `tests/integration/security.test.mjs`.
+  `tests/integration/security/security.test.mjs`.
 - **With `CASHFREE_WEBHOOK_SECRET` unset, unsigned calls are accepted**, so anyone
   who knows a payment reference can mark that order paid. Refusing them needs the
   signature fixed first, since it changes what the endpoint accepts.
@@ -57,29 +57,33 @@ Found by reading checkout:
    closed without `0002`; `0003` provides the cross-instance request limits; `0004`
    restores the traffic analytics `referrer` column. Check with `node scripts/migrate.mjs status` (see the
    [deploy runbook](deployment/deploy-runbook.md)).
-3. **Move schema changes to migrations.** `lib/mongodb.js` can no longer grow, so
+3. **Move schema changes to migrations.** `lib/core/mongodb.js` can no longer grow, so
    new changes go in `migrations/`. Still open: a baseline migration, then
    removing the runtime calls (after item 1).
 
 
 ## Should do
 
-9. **Split large files.** Only `lib/mongodb.js` is over 1,000 lines; it waits for
+9. **Split large files.** Only `lib/core/mongodb.js` is over 1,000 lines; it waits for
    item 1. CI fails if it grows or a new one appears
-   (`scripts/file-size-baseline.json`; after a split, run
-   `node scripts/audit-file-size.mjs --update-baseline`).
+   (`scripts/audit/file-size-baseline.json`; after a split, run
+   `node scripts/audit/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.** See the
     [plan](security/session-cookie-plan.md). Done: the
     phone-verification session is no longer saved, and partners, shoppers and
     businesses use a cookie. Left, a week after release: stop accepting tokens in
     the header.
 11. **Request validation.** Public, sign-in and signed-in routes that take JSON
-    check field types and sizes (`lib/public-body-schemas.mjs`,
-    `lib/private-body-schemas.mjs`; platform login has its own schema). A new
+    check field types and sizes (`lib/core/public-body-schemas.mjs`,
+    `lib/core/private-body-schemas.mjs`; platform login has its own schema). A new
     body field needs an entry there to be checked. Uploads
     require an image of at most 5 MB in a plain folder of the signed-in store.
     Still open: the Cashfree routes, which wait for that integration.
-12. **Browser end-to-end tests** for login, cart, checkout, orders and booking.
+12. **Browser end-to-end tests.** `npm run test:e2e` covers sign-in, ordering,
+    order status, booking, signup, adding a product and partner sign-up (see
+    [testing strategy](testing/testing-strategy.md)). Still open: run them in CI;
+    cover online payments, membership, coupons, wallet, staff accounts and phone
+    screens.
 13. **Performance baselines** (query plans, route p95, Core Web Vitals) before any
     index or caching work. Start from the `[slow-query]` log.
 
@@ -109,6 +113,9 @@ Found by reading checkout:
 - Traffic analytics records and reads `referrer` again (migration `0004`).
 - Removed four platform subscription actions that called functions deleted when
   subscriptions became features, and the two components only they used.
+- Browser tests with Playwright. They found, and fixes landed for, partner
+  registration crashing, opening hours following the server's clock, and a
+  notification setup race (14 Dec 2026).
 - Node test runner, CI (checks and production build), and a Claude Code Stop hook
   that runs lint and tests.
 - Signup and seed transactions use a dedicated client.
@@ -125,7 +132,7 @@ Found by reading checkout:
   two simultaneous bookings for the last one. A cancelled booking frees its slot.
   Slots are compared as overlapping windows, stays night by night.
 - Request limits on OTP request and verification, signup, checkout and booking
-  (`lib/public-rate-limit.mjs`). Business and partner login lock after wrong PINs.
+  (`lib/core/public-rate-limit.mjs`). Business and partner login lock after wrong PINs.
 - Exact CORS allowlist, frame denial, request IDs, database health check.
 - Versioned migration runner and three migrations.
 - Database tests (`npm run test:integration`), run in CI.
@@ -135,13 +142,13 @@ Found by reading checkout:
   coupon bonus and its wallet credit.
 - Stock is deducted and restored once per order, with stock and movement saved
   together.
-- Slow-query log (`lib/db-pool.mjs`); spreadsheet, PDF-capture, image-export and
+- Slow-query log (`lib/core/db-pool.mjs`); spreadsheet, PDF-capture, image-export and
   QR libraries load when used.
 - Security tests for tokens, permissions, cross-store access and the webhook.
 - Checkout and booking save the charge and the order in one transaction, so a
   failure leaves nothing charged and no slot held.
 - Two orders for the last item in stock can no longer both be accepted.
-- Checkout and booking price items from the catalog (`lib/storefront-pricing.js`)
+- Checkout and booking price items from the catalog (`lib/storefront/storefront-pricing.js`)
   and refuse unlisted or unavailable items and bad quantities.
 - Cancelling a storefront order, or deleting an open one, returns its product
   stock; reopening takes it again.

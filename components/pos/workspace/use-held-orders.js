@@ -8,7 +8,7 @@ import {
   cartLineFromResource,
   recordKindLabel,
 } from "@/components/pos/shared/pos-utils";
-import { getRecordKind } from "@/lib/record-access";
+import { getRecordKind } from "@/lib/auth/record-access";
 import { updateOrder } from "@/lib/pos/api";
 import {
   cartSnapshot,

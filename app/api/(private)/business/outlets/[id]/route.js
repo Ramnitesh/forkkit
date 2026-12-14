@@ -1,10 +1,10 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { getOutletById, getOutletAllowance } from "@/lib/outlets";
-import { normalizePhone } from "@/lib/phone";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { getOutletById, getOutletAllowance } from "@/lib/business/outlets";
+import { normalizePhone } from "@/lib/core/phone";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * PATCH /api/business/outlets/[id] - update outlet details.

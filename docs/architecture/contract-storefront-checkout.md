@@ -8,7 +8,7 @@
    scheduling, payment, delivery, outlet, membership, wallet, points, and
    coupon inputs.
 3. The server takes every item's price and name from the catalog
-   (`lib/storefront-pricing.js`). It answers `409` `item_unavailable` for an item
+   (`lib/storefront/storefront-pricing.js`). It answers `409` `item_unavailable` for an item
    the store does not offer, and `400` `invalid_quantity` or
    `variant_combination_unavailable` for a bad quantity or option.
 4. It validates customer identity, mode details, scheduling, staff/outlet
@@ -41,7 +41,7 @@ Requests are limited per IP and store (see
 
 ## Domain Boundary
 
-`lib/checkout-domain.mjs` now owns the pure checkout fulfillment-mode resolver
+`lib/orders/checkout-domain.mjs` now owns the pure checkout fulfillment-mode resolver
 and required mode-detail validation:
 
 - Requested supported mode is preserved.
@@ -64,7 +64,7 @@ Primary tables and data include:
 - customer and owner notifications
 
 Points and wallet debits, the coupon bonus count, the order and the product stock
-decrement are one transaction (`lib/storefront-charge.js`). `POST /api/booking`
+decrement are one transaction (`lib/storefront/storefront-charge.js`). `POST /api/booking`
 does the same for the wallet debit, the booking and its order. A refused debit
 answers `400` and saves nothing.
 
@@ -83,6 +83,6 @@ reopening it takes it again.
 - Unit: dine-in table and delivery address validation
 - Unit: existing-phone OTP gate, signed-in phone mismatch, and name fallback
 - Database: charges, refused debits and rollback
-  (`tests/integration/storefront-orders.test.mjs`)
+  (`tests/integration/orders/storefront-orders.test.mjs`)
 - Remaining: live checkout characterization, OTP identity mismatch, inventory rollback, membership limits, concurrent
   payment, suspended tenant, delivery radius/PIN, and notification behavior

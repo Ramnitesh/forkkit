@@ -6,7 +6,7 @@ import {
   getCountryCallingCode,
   parsePhoneNumberFromString,
 } from "libphonenumber-js";
-import { countryFromTimezone } from "@/lib/geo";
+import { countryFromTimezone } from "@/lib/core/geo";
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 const countries = getCountries()

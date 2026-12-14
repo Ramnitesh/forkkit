@@ -5,8 +5,8 @@ import { AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
-import { getDayShifts, getDayHoursDetail, isDayOpenAllDay } from "@/lib/business-hours";
-import { openExternalUrl, whatsappNumber as waNumber } from "@/lib/phone";
+import { getDayShifts, getDayHoursDetail, isDayOpenAllDay } from "@/lib/business/business-hours";
+import { openExternalUrl, whatsappNumber as waNumber } from "@/lib/core/phone";
 import { getReadableTextColor } from "@/lib/utils";
 import RestaurantHero from "./restaurant/restaurant-hero";
 import QuickInfo from "./restaurant/quick-info";
@@ -14,7 +14,7 @@ import PopularSection from "./restaurant/popular-section";
 import MenuFilters from "./restaurant/menu-filters";
 import RestaurantProductCard from "./restaurant/product-card";
 import RestaurantAbout from "./restaurant/restaurant-about";
-import { storeNow } from "@/lib/store-time.mjs";
+import { storeNow } from "@/lib/core/store-time.mjs";
 
 const formatTodayHours = (businessHours) => {
   if (isDayOpenAllDay(businessHours, storeNow())) return "Open 24 hours";

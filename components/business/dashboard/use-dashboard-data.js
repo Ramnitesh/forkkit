@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useTenantStore } from "@/lib/tenant-store";
+import { useTenantStore } from "@/lib/business/tenant-store";
 import { EMPTY_OVERVIEW } from "@/components/business/dashboard/format";
 
 export default function useDashboardData(params) {

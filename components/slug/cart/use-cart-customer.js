@@ -4,8 +4,8 @@ import { useState, useCallback, useEffect } from "react";
 import {
   getStoredCustomer,
   customerAuthHeaders,
-} from "@/lib/customer-session";
-import { normalizeAddresses, getDefaultAddress } from "@/lib/addresses";
+} from "@/lib/auth/customer-session";
+import { normalizeAddresses, getDefaultAddress } from "@/lib/core/addresses";
 
 /* The signed-in customer: saved addresses, wallet and membership. */
 export function useCartCustomer({ setUseWallet, slug, setForm }) {

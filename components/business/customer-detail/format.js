@@ -18,12 +18,12 @@ export const orderStatusTone = (status) => {
   const value = String(status || "").toLowerCase();
 
   if (["completed", "delivered", "paid"].includes(value))
-    return "bg-success-surface text-success-foreground";
+    return "success";
   if (["cancelled", "canceled", "refunded", "failed"].includes(value))
-    return "bg-danger-surface text-danger-foreground";
+    return "danger";
   if (["pending", "confirmed", "preparing", "out-for-delivery"].includes(value))
-    return "bg-warning-surface text-warning-foreground";
-  return "bg-muted text-muted-foreground";
+    return "warning";
+  return "neutral";
 };
 
 // Relative time ONLY for record creation.

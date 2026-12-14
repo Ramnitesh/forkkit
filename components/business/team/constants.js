@@ -1,5 +1,5 @@
-import { indiaDate } from "@/lib/india-time.mjs";
-import { PERMISSIONS, OWNER_ONLY_KEYS } from "@/lib/permissions";
+import { indiaDate } from "@/lib/core/india-time.mjs";
+import { PERMISSIONS, OWNER_ONLY_KEYS } from "@/lib/auth/permissions";
 
 export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 

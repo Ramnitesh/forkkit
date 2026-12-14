@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getTenantUrl } from "@/lib/navigation";
-import { productRef } from "@/lib/product-slug";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { productRef } from "@/lib/catalog/product-slug";
 
 export const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

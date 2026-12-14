@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { ACCOUNT_TAB_EVENT } from "@/components/slug/common/storefront-nav";
 import OrderSuccessBanner from "@/components/slug/common/order-success-banner";
@@ -16,7 +16,7 @@ import {
   readPendingCouponCode,
   readStoredOrderSuccess,
   customerAuthHeaders,
-} from "@/lib/customer-session";
+} from "@/lib/auth/customer-session";
 
 import {
   PROFILE_TAB_KEY,
@@ -35,7 +35,7 @@ import {
    SESSION
 
    The keys and the read/write helpers now live in
-   `lib/customer-session`. They used to be declared here, which meant the
+   `lib/auth/customer-session`. They used to be declared here, which meant the
    cart, the booking flow and the tenant chrome each imported them from a
    page module to stay in step -- one rename away from the three of them
    quietly holding different sessions for the same customer.

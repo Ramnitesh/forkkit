@@ -1,5 +1,5 @@
 import VisitorTracker from "@/components/analytics/VisitorTracker";
-import brandTheme from "@/lib/brand-theme";
+import brandTheme from "@/lib/storefront/brand-theme";
 
 /* Match the dark website header in the mobile status and bottom bars. */
 export const viewport = {

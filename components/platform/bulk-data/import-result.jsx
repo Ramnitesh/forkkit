@@ -12,44 +12,44 @@ export function ImportResult({
 }) {
   return (
     <Card className="p-5 sm:p-6">
-      <div className="mb-3 flex items-center gap-2 text-lg font-semibold text-slate-900">
-        <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+      <div className="mb-3 flex items-center gap-2 text-lg font-semibold text-foreground">
+        <CheckCircle2 className="h-5 w-5 text-success" />
         Import Completed
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-          <div className="text-xs uppercase tracking-wide text-emerald-700">
+        <div className="rounded-xl border border-success/20 bg-success-surface p-4">
+          <div className="text-xs uppercase tracking-wide text-success">
             Categories Created
           </div>
-          <div className="mt-2 text-2xl font-bold text-emerald-800">
+          <div className="mt-2 text-2xl font-bold text-success">
             {importResult.categoriesCreated || 0}
           </div>
         </div>
 
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-          <div className="text-xs uppercase tracking-wide text-amber-700">
+        <div className="rounded-xl border border-warning/20 bg-warning-surface p-4">
+          <div className="text-xs uppercase tracking-wide text-warning">
             Categories Existing
           </div>
-          <div className="mt-2 text-2xl font-bold text-amber-800">
+          <div className="mt-2 text-2xl font-bold text-warning">
             {importResult.categoriesExisting || 0}
           </div>
         </div>
 
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-          <div className="text-xs uppercase tracking-wide text-emerald-700">
+        <div className="rounded-xl border border-success/20 bg-success-surface p-4">
+          <div className="text-xs uppercase tracking-wide text-success">
             Products Created
           </div>
-          <div className="mt-2 text-2xl font-bold text-emerald-800">
+          <div className="mt-2 text-2xl font-bold text-success">
             {importResult.productsCreated || 0}
           </div>
         </div>
 
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-          <div className="text-xs uppercase tracking-wide text-red-700">
+        <div className="rounded-xl border border-danger/20 bg-danger-surface p-4">
+          <div className="text-xs uppercase tracking-wide text-danger">
             Products Skipped
           </div>
-          <div className="mt-2 text-2xl font-bold text-red-800">
+          <div className="mt-2 text-2xl font-bold text-danger">
             {importResult.productsSkipped || 0}
           </div>
         </div>

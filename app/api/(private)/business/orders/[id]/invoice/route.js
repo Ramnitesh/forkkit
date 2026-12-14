@@ -1,9 +1,9 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { createInvoiceForOrder } from "@/lib/invoices";
-import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import { createInvoiceForOrder } from "@/lib/orders/invoices";
+import { buildInvoiceShareUrl } from "@/lib/orders/invoice-share";
 
 /**
  * POST /api/business/orders/:id/invoice

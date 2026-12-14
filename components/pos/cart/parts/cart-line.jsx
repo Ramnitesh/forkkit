@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Minus, Package, Plus, StickyNote, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import OrderItemOptions from "@/components/business/OrderItemOptions";
+import OrderItemOptions from "@/components/business/orders/OrderItemOptions";
 import { inr } from "@/components/pos/shared/pos-utils";
 
 /* One line of the bill, with its quantity, note and remove controls. */

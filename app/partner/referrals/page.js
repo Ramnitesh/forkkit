@@ -1,25 +1,74 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Users } from "lucide-react";
 
+import DataList from "@/components/common/data-list";
+import PageHeader from "@/components/common/page-header";
+import SearchInput from "@/components/common/search-input";
+import StatusBadge from "@/components/common/status-badge";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import { partnerApi } from "@/components/partner/partnerApi";
 import StoreSlugLink from "@/components/ui/store-slug-link";
 
-const STATUS_STYLES = {
-  pending: "bg-amber-50 text-amber-700 ring-amber-200",
-  qualified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  rejected: "bg-red-50 text-red-700 ring-red-200",
+const STATUS = {
+  pending: ["warning", "Awaiting payment"],
+  qualified: ["success", "Paying customer"],
+  rejected: ["danger", "Rejected"],
 };
 
-const STATUS_LABELS = {
-  pending: "Awaiting payment",
-  qualified: "Paying customer",
-  rejected: "Rejected",
-};
+const columns = [
+  {
+    key: "merchant",
+    header: "Merchant",
+    cell: (referral) => (
+      <div className="min-w-0">
+        <p className="font-medium text-foreground">{referral.tenantName || "Unnamed store"}</p>
+        <p className="text-xs text-muted-foreground">
+          <StoreSlugLink slug={referral.tenantSlug} prefix="" fallback={null} />
+        </p>
+      </div>
+    ),
+  },
+  {
+    key: "referrer",
+    header: "Referred by",
+    cell: (referral) => (
+      <>
+        {referral.accountName || "-"}
+        {referral.accountType && (
+          <span className="ml-1 text-xs capitalize text-muted-foreground">
+            ({referral.accountType.replace("_", " ")})
+          </span>
+        )}
+      </>
+    ),
+  },
+  {
+    key: "code",
+    header: "Code",
+    cell: (referral) => <span className="font-mono text-xs">{referral.referralCode || "-"}</span>,
+  },
+  {
+    key: "status",
+    header: "Status",
+    cell: (referral) => {
+      const [tone, text] = STATUS[referral.status] || ["neutral", referral.status];
+      return <StatusBadge tone={tone}>{text}</StatusBadge>;
+    },
+  },
+  {
+    key: "firstPayment",
+    header: "First payment",
+    cell: (referral) =>
+      referral.firstPaymentAt ? new Date(referral.firstPaymentAt).toLocaleDateString("en-IN") : "-",
+  },
+];
 
 export default function PartnerReferralsPage() {
   const [referrals, setReferrals] = useState(null);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -35,147 +84,43 @@ export default function PartnerReferralsPage() {
     load();
   }, [load]);
 
-  if (error) {
-    return (
-      <div className="space-y-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900">My Referrals</h1>
-          <p className="text-sm text-slate-500">
-            Merchants attributed to your link or your team&apos;s links.
-          </p>
-        </div>
-        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      </div>
-    );
-  }
+  const query = search.trim().toLowerCase();
+  const matches = (referrals || []).filter((referral) =>
+    [referral.tenantName, referral.tenantSlug, referral.accountName, referral.referralCode].some((value) =>
+      String(value || "").toLowerCase().includes(query),
+    ),
+  );
+  const { pageRows, pagination } = useClientPagination(matches, query);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-black text-slate-900 sm:text-2xl">My Referrals</h1>
+    <div>
+      <PageHeader title="My Referrals" description="Merchants attributed to your link or your team's links." />
 
-        <p className="text-sm text-slate-500">
-          Merchants attributed to your link or your team&apos;s links.
-        </p>
-      </div>
-
-      {!referrals ? (
-        <div className="text-sm text-slate-500">Loading…</div>
-      ) : referrals.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          No merchants yet. Share your referral link to get started.
+      {Boolean(referrals?.length) && (
+        <div className="mb-4 flex">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search merchant, referrer or code..."
+            label="Search referrals"
+            className="max-w-xl"
+          />
         </div>
-      ) : (
-        <>
-          {/* MOBILE CARDS */}
-          <div className="space-y-3 sm:hidden">
-            {referrals.map((referral) => (
-              <div
-                key={referral.id}
-                className="rounded-xl border border-slate-200 bg-white p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-slate-900">
-                      {referral.tenantName || "Unnamed store"}
-                    </div>
-                    <div className="truncate text-xs text-slate-400">
-                      <StoreSlugLink slug={referral.tenantSlug} prefix="" fallback={null} />
-                    </div>
-                  </div>
-
-                  <span
-                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${ STATUS_STYLES[referral.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
-                  >
-                    {STATUS_LABELS[referral.status] || referral.status}
-                  </span>
-                </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <div className="text-slate-400">Referred by</div>
-                    <div className="text-slate-700">{referral.accountName || "-"}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400">Code</div>
-                    <div className="font-mono text-slate-600">
-                      {referral.referralCode || "-"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400">First payment</div>
-                    <div className="text-slate-700">
-                      {referral.firstPaymentAt
-                        ? new Date(referral.firstPaymentAt).toLocaleDateString("en-IN")
-                        : "-"}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* DESKTOP TABLE */}
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block">
-            <table className="w-full text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Merchant</th>
-                  <th className="px-4 py-3">Referred by</th>
-                  <th className="px-4 py-3">Code</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">First payment</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {referrals.map((referral) => (
-                  <tr key={referral.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">
-                        {referral.tenantName || "Unnamed store"}
-                      </div>
-
-                      <div className="text-xs text-slate-400">
-                        <StoreSlugLink slug={referral.tenantSlug} prefix="" fallback={null} />
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3 text-slate-600">
-                      {referral.accountName || "-"}
-                      {referral.accountType ? (
-                        <span className="ml-1 text-xs capitalize text-slate-400">
-                          ({referral.accountType.replace("_", " ")})
-                        </span>
-                      ) : null}
-                    </td>
-
-                    <td className="px-4 py-3 font-mono text-xs text-slate-500">
-                      {referral.referralCode || "-"}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${ STATUS_STYLES[referral.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
-                      >
-                        {STATUS_LABELS[referral.status] || referral.status}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3 text-slate-500">
-                      {referral.firstPaymentAt
-                        ? new Date(referral.firstPaymentAt).toLocaleDateString("en-IN")
-                        : "-"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
       )}
+
+      <DataList
+        columns={columns}
+        rows={pageRows}
+        loading={!referrals && !error}
+        error={error}
+        pagination={pagination}
+        itemLabel="referrals"
+        empty={{
+          icon: Users,
+          title: query ? "No matching referrals" : "No merchants yet",
+          description: query ? "Try a different search." : "Share your referral link to get started.",
+        }}
+      />
     </div>
   );
 }

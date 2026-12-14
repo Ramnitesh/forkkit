@@ -1,7 +1,7 @@
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
-import { createTeamMember, getVisibleTeam } from "@/lib/partners";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { createTeamMember, getVisibleTeam } from "@/lib/partner/partners";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * GET  /api/partner/team  - everyone the caller may see.

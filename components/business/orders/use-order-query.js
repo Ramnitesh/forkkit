@@ -1,17 +1,17 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from "react";
-import { useOutletStore } from "@/lib/outlet-context";
-import { normalizeOrderStatus } from "@/lib/order-status";
+import { useOutletStore } from "@/lib/business/outlet-context";
+import { normalizeOrderStatus } from "@/lib/orders/order-status";
 import {
   resolveOrderStatusSettings,
   withOrphanStage,
   buildStages,
   kindForRecordType,
   buildStageStatusMap,
-} from "@/lib/order-status-config";
-import { getRecordKind } from "@/lib/record-access";
-import { formatUtcOffset, browserUtcOffsetMinutes } from "@/lib/order-window";
+} from "@/lib/orders/order-status-config";
+import { getRecordKind } from "@/lib/auth/record-access";
+import { formatUtcOffset, browserUtcOffsetMinutes } from "@/lib/orders/order-window";
 import { stageForLegacyKey } from "./stage-theme";
 import { matchDatePreset } from "./date-range";
 

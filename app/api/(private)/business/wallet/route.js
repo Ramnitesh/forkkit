@@ -1,9 +1,9 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { tenantHasWallet, getLoyaltySettings } from "@/lib/wallet";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { tenantHasWallet, getLoyaltySettings } from "@/lib/growth/wallet";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * GET /api/business/wallet

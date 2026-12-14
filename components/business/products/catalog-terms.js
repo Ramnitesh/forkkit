@@ -1,4 +1,4 @@
-import { featureUpgradeHref, nextCatalogFeatureKey } from "@/lib/feature-upgrade";
+import { featureUpgradeHref, nextCatalogFeatureKey } from "@/lib/growth/feature-upgrade";
 import { isFreePlan, getProductLimit, getImageLimit } from "./plan-limits";
 
 /* The page's wording (products or services) and the plan's limits. */

@@ -1,10 +1,10 @@
-import { extractToken, verifyToken } from "@/lib/auth";
+import { extractToken, verifyToken } from "@/lib/auth/auth";
 import {
   clearSessionCookie,
   customerSessionCookie,
   isSameOrigin,
   setSessionCookie,
-} from "@/lib/session-cookies.mjs";
+} from "@/lib/auth/session-cookies.mjs";
 import { err, json } from "@/api/_lib/helpers";
 
 const storeSlug = (request) => {

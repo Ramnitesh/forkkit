@@ -60,20 +60,20 @@ export function BusinessPicker({
 
       {selectedTenant && (
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="text-xs uppercase tracking-wide text-slate-500">
+          <div className="rounded-xl border border-border bg-muted p-3">
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">
               Business Name
             </div>
-            <div className="mt-1 font-semibold text-slate-900">
+            <div className="mt-1 font-semibold text-foreground">
               {selectedTenant.name || "-"}
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="text-xs uppercase tracking-wide text-slate-500">
+          <div className="rounded-xl border border-border bg-muted p-3">
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">
               Business Type
             </div>
-            <div className="mt-1 font-semibold text-slate-900">
+            <div className="mt-1 font-semibold text-foreground">
               {selectedTenant.template ||
                 selectedTenant.type ||
                 selectedTenant.businessType ||
@@ -81,20 +81,20 @@ export function BusinessPicker({
             </div>
           </div>
 
-          {/* <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="text-xs uppercase tracking-wide text-slate-500">
+          {/* <div className="rounded-xl border border-border bg-muted p-3">
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">
               Email
             </div>
-            <div className="mt-1 font-semibold text-slate-900">
+            <div className="mt-1 font-semibold text-foreground">
               {selectedTenant.email || "-"}
             </div>
           </div> */}
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="text-xs uppercase tracking-wide text-slate-500">
+          <div className="rounded-xl border border-border bg-muted p-3">
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">
               Current Categories
             </div>
-            <div className="mt-1 font-semibold text-slate-900">
+            <div className="mt-1 font-semibold text-foreground">
               {tenantDetails?.categories?.length || 0}
             </div>
           </div>

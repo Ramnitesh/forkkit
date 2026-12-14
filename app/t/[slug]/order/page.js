@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 
 import OrderPage from "@/components/slug/pages/order-page";
-import { useCart } from "@/lib/cart-store";
-import { productHasOptions } from "@/lib/product-options";
+import { useCart } from "@/lib/storefront/cart-store";
+import { productHasOptions } from "@/lib/catalog/product-options";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 
 export default function OrderRoute() {

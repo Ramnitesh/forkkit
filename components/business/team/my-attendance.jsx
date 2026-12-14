@@ -11,16 +11,29 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { today } from "@/components/business/team/constants";
-import { statusChip } from "@/components/business/team/helpers";
+import { ATTENDANCE_TONES } from "@/components/business/team/helpers";
+import DataList from "@/components/common/data-list";
+import StatusBadge from "@/components/common/status-badge";
+import ListSkeleton from "@/components/common/list-skeleton";
 
 export default function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
   if (!self) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <ListSkeleton />
     );
   }
+
+  const columns = [
+    { key: "date", header: "Date", cell: (r) => r.date },
+    {
+      key: "status",
+      header: "Status",
+      cell: (r) => <StatusBadge tone={ATTENDANCE_TONES[r.status]} className="capitalize">{r.status}</StatusBadge>,
+    },
+    { key: "in", header: "Check in", cell: (r) => r.checkIn || "-" },
+    { key: "out", header: "Check out", cell: (r) => r.checkOut || "-" },
+    { key: "hours", header: "Hours", cell: (r) => hoursBetween(r.checkIn, r.checkOut) || "-" },
+  ];
 
   const todayRec = self.today;
   const hours = hoursBetween(todayRec?.checkIn, todayRec?.checkOut);
@@ -119,45 +132,13 @@ export default function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) 
         </div>
 
         <div className="mt-3 max-h-80 overflow-y-auto">
-          {!self.history?.length ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No attendance records yet.
-            </p>
-          ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="pb-2">Date</th>
-                  <th className="pb-2">Status</th>
-                  <th className="pb-2">Check in</th>
-                  <th className="pb-2">Check out</th>
-                  <th className="pb-2">Hours</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y">
-                {self.history.map((r) => (
-                  <tr key={r.date}>
-                    <td className="py-1.5">{r.date}</td>
-                    <td className="py-1.5">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusChip(
-                          r.status,
-                        )}`}
-                      >
-                        {r.status}
-                      </span>
-                    </td>
-                    <td className="py-1.5">{r.checkIn || "-"}</td>
-                    <td className="py-1.5">{r.checkOut || "-"}</td>
-                    <td className="py-1.5">
-                      {hoursBetween(r.checkIn, r.checkOut) || "-"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          <DataList
+            bare
+            columns={columns}
+            rows={self.history || []}
+            rowKey="date"
+            empty={{ icon: History, title: "No attendance records yet" }}
+          />
         </div>
       </Card>
     </div>

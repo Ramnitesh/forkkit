@@ -1,7 +1,7 @@
 import { json } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
-import { getCommissionTotals } from "@/lib/partner-commission";
-import { listPayouts, getPayoutTotals } from "@/lib/partner-payouts";
+import { getCommissionTotals } from "@/lib/partner/partner-commission";
+import { listPayouts, getPayoutTotals } from "@/lib/partner/partner-payouts";
 
 /**
  * GET /api/partner/payouts - settlement history for the signed-in account.

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { isServiceTemplate } from "@/lib/product-types";
-import { featureUpgradeHref, nextCatalogFeatureKey } from "@/lib/feature-upgrade";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
+import { featureUpgradeHref, nextCatalogFeatureKey } from "@/lib/growth/feature-upgrade";
 import {
   categoryLimitForTenant,
   COMMON_ICONS,

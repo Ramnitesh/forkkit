@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
-import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
+import { requestLoginOtp, verifyLoginOtp } from "@/lib/auth/phone-auth";
 import { storePartnerSession } from "@/components/partner/partnerApi";
 import { DEFAULT_PARTNER_RATES } from "@/components/partner/commission-plan";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Button } from "@/components/ui/button";
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone } from "@/lib/core/phone";
 
 /**
  * Partner application. Phone-verified so a referral code cannot be

@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
 
-import { pushBackLayer } from "@/lib/navigation";
-import { withReturnTo } from "@/lib/invoice-share";
+import { pushBackLayer } from "@/lib/business/navigation";
+import { withReturnTo } from "@/lib/orders/invoice-share";
 
 import MembershipOverviewScreen from "./screens/MembershipOverviewScreen";
 import MembershipPlanDetailScreen from "./screens/MembershipPlanDetailScreen";
@@ -22,6 +21,7 @@ import TopupDialog from "./dialogs/TopupDialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 
 import { makeRequestKey } from "./utils";
+import ListSkeleton from "@/components/common/list-skeleton";
 
 /**
  * Membership management - plans, groups, enrolments, usage and top-ups.
@@ -517,9 +517,7 @@ export default function MembershipPanel({ embedded = false }) {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <ListSkeleton />
     );
   }
 

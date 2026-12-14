@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import { toDisplayName } from "@/lib/display-name";
+import { toDisplayName } from "@/lib/core/display-name";
 
 export function BookingHeader({ handleBack, t, config }) {
   return (

@@ -1,6 +1,6 @@
 import { json } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
-import { listReferralsForAccount } from "@/lib/partners";
+import { listReferralsForAccount } from "@/lib/partner/partners";
 
 /** GET /api/partner/referrals - the merchants attributed to the caller's circle. */
 export async function GET(request) {

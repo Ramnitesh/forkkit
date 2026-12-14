@@ -1,13 +1,21 @@
 "use client";
 
+import DataList from "@/components/common/data-list";
 import StoreSlugLink from "@/components/ui/store-slug-link";
 import { Pill } from "./pills";
 
-const REFERRAL_STATUS_STYLES = {
-  pending: "bg-amber-50 text-amber-700 ring-amber-200",
-  qualified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  rejected: "bg-red-50 text-red-700 ring-red-200",
-};
+const columns = [
+  { key: "store", header: "Store", cell: (referral) => <span className="font-medium text-foreground">{referral.tenantName || "Unnamed store"}</span> },
+  { key: "slug", header: "Slug", cell: (referral) => <StoreSlugLink slug={referral.tenantSlug} prefix="" /> },
+  { key: "code", header: "Code", cell: (referral) => <span className="font-mono text-xs">{referral.referralCode || "-"}</span> },
+  { key: "channel", header: "Channel", cell: (referral) => <span className="capitalize">{referral.channel || "-"}</span> },
+  { key: "status", header: "Status", cell: (referral) => <Pill status={referral.status} /> },
+  {
+    key: "firstPayment",
+    header: "First payment",
+    cell: (referral) => (referral.firstPaymentAt ? new Date(referral.firstPaymentAt).toLocaleDateString("en-IN") : "-"),
+  },
+];
 
 /**
  * A titled list of the merchants one account brought in. Reused for the
@@ -20,74 +28,23 @@ export function ReferralGroup({ title, referrals, nested = false }) {
 
     return (
       <div className="px-4 py-3">
-        <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
+        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {title}
         </div>
 
-        <div className="mt-2 text-sm text-slate-400">No referrals yet.</div>
+        <div className="mt-2 text-sm text-muted-foreground">No referrals yet.</div>
       </div>
     );
   }
 
   return (
     <div className={nested ? "mt-2" : "px-4 py-3"}>
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
-        {title} <span className="text-slate-300">({referrals.length})</span>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {title} <span className="text-muted-foreground/50">({referrals.length})</span>
       </div>
 
-      <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
-        <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-3 py-2">Store</th>
-              <th className="px-3 py-2">Slug</th>
-              <th className="px-3 py-2">Code</th>
-              <th className="px-3 py-2">Channel</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">First payment</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {referrals.map((referral) => (
-              <tr
-                key={referral.id}
-                className="border-b border-slate-100 last:border-0"
-              >
-                <td className="px-3 py-2 font-medium text-slate-900">
-                  {referral.tenantName || "Unnamed store"}
-                </td>
-
-                <td className="px-3 py-2 text-slate-500">
-                  <StoreSlugLink slug={referral.tenantSlug} prefix="" />
-                </td>
-
-                <td className="px-3 py-2 font-mono text-xs text-slate-600">
-                  {referral.referralCode || "-"}
-                </td>
-
-                <td className="px-3 py-2 capitalize text-slate-500">
-                  {referral.channel || "-"}
-                </td>
-
-                <td className="px-3 py-2">
-                  <Pill
-                    status={referral.status}
-                    styles={REFERRAL_STATUS_STYLES}
-                  />
-                </td>
-
-                <td className="px-3 py-2 text-slate-500">
-                  {referral.firstPaymentAt
-                    ? new Date(referral.firstPaymentAt).toLocaleDateString(
-                        "en-IN",
-                      )
-                    : "-"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mt-2 overflow-hidden rounded-lg md:border md:border-border">
+        <DataList bare columns={columns} rows={referrals} />
       </div>
     </div>
   );

@@ -6,8 +6,8 @@ import { Check, Loader2, RotateCcw, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { customerAuthHeaders, getStoredCustomer } from "@/lib/customer-session";
-import { getTenantUrl } from "@/lib/navigation";
+import { customerAuthHeaders, getStoredCustomer } from "@/lib/auth/customer-session";
+import { getTenantUrl } from "@/lib/business/navigation";
 import { getReadableColor } from "@/lib/utils";
 
 /**

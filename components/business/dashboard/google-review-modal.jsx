@@ -1,5 +1,6 @@
 import { toast } from "sonner";
-import { X } from "lucide-react";
+import Modal from "@/components/ui/modal";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DownloadMenuQR } from "@/components/business/dashboard/lazy";
@@ -13,39 +14,19 @@ export default function GoogleReviewModal({
   setShowGoogleReview,
 }) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={() => setShowGoogleReview(false)}
+    <Modal
+      title="Get More Google Reviews"
+      description="Enter your Google review link to create a QR code for customers."
+      maxWidth="max-w-md"
+      onClose={() => setShowGoogleReview(false)}
+      footer={
+        <Button variant="secondary" onClick={() => setShowGoogleReview(false)}>
+          Close
+        </Button>
+      }
     >
-      <div
-        className="relative max-h-[95vh] w-full max-w-md overflow-auto rounded-2xl bg-card p-4 shadow-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Close */}
-        <button
-          type="button"
-          onClick={() => setShowGoogleReview(false)}
-          className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <X className="h-5 w-5" />
-        </button>
-
-        {/* Header */}
-        <div className="mb-3 pr-10">
-          <h2 className="text-lg font-bold">Get More Google Reviews</h2>
-
-          <p className="text-sm text-muted-foreground">
-            Enter your Google review link to create a QR code for customers.
-          </p>
-        </div>
-
         <div className="space-y-2">
-          <label
-            htmlFor="google-review-url"
-            className="text-sm font-medium"
-          >
-            Google review link
-          </label>
+          <Label htmlFor="google-review-url">Google review link</Label>
           <Input
             id="google-review-url"
             type="url"
@@ -92,15 +73,6 @@ export default function GoogleReviewModal({
             share it with customers.
           </p>
         </div>
-
-        <Button
-          className="mt-3 w-full"
-          variant="secondary"
-          onClick={() => setShowGoogleReview(false)}
-        >
-          Close
-        </Button>
-      </div>
-    </div>
+    </Modal>
   );
 }

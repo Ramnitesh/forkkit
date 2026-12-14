@@ -5,9 +5,9 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 
 import BookingPage from "@/components/slug/pages/booking-page";
-import { canUseStorefrontBookings } from "@/lib/business-capabilities";
-import { BOOKINGS_KEY } from "@/lib/modules";
-import { getTenantUrl } from "@/lib/navigation";
+import { canUseStorefrontBookings } from "@/lib/business/business-capabilities";
+import { BOOKINGS_KEY } from "@/lib/business/modules";
+import { getTenantUrl } from "@/lib/business/navigation";
 
 export default function BookingRoute() {
   const params = useParams();

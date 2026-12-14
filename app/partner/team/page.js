@@ -1,21 +1,41 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { UserPlus } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
+import { toast } from "sonner";
+
+import DataList from "@/components/common/data-list";
+import ErrorAlert from "@/components/common/error-alert";
+import FormField from "@/components/common/form-field";
+import PageHeader from "@/components/common/page-header";
+import SelectField from "@/components/common/select-field";
+import StatusBadge, { statusTone } from "@/components/common/status-badge";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 
 import { partnerApi, getStoredPartner } from "@/components/partner/partnerApi";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 
 const TYPE_LABELS = { partner: "Partner", manager: "Manager", agent: "Agent" };
 
-const STATUS_STYLES = {
-  active: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  pending_approval: "bg-amber-50 text-amber-700 ring-amber-200",
-  suspended: "bg-red-50 text-red-700 ring-red-200",
-  rejected: "bg-slate-100 text-slate-600 ring-slate-200",
-};
+const columns = [
+  { key: "name", header: "Name", cell: (member) => <span className="font-medium text-foreground">{member.name || "-"}</span> },
+  { key: "role", header: "Role", cell: (member) => TYPE_LABELS[member.accountType] || member.accountType },
+  { key: "phone", header: "Phone", cell: (member) => member.phone },
+  { key: "code", header: "Referral code", cell: (member) => <span className="font-mono text-xs">{member.referralCode}</span> },
+  {
+    key: "status",
+    header: "Status",
+    cell: (member) => (
+      <StatusBadge tone={statusTone(member.status)} className="capitalize">
+        {String(member.status || "").replace("_", " ")}
+      </StatusBadge>
+    ),
+  },
+];
 
 export default function PartnerTeamPage() {
   const [team, setTeam] = useState(null);
@@ -28,7 +48,6 @@ export default function PartnerTeamPage() {
     email: "",
   });
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState("");
 
   const account = getStoredPartner();
 
@@ -51,7 +70,6 @@ export default function PartnerTeamPage() {
     event.preventDefault();
 
     setSaving(true);
-    setNotice("");
     setError("");
 
     try {
@@ -70,7 +88,7 @@ export default function PartnerTeamPage() {
         name: "",
         phone: "",
       });
-      setNotice("Team member added. Share their referral code with them.");
+      toast.success("Team member added. Share their referral code with them.");
       await load();
     } catch (err) {
       setError(err?.message || "Could not add the team member.");
@@ -82,166 +100,55 @@ export default function PartnerTeamPage() {
   /* Partner and team-manager roles both build a team. An agent does not
    * (the server enforces the same rule). */
   const canAddManagers = Boolean(account && account.accountType !== "agent");
+  const roles = [["agent", "Agent"], ...(canAddManagers ? [["manager", "Manager"]] : [])];
+  const { pageRows, pagination } = useClientPagination(team || []);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Team</h1>
+    <div>
+      <PageHeader
+        title="Team"
+        description="Recruit managers and agents. Each member gets their own referral code. A store owner who joined as a partner can build a team the same way."
+      />
 
-        <p className="text-sm text-slate-500">
-          Recruit managers and agents. Each member gets their own referral code.
-          A store owner who joined as a partner can build a team the same way.
-        </p>
-      </div>
+      {canRecruit && (
+        <Card className="mb-4 p-4 shadow-none sm:p-5">
+          <AsyncSubmitForm onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_2fr_auto]">
+            <SelectField
+              form
+              label="Role"
+              value={form.accountType}
+              onChange={(accountType) => setForm((p) => ({ ...p, accountType }))}
+              options={roles}
+            />
 
-      {canRecruit ? (
-        <AsyncSubmitForm
-          onSubmit={submit}
-          className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-5"
-        >
-          <select
-            value={form.accountType}
-            onChange={(e) =>
-              setForm((p) => ({ ...p, accountType: e.target.value }))
-            }
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            <option value="agent">Agent</option>
-            {canAddManagers ? <option value="manager">Manager</option> : null}
-          </select>
+            <FormField label="Name" htmlFor="team-name">
+              <Input id="team-name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+            </FormField>
 
-          <input
-            placeholder="Name"
-            value={form.name}
-            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+            <FormField label="Phone" htmlFor="team-phone">
+              <PhoneInput id="team-phone" value={form.phone} onChange={(phone) => setForm((p) => ({ ...p, phone }))} />
+            </FormField>
 
-          <PhoneInput
-            value={form.phone}
-            onChange={(phone) => setForm((p) => ({ ...p, phone }))}
-          />
-
-          {/* Email input removed */}
-
-          <Button
-            type="submit"
-            disabled={saving}
-            className="rounded-lg px-4 py-2 text-sm font-semibold"
-          >
-            <UserPlus className="h-4 w-4" />
-            Add
-          </Button>
-        </AsyncSubmitForm>
-      ) : null}
-
-      {notice ? (
-        <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          {notice}
-        </div>
-      ) : null}
-
-      {error ? (
-        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
-
-      {!team ? (
-        <div className="text-sm text-slate-500">Loading…</div>
-      ) : team.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          Your team is empty.
-        </div>
-      ) : (
-        <>
-          {/* MOBILE CARDS */}
-          <div className="space-y-3 sm:hidden">
-            {team.map((member) => (
-              <div
-                key={member.id}
-                className="rounded-xl border border-slate-200 bg-white p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-slate-900">
-                      {member.name || "-"}
-                    </div>
-                    <div className="text-xs text-slate-400">
-                      {TYPE_LABELS[member.accountType] || member.accountType}
-                    </div>
-                  </div>
-
-                  <span
-                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${ STATUS_STYLES[member.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
-                  >
-                    {String(member.status || "").replace("_", " ")}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                  <div>
-                    <span className="text-slate-400">Phone: </span>
-                    <span className="text-slate-700">{member.phone}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Code: </span>
-                    <span className="font-mono text-slate-600">
-                      {member.referralCode}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* DESKTOP TABLE */}
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block">
-            <table className="w-full text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Phone</th>
-                  <th className="px-4 py-3">Referral code</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {team.map((member) => (
-                  <tr
-                    key={member.id}
-                    className="border-b border-slate-100 last:border-0"
-                  >
-                    <td className="px-4 py-3 font-medium text-slate-900">
-                      {member.name || "-"}
-                    </td>
-
-                    <td className="px-4 py-3 text-slate-600">
-                      {TYPE_LABELS[member.accountType] || member.accountType}
-                    </td>
-
-                    <td className="px-4 py-3 text-slate-500">{member.phone}</td>
-
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                      {member.referralCode}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${ STATUS_STYLES[member.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
-                      >
-                        {String(member.status || "").replace("_", " ")}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+            <Button type="submit" disabled={saving}>
+              <UserPlus className="h-4 w-4" />
+              Add
+            </Button>
+          </AsyncSubmitForm>
+        </Card>
       )}
+
+      {/* With no list to show, DataList reports the error itself. */}
+      {!team?.length && <ErrorAlert>{error}</ErrorAlert>}
+
+      <DataList
+        columns={columns}
+        rows={pageRows}
+        loading={!team && !error}
+        error={team?.length ? error : undefined}
+        pagination={pagination}
+        itemLabel="members"
+        empty={{ icon: Users, title: "Your team is empty" }}
+      />
     </div>
   );
 }

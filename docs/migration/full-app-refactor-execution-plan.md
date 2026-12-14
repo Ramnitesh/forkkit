@@ -63,7 +63,7 @@ Changed:
 
 - `app/api/(public)/signup/route.js`
 - `app/api/(public)/signup/phone/route.js`
-- `lib/seed.js`
+- `lib/seed/seed.js`
 - `lib/signup/phone-persistence.mjs`
 - `tests/phone-signup-persistence.test.mjs`
 
@@ -103,7 +103,7 @@ Status: Source audit and inventory documented.
 - No additional confirmed pool-level transaction misuse was identified.
 - Added [Schema Inventory](schema-inventory.md) covering the 47 table
   declarations and identified embedded data/schema migrations in
-  `lib/mongodb.js`.
+  `lib/core/mongodb.js`.
 - No migration runner or schema migration has been applied yet; a live-schema
   diff and existing-database adoption test are prerequisites.
 
@@ -112,7 +112,7 @@ Status: Source audit and inventory documented.
 Status: Missing-secret fail-fast implemented; remaining security configuration
 items are open.
 
-- Added `lib/jwt-secret.mjs` as the shared JWT secret policy.
+- Added `lib/auth/jwt-secret.mjs` as the shared JWT secret policy.
 - Local development retains the existing fallback, but production signing,
   verification, and startup now fail if `JWT_SECRET` is missing.
 - Added `instrumentation.js` runtime validation, excluding production build and
@@ -129,8 +129,8 @@ items are open.
 
 Status: Implemented and verified.
 
-- Extracted password hashing into `lib/password.mjs`, preserving the existing
-  scrypt format and re-exporting through `lib/auth.js`.
+- Extracted password hashing into `lib/auth/password.mjs`, preserving the existing
+  scrypt format and re-exporting through `lib/auth/auth.js`.
 - `verifyPassword()` rejects non-string inputs, extra fields, invalid salt/hash
   encodings, and wrong field lengths before invoking constant-time comparison.
 - Added valid-password, incorrect-password, malformed-record, and input-type
@@ -142,7 +142,7 @@ Status: Implemented and verified.
 Status: Strict validation implemented; cookie-session migration for the
 remaining actor types remains open.
 
-- Moved JWT signing and verification to `lib/jwt.mjs`, preserving the existing
+- Moved JWT signing and verification to `lib/auth/jwt.mjs`, preserving the existing
   HS256 format and seven-day default expiry for valid application tokens.
 - Verification now rejects extra/missing segments, non-canonical base64url,
   unsupported headers, invalid signatures, and missing/invalid `iat` or `exp`.
@@ -375,7 +375,7 @@ service boundaries, and idempotency coverage remain open.
 - It does not infer SQL, response contracts, tenant/outlet scope, or external
   side effects; those require route-level contract records and tests.
 - Extracted checkout fulfillment-mode resolution and required mode-detail
-  validation into `lib/checkout-domain.mjs`; added checkout contract
+  validation into `lib/orders/checkout-domain.mjs`; added checkout contract
   documentation and unit coverage.
 - Shared storefront identity resolution now protects both checkout and booking:
   existing phone requires OTP, signed-in phone mismatch fails, and account/JWT
@@ -390,7 +390,7 @@ service boundaries, and idempotency coverage remain open.
   OTP/login/logout APIs, live `users` authorization, cookie transport,
   rate limits, integrations, compatibility, and remaining database/browser
   integration gates.
-- Extracted live platform-admin phone lookup into `lib/platform-login.mjs`.
+- Extracted live platform-admin phone lookup into `lib/platform/platform-login.mjs`.
   OTP and login routes now share the same active tenantless admin eligibility
   predicate while retaining their existing HTTP contracts.
 - `npm test` passed all 39 tests; `npx next build` completed with 340 static
@@ -491,7 +491,7 @@ splitting.
   Package entries with no direct source reference remain unresolved candidates,
   not removals.
 
-- Added `lib/file-size-audit.mjs` and `npm run audit:file-size`.
+- Added `lib/core/file-size-audit.mjs` and `npm run audit:file-size`.
 - Reports hard-limit files above 1,000 lines and warning-level files above 800
   lines across `app`, `lib`, `components`, `hooks`, and `types`.
 - `--fail` provides a non-zero exit once an exception policy or split baseline

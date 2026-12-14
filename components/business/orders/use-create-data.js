@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission } from "@/lib/auth/permissions";
 
 /* Loading the catalog and staff the create form needs. */
 export function useCreateData({

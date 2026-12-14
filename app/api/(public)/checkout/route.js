@@ -1,54 +1,54 @@
-import { customerSessionToken } from "@/lib/session-cookies.mjs";
+import { customerSessionToken } from "@/lib/auth/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
-import { verifyToken } from "@/lib/auth";
+import { verifyToken } from "@/lib/auth/auth";
 import {
   tenantHasWallet,
   getLoyaltySettings,
   computePointsDiscount,
   getTenantEnabledModules,
   getCustomerWalletBalance,
-} from "@/lib/wallet";
-import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
-import { buildWhatsAppUrl, normalizePhone } from "@/lib/phone";
-import { applyMembershipDiscount } from "@/lib/membership";
-import { getHeldRedeemerBonus } from "@/lib/coupons";
+} from "@/lib/growth/wallet";
+import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/business/customers";
+import { buildWhatsAppUrl, normalizePhone } from "@/lib/core/phone";
+import { applyMembershipDiscount } from "@/lib/growth/membership";
+import { getHeldRedeemerBonus } from "@/lib/growth/coupons";
 import {
   chargeAndRecord,
   outOfStockMessage,
   takeStock,
-} from "@/lib/storefront-charge";
-import { buildCheckoutMessage } from "@/lib/checkout-message";
+} from "@/lib/storefront/storefront-charge";
+import { buildCheckoutMessage } from "@/lib/orders/checkout-message";
 import {
   supportsScheduling,
   requiresScheduling,
-} from "@/lib/business-capabilities";
+} from "@/lib/business/business-capabilities";
 import {
   buildUpiPaymentLink,
   isCodEnabled,
   isOnlinePaymentEnabled,
   resolvePaymentSettings,
-} from "@/lib/payment-settings";
+} from "@/lib/payments/payment-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
-import { evaluateDelivery } from "@/lib/delivery";
-import { resolveTeamSettings } from "@/lib/team-settings";
+import { evaluateDelivery } from "@/lib/orders/delivery";
+import { resolveTeamSettings } from "@/lib/business/team-settings";
 import {
   createCustomerNotification,
   createNotification,
-} from "@/lib/notifications";
-import { priceCartItems } from "@/lib/storefront-pricing";
+} from "@/lib/messaging/notifications";
+import { priceCartItems } from "@/lib/storefront/storefront-pricing";
 import {
   resolveCheckoutMode,
   validateCheckoutModeDetails,
   resolveStorefrontIdentity,
-} from "@/lib/checkout-domain.mjs";
+} from "@/lib/orders/checkout-domain.mjs";
 import { readPublicBody } from "@/api/_lib/public-limit";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
-import { storeInstant } from "@/lib/store-time.mjs";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
+import { storeInstant } from "@/lib/core/store-time.mjs";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {

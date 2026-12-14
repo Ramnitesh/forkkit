@@ -25,7 +25,7 @@ machine-readable error code should change without explicit approval.
 
 ## Request Limits
 
-Unauthenticated actions are limited (`lib/public-rate-limit.mjs`). The check runs
+Unauthenticated actions are limited (`lib/core/public-rate-limit.mjs`). The check runs
 before the route looks anything up, writes or sends.
 
 | Route (`POST`) | Per IP | Per phone |

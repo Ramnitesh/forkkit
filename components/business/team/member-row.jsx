@@ -11,8 +11,9 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ProfileCircle } from "@/components/business/ProfileCircle";
-import { normalizePhone } from "@/lib/phone";
+import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
+import { normalizePhone } from "@/lib/core/phone";
+import StatusBadge from "@/components/common/status-badge";
 
 export default function MemberRow({
   outlets,
@@ -48,23 +49,16 @@ export default function MemberRow({
                 )}
               </span>
 
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                  member.role === "owner"
-                    ? "bg-warning-surface text-warning-foreground"
-                    : member.role === "manager"
-                      ? "bg-info-surface text-info-foreground"
-                      : "bg-muted text-foreground"
-                }`}
+              <StatusBadge
+                tone={member.role === "owner" ? "warning" : member.role === "manager" ? "info" : "neutral"}
+                className="capitalize"
               >
                 {member.role}
-              </span>
+              </StatusBadge>
 
               {member.role !== "owner" &&
                 member.isActive === false && (
-                  <span className="rounded-full bg-danger-surface px-2 py-0.5 text-[10px] font-bold text-danger-foreground">
-                    deactivated
-                  </span>
+                  <StatusBadge tone="danger">Deactivated</StatusBadge>
                 )}
             </div>
 

@@ -1,8 +1,8 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
-import { getActiveFeatures } from "@/lib/features";
+import { getActiveFeatures } from "@/lib/growth/features";
 
 /**
  * GET /api/business/customers/:id/wallet

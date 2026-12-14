@@ -1,15 +1,15 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { supportsDelivery } from "@/lib/business-capabilities";
-import { normalizeOrderItems } from "@/lib/order-items";
-import { applyVariantCombinationPricing } from "@/lib/order-product-pricing";
-import { applyResourcePricing } from "@/lib/bookings";
-import { applyMembershipDiscount } from "@/lib/membership";
-import { getTenantEnabledModules } from "@/lib/wallet";
-import { computeOrderPricing } from "@/lib/order-pricing";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { supportsDelivery } from "@/lib/business/business-capabilities";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
+import { applyVariantCombinationPricing } from "@/lib/orders/order-product-pricing";
+import { applyResourcePricing } from "@/lib/bookings/bookings";
+import { applyMembershipDiscount } from "@/lib/growth/membership";
+import { getTenantEnabledModules } from "@/lib/growth/wallet";
+import { computeOrderPricing } from "@/lib/orders/order-pricing";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 export async function POST(request) {
   const { user, error } = await requirePermission(

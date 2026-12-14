@@ -1,6 +1,6 @@
 import { json } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
-import { getPartnerDashboardData } from "@/lib/partner-commission";
+import { getPartnerDashboardData } from "@/lib/partner/partner-commission";
 
 /** GET /api/partner/dashboard - the portal home cards. */
 export async function GET(request) {

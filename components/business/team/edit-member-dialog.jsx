@@ -3,10 +3,11 @@
 import { ShieldCheck, } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
-import { Label } from "@/components/ui/label";
 import Modal from "@/components/ui/modal";
 import { toggleGrant } from "@/components/business/team/helpers";
 import PermissionMatrix from "@/components/business/team/permission-matrix";
+import SelectField from "@/components/common/select-field";
+import FormField from "@/components/common/form-field";
 
 export default function EditMemberDialog({
   editFor,
@@ -33,26 +34,9 @@ export default function EditMemberDialog({
     >
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="edit-role">Role</Label>
-            <select
-              id="edit-role"
-              className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-              value={editForm.role}
-              onChange={(e) =>
-                setEditForm({
-                  ...editForm,
-                  role: e.target.value,
-                })
-              }
-            >
-              <option value="staff">Staff</option>
-              <option value="manager">Manager</option>
-            </select>
-          </div>
+          <SelectField form label="Role" className="sm:col-span-2" value={editForm.role} onChange={(next) => setEditForm({ ...editForm, role: next })} options={[["staff", "Staff"], ["manager", "Manager"]]} />
 
-          <div className="space-y-2">
-            <Label htmlFor="edit-name">Name</Label>
+          <FormField label="Name" htmlFor="edit-name">
             <Input
               id="edit-name"
               value={editForm.name || ""}
@@ -64,10 +48,9 @@ export default function EditMemberDialog({
               }
               className="h-10"
             />
-          </div>
+          </FormField>
 
-          <div className="space-y-2">
-            <Label htmlFor="edit-phone">Phone Number</Label>
+          <FormField label="Phone Number" htmlFor="edit-phone">
             <PhoneInput
               id="edit-phone"
               value={editForm.phone || ""}
@@ -78,34 +61,13 @@ export default function EditMemberDialog({
                 })
               }
             />
-          </div>
+          </FormField>
 
           {outlets.length > 0 && (
-            <div className="space-y-2">
-              <Label htmlFor="edit-outlet">Outlet</Label>
-              <select
-                id="edit-outlet"
-                className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                value={editForm.outletId || ""}
-                onChange={(e) =>
-                  setEditForm({
-                    ...editForm,
-                    outletId: e.target.value,
-                  })
-                }
-              >
-                <option value="">Any / all outlets</option>
-                {outlets.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField form label="Outlet" value={editForm.outletId || ""} onChange={(next) => setEditForm({ ...editForm, outletId: next })} options={[["", "Any / all outlets"], ...outlets.map((o) => [o.id, o.name])]} />
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="edit-resp">Responsibility</Label>
+          <FormField label="Responsibility" htmlFor="edit-resp">
             <Input
               id="edit-resp"
               placeholder="e.g. hair stylist, kitchen, front desk"
@@ -118,7 +80,7 @@ export default function EditMemberDialog({
               }
               className="h-10"
             />
-          </div>
+          </FormField>
         </div>
 
         {editForm.role === "staff" && (

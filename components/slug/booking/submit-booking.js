@@ -1,11 +1,11 @@
 import { toast } from "sonner";
-import { normalizePhone } from "@/lib/booking-membership";
+import { normalizePhone } from "@/lib/bookings/booking-membership";
 import {
   writeStoredOrderSuccess,
   customerAuthHeaders,
-} from "@/lib/customer-session";
-import { openExternalUrl } from "@/lib/phone";
-import { getTenantUrl } from "@/lib/navigation";
+} from "@/lib/auth/customer-session";
+import { openExternalUrl } from "@/lib/core/phone";
+import { getTenantUrl } from "@/lib/business/navigation";
 
 /*
  * The booking request.

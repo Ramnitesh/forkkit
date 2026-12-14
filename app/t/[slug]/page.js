@@ -1,5 +1,5 @@
-import StorefrontPageClient from "@/components/slug/storefront-page-client";
-import { getStorefrontData } from "@/lib/storefront-data";
+import StorefrontPageClient from "@/components/slug/pages/storefront-page-client";
+import { getStorefrontData } from "@/lib/storefront/storefront-data";
 
 /*
  * The storefront shell is rendered on the server with the real tenant and

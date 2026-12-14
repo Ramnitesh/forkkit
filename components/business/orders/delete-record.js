@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { getRecordKind } from "@/lib/record-access";
+import { getRecordKind } from "@/lib/auth/record-access";
 
 /* Deleting a record. */
 export function createRecordDelete({

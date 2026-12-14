@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { withReturnTo } from "@/lib/invoice-share";
+import { withReturnTo } from "@/lib/orders/invoice-share";
 import { inr, formatShortDate, itemSummary } from "@/components/business/dashboard/format";
 
 export default function RecentOrders({ recent, labels, isService, canViewOrders }) {

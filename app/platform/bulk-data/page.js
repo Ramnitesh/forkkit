@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingState from "@/components/platform/ui/LoadingState";
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
+import PageSkeleton from "@/components/common/page-skeleton";
+import PageHeader from "@/components/common/page-header";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import { BusinessPicker } from "@/components/platform/bulk-data/business-picker";
 import { UploadCard } from "@/components/platform/bulk-data/upload-card";
 import { ImportPreview } from "@/components/platform/bulk-data/import-preview";
 import { ImportResult } from "@/components/platform/bulk-data/import-result";
-import { buildPreviewData, normalizeText } from "@/lib/bulk-data-preview";
+import { buildPreviewData, normalizeText } from "@/lib/platform/bulk-data-preview";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
@@ -190,7 +190,7 @@ export default function BulkDataPage() {
 
   async function downloadTemplate() {
     try {
-      const { downloadTemplateWorkbook } = await import("@/lib/bulk-data-workbook");
+      const { downloadTemplateWorkbook } = await import("@/lib/platform/bulk-data-workbook");
       downloadTemplateWorkbook();
       toast.success("Excel template downloaded.");
     } catch (error) {
@@ -222,7 +222,7 @@ export default function BulkDataPage() {
     reader.onload = async (event) => {
       try {
         const data = event.target?.result;
-        const { readBulkWorkbook } = await import("@/lib/bulk-data-workbook");
+        const { readBulkWorkbook } = await import("@/lib/platform/bulk-data-workbook");
         const { uploadedCategories, uploadedProducts } = readBulkWorkbook(data);
 
         const existingCategories = tenantDetails?.categories || [];
@@ -305,12 +305,12 @@ export default function BulkDataPage() {
   }
 
   if (loadingTenants) {
-    return <LoadingState />;
+    return <PageSkeleton />;
   }
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Bulk Data"
         description="Import categories and products for a selected business."
       />

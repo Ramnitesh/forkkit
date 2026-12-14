@@ -3,6 +3,7 @@
 import { Minus, Plus } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import SelectField from "@/components/common/select-field";
 
 export function LabelPreview({
   labelProductSearch,
@@ -33,30 +34,18 @@ export function LabelPreview({
           placeholder="Search by product name or barcode"
           className="mt-1.5 h-9"
         />
-        <select
+        <SelectField
+          form
+          ariaLabel="Product to print"
+          className="mt-2"
           value={labelProduct?.id || ""}
-          onChange={(e) =>
-            selectLabelProduct(
-              items.find(
-                (product) => String(product.id) === e.target.value,
-              ),
-            )
-          }
-          className="mt-2 h-10 w-full rounded-md border bg-white px-3 text-sm font-medium"
-        >
-          {items
+          onChange={(id) => selectLabelProduct(items.find((product) => String(product.id) === id))}
+          options={items
             .filter((product) =>
-              `${product.name} ${product.barcode || ""}`
-                .toLowerCase()
-                .includes(labelProductSearch.toLowerCase()),
+              `${product.name} ${product.barcode || ""}`.toLowerCase().includes(labelProductSearch.toLowerCase()),
             )
-            .map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.name}
-                {product.barcode ? ` — ${product.barcode}` : ""}
-              </option>
-            ))}
-        </select>
+            .map((product) => [product.id, product.name])}
+        />
       </div>
       <div>
         <div className="flex items-center justify-between">

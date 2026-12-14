@@ -6,7 +6,7 @@
  * thin wrapper so existing bookmarks and shared links keep working.
  */
 
-import MembershipPanel from "@/components/business/MembershipPanel";
+import MembershipPanel from "@/components/business/membership/MembershipPanel";
 
 export default function BusinessMembershipPage() {
   return <MembershipPanel />;

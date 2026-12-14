@@ -1,6 +1,6 @@
 "use client";
 
-import { formatTimeShort } from "@/lib/business-hours";
+import { formatTimeShort } from "@/lib/business/business-hours";
 import { Clock } from "lucide-react";
 import { SectionHeading } from "../shared/ui";
 

@@ -1,24 +1,24 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { PLATFORM_TOKEN_AUDIENCE, signToken, verifyToken } from "@/lib/auth";
-import { normalizePhone } from "@/lib/phone";
-import { findPlatformAdminLoginUserByPhone } from "@/lib/platform-login.mjs";
-import { createPlatformSessionRecord } from "@/lib/platform-session.mjs";
+import { PLATFORM_TOKEN_AUDIENCE, signToken, verifyToken } from "@/lib/auth/auth";
+import { normalizePhone } from "@/lib/core/phone";
+import { findPlatformAdminLoginUserByPhone } from "@/lib/platform/platform-login.mjs";
+import { createPlatformSessionRecord } from "@/lib/platform/platform-session.mjs";
 import {
   getPlatformSessionCookieOptions,
   PLATFORM_SESSION_COOKIE,
   PLATFORM_SESSION_MAX_AGE_SECONDS,
-} from "@/lib/platform-session.mjs";
-import { consumeDistributedFixedWindow, getRequestIp } from "@/lib/rate-limit.mjs";
+} from "@/lib/platform/platform-session.mjs";
+import { consumeDistributedFixedWindow, getRequestIp } from "@/lib/core/rate-limit.mjs";
 
 import {
   clearLoginPinFailures,
   isLoginPinLocked,
   recordLoginPinFailure,
-} from "@/lib/login-pin";
-import { hashPassword, verifyPassword } from "@/lib/password.mjs";
-import { platformPinProblem } from "@/lib/platform-pin.mjs";
+} from "@/lib/auth/login-pin";
+import { hashPassword, verifyPassword } from "@/lib/auth/password.mjs";
+import { platformPinProblem } from "@/lib/platform/platform-pin.mjs";
 
 import { err, json, parseJsonRequest, phoneRequestSchema } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";

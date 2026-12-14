@@ -30,14 +30,14 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/business/navigation";
 import {
   normalizePhone,
   openExternalUrl,
   whatsappNumber as waNumber,
-} from "@/lib/phone";
+} from "@/lib/core/phone";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { resolveProductLabel } from "@/lib/storefront-settings";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
 import {
   LabelChips,
   filterByProductLabel,

@@ -1,10 +1,10 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { phoneLookupDigits } from "@/lib/phone";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { phoneLookupDigits } from "@/lib/core/phone";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
-import { normalizeOrderItems } from "@/lib/order-items";
-import { createInvoiceForOrder } from "@/lib/invoices";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
+import { createInvoiceForOrder } from "@/lib/orders/invoices";
 
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
@@ -174,7 +174,7 @@ export async function GET(request) {
        * route stored canonical lines (`{ name, price }` - no qty, no
        * unitPrice) still prints "1 × Haircut & Styling" here instead of
        * "undefined × ...", and its item count is a count rather than
-       * zero. See lib/order-items.js.
+       * zero. See lib/orders/order-items.js.
        */
       orders: rows.map((row) => ({
         ...row,

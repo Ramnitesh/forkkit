@@ -4,10 +4,10 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useRef, useEffect, Suspense } from "react";
 import { useBarcodeCamera } from "@/hooks/use-barcode-camera";
 import { BLANK } from "@/components/business/products/blank-product";
-import { resolveVariantPricingMode } from "@/lib/variant-combinations";
-import { isServiceTemplate } from "@/lib/product-types";
-import { resolveProductLabel } from "@/lib/storefront-settings";
-import { resolveProductMessage } from "@/lib/product-message";
+import { resolveVariantPricingMode } from "@/lib/catalog/variant-combinations";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
 import { getCatalogTerms } from "@/components/business/products/catalog-terms";
 import { useCatalogData } from "@/components/business/products/use-catalog-data";
 import { createNewProductActions } from "@/components/business/products/new-product-actions";
@@ -187,7 +187,7 @@ function ProductsInner() {
    * Product label (Diet / Gender / custom): driven by the store's
    * resolved label from Settings → Store, so every business type gets
    * the field exactly when the label is enabled. See
-   * lib/storefront-settings.js.
+   * lib/storefront/storefront-settings.js.
    */
   const productLabel = resolveProductLabel(t || {});
 

@@ -8,7 +8,7 @@ import pg from "pg";
 import {
   applyMigrations,
   runMigrationStatus,
-} from "../lib/migration-runner.mjs";
+} from "../lib/core/migration-runner.mjs";
 
 const connectionString =
   process.env.DATABASE_URL || process.env.POSTGRES_URL;

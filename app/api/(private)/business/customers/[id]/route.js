@@ -1,15 +1,15 @@
-import { getDb } from "@/lib/mongodb";
-import { normalizePhone, phoneLookupValues } from "@/lib/phone";
+import { getDb } from "@/lib/core/mongodb";
+import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule, requireAuth } from "@/api/_lib/auth";
-import { getStaffRecordScope } from "@/lib/staff-access";
-import { normalizeOrderItems } from "@/lib/order-items";
+import { getStaffRecordScope } from "@/lib/auth/staff-access";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
 import {
   getCouponForRedeemerCustomer,
   listCouponsBySharer,
-} from "@/lib/coupons";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/growth/coupons";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * GET /api/business/customers/:id - profile with orders, wallet
@@ -35,7 +35,7 @@ export async function GET(request, { params }) {
     /*
      * Membership dates are stored as ISO text, so a lexicographic
      * comparison is a correct timestamp comparison - same convention
-     * expireStaleMemberships() uses in lib/membership.js. A membership
+     * expireStaleMemberships() uses in lib/growth/membership.js. A membership
      * can still read status = 'active' after its expiry passes (the
      * sweep only runs on membership reads), so both the header badge
      * and the per-membership status are checked against this.

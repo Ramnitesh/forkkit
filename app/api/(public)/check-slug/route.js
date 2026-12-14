@@ -1,4 +1,4 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { checkSlug } from "@/api/_lib/slug";

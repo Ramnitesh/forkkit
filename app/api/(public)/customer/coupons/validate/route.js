@@ -1,8 +1,8 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { resolveCouponCode } from "@/lib/coupons";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { resolveCouponCode } from "@/lib/growth/coupons";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 
 /**
  * POST /api/customer/coupons/validate

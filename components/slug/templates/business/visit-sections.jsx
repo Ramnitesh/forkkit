@@ -13,10 +13,10 @@ import {
   Phone,
   Star,
 } from "lucide-react";
-import { getGoogleMapsUrl } from "@/lib/navigation";
+import { getGoogleMapsUrl } from "@/lib/business/navigation";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
-import { normalizePhone, whatsappNumber as waNumber } from "@/lib/phone";
-import IndociaFooter from "@/components/slug/indocia-footer";
+import { normalizePhone, whatsappNumber as waNumber } from "@/lib/core/phone";
+import IndociaFooter from "@/components/slug/common/indocia-footer";
 
 export function BusinessVisit({
   t,

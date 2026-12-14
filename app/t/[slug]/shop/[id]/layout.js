@@ -5,7 +5,7 @@ import {
   getProductSeoRow,
   productSeoJsonLd,
   productSeoMetadata,
-} from "@/lib/product-seo";
+} from "@/lib/marketing/product-seo";
 
 const loadProduct = cache(getProductSeoRow);
 

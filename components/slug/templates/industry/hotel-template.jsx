@@ -22,11 +22,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { resolveStayTimes } from "@/lib/business-hours";
+import { resolveStayTimes } from "@/lib/business/business-hours";
 import { CalendarDays, Sparkles } from "lucide-react";
-import IndociaFooter from "@/components/slug/indocia-footer";
-import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
-import { openExternalUrl, whatsappNumber as waNumber } from "@/lib/phone";
+import IndociaFooter from "@/components/slug/common/indocia-footer";
+import { getGoogleMapsUrl, getTenantUrl } from "@/lib/business/navigation";
+import { openExternalUrl, whatsappNumber as waNumber } from "@/lib/core/phone";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { useEntitlements } from "./shared/ui";
 import { stayDate, stayNights } from "./shared/stay-dates";

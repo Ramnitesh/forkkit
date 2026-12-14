@@ -2,8 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, Mail, MessageCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-import { pageMetadata } from "@/lib/seo";
-import { SUPPORT_EMAIL, supportEmailUrl, supportWhatsappUrl } from "@/lib/contact";
+import { pageMetadata } from "@/lib/marketing/seo";
+import { SUPPORT_EMAIL, supportEmailUrl, supportWhatsappUrl } from "@/lib/core/contact";
 
 export const metadata = pageMetadata({
   title: "Contact Indocia",

@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { FEATURE_CATEGORIES } from "./catalog";
 import { isDiscoverableFeature } from "./feature-utils";
+import SearchInput from "@/components/common/search-input";
 
 export function DiscoverToolbar({
   searchQuery,
@@ -23,19 +24,7 @@ export function DiscoverToolbar({
           </h2>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <label className="relative block w-full sm:w-64">
-            <span className="sr-only">Search features</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) =>
-                setSearchQuery(event.target.value)
-              }
-              placeholder="What would you like to improve?"
-              className="h-10 w-full rounded-xl border bg-background pl-9 pr-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
-            />
-          </label>
+          <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="What would you like to improve?" label="Search features" className="w-full sm:w-64 sm:flex-none" />
         </div>
       </div>
 

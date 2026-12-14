@@ -5,9 +5,9 @@ import {
   getPlatformSessionToken,
   PLATFORM_SESSION_COOKIE,
   revokePlatformSession,
-} from "@/lib/platform-session.mjs";
-import { verifyToken } from "@/lib/auth";
-import { getDb } from "@/lib/mongodb";
+} from "@/lib/platform/platform-session.mjs";
+import { verifyToken } from "@/lib/auth/auth";
+import { getDb } from "@/lib/core/mongodb";
 
 export async function POST(request) {
   const token = getPlatformSessionToken(request);

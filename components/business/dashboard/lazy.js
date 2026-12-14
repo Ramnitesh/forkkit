@@ -11,7 +11,7 @@ export const DownloadMenuQR = dynamic(
 );
 
 export const DashboardCharts = dynamic(
-  () => import("@/components/business/dashboard-charts"),
+  () => import("@/components/business/dashboard/dashboard-charts"),
   {
     ssr: false,
     loading: () => <div className="h-56 rounded-lg bg-muted" />,

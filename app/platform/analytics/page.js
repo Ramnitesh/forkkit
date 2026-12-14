@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
+import PageHeader from "@/components/common/page-header";
 import { shortDate, dateInputValue, defaultDateRange, dayCount } from "@/components/platform/analytics/format";
 import useTraffic from "@/components/platform/analytics/use-traffic";
 import useVisitors from "@/components/platform/analytics/use-visitors";
@@ -181,7 +181,7 @@ export default function PlatformAnalyticsPage() {
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Analytics"
         description="Platform traffic and what each tenant is exploring"
         onRefresh={() => {
@@ -199,7 +199,7 @@ export default function PlatformAnalyticsPage() {
       />
 
       {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mb-6 rounded-xl border border-danger/20 bg-danger-surface px-4 py-3 text-sm text-danger">
           {error}
         </div>
       )}

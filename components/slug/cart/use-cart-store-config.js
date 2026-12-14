@@ -2,14 +2,14 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { toast } from "sonner";
-import { isServiceTemplate } from "@/lib/product-types";
-import { resolveTeamSettings } from "@/lib/team-settings";
-import { supportsScheduling } from "@/lib/business-capabilities";
-import { resolveProductLabel } from "@/lib/storefront-settings";
-import { resolvePaymentSettings } from "@/lib/payment-settings";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
+import { resolveTeamSettings } from "@/lib/business/team-settings";
+import { supportsScheduling } from "@/lib/business/business-capabilities";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
+import { resolvePaymentSettings } from "@/lib/payments/payment-settings";
 import { getReadableColor } from "@/lib/utils";
-import { resolveWhatsappSettings } from "@/lib/whatsapp-settings";
-import { resolveReturnSettings } from "@/lib/return-settings";
+import { resolveWhatsappSettings } from "@/lib/messaging/whatsapp-settings";
+import { resolveReturnSettings } from "@/lib/business/return-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
 
 /* The store, its staff, and every checkout option derived from its settings. */
@@ -40,7 +40,7 @@ export function useCartStoreConfig({ setMode, slug, setForm }) {
 
   /*
    * Whether to mark a line as Veg/Non-Veg or Men/Women is an
-   * industry-level decision. See lib/storefront-settings.js.
+   * industry-level decision. See lib/storefront/storefront-settings.js.
    */
   const productLabel = resolveProductLabel(tenant || {});
 

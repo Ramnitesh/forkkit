@@ -2,7 +2,7 @@
 
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { getReadableTextColor, getReadableColor } from "@/lib/utils";
-import { getDayShifts } from "@/lib/business-hours";
+import { getDayShifts } from "@/lib/business/business-hours";
 import {
   formatTime,
   getDateLabel,

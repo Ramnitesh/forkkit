@@ -1,12 +1,12 @@
 "use client";
 
 import { DietSymbol } from "./diet-symbol";
-import { resolveProductLabel } from "@/lib/storefront-settings";
-import { normalizeProductValue } from "@/lib/product-types";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
 
 /*
  * Shared product-label UI. Everything reads the tenant's resolved
- * product label (lib/storefront-settings.js), so all surfaces agree:
+ * product label (lib/storefront/storefront-settings.js), so all surfaces agree:
  *
  *  - nothing renders while the label is disabled for the business type;
  *  - diet-kind values render the veg/nonveg symbol with the store's

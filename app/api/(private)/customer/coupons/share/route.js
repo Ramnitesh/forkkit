@@ -1,6 +1,6 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { getOrCreateCouponCode, getOrCreateProgram } from "@/lib/coupons";
-import { getTenantOrigin } from "@/lib/navigation";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { getOrCreateCouponCode, getOrCreateProgram } from "@/lib/growth/coupons";
+import { getTenantOrigin } from "@/lib/business/navigation";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";

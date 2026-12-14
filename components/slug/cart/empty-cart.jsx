@@ -2,7 +2,7 @@
 
 import { ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/business/navigation";
 import { Button } from "@/components/ui/button";
 
 export function EmptyCart({ isSalon, slug, tenant }) {

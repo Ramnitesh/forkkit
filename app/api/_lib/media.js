@@ -5,16 +5,16 @@
  */
 
 export async function uploadImage(...args) {
-  const cloudinary = await import("@/lib/cloudinary");
+  const cloudinary = await import("@/lib/core/cloudinary");
   return cloudinary.uploadImage(...args);
 }
 
 export async function deleteImage(...args) {
-  const cloudinary = await import("@/lib/cloudinary");
+  const cloudinary = await import("@/lib/core/cloudinary");
   return cloudinary.deleteImage(...args);
 }
 
 export async function deleteFolder(...args) {
-  const cloudinary = await import("@/lib/cloudinary");
+  const cloudinary = await import("@/lib/core/cloudinary");
   return cloudinary.deleteFolder(...args);
 }

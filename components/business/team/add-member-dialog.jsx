@@ -3,10 +3,11 @@
 import { ShieldCheck, } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
-import { Label } from "@/components/ui/label";
 import Modal from "@/components/ui/modal";
 import { toggleGrant } from "@/components/business/team/helpers";
 import PermissionMatrix from "@/components/business/team/permission-matrix";
+import SelectField from "@/components/common/select-field";
+import FormField from "@/components/common/form-field";
 
 export default function AddMemberDialog({
   showAdd,
@@ -33,23 +34,9 @@ export default function AddMemberDialog({
     >
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="add-role">Role</Label>
-            <select
-              id="add-role"
-              className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-              value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value })}
-            >
-              <option value="staff">
-                Staff - grant specific permissions
-              </option>
-              <option value="manager">Manager - full access</option>
-            </select>
-          </div>
+          <SelectField form label="Role" className="sm:col-span-2" value={form.role} onChange={(next) => setForm({ ...form, role: next })} options={[["staff", "Staff - grant specific permissions"], ["manager", "Manager - full access"]]} />
 
-          <div className="space-y-2">
-            <Label htmlFor="add-name">Name</Label>
+          <FormField label="Name" htmlFor="add-name">
             <Input
               id="add-name"
               placeholder="Priya Sharma"
@@ -57,40 +44,21 @@ export default function AddMemberDialog({
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className="h-10"
             />
-          </div>
+          </FormField>
 
-          <div className="space-y-2">
-            <Label htmlFor="add-phone">Phone (login)</Label>
+          <FormField label="Phone (login)" htmlFor="add-phone">
             <PhoneInput
               id="add-phone"
               value={form.phone}
               onChange={(phone) => setForm({ ...form, phone })}
             />
-          </div>
+          </FormField>
 
           {outlets.length > 0 && (
-            <div className="space-y-2">
-              <Label htmlFor="add-outlet">Outlet</Label>
-              <select
-                id="add-outlet"
-                className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                value={form.outletId}
-                onChange={(e) =>
-                  setForm({ ...form, outletId: e.target.value })
-                }
-              >
-                <option value="">Any / all outlets</option>
-                {outlets.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField form label="Outlet" value={form.outletId} onChange={(next) => setForm({ ...form, outletId: next })} options={[["", "Any / all outlets"], ...outlets.map((o) => [o.id, o.name])]} />
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="add-resp">Responsibility (optional)</Label>
+          <FormField label="Responsibility (optional)" htmlFor="add-resp">
             <Input
               id="add-resp"
               placeholder="e.g. hair stylist, kitchen, front desk"
@@ -103,7 +71,7 @@ export default function AddMemberDialog({
               }
               className="h-10"
             />
-          </div>
+          </FormField>
         </div>
 
         {form.role === "staff" && (

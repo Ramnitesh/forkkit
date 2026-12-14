@@ -1,4 +1,4 @@
-import { supportWhatsappUrl } from "@/lib/contact";
+import { supportWhatsappUrl } from "@/lib/core/contact";
 import { HOME } from "@/lib/constants/testIds";
 
 /*

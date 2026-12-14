@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Mail, Phone, ShieldCheck, User } from "lucide-react";
 
-import LoadingState from "@/components/platform/ui/LoadingState";
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
+import PageSkeleton from "@/components/common/page-skeleton";
+import ErrorAlert from "@/components/common/error-alert";
+import PageHeader from "@/components/common/page-header";
 import ProfileInfo from "@/components/platform/ui/ProfileInfo";
 import RoleBadge from "@/components/platform/ui/RoleBadge";
 import { platformApi } from "@/components/platform/ui/platformApi";
@@ -36,33 +37,29 @@ export default function PlatformProfilePage() {
     loadProfile();
   }, [loadProfile]);
 
-  if (loading) return <LoadingState cards={4} />;
+  if (loading) return <PageSkeleton cards={4} />;
 
   const name = user?.name || "Platform Admin";
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="My Profile"
         description="Your platform administrator account"
         onRefresh={() => loadProfile(false)}
         refreshing={refreshing}
       />
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <ErrorAlert>{error}</ErrorAlert>
 
-      <section className="max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center gap-4 border-b border-slate-100 p-6">
-          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+      <section className="max-w-4xl overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="flex flex-wrap items-center gap-4 border-b border-border p-6">
+          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <User className="h-7 w-7" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-semibold text-slate-900">{name}</h2>
-            <p className="mt-1 text-sm text-slate-500">Signed-in account</p>
+            <h2 className="text-xl font-semibold text-foreground">{name}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Signed-in account</p>
           </div>
           <RoleBadge role={user?.role || "admin"} />
         </div>

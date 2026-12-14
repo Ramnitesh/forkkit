@@ -1,7 +1,7 @@
 import { toast } from "sonner";
-import { normalizePhone } from "@/lib/phone";
-import { normalizeBusinessHours, WEEK_DAYS, formatTimeShort } from "@/lib/business-hours";
-import { isValidUpiId } from "@/lib/payment-settings";
+import { normalizePhone } from "@/lib/core/phone";
+import { normalizeBusinessHours, WEEK_DAYS, formatTimeShort } from "@/lib/business/business-hours";
+import { isValidUpiId } from "@/lib/payments/payment-settings";
 import { toMinutesOfDay } from "./helpers";
 
 /* What must be right before saving. */

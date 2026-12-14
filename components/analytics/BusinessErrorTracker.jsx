@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { trackBusinessEvent } from "@/lib/client-track";
+import { trackBusinessEvent } from "@/lib/core/client-track";
 
 /*
  * Captures unexpected client-side dashboard failures as a health signal for

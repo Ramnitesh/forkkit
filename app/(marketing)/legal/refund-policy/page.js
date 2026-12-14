@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
 
-import { pageMetadata } from "@/lib/seo";
-import { LEGAL_CONTACT_EMAIL } from "@/lib/contact";
+import { pageMetadata } from "@/lib/marketing/seo";
+import { LEGAL_CONTACT_EMAIL } from "@/lib/core/contact";
 
 export const metadata = pageMetadata({
   title: "Refund Policy | Indocia",

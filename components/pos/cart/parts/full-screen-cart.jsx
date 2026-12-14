@@ -2,7 +2,7 @@
 
 import { LayoutGrid, Minimize2, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { resolveProductMessage } from "@/lib/product-message";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
 import { modeLabel } from "./cart-helpers";
 import CartLine from "./cart-line";
 import ItemPreviewDialog from "./item-preview-dialog";

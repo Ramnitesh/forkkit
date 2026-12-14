@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, Share, Copy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCallback } from "react";
-import { generateMenuPoster } from "@/lib/menu-qr-poster";
+import { generateMenuPoster } from "@/lib/printing/menu-qr-poster";
 
 /* =========================================================
    COMPONENT

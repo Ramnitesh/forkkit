@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
@@ -11,8 +11,8 @@ import {
   createSharedRun,
   renewSharedRun,
   topUpShare,
-} from "@/lib/membership";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/growth/membership";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * Normalize a plan's applicable-scope arrays from the request body:

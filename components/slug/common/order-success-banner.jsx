@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 import { getReadableTextColor } from "@/lib/utils";
-import { openExternalUrl } from "@/lib/phone";
+import { openExternalUrl } from "@/lib/core/phone";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

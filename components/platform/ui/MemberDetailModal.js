@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Modal } from "./Modal";
+import Modal from "@/components/ui/modal";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,9 +44,9 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
   if (loading) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center">
-        <div className="bg-white rounded-2xl shadow-2xl p-8 text-center">
+        <div className="bg-card rounded-2xl shadow-2xl p-8 text-center">
           <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-          <p className="text-lg text-slate-500">Loading member details...</p>
+          <p className="text-lg text-muted-foreground">Loading member details...</p>
         </div>
       </div>
     );
@@ -55,8 +55,8 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
   if (!member) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center">
-        <div className="bg-white rounded-2xl shadow-2xl p-8 text-center">
-          <p className="text-red-600">Member not found</p>
+        <div className="bg-card rounded-2xl shadow-2xl p-8 text-center">
+          <p className="text-danger">Member not found</p>
           <button
             onClick={onClose}
             className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
@@ -113,82 +113,82 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
       <div>
         <div className="grid grid-cols-2 gap-4">
           <Card className="p-4">
-            <p className="text-sm text-slate-500">Plan</p>
-            <p className="mt-1 font-medium text-slate-900">{planName}</p>
+            <p className="text-sm text-muted-foreground">Plan</p>
+            <p className="mt-1 font-medium text-foreground">{planName}</p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-sm text-slate-500">Status</p>
+            <p className="text-sm text-muted-foreground">Status</p>
             <p
-              className={`mt-1 font-medium ${ isActive ? "text-green-600" : "text-red-600" }`}
+              className={`mt-1 font-medium ${ isActive ? "text-success" : "text-danger" }`}
             >
               {status.charAt(0).toUpperCase() + status.slice(1)}
             </p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-sm text-slate-500">Enrolled At</p>
-            <p className="mt-1 font-medium text-slate-900">{enrolledAt}</p>
+            <p className="text-sm text-muted-foreground">Enrolled At</p>
+            <p className="mt-1 font-medium text-foreground">{enrolledAt}</p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-sm text-slate-500">Payment Type</p>
-            <p className="mt-1 font-medium text-slate-900">{paymentType}</p>
+            <p className="text-sm text-muted-foreground">Payment Type</p>
+            <p className="mt-1 font-medium text-foreground">{paymentType}</p>
           </Card>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-4">
           <Card className="p-4">
-            <p className="text-sm text-slate-500">Price Paid</p>
-            <p className="mt-1 font-bold text-slate-900">{format(pricePaid)}</p>
+            <p className="text-sm text-muted-foreground">Price Paid</p>
+            <p className="mt-1 font-bold text-foreground">{format(pricePaid)}</p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-sm text-slate-500">Uses</p>
-            <p className="mt-1 font-medium text-slate-900">
+            <p className="text-sm text-muted-foreground">Uses</p>
+            <p className="mt-1 font-medium text-foreground">
               {usesCount}{maxUsesPerMembership ? ` of ${maxUsesPerMembership}` : ""}
             </p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-sm text-slate-500">Discount Saved</p>
-            <p className="mt-1 font-bold text-slate-900">{format(discountSaved)}</p>
+            <p className="text-sm text-muted-foreground">Discount Saved</p>
+            <p className="mt-1 font-bold text-foreground">{format(discountSaved)}</p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-sm text-slate-500">Remaining</p>
-            <p className="mt-1 font-medium text-slate-900">{format(remaining)}</p>
+            <p className="text-sm text-muted-foreground">Remaining</p>
+            <p className="mt-1 font-medium text-foreground">{format(remaining)}</p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-sm text-slate-500">Valid Until</p>
-            <p className="mt-1 font-medium text-slate-900">{expiresAt}</p>
+            <p className="text-sm text-muted-foreground">Valid Until</p>
+            <p className="mt-1 font-medium text-foreground">{expiresAt}</p>
           </Card>
         </div>
 
         <div className="mt-8">
-          <h3 className="text-sm font-bold text-slate-600 mb-3">Usage History</h3>
+          <h3 className="text-sm font-bold text-muted-foreground mb-3">Usage History</h3>
           {usageLoading ? (
             <div className="flex h-12 items-center justify-center">
-              <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             </div>
           ) : usage ? (
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <p className="text-xs text-slate-500">
+            <div className="p-3 rounded-xl bg-muted border border-border">
+              <p className="text-xs text-muted-foreground">
                 Contributed: {format(usage.membership.contributed)}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Credit Used: {format(usage.membership.used)}
               </p>
-              <p className="mt-1 text-xs text-green-600">
+              <p className="mt-1 text-xs text-success">
                 Discount Saved: {format(usage.membership.discountSaved)}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Remaining: {format(usage.membership.remaining)}
               </p>
             </div>
           ) : (
-            <p className="mt-3 text-sm text-slate-400">No usage data available</p>
+            <p className="mt-3 text-sm text-muted-foreground">No usage data available</p>
           )}
         </div>
 

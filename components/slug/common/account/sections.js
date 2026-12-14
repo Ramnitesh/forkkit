@@ -1,5 +1,5 @@
 import { UserRound, Wallet, Package, Crown, Gift, MapPin } from "lucide-react";
-import { isServiceTemplate } from "@/lib/product-types";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
 
 /*
  * Account tabs. Declared at module level so the `?tab=` deep link below

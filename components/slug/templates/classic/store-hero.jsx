@@ -1,8 +1,8 @@
 "use client";
 
 import { Clock, MapPin, Phone } from "lucide-react";
-import { getGoogleMapsUrl } from "@/lib/navigation";
-import { normalizePhone } from "@/lib/phone";
+import { getGoogleMapsUrl } from "@/lib/business/navigation";
+import { normalizePhone } from "@/lib/core/phone";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 
 /* Banner, store name and the hours / call / directions buttons. */

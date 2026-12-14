@@ -1,5 +1,5 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { getCustomerActivity, purgeOldActivity } from "@/lib/customer-activity";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { getCustomerActivity, purgeOldActivity } from "@/lib/business/customer-activity";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";

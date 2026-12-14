@@ -1,12 +1,12 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
-import { getEffectivePermissions } from "@/lib/permissions";
-import { getCatalogEntitlement } from "@/lib/plan-limits";
-import { getActiveFeatures } from "@/lib/features";
-import { PREMIUM_STOREFRONT_KEY, BOOKINGS_KEY } from "@/lib/modules";
+import { getEffectivePermissions } from "@/lib/auth/permissions";
+import { getCatalogEntitlement } from "@/lib/growth/plan-limits";
+import { getActiveFeatures } from "@/lib/growth/features";
+import { PREMIUM_STOREFRONT_KEY, BOOKINGS_KEY } from "@/lib/business/modules";
 
 /** GET /api/business/me - authenticated user + business profile. */
 export async function GET(request) {

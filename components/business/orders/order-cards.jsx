@@ -1,10 +1,10 @@
 "use client";
 
 import { ChevronRight, CalendarClock, Receipt, Trash2 } from "lucide-react";
-import { stageKeyForStatus } from "@/lib/order-status-config";
-import { getUpiPaymentForOrder } from "@/lib/payment-settings";
+import { stageKeyForStatus } from "@/lib/orders/order-status-config";
+import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
 import UpiPayButton from "@/components/payment/upi-pay-button";
-import { canAccess } from "@/lib/permissions";
+import { canAccess } from "@/lib/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { getPaymentState, PAYMENT_STATE_STYLES } from "./stage-theme";
 import { inr, formatRowTime, formatRowDate } from "./format";

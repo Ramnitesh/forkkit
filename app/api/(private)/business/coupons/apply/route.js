@@ -1,4 +1,4 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import {
@@ -7,8 +7,8 @@ import {
   normalizeCodeInput,
   COUPON_FEATURE_KEY,
   BOUND_BY_STAFF,
-} from "@/lib/coupons";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/growth/coupons";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * POST /api/business/coupons/apply

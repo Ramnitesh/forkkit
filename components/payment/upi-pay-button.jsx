@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Smartphone } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/business/navigation";
 
 /**
  * Pay Now button for one unpaid order.

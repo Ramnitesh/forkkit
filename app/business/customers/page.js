@@ -1,113 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ChevronRight,
-  Clock3,
-  Contact,
-  CreditCard,
-  Crown,
-  Download,
-  Loader2,
-  Plus,
-  Search,
-  UserRound,
-  Wallet,
-  X,
-} from "lucide-react";
+import { Contact, Crown, Download, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
 import Modal from "@/components/ui/modal";
-import AppPagination from "@/components/ui/app-pagination";
-import { FilterButton } from "@/components/business/filter-button";
-import { ProfileCircle } from "@/components/business/ProfileCircle";
-import StatCard from "@/components/business/stat-card";
-import { canAccess } from "@/lib/permissions";
-import { useTenantStore } from "@/lib/tenant-store";
-import { normalizePhone } from "@/lib/phone";
-
-const inr = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
-
-const SOURCE_STYLES = {
-  order: "bg-primary/10 text-primary",
-  booking: "bg-info-surface text-info-foreground",
-  signup: "bg-success-surface text-success-foreground",
-  walkin: "bg-muted text-muted-foreground",
-};
-
-const SOURCE_LABELS = {
-  order: "Order",
-  booking: "Booking",
-  signup: "Signed up",
-  walkin: "Added",
-};
-
-const FILTER_SELECT =
-  "h-10 w-full min-w-0 rounded-lg border border-border bg-muted px-2.5 text-xs font-medium text-foreground shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-11 sm:w-auto sm:text-sm";
-
-const PAGE_SIZES = [10, 25, 50, 100];
-
-function formatDate(value) {
-  if (!value) return "-";
-
-  const parsed = new Date(value);
-
-  if (Number.isNaN(parsed.getTime())) return "-";
-
-  return parsed.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function formatTimeAgo(value) {
-  if (!value) return "-";
-
-  const timestamp = new Date(value).getTime();
-
-  if (Number.isNaN(timestamp)) return "-";
-
-  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-
-  if (seconds < 60) return "Just now";
-
-  const minutes = Math.floor(seconds / 60);
-
-  if (minutes < 60) {
-    return `${minutes} min ago`;
-  }
-
-  const hours = Math.floor(minutes / 60);
-
-  if (hours < 24) {
-    return `${hours} hr ago`;
-  }
-
-  const days = Math.floor(hours / 24);
-
-  if (days < 30) {
-    return `${days} day${days === 1 ? "" : "s"} ago`;
-  }
-
-  const months = Math.floor(days / 30);
-
-  if (months < 12) {
-    return `${months} month${months === 1 ? "" : "s"} ago`;
-  }
-
-  const years = Math.floor(days / 365);
-
-  return `${years} yr${years === 1 ? "" : "s"} ago`;
-}
+import DataList from "@/components/common/data-list";
+import FilterPanel from "@/components/common/filter-panel";
+import FormField from "@/components/common/form-field";
+import SearchInput from "@/components/common/search-input";
+import StatCard from "@/components/common/stat-card";
+import { CustomerCard, customerColumns, formatDate } from "@/components/business/customers/customer-list";
+import { useTenantStore } from "@/lib/business/tenant-store";
 
 export default function BusinessCustomersPage() {
   const searchParams = useSearchParams();
@@ -115,6 +24,7 @@ export default function BusinessCustomersPage() {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -123,7 +33,6 @@ export default function BusinessCustomersPage() {
   const [sourceFilter, setSourceFilter] = useState("");
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [showFilters, setShowFilters] = useState(false);
 
   const wantsAdd = searchParams.get("add") === "1";
   const [addConsumed, setAddConsumed] = useState(false);
@@ -264,9 +173,11 @@ export default function BusinessCustomersPage() {
       }
 
       setData(payload);
+      setLoadError("");
       setTotal(Number(payload.total) || 0);
       setTotalPages(Math.max(Number(payload.totalPages) || 1, 1));
     } catch (error) {
+      setLoadError(error.message);
       toast.error(error.message);
     } finally {
       setLoading(false);
@@ -287,9 +198,9 @@ export default function BusinessCustomersPage() {
     setPage(Math.max(1, Math.min(nextPage, totalPages)));
   }
 
-  function resetPage(setter) {
-    return (event) => {
-      setter(event.target.value);
+  function filterBy(setter) {
+    return (value) => {
+      setter(value);
       setPage(1);
     };
   }
@@ -401,29 +312,12 @@ export default function BusinessCustomersPage() {
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
-  if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
   const stats = data?.stats || {};
   const visibleCustomers = data?.customers || [];
 
   const hasFilters = Boolean(
     search || statusFilter || membershipFilter || sourceFilter,
   );
-
-  const activeFilterCount = [
-    statusFilter,
-    membershipFilter,
-    sourceFilter,
-  ].filter(Boolean).length;
-
-  const from = total ? (page - 1) * pageSize + 1 : 0;
-  const to = Math.min(page * pageSize, total);
 
   return (
     <div className="w-full min-w-0">
@@ -440,333 +334,88 @@ export default function BusinessCustomersPage() {
         <StatCard icon={Crown} label="Gold club" value={stats.members || 0} />
       </div>
 
-      {/* Search and filters */}
-      <div className="mb-4 sm:mb-5">
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
+      {/* Search, filters and export */}
+      <div className="mb-4 flex items-center gap-2 sm:mb-5">
+        <SearchInput
+          value={search}
+          onChange={filterBy(setSearch)}
+          placeholder="Search name, phone or email..."
+          label="Search customers"
+        />
 
-            <Input
-              value={search}
-              onChange={resetPage(setSearch)}
-              placeholder="Search name, phone or email..."
-              aria-label="Search customers"
-              className="h-11 border-border bg-muted pl-9 pr-3 text-sm shadow-none placeholder:text-muted-foreground/60 focus-visible:bg-card"
-            />
-          </div>
+        <FilterPanel
+          onClear={clearFilters}
+          canClear={hasFilters}
+          filters={[
+            {
+              id: "status",
+              label: "Status",
+              value: statusFilter,
+              onChange: filterBy(setStatusFilter),
+              options: [["", "All statuses"], ["active", "Active"], ["inactive", "Inactive"]],
+            },
+            {
+              id: "membership",
+              label: "Membership",
+              value: membershipFilter,
+              onChange: filterBy(setMembershipFilter),
+              options: [["", "All memberships"], ["member", "Members"], ["none", "Non-members"]],
+            },
+            {
+              id: "source",
+              label: "Source",
+              value: sourceFilter,
+              onChange: filterBy(setSourceFilter),
+              options: [
+                ["", "All sources"],
+                ["order", "Orders"],
+                ["booking", "Bookings"],
+                ["signup", "Signed up"],
+                ["walkin", "Added manually"],
+              ],
+            },
+          ]}
+        />
 
-          <FilterButton
-            open={showFilters}
-            onOpenChange={setShowFilters}
-            activeCount={activeFilterCount}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-foreground">Filters</p>
-
-              {hasFilters && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                >
-                  <X className="h-3 w-3" />
-                  Clear
-                </button>
-              )}
-            </div>
-
-            <div className="mt-3 space-y-3">
-              <label className="block">
-                <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Status
-                </span>
-
-                <select
-                  aria-label="Filter by status"
-                  value={statusFilter}
-                  onChange={resetPage(setStatusFilter)}
-                  className={`${FILTER_SELECT} sm:w-full`}
-                >
-                  <option value="">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Membership
-                </span>
-
-                <select
-                  aria-label="Filter by membership"
-                  value={membershipFilter}
-                  onChange={resetPage(setMembershipFilter)}
-                  className={`${FILTER_SELECT} sm:w-full`}
-                >
-                  <option value="">All memberships</option>
-                  <option value="member">Members</option>
-                  <option value="none">Non-members</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Source
-                </span>
-
-                <select
-                  aria-label="Filter by source"
-                  value={sourceFilter}
-                  onChange={resetPage(setSourceFilter)}
-                  className={`${FILTER_SELECT} sm:w-full`}
-                >
-                  <option value="">All sources</option>
-                  <option value="order">Orders</option>
-                  <option value="booking">Bookings</option>
-                  <option value="signup">Signed up</option>
-                  <option value="walkin">Added manually</option>
-                </select>
-              </label>
-            </div>
-
-            <Button
-              type="button"
-              variant="ghost"
-              className="mt-4 h-10 w-full bg-rose-600 text-white hover:bg-rose-700 hover:text-white"
-              onClick={() => setShowFilters(false)}
-            >
-              Done
-            </Button>
-          </FilterButton>
-
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={exportCustomers}
-            aria-label="Export customers"
-            className="h-11 w-11 shrink-0 gap-0 p-0 sm:w-auto sm:gap-1.5 sm:px-3"
-          >
-            <Download className="h-4 w-4" />
-            <span className="hidden sm:inline">Export</span>
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={exportCustomers}
+          aria-label="Export customers"
+          className="h-11 w-11 shrink-0 gap-0 p-0 sm:w-auto sm:gap-1.5 sm:px-3"
+        >
+          <Download className="h-4 w-4" />
+          <span className="hidden sm:inline">Export</span>
+        </Button>
       </div>
 
-      {/* Pagination summary */}
-      {total > 0 && (
-        <div className="mb-2 flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
-          <span>
-            Showing <b className="font-semibold text-foreground">{from}</b> to{" "}
-            <b className="font-semibold text-foreground">{to}</b> of{" "}
-            <b className="font-semibold text-foreground">{total}</b> customers
-          </span>
-
-          <span className="shrink-0 font-medium text-foreground">
-            Page {page} of {totalPages}
-          </span>
-        </div>
-      )}
-
-      {/* Customer list */}
-      {!visibleCustomers.length ? (
-        <Card className="p-8 text-center shadow-none sm:p-10">
-          <Contact className="mx-auto h-10 w-10 text-muted-foreground/40" />
-
-          <h3 className="mt-3 font-semibold text-foreground">
-            {hasFilters ? "No matching customers" : "No customers yet"}
-          </h3>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            {hasFilters
-              ? "Try a different search or clear the filters."
-              : "Customers appear here automatically with their first order or booking."}
-          </p>
-        </Card>
-      ) : (
-        <div className="space-y-3 md:space-y-0 md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-card md:shadow-none">
-          {/* Desktop headings */}
-          <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,.8fr)_minmax(0,.8fr)] gap-4 border-b border-border bg-muted px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:grid">
-            <span>Customer profile</span>
-            <span>Activity &amp; timeline</span>
-            <span>Orders &amp; spend</span>
-            <span className="text-right">Wallet &amp; loyalty</span>
-          </div>
-
-          {visibleCustomers.map((customer) => {
-            const lastSeen = customer.lastSeenAt || customer.createdAt;
-
-            return (
-              <div
-                key={customer.id}
-                role="link"
-                tabIndex={0}
-                onClick={() =>
-                  router.push(`/business/customers/${customer.id}`)
-                }
-                onKeyDown={(event) => {
-                  if (
-                    event.target === event.currentTarget &&
-                    (event.key === "Enter" || event.key === " ")
-                  ) {
-                    event.preventDefault();
-                    router.push(`/business/customers/${customer.id}`);
-                  }
-                }}
-                className="flex min-w-0 items-center gap-2.5 cursor-pointer rounded-xl border border-border bg-card p-3 shadow-none transition-colors hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,.8fr)_minmax(0,.8fr)] md:items-center md:gap-4 md:rounded-none md:border-x-0 md:border-t-0 md:border-b md:bg-transparent md:p-0 md:px-5 md:py-4"
-              >
-                {/* Customer profile */}
-                <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
-                  <ProfileCircle
-                    name={customer.name}
-                    phone={customer.phone}
-                    className="h-10 w-10 shrink-0 rounded-2xl text-base sm:h-11 sm:w-11"
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <p className="max-w-full truncate text-sm font-bold text-foreground sm:text-base">
-                        {customer.name || "Unnamed"}
-                      </p>
-
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          SOURCE_STYLES[customer.source] || SOURCE_STYLES.walkin
-                        }`}
-                      >
-                        {SOURCE_LABELS[customer.source] || "Customer"}
-                      </span>
-
-                      {customer.membershipName && (
-                        <span className="hidden items-center gap-1 rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[10px] font-semibold text-success-foreground md:inline-flex">
-                          <Crown className="h-3 w-3 shrink-0" />
-
-                          <span className="truncate">
-                            {customer.membershipName}
-                            {customer.membershipExpiresAt &&
-                              ` till ${formatDate(customer.membershipExpiresAt)}`}
-                          </span>
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="mt-1 truncate text-xs text-muted-foreground sm:text-sm">
-                      {customer.phone || "No phone"}
-                    </p>
-
-                    {/* Mobile membership and last seen */}
-                    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 md:hidden">
-                      {customer.membershipName && (
-                        <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[10px] font-semibold text-success-foreground">
-                          <Crown className="h-3 w-3 shrink-0" />
-
-                          <span className="truncate">
-                            {customer.membershipName}
-                            {customer.membershipExpiresAt &&
-                              ` · till ${formatDate(customer.membershipExpiresAt)}`}
-                          </span>
-                        </span>
-                      )}
-
-                      <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                        <Clock3 className="h-3 w-3 shrink-0" />
-                        Last seen {formatTimeAgo(lastSeen)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Desktop activity */}
-                <div className="hidden min-w-0 text-xs text-muted-foreground md:block">
-                  <p className="inline-flex items-center gap-1">
-                    <Clock3 className="h-3 w-3 shrink-0 text-muted-foreground/60" />
-                    Last seen {formatTimeAgo(lastSeen)}
-                  </p>
-
-                  {customer.lastLoginAt && (
-                    <p className="mt-1 truncate pl-4 text-[11px] text-muted-foreground/60">
-                      Logged in {formatDate(customer.lastLoginAt)}
-                    </p>
-                  )}
-                </div>
-
-                {/* Desktop orders and spend */}
-                <div className="hidden min-w-0 md:block">
-                  <p className="text-sm font-semibold text-foreground">
-                    {customer.ordersCount || 0} orders
-                  </p>
-
-                  <p className="truncate text-xs text-muted-foreground">
-                    {inr(customer.lifetimeSpend)} spent
-                  </p>
-                </div>
-
-                {/* Desktop wallet and points */}
-                <div className="hidden min-w-0 items-center justify-end gap-2 text-right md:flex">
-                  <CreditCard className="h-3.5 w-3.5 shrink-0 text-primary" />
-
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-primary">
-                      {inr(customer.walletBalance)}
-                    </p>
-
-                    <p className="text-xs text-primary">
-                      {customer.points || 0} pts
-                    </p>
-                  </div>
-                </div>
-
-                {/* Mobile right-side metrics and arrow */}
-                <div className="ml-auto flex shrink-0 items-center gap-1.5 md:hidden">
-                  <div className="flex min-w-0 flex-col items-end gap-1">
-                    <div className="text-right">
-                      <p className="whitespace-nowrap text-xs font-bold text-foreground">
-                        {customer.ordersCount || 0} orders
-                      </p>
-
-                      <p className="whitespace-nowrap text-[10px] text-muted-foreground">
-                        {inr(customer.lifetimeSpend)} spent
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                      <CreditCard className="h-3 w-3 shrink-0 text-primary" />
-
-                      <span className="text-xs font-bold text-primary">
-                        {inr(customer.walletBalance)}
-                      </span>
-
-                      <span className="text-[10px] text-muted-foreground">
-                        · {customer.points || 0} pts
-                      </span>
-                    </div>
-                  </div>
-
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Pagination */}
-      {total > 0 && (
-        <Card className="mt-4 overflow-hidden shadow-none">
-          <AppPagination
-            page={page}
-            totalPages={totalPages}
-            totalItems={total}
-            pageSize={pageSize}
-            onPageChange={changePage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setPage(1);
-            }}
-            itemLabel="customers"
-          />
-        </Card>
-      )}
+      <DataList
+        columns={customerColumns}
+        rows={visibleCustomers}
+        loading={loading}
+        error={loadError}
+        renderCard={(customer) => <CustomerCard customer={customer} />}
+        onRowClick={(customer) => router.push(`/business/customers/${customer.id}`)}
+        itemLabel="customers"
+        pagination={{
+          page,
+          totalPages,
+          totalItems: total,
+          pageSize,
+          onPageChange: changePage,
+          onPageSizeChange: (size) => {
+            setPageSize(size);
+            setPage(1);
+          },
+        }}
+        empty={{
+          icon: Contact,
+          title: hasFilters ? "No matching customers" : "No customers yet",
+          description: hasFilters
+            ? "Try a different search or clear the filters."
+            : "Customers appear here automatically with their first order or booking.",
+        }}
+      />
 
       {/* Add customer dialog */}
       <Modal
@@ -785,10 +434,9 @@ export default function BusinessCustomersPage() {
           onSubmit={addCustomer}
           className="space-y-4"
         >
-          <div>
-            <Label>Name *</Label>
-
+          <FormField label="Name" htmlFor="customer-name" required>
             <Input
+              id="customer-name"
               value={form.name}
               onChange={(event) =>
                 setForm({ ...form, name: event.target.value })
@@ -796,17 +444,16 @@ export default function BusinessCustomersPage() {
               placeholder="Customer name"
               required
             />
-          </div>
+          </FormField>
 
-          <div>
-            <Label>Phone *</Label>
-
+          <FormField label="Phone" htmlFor="customer-phone" required>
             <PhoneInput
+              id="customer-phone"
               value={form.phone}
               onChange={(phone) => setForm({ ...form, phone })}
               required
             />
-          </div>
+          </FormField>
         </AsyncSubmitForm>
       </Modal>
     </div>

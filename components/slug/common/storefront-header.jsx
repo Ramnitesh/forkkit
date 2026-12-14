@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Heart, ShoppingBag, Store } from "lucide-react";
-import { useCart } from "@/lib/cart-store";
-import { useWishlistStore } from "@/lib/wishlist-store";
-import { getDefaultAddress } from "@/lib/addresses";
-import { getTenantUrl } from "@/lib/navigation";
-import { toDisplayName } from "@/lib/display-name";
-import { BOOKINGS_KEY } from "@/lib/modules";
+import { useCart } from "@/lib/storefront/cart-store";
+import { useWishlistStore } from "@/lib/storefront/wishlist-store";
+import { getDefaultAddress } from "@/lib/core/addresses";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { toDisplayName } from "@/lib/core/display-name";
+import { BOOKINGS_KEY } from "@/lib/business/modules";
 import { getReadableColor } from "@/lib/utils";
 import {
   isAlwaysOpenTemplate,
@@ -16,8 +16,8 @@ import {
   getRecordCapabilities,
   supportsDelivery,
   supportsWishlist,
-} from "@/lib/business-capabilities";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+} from "@/lib/business/business-capabilities";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import StorefrontAccountButton from "./storefront-account-button";
 import { useStorefrontSession } from "./storefront-session-provider";
 import { NotificationMenu } from "./notification-menu";

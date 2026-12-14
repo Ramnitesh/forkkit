@@ -1,8 +1,8 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
-import { resolveResourceAmenities } from "@/lib/resource-settings";
+import { resolveResourceAmenities } from "@/lib/bookings/resource-settings";
 
 /**
  * GET /api/tenant/:slug/resources

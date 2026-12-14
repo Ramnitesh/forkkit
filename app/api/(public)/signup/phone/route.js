@@ -1,34 +1,34 @@
-import { BUSINESS_SESSION_COOKIE, isSameOrigin, setSessionCookie } from "@/lib/session-cookies.mjs";
+import { BUSINESS_SESSION_COOKIE, isSameOrigin, setSessionCookie } from "@/lib/auth/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 import { persistPhoneSignup } from "@/lib/signup/phone-persistence.mjs";
-import { buildStarter } from "@/lib/templates";
-import { createStarterCatalog } from "@/lib/catalog";
-import { seedDefaultAccommodationResources } from "@/lib/accommodation-resources";
+import { buildStarter } from "@/lib/storefront/templates";
+import { createStarterCatalog } from "@/lib/catalog/catalog";
+import { seedDefaultAccommodationResources } from "@/lib/bookings/accommodation-resources";
 import {
   BUSINESS_TOKEN_AUDIENCE,
   signToken,
   verifyToken,
-} from "@/lib/auth";
+} from "@/lib/auth/auth";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getIndustryTemplate,
   isKnownIndustry,
   sanitizeIndustrySetup,
-} from "@/lib/industry-setup";
+} from "@/lib/business/industry-setup";
 
 import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { checkSlug, normalizeSlug, isReservedSlug } from "@/api/_lib/slug";
-import { logTrafficEvent } from "@/lib/platform-analytics";
-import { clientIpFromRequest } from "@/lib/geo";
-import { bindMerchantReferral, parseReferralCookie } from "@/lib/partners";
-import { normalizePhone } from "@/lib/phone";
-import { sendTenantWelcomeWhatsapp } from "@/lib/whatsapp-messaging";
-import { DEFAULT_WHATSAPP_SETTINGS } from "@/lib/whatsapp-settings";
+import { logTrafficEvent } from "@/lib/platform/platform-analytics";
+import { clientIpFromRequest } from "@/lib/core/geo";
+import { bindMerchantReferral, parseReferralCookie } from "@/lib/partner/partners";
+import { normalizePhone } from "@/lib/core/phone";
+import { sendTenantWelcomeWhatsapp } from "@/lib/messaging/whatsapp-messaging";
+import { DEFAULT_WHATSAPP_SETTINGS } from "@/lib/messaging/whatsapp-settings";
 import { readPublicBody } from "@/api/_lib/public-limit";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 
 function getDefaultTagline(industry, template, businessName) {
   const name = businessName?.trim() || "Your Business";

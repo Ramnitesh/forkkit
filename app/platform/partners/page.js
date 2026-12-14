@@ -1,11 +1,15 @@
 "use client";
 
+import ErrorAlert from "@/components/common/error-alert";
+import FormField from "@/components/common/form-field";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
+import PageHeader from "@/components/common/page-header";
 import { platformApi } from "@/components/platform/ui/platformApi";
-import Modal from "@/components/platform/ui/Modal";
+import Modal from "@/components/ui/modal";
 import { inr } from "@/components/platform/partners/pills";
 import { PartnerOverviewCards } from "@/components/platform/partners/overview-cards";
 import { PartnersTab } from "@/components/platform/partners/partners-tab";
@@ -371,39 +375,33 @@ export default function PlatformPartnersPage() {
   return (
     <main className="p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
-        <PlatformHeader
+        <PageHeader
           title="Referral Partners"
           description="Manage partners, commissions and payouts"
         />
 
         {/* TABS */}
 
-        <div className="flex flex-wrap gap-2">
-          {TABS.map((item) => (
-            <button
-              key={item.key}
-              onClick={() => setTab(item.key)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium ${ tab === item.key ? "bg-primary text-primary-foreground" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50" }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="h-auto flex-wrap justify-start">
+            {TABS.map((item) => (
+              <TabsTrigger key={item.key} value={item.key}>
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
-        {error ? (
-          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        ) : null}
+        <ErrorAlert>{error}</ErrorAlert>
 
         {notice ? (
-          <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          <div className="rounded-lg bg-success-surface px-4 py-3 text-sm text-success">
             {notice}
           </div>
         ) : null}
 
         {busy ? (
-          <div className="flex items-center gap-2 text-sm text-slate-500">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Working…
           </div>
         ) : null}
@@ -490,7 +488,7 @@ export default function PlatformPartnersPage() {
           description={
             <>
               Add an optional transfer reference for{" "}
-              <span className="font-medium text-slate-700">
+              <span className="font-medium text-foreground">
                 {markPaidModal.accountName || markPaidModal.accountId}
               </span>{" "}
               ({markPaidModal.periodMonth}, {inr(markPaidModal.amount)}).
@@ -501,17 +499,9 @@ export default function PlatformPartnersPage() {
           saving={busy}
           saveLabel="Mark as paid"
         >
-          <div>
-            <label className="text-sm font-medium text-slate-700">
-              Transfer reference
-            </label>
-            <input
-              value={markPaidReference}
-              onChange={(e) => setMarkPaidReference(e.target.value)}
-              placeholder="UTR / Transaction ID (optional)"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
+          <FormField label="Transfer reference" htmlFor="payout-reference">
+            <Input id="payout-reference" value={markPaidReference} onChange={(e) => setMarkPaidReference(e.target.value)} placeholder="UTR / Transaction ID (optional)" />
+          </FormField>
         </Modal>
       ) : null}
     </main>

@@ -3,8 +3,8 @@
 /* The paged menu: what is on each page, turning pages, and the page-turn sound. */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { normalizeProductValue } from "@/lib/product-types";
-import { resolveProductLabel } from "@/lib/storefront-settings";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
 
 /* =========================================================
    PAGE / SWIPE SETTINGS

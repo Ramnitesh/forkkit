@@ -3,10 +3,10 @@
 import { useSearchParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { resolveTeamSettings } from "@/lib/team-settings";
+import { resolveTeamSettings } from "@/lib/business/team-settings";
 import { bookingConfigs } from "@/components/slug/booking/config";
 import { useBookingSearch } from "@/components/slug/booking/use-booking-search";
-import { resolveStayTimes } from "@/lib/business-hours";
+import { resolveStayTimes } from "@/lib/business/business-hours";
 import { getBookingDates, getLocalDateString } from "@/components/slug/booking/date-utils";
 import { useServiceOptions } from "@/components/slug/booking/use-service-options";
 import { useResourceSelection } from "@/components/slug/booking/use-resource-selection";
@@ -28,7 +28,7 @@ import { DetailsSection } from "@/components/slug/booking/details-section";
 import { PaymentSummary } from "@/components/slug/booking/payment-summary";
 import { MembershipNotice } from "@/components/slug/booking/membership-notice";
 import { DesktopSubmitButton } from "@/components/slug/booking/desktop-submit-button";
-import { toDisplayName } from "@/lib/display-name";
+import { toDisplayName } from "@/lib/core/display-name";
 import { MobileSubmitBar } from "@/components/slug/booking/mobile-submit-bar";
 
 export default function BookingPage({ data }) {

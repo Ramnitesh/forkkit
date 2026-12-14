@@ -1,6 +1,6 @@
 "use client";
 
-import { maskPhone } from "@/lib/booking-membership";
+import { maskPhone } from "@/lib/bookings/booking-membership";
 
 export function MembershipNotice({ linkedPhone, myMembership, setPhone }) {
   return (

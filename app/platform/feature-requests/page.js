@@ -1,9 +1,15 @@
 "use client";
 
+import ErrorAlert from "@/components/common/error-alert";
+import FilterChips from "@/components/common/filter-chips";
+import FormField from "@/components/common/form-field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import Modal from "@/components/ui/modal";
 import { useCallback, useEffect, useState } from "react";
-import { BadgeIndianRupee, Image as ImageIcon, X } from "lucide-react";
+import { BadgeIndianRupee, Image as ImageIcon } from "lucide-react";
 
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
+import PageHeader from "@/components/common/page-header";
 import FeaturePaymentRequests from "@/components/platform/ui/FeaturePaymentRequests";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import StoreSlugLink from "@/components/ui/store-slug-link";
@@ -105,83 +111,75 @@ export default function PlatformFeatureRequestsPage() {
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Feature Payments"
         description="Money submitted by businesses for features. Approving switches the features on."
         onRefresh={() => load(false)}
         refreshing={refreshing}
       />
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <ErrorAlert>{error}</ErrorAlert>
 
       {pendingCount > 0 && (
-        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="mb-5 rounded-xl border border-warning/20 bg-warning-surface px-4 py-3 text-sm text-warning">
           <strong className="font-semibold">{pendingCount}</strong> payment
           {pendingCount === 1 ? "" : "s"} waiting for verification. Features
           stay switched off until you approve.
         </div>
       )}
 
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {FILTERS.map((filter) => (
-          <button
-            key={filter.value}
-            type="button"
-            onClick={() => setStatus(filter.value)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${ status === filter.value ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" }`}
-          >
-            {filter.label}
-          </button>
-        ))}
-      </div>
+      <FilterChips
+        label="Request status"
+        className="mb-4"
+        value={status}
+        onChange={setStatus}
+        options={FILTERS.map((filter) => [filter.value, filter.label])}
+      />
 
-      <FeaturePaymentRequests requests={requests} onView={openReview} />
+      <FeaturePaymentRequests requests={requests} loading={loading} onView={openReview} />
 
       {/* =====================================================
           REVIEW MODAL
       ===================================================== */}
 
       {reviewing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-bold">
-                  {isPendingReview ? "Verify payment" : "Request details"}
-                </h2>
-
-                <p className="mt-0.5 text-sm text-slate-500">
-                  {reviewing.tenantName}
-                  {reviewing.tenantSlug ? (
-                    <>
-                      {" · "}
-                      <StoreSlugLink slug={reviewing.tenantSlug} />
-                    </>
-                  ) : (
-                    ""
-                  )}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setReviewing(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-                aria-label="Close"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
+        <Modal
+          maxWidth="max-w-lg"
+          title={isPendingReview ? "Verify payment" : "Request details"}
+          description={
+            <>
+              {reviewing.tenantName}
+              {reviewing.tenantSlug ? (
+                <>
+                  {" · "}
+                  <StoreSlugLink slug={reviewing.tenantSlug} />
+                </>
+              ) : null}
+            </>
+          }
+          onClose={() => setReviewing(null)}
+          footer={
+            isPendingReview ? (
+              <>
+                <Button type="button" variant="outline" className="text-danger" disabled={busy} onClick={() => decide("reject")}>
+                  Reject
+                </Button>
+                <Button type="button" disabled={busy} onClick={() => decide("approve")}>
+                  {busy ? "Working..." : `Approve ${inr(reviewing.amount)}`}
+                </Button>
+              </>
+            ) : (
+              <Button type="button" variant="secondary" onClick={() => setReviewing(null)}>
+                Close
+              </Button>
+            )
+          }
+        >
             {/* Amount + features */}
 
-            <div className="mt-4 rounded-xl border bg-slate-50 p-4">
+            <div className="mt-4 rounded-xl border bg-muted p-4">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-sm text-slate-600">
+                <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
                   <BadgeIndianRupee className="h-4 w-4" />
                   Amount collected
                 </span>
@@ -196,19 +194,19 @@ export default function PlatformFeatureRequestsPage() {
                   reconciles against the transfer in the bank. */}
               {reviewing.couponCode && (
                 <div className="mt-2 flex items-center justify-between text-xs">
-                  <span className="text-slate-500">
+                  <span className="text-muted-foreground">
                     Coupon{" "}
                     <span className="font-mono">{reviewing.couponCode}</span>
                   </span>
 
-                  <span className="font-semibold text-emerald-600">
+                  <span className="font-semibold text-success">
                     −{inr(reviewing.discountAmount)}
                   </span>
                 </div>
               )}
 
               <div className="mt-3">
-                <p className="text-xs font-medium text-slate-500">
+                <p className="text-xs font-medium text-muted-foreground">
                   Features to switch on
                 </p>
 
@@ -217,7 +215,7 @@ export default function PlatformFeatureRequestsPage() {
                     ? reviewing.featureLabels
                     : reviewing.featureKeys || []
                   ).map((label, index) => (
-                    <li key={index} className="text-sm text-slate-800">
+                    <li key={index} className="text-sm text-foreground">
                       • {label}
                     </li>
                   ))}
@@ -229,13 +227,13 @@ export default function PlatformFeatureRequestsPage() {
 
             <div className="mt-4 space-y-3 text-sm">
               <div>
-                <p className="text-xs font-medium text-slate-500">
+                <p className="text-xs font-medium text-muted-foreground">
                   UPI Transaction ID / UTR
                 </p>
 
                 <p className="mt-0.5 font-mono text-sm">
                   {reviewing.upiTransactionId || (
-                    <span className="text-amber-600">
+                    <span className="text-warning">
                       Not provided - screenshot only
                     </span>
                   )}
@@ -244,7 +242,7 @@ export default function PlatformFeatureRequestsPage() {
 
               {reviewing.paymentScreenshot && (
                 <div>
-                  <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                  <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                     <ImageIcon className="h-3.5 w-3.5" />
                     Payment evidence
                   </p>
@@ -262,69 +260,30 @@ export default function PlatformFeatureRequestsPage() {
 
             {isPendingReview && (
               <>
-                <div className="mt-4">
-                  <label className="mb-1.5 block text-sm font-medium">
-                    Note (optional)
-                  </label>
+                <FormField label="Note (optional)" htmlFor="review-note" className="mt-4">
+                  <Input id="review-note" value={note} onChange={(event) => setNote(event.target.value)} placeholder="e.g. confirmed in bank statement" />
+                </FormField>
 
-                  <input
-                    type="text"
-                    value={note}
-                    onChange={(event) => setNote(event.target.value)}
-                    placeholder="e.g. confirmed in bank statement"
-                    className="w-full rounded-xl border px-4 py-2.5 text-sm outline-none focus:border-indigo-500"
-                  />
-                </div>
-
-                <div className="mt-3">
-                  <label className="mb-1.5 block text-sm font-medium">
-                    Rejection reason (only if rejecting)
-                  </label>
-
-                  <input
-                    type="text"
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                    placeholder="e.g. UTR not found in our account"
-                    className="w-full rounded-xl border px-4 py-2.5 text-sm outline-none focus:border-indigo-500"
-                  />
-                </div>
+                <FormField label="Rejection reason (only if rejecting)" htmlFor="review-reason" className="mt-3">
+                  <Input id="review-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="e.g. UTR not found in our account" />
+                </FormField>
 
                 {modalError && (
-                  <p className="mt-3 text-sm font-medium text-red-600">
+                  <p className="mt-3 text-sm font-medium text-danger">
                     {modalError}
                   </p>
                 )}
 
-                <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <p className="mt-4 rounded-lg bg-warning-surface px-3 py-2 text-xs text-warning">
                   Approving turns these features on immediately and books the
                   amount against each one. Check the UTR in your bank first.
                 </p>
 
-                <div className="mt-4 flex gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => decide("approve")}
-                    className="h-11 flex-1 rounded-xl bg-green-600 px-4 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
-                  >
-                    {busy ? "Working..." : `Approve ${inr(reviewing.amount)}`}
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => decide("reject")}
-                    className="h-11 flex-1 rounded-xl border border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-                  >
-                    Reject
-                  </button>
-                </div>
               </>
             )}
 
             {!isPendingReview && (
-              <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+              <div className="mt-4 rounded-xl bg-muted p-3 text-xs text-muted-foreground">
                 Reviewed{" "}
                 {reviewing.reviewedAt
                   ? new Date(reviewing.reviewedAt).toLocaleString("en-IN")
@@ -337,8 +296,7 @@ export default function PlatformFeatureRequestsPage() {
                   : ""}
               </div>
             )}
-          </div>
-        </div>
+        </Modal>
       )}
     </main>
   );

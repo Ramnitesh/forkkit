@@ -76,8 +76,8 @@ route handlers.
 | /api/business/wallet | business | GET, PATCH | requireModule | yes | no | `app/api/(private)/business/wallet/route.js` |
 | /api/business/wallet/adjust | business | POST | requireModule | yes | no | `app/api/(private)/business/wallet/adjust/route.js` |
 | /api/business/wallet/topup/[id] | business | POST | requirePermission | yes | no | `app/api/(private)/business/wallet/topup/[id]/route.js` |
-| /api/cashfree/orders | payment-webhook | GET, POST | requireAuth | yes | no | `app/api/cashfree/orders/route.js` |
-| /api/cashfree/webhook | payment-webhook | GET, POST | none detected | no | yes | `app/api/cashfree/webhook/route.js` |
+| /api/cashfree/orders | payment-webhook | GET, POST | requireAuth | yes | no | `app/api/(private)/cashfree/orders/route.js` |
+| /api/cashfree/webhook | payment-webhook | GET, POST | none detected | no | yes | `app/api/(public)/cashfree/webhook/route.js` |
 | /api/check-slug | public | GET | none detected | no | yes | `app/api/(public)/check-slug/route.js` |
 | /api/checkout | public | POST | none detected | no | no | `app/api/(public)/checkout/route.js` |
 | /api/client-error | public | POST | none detected | no | no | `app/api/(public)/client-error/route.js` |
@@ -96,7 +96,7 @@ route handlers.
 | /api/customer/session | customer | POST, DELETE | none detected | no | no | `app/api/(private)/customer/session/route.js` |
 | /api/customer/wallet | customer | GET, POST | none detected | yes | yes | `app/api/(private)/customer/wallet/route.js` |
 | /api/customer/wishlist | customer | GET, PATCH | none detected | yes | yes | `app/api/(private)/customer/wishlist/route.js` |
-| /api/geo/country | public | GET | none detected | no | no | `app/api/geo/country/route.js` |
+| /api/geo/country | public | GET | none detected | no | no | `app/api/(public)/geo/country/route.js` |
 | /api/health | public | GET | none detected | no | no | `app/api/(public)/health/route.js` |
 | /api/order-payment | public | POST | none detected | yes | yes | `app/api/(public)/order-payment/route.js` |
 | /api/order-payment-proof | public | POST | none detected | no | yes | `app/api/(public)/order-payment-proof/route.js` |
@@ -117,8 +117,8 @@ route handlers.
 | /api/platform/login/otp | platform | POST | none detected | no | no | `app/api/(private)/platform/login/otp/route.js` |
 | /api/platform/logout | platform | POST | getPlatformSessionToken | no | no | `app/api/(private)/platform/logout/route.js` |
 | /api/platform/tenants/[tenantId]/type | platform | PUT | getPlatformSessionToken | yes | yes | `app/api/(private)/platform/tenants/[tenantId]/type/route.js` |
-| /api/public/demo-tenants | public | GET | none detected | no | yes | `app/api/public/demo-tenants/route.js` |
-| /api/public/track | public | POST | none detected | yes | yes | `app/api/public/track/route.js` |
+| /api/public/demo-tenants | public | GET | none detected | no | yes | `app/api/(public)/public/demo-tenants/route.js` |
+| /api/public/track | public | POST | none detected | yes | yes | `app/api/(public)/public/track/route.js` |
 | /api/signup/phone | public | POST | none detected | no | no | `app/api/(public)/signup/phone/route.js` |
 | /api/tenant/[slug] | public | GET | none detected | no | yes | `app/api/(public)/tenant/[slug]/route.js` |
 | /api/tenant/[slug]/invoice/[id] | public | GET | none detected | no | yes | `app/api/(public)/tenant/[slug]/invoice/[id]/route.js` |
@@ -128,4 +128,4 @@ route handlers.
 | /api/tenant/[slug]/resources | public | GET | none detected | no | yes | `app/api/(public)/tenant/[slug]/resources/route.js` |
 | /api/tenant/[slug]/staff | public | GET | none detected | no | yes | `app/api/(public)/tenant/[slug]/staff/route.js` |
 | /api/track | public | POST | none detected | yes | no | `app/api/(public)/track/route.js` |
-| /api/whatsapp/delivery | integration-webhook | GET, POST | none detected | yes | yes | `app/api/whatsapp/delivery/route.js` |
+| /api/whatsapp/delivery | integration-webhook | GET, POST | none detected | yes | yes | `app/api/(public)/whatsapp/delivery/route.js` |

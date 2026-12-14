@@ -8,8 +8,8 @@ import {
   getBusinessStatusLabel,
   getDayHoursDetail,
   isDayOpenAllDay,
-} from "@/lib/business-hours";
-import { storeNow } from "@/lib/store-time.mjs";
+} from "@/lib/business/business-hours";
+import { storeNow } from "@/lib/core/store-time.mjs";
 
 export function useStoreHoursLabel({ businessHours, canBook, recordCapabilities }) {
   const [hoursLabel, setHoursLabel] = useState("");

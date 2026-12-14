@@ -15,11 +15,11 @@ import {
   Store,
 } from "lucide-react";
 
-import { canAccessBusinessRoute } from "@/lib/business-route-access";
+import { canAccessBusinessRoute } from "@/lib/auth/business-route-access";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { WhatsAppIcon } from "@/components/landing/whatsapp-support-button";
-import { supportWhatsappUrl } from "@/lib/contact";
+import { supportWhatsappUrl } from "@/lib/core/contact";
 
 const CONTACT_STEPS = [
   "Open WhatsApp using the button below.",

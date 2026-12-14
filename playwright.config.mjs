@@ -1,5 +1,5 @@
 /* Run through `npm run test:e2e`, which builds the app, makes its database and
-   sets E2E_BASE_URL (scripts/e2e.mjs). */
+   sets E2E_BASE_URL (scripts/testing/e2e.mjs). */
 import { defineConfig } from "@playwright/test";
 
 if (!process.env.E2E_BASE_URL) {

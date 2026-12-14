@@ -1,7 +1,7 @@
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
-import { updatePartnerPayoutDetails } from "@/lib/partners";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { updatePartnerPayoutDetails } from "@/lib/partner/partners";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * PUT /api/partner/settings - update the caller's payout details.

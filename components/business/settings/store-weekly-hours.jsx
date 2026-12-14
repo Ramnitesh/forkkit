@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { WEEK_DAYS, isAllDayHours } from "@/lib/business-hours";
+import { WEEK_DAYS, isAllDayHours } from "@/lib/business/business-hours";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";

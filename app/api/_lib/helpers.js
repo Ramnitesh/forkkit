@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import {
   parseJsonRequestData,
   phoneRequestSchema,
-} from "../../../lib/api-validation.mjs";
+} from "../../../lib/core/api-validation.mjs";
 
 /**
  * Centralized response + serialization helpers shared by all API routes.

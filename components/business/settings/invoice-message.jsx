@@ -6,8 +6,9 @@ import { Label } from "@/components/ui/label";
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
   formatInvoiceWhatsAppMessage,
-} from "@/lib/payment-settings";
+} from "@/lib/payments/payment-settings";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 export function InvoiceMessage({
   invoiceMessageOpen,
@@ -51,8 +52,8 @@ export function InvoiceMessage({
               {"{total}"}, {"{invoiceLink}"}.
             </p>
 
-            <textarea
-              className="mt-2 min-h-[110px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            <Textarea
+              className="mt-2 min-h-[110px]"
               maxLength={2000}
               disabled={isBusy}
               value={paymentSettings.invoiceMessage}

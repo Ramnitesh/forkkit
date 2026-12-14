@@ -55,7 +55,7 @@ added.
 ### Cross-cutting architecture
 
 - API authorization is centralized in `app/api/_lib/auth.js`.
-- The database pool and schema bootstrap are centralized in `lib/mongodb.js`.
+- The database pool and schema bootstrap are centralized in `lib/core/mongodb.js`.
 - Tenant, module, outlet, permission, and route-access rules are spread across
   domain-specific libraries under `lib/`.
 - The UI uses feature-oriented pages plus reusable template and POS components.
@@ -72,7 +72,7 @@ Affected:
 
 - `app/api/(public)/signup/route.js`
 - `app/api/(public)/signup/phone/route.js`
-- `lib/seed.js`
+- `lib/seed/seed.js`
 
 The routes call `db.query("BEGIN")`, then later call `db.query(...)` and
 `db.query("COMMIT")` on a `pg.Pool`. A pool does not guarantee that these calls
@@ -98,7 +98,7 @@ Required change:
 
 Affected:
 
-- `lib/mongodb.js`
+- `lib/core/mongodb.js`
 - Nearly every API route and domain library calls `ensureSchema()`
 
 `ensureSchema()` is a 5,000+ line module containing table creation, renames,
@@ -126,11 +126,11 @@ Required change:
 
 Affected:
 
-- `lib/auth.js`
+- `lib/auth/auth.js`
 - `next.config.js`
 - `.env.example`
 
-`lib/auth.js` falls back to `dev-secret` when `JWT_SECRET` is absent.
+`lib/auth/auth.js` falls back to `dev-secret` when `JWT_SECRET` is absent.
 Production access without a secret should fail closed. In addition,
 `next.config.js` previously permitted wildcard CORS headers and disabled
 framing protections by setting `ALLOWALL` / `frame-ancestors *`; those settings
@@ -200,7 +200,7 @@ The largest implementation surfaces include:
 - `app/business/settings/page.js`
 - `app/api/(private)/platform/route.js`
 - `app/api/(private)/business/orders/[id]/route.js`
-- `lib/mongodb.js`
+- `lib/core/mongodb.js`
 - `components/pos/layout/pos-workspace.jsx`
 - `components/slug/pages/booking-page.jsx`
 
@@ -301,7 +301,7 @@ Recommended change:
 
 ### P1.6: Password verification may fail on malformed stored values
 
-`verifyPassword()` in `lib/auth.js` decodes a stored hash and calls
+`verifyPassword()` in `lib/auth/auth.js` decodes a stored hash and calls
 `timingSafeEqual` without length validation or a surrounding catch. A malformed
 database value can throw or expose inconsistent behavior.
 
@@ -671,7 +671,7 @@ The largest, and how to split them:
 | File | Lines | Split by |
 | --- | ---: | --- |
 | `app/business/orders/page.js` | 8,928 | Feature slice: list, filters, detail, POS, dialogs |
-| `lib/mongodb.js` | 6,943 | Move schema work to migrations; keep the pool |
+| `lib/core/mongodb.js` | 6,943 | Move schema work to migrations; keep the pool |
 | `app/business/products/page.js` | 5,110 | List, forms, variants, options, dialogs |
 | `app/api/(private)/platform/route.js` | 5,042 | Resource handlers and service modules |
 | `app/business/settings/page.js` | 4,478 | Settings section |

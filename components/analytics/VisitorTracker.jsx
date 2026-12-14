@@ -6,7 +6,7 @@ import {
   getFirstTouchAttribution,
   getVisitorId,
   sendVisitorEvent,
-} from "@/lib/visitor-tracking";
+} from "@/lib/core/visitor-tracking";
 
 /* =========================================================
    VisitorTracker

@@ -1,12 +1,12 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { indiaDate, indiaTime } from "@/lib/india-time.mjs";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { indiaDate, indiaTime } from "@/lib/core/india-time.mjs";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { STAFF_LOGIN_ROLES } from "@/lib/permissions";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { STAFF_LOGIN_ROLES } from "@/lib/auth/permissions";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * Self-service attendance for any logged-in team member

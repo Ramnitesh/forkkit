@@ -1,5 +1,5 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
-import { getActiveFeatures } from "@/lib/features";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
+import { getActiveFeatures } from "@/lib/growth/features";
 
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";

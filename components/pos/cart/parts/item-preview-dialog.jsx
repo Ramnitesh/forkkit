@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import OrderItemOptions from "@/components/business/OrderItemOptions";
+import OrderItemOptions from "@/components/business/orders/OrderItemOptions";
 import { inr } from "@/components/pos/shared/pos-utils";
 
 /* Larger view of one line, opened from its picture or name. */

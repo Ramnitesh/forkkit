@@ -3,7 +3,7 @@
 import { Clock, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ProfileCircle } from "@/components/business/ProfileCircle";
+import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import { ATTENDANCE_OPTIONS, } from "@/components/business/team/constants";
 import { hoursBetween } from "@/components/business/team/helpers";
 

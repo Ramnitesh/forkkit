@@ -11,8 +11,8 @@ import {
   getTenantActivityTimeline,
   getRecentActivity,
   getTenantActivityExport,
-} from "@/lib/platform-analytics";
-import { getFollowupQueue, getFollowupDetail, addFollowupNote } from "@/lib/platform-followups";
+} from "@/lib/platform/platform-analytics";
+import { getFollowupQueue, getFollowupDetail, addFollowupNote } from "@/lib/platform/platform-followups";
 import { json } from "@/api/_lib/platform/shared";
 
 export async function analyticsGet(context) {

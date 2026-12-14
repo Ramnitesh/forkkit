@@ -1,9 +1,9 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { listOrders } from "@/lib/order-list";
-import { createOrder } from "@/lib/order-create";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { listOrders } from "@/lib/orders/order-list";
+import { createOrder } from "@/lib/orders/order-create";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /** GET /api/business/orders - tenant's orders & bookings. */
 export async function GET(request) {

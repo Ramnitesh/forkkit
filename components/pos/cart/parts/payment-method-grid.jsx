@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Banknote, CreditCard, Crown, Lock, Smartphone, Wallet } from "lucide-react";
 import { inr } from "@/components/pos/shared/pos-utils";
-import { featureDetailsHref } from "@/lib/feature-upgrade";
+import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
 
 const PAYMENT_METHODS = [
   { id: "upi", label: "UPI", icon: Smartphone },

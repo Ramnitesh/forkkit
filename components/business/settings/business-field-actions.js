@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { normalizeStayTime, ALL_DAY_OPEN, ALL_DAY_CLOSE, WEEK_DAYS } from "@/lib/business-hours";
+import { normalizeStayTime, ALL_DAY_OPEN, ALL_DAY_CLOSE, WEEK_DAYS } from "@/lib/business/business-hours";
 
 /* Edits to the business, hours, social links and user. */
 export function createBusinessFieldActions({

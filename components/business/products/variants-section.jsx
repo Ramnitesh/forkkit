@@ -8,7 +8,7 @@ import {
   MAX_VARIANT_COMBINATIONS,
   VARIANT_COMBINATION_WARNING_THRESHOLD,
   variantCombinationLabel,
-} from "@/lib/variant-combinations";
+} from "@/lib/catalog/variant-combinations";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 

@@ -1,18 +1,18 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { deleteOrderReturningStock } from "@/lib/inventory";
-import { normalizeOrderItems } from "@/lib/order-items";
-import { getStaffRecordScope, staffScopeAllowsRecord } from "@/lib/staff-access";
-import { ORDER_PROJECTION, loadBeforeSnapshot } from "@/lib/order-update/projection";
+import { deleteOrderReturningStock } from "@/lib/orders/inventory";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
+import { getStaffRecordScope, staffScopeAllowsRecord } from "@/lib/auth/staff-access";
+import { ORDER_PROJECTION, loadBeforeSnapshot } from "@/lib/orders/update/projection";
 import {
   checkReset,
   checkSettledEdit,
   checkMembershipConsent,
   checkStaffAndOutlet,
-} from "@/lib/order-update/guards";
-import { previewEdit, applyPricing } from "@/lib/order-update/pricing";
-import { resolveEffectiveCustomer, applyCustomer } from "@/lib/order-update/customer";
+} from "@/lib/orders/update/guards";
+import { previewEdit, applyPricing } from "@/lib/orders/update/pricing";
+import { resolveEffectiveCustomer, applyCustomer } from "@/lib/orders/update/customer";
 import {
   applySchedule,
   applyStatus,
@@ -20,13 +20,13 @@ import {
   applyStaff,
   applyOutlet,
   applyResources,
-} from "@/lib/order-update/fields";
-import { applyPayment } from "@/lib/order-update/payment";
-import { applyWalletPayment } from "@/lib/order-update/wallet";
-import { saveDraft } from "@/lib/order-update/save";
-import { runStatusEffects } from "@/lib/order-update/status-effects";
-import { announceEdit } from "@/lib/order-update/announce";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/orders/update/fields";
+import { applyPayment } from "@/lib/orders/update/payment";
+import { applyWalletPayment } from "@/lib/orders/update/wallet";
+import { saveDraft } from "@/lib/orders/update/save";
+import { runStatusEffects } from "@/lib/orders/update/status-effects";
+import { announceEdit } from "@/lib/orders/update/announce";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * GET /api/business/orders/:id - one record for the tenant.

@@ -2,7 +2,7 @@
 
 import { toast } from "sonner";
 import { useEffect, useCallback } from "react";
-import { buildInvoiceShareUrl, withInvoiceReturnTo } from "@/lib/invoice-share";
+import { buildInvoiceShareUrl, withInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import { resolveDatePreset } from "./date-range";
 
 /* One resource's bookings, and opening an order or invoice. */

@@ -3,7 +3,7 @@
  * app/api/(private)/platform/route.js after it has checked the permission.
  * A handler returns nothing when the action is not one of its own.
  */
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone } from "@/lib/core/phone";
 import {
   getWhatsappMessagingConfig,
   isWhatsappMessagingConfigured,
@@ -13,8 +13,8 @@ import {
   updateWhatsappMessageStatus,
   listWhatsappMessageHistory,
   WHATSAPP_MESSAGE_STATUSES,
-} from "@/lib/whatsapp-messaging";
-import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform-audit";
+} from "@/lib/messaging/whatsapp-messaging";
+import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform/platform-audit";
 import { json, normalizeText } from "@/api/_lib/platform/shared";
 
 export async function messagingGet(context) {

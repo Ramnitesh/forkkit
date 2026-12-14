@@ -1,9 +1,9 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { tenantHasInvoices, buildInvoiceShareUrl } from "@/lib/invoices";
-import { normalizeOrderItems } from "@/lib/order-items";
+import { tenantHasInvoices, buildInvoiceShareUrl } from "@/lib/orders/invoices";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
 
 /**
  * GET /api/business/invoices/:id
@@ -59,7 +59,7 @@ export async function GET(request, { params }) {
        * Items normalized on the way out - the invoice snapshot can hold a
        * pre-canonical booking line ({ name, price }, no qty/unitPrice),
        * and the share/print view renders straight from this payload. See
-       * lib/order-items.js.
+       * lib/orders/order-items.js.
        */
       invoice: { ...invoice, items: normalizeOrderItems(invoice.items) },
       tenant: tenantRows[0] || null,

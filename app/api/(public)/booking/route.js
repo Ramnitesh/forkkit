@@ -1,46 +1,46 @@
-import { customerSessionToken } from "@/lib/session-cookies.mjs";
+import { customerSessionToken } from "@/lib/auth/session-cookies.mjs";
 import { v4 as uuid } from "uuid";
 
-import { getDb } from "@/lib/mongodb";
-import { BOOKINGS_KEY } from "@/lib/modules";
-import { resolveTeamSettings } from "@/lib/team-settings";
+import { getDb } from "@/lib/core/mongodb";
+import { BOOKINGS_KEY } from "@/lib/business/modules";
+import { resolveTeamSettings } from "@/lib/business/team-settings";
 import {
   createBooking,
   normalizeResourceSelections,
-} from "@/lib/bookings";
-import { resolveStayTimes } from "@/lib/business-hours";
+} from "@/lib/bookings/bookings";
+import { resolveStayTimes } from "@/lib/business/business-hours";
 import {
   formatStaySummary,
   normalizeStayDetails,
-} from "@/lib/stay-details";
+} from "@/lib/bookings/stay-details";
 
 import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
-import { verifyToken } from "@/lib/auth";
-import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
-import { priceBookingService } from "@/lib/storefront-pricing";
-import { buildWhatsAppUrl, normalizePhone } from "@/lib/phone";
+import { verifyToken } from "@/lib/auth/auth";
+import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/business/customers";
+import { priceBookingService } from "@/lib/storefront/storefront-pricing";
+import { buildWhatsAppUrl, normalizePhone } from "@/lib/core/phone";
 import {
   applyMembershipDiscount,
-} from "@/lib/membership";
+} from "@/lib/growth/membership";
 import {
   getTenantEnabledModules,
   tenantHasWallet,
   getCustomerWalletBalance,
-} from "@/lib/wallet";
-import { getHeldRedeemerBonus } from "@/lib/coupons";
-import { buildBookingMessage } from "@/lib/booking-message";
-import { announceBooking } from "@/lib/booking-records";
+} from "@/lib/growth/wallet";
+import { getHeldRedeemerBonus } from "@/lib/growth/coupons";
+import { buildBookingMessage } from "@/lib/bookings/booking-message";
+import { announceBooking } from "@/lib/bookings/booking-records";
 import {
   findBookingResources,
   checkBookingAvailability,
   recheckBookingAvailability,
-} from "@/lib/booking-availability";
-import { chargeAndRecord } from "@/lib/storefront-charge";
-import { resolveStorefrontIdentity } from "@/lib/checkout-domain.mjs";
+} from "@/lib/bookings/booking-availability";
+import { chargeAndRecord } from "@/lib/storefront/storefront-charge";
+import { resolveStorefrontIdentity } from "@/lib/orders/checkout-domain.mjs";
 import { readPublicBody } from "@/api/_lib/public-limit";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
-import { storeInstant } from "@/lib/store-time.mjs";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
+import { storeInstant } from "@/lib/core/store-time.mjs";
 
 /** POST /api/booking - reservations / appointments with WhatsApp notification. */
 export async function POST(request) {
@@ -163,7 +163,7 @@ export async function POST(request) {
      grandfathered exception for tenants holding booking records). This
      is the matching storefront-side enforcement so customers cannot
      place bookings nobody can process.
-     Grandfathering mirrors lib/record-access: a tenant that already
+     Grandfathering mirrors lib/auth/record-access: a tenant that already
      has booking records keeps taking new ones even after the feature is
      turned off.
   ------------------------------------------------------- */
@@ -426,7 +426,7 @@ export async function POST(request) {
   /*
    * Store the selected service as an ORDER LINE, in the same shape every
    * other order path writes - `{ name, qty, unitPrice }` (see
-   * lib/order-items.js).
+   * lib/orders/order-items.js).
    *
    * It used to store the submitted service verbatim:
    *

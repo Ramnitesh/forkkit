@@ -2,10 +2,10 @@
 
 import { ShoppingBag } from "lucide-react";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/business/navigation";
 import { getReadableTextColor, getReadableColor } from "@/lib/utils";
 import { ServiceOptions } from "./service-options";
-import { isServiceTemplate } from "@/lib/product-types";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
 
 export function BookingIntro({
   config,

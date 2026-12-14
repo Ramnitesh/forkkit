@@ -2,7 +2,7 @@
 
 import { Users, ChevronDown, MapPin } from "lucide-react";
 import { PhoneInput } from "@/components/ui/phone-input";
-import { maskPhone } from "@/lib/booking-membership";
+import { maskPhone } from "@/lib/bookings/booking-membership";
 import { ResourcePicker } from "./resource-picker";
 
 export function DetailsSection({

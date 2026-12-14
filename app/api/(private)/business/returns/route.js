@@ -1,10 +1,10 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { normalizeOrderItems } from "@/lib/order-items";
-import { RETURN_STATUSES } from "@/lib/return-settings";
-import { getStaffRecordScope } from "@/lib/staff-access";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
+import { RETURN_STATUSES } from "@/lib/business/return-settings";
+import { getStaffRecordScope } from "@/lib/auth/staff-access";
 
 /*
  * Return requests, business side.

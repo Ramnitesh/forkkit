@@ -1,8 +1,12 @@
 "use client";
 
+import ErrorAlert from "@/components/common/error-alert";
+import FormField from "@/components/common/form-field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
 
-import Modal from "./Modal";
+import Modal from "@/components/ui/modal";
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { platformApi } from "./platformApi";
 
@@ -84,97 +88,31 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
       saveLabel="Save Changes"
     >
       <AsyncSubmitForm onSubmit={handleSubmit}>
-        {error && (
-          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+        <ErrorAlert>{error}</ErrorAlert>
 
         <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-              Label
-            </label>
+          <FormField label="Label" htmlFor="feature-label">
+            <Input id="feature-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Analytics" />
+          </FormField>
 
-            <input
-              type="text"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-400"
-              placeholder="e.g. Analytics"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-              Description
-            </label>
-
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-400 resize-none"
-              placeholder="What the tenant gets with this feature"
-            />
-          </div>
+          <FormField label="Description" htmlFor="feature-description">
+            <Textarea id="feature-description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What the tenant gets with this feature" />
+          </FormField>
 
           <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                Annual price (₹)
-              </label>
+            <FormField label="Annual price (₹)" htmlFor="feature-price" hint={isBase ? "Base feature - always free and always on." : undefined}>
+              <Input id="feature-price" type="number" min="0" step="1" value={yearlyPrice} onChange={(e) => setYearlyPrice(e.target.value)} disabled={isBase} />
+            </FormField>
 
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={yearlyPrice}
-                onChange={(e) => setYearlyPrice(e.target.value)}
-                disabled={isBase}
-                className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-400 disabled:bg-slate-50 disabled:text-slate-400"
-              />
-
-              {isBase && (
-                <p className="mt-1.5 text-xs text-slate-400">
-                  Base feature - always free and always on.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                Sort order
-              </label>
-
-              <input
-                type="number"
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-400"
-              />
-
-              <p className="mt-1.5 text-xs text-slate-400">
-                Lower shows first on the tenant&apos;s Features page.
-              </p>
-            </div>
+            <FormField label="Sort order" htmlFor="feature-order" hint="Lower shows first on the tenant's Features page.">
+              <Input id="feature-order" type="number" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
+            </FormField>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-              Icon name
-            </label>
-
-            <input
-              type="text"
-              value={icon}
-              onChange={(e) => setIcon(e.target.value)}
-              className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-400"
-              placeholder="lucide-react icon name, e.g. Boxes"
-            />
-          </div>
+          <FormField label="Icon name" htmlFor="feature-icon">
+            <Input id="feature-icon" value={icon} onChange={(e) => setIcon(e.target.value)} placeholder="lucide-react icon name, e.g. Boxes" />
+          </FormField>
         </div>
-
       </AsyncSubmitForm>
     </Modal>
   );

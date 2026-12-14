@@ -1,10 +1,11 @@
 "use client";
 
+import ErrorAlert from "@/components/common/error-alert";
 import { useCallback, useEffect, useState } from "react";
 
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
-import LoadingState from "@/components/platform/ui/LoadingState";
-import { FEATURES } from "@/lib/modules";
+import PageHeader from "@/components/common/page-header";
+import PageSkeleton from "@/components/common/page-skeleton";
+import { FEATURES } from "@/lib/business/modules";
 import FeatureCatalogTable from "@/components/platform/ui/FeatureCatalogTable";
 import FeatureModal from "@/components/platform/ui/FeatureModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
@@ -25,7 +26,7 @@ export default function PlatformFeaturesPage() {
 
   /*
    * The catalog is stored in the `features` table and is editable from
-   * this page (price, label, icon, status). lib/modules.js is only a
+   * this page (price, label, icon, status). lib/business/modules.js is only a
    * fallback so the page still renders if the platform API is down.
    * Re-fetching after every save is what makes edits visibly stick.
    */
@@ -64,26 +65,22 @@ export default function PlatformFeaturesPage() {
   }
 
   if (loading) {
-    return <LoadingState cards={3} />;
+    return <PageSkeleton cards={3} />;
   }
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Features & Pricing"
         description="Control what each feature costs, and turn features on or off for every business"
         onRefresh={() => loadFeatures()}
         refreshing={refreshing}
       />
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <ErrorAlert>{error}</ErrorAlert>
 
       <div className="mt-6">
-        <p className="text-sm text-muted-footer">
+        <p className="text-sm text-muted-foreground">
           Edit feature pricing and details here, or use Availability as a
           platform-wide kill switch. Tenants still activate features separately
           through the entitlements system after payment or admin approval.

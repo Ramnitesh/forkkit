@@ -1,5 +1,5 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
-import { indiaDate } from "@/lib/india-time.mjs";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
+import { indiaDate } from "@/lib/core/india-time.mjs";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";

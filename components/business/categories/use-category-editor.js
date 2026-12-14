@@ -6,7 +6,7 @@ import {
   ensureVariantIds,
   MAX_VARIANT_GROUPS,
   sanitizeVariantDefinitions,
-} from "@/lib/variant-combinations";
+} from "@/lib/catalog/variant-combinations";
 import { categoryLimitForTenant, emptyCategory } from "@/components/business/categories/constants";
 
 export default function useCategoryEditor({

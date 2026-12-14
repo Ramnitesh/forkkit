@@ -1,7 +1,7 @@
 import { toast } from "sonner";
-import { syncVariantsFromCategory, syncAddonsFromCategory } from "@/lib/product-sync";
-import { syncVariantCombinations } from "@/lib/variant-combinations";
-import { createId } from "@/lib/id";
+import { syncVariantsFromCategory, syncAddonsFromCategory } from "@/lib/catalog/product-sync";
+import { syncVariantCombinations } from "@/lib/catalog/variant-combinations";
+import { createId } from "@/lib/core/id";
 import { BLANK } from "./blank-product";
 
 /* Starting a new item from its category's template. */

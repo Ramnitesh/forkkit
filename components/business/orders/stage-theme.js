@@ -1,9 +1,9 @@
-import { getOrderPaymentState } from "@/lib/order-payment-state";
+import { getOrderPaymentState } from "@/lib/payments/order-payment-state";
 
 /**
  * Classify a record's payment state for the list.
  *
- * THE shared resolver (`lib/order-payment-state.js`) - the same one the
+ * THE shared resolver (`lib/payments/order-payment-state.js`) - the same one the
  * POS register reads. It used to live here with the logic inline, and the
  * moment the register grew its own read of the money columns the two
  * screens began to disagree on closed records: a row said "Nothing to pay"

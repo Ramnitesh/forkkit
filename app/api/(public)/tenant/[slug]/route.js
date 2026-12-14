@@ -1,12 +1,12 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { publicJson, err } from "@/api/_lib/helpers";
 import { getPublicTenantBySlug } from "@/api/_lib/tenant";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
-import { getActiveFeatures } from "@/lib/features";
-import { sanitizeVariants } from "@/lib/product-sync";
-import { sanitizeVariantCombinations } from "@/lib/variant-combinations";
-import { getStoreGoogleRatingSafe } from "@/lib/google-places";
+import { getActiveFeatures } from "@/lib/growth/features";
+import { sanitizeVariants } from "@/lib/catalog/product-sync";
+import { sanitizeVariantCombinations } from "@/lib/catalog/variant-combinations";
+import { getStoreGoogleRatingSafe } from "@/lib/core/google-places";
 
 /** GET /api/tenant/:slug - public storefront with categories + products. */
 export async function GET(request, { params }) {
