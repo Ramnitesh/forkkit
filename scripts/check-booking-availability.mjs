@@ -1,18 +1,15 @@
 import { getDayShifts } from "../lib/business-hours.js";
+import { storeClock, storeInstant } from "../lib/store-time.mjs";
 
 /* Mirrors the slot/capacity logic in app/api/(public)/booking/availability/route.js */
 
+/* On the store's clock, whatever timezone this machine is in. */
 function timeOfDay(value) {
-  const v = String(value);
+  if (typeof value !== "string") return null;
 
-  if (/[Zz]$|[+-]\d{2}:?\d{2}$/.test(v)) {
-    const parsed = new Date(v);
-    if (Number.isNaN(parsed.getTime())) return null;
-    return parsed.getHours() * 60 + parsed.getMinutes();
-  }
+  const at = storeInstant(value);
 
-  const m = v.match(/^\d{4}-\d{2}-\d{2}[T ](\d{1,2}):(\d{2})/);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  return Number.isNaN(at) ? null : storeClock(at).minutes;
 }
 
 function minutesToTime(m) {
@@ -221,8 +218,8 @@ console.log("\n11) Legacy ISO-UTC rows resolve to local wall clock");
     ]),
   );
 
-  const utcInstant = new Date(`${DATE}T11:33:00.000Z`);
-  const localMins = utcInstant.getHours() * 60 + utcInstant.getMinutes();
+  /* 11:33 UTC is 17:03 in India. */
+  const localMins = timeOfDay(`${DATE}T11:33:00.000Z`);
 
   /*
    * The grid steps every 30m from midnight, so the covering slot is the
@@ -235,7 +232,7 @@ console.log("\n11) Legacy ISO-UTC rows resolve to local wall clock");
     bookings: ["r1", "r2", "r3"].map((id) => ({ scheduledAt: `${DATE}T11:33:00.000Z`, resourceId: id })),
   });
 
-  check(`local conversion is ${minutesToTime(localMins)}`, localMins !== 11 * 60 + 33, minutesToTime(localMins));
+  check("a UTC time reads as 17:03 in the store", localMins === 17 * 60 + 3, minutesToTime(localMins));
   check(`covering slot ${coveringSlot} closed`, r.slotAvailability[coveringSlot]?.available === false, JSON.stringify(r.slotAvailability[coveringSlot]));
   check("naive 11:30 unaffected", r.slotAvailability["11:30"]?.available === true, JSON.stringify(r.slotAvailability["11:30"]));
 }
