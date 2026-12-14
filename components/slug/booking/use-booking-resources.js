@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useEffect } from "react";
+import { markResourceLinkUsed, readResourceLink } from "@/lib/storefront/resource-link";
 
 /* Loading resources and staff, and changing the room/table selection. */
 export function useBookingResources({
@@ -48,6 +49,18 @@ export function useBookingResources({
       }),
     [resources, roomAvailability, roomsFilter],
   );
+
+  /* Select the table or room from a scanned `?resource=` link, once. */
+  useEffect(() => {
+    if (requestedRoomId || resources.length === 0) return;
+
+    const link = readResourceLink(slug);
+    if (!link || link.booking || !resources.some((resource) => resource.id === link.id)) return;
+
+    applyResourceSelection({ [link.id]: 1 });
+    setShowAllRooms(false);
+    markResourceLinkUsed(slug, "booking");
+  }, [applyResourceSelection, requestedRoomId, resources, setShowAllRooms, slug]);
 
   /*
    * Preselect the rooms a storefront card linked to (`?resourceId=`).

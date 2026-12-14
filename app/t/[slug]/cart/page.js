@@ -8,6 +8,7 @@ import { useCheckoutPersistence } from "@/components/slug/cart/use-checkout-pers
 import { useCartStoreConfig } from "@/components/slug/cart/use-cart-store-config";
 import { useCartCustomer } from "@/components/slug/cart/use-cart-customer";
 import { useCartDelivery } from "@/components/slug/cart/use-cart-delivery";
+import { useLinkedResource } from "@/components/slug/cart/use-linked-resource";
 import { getCartTotals } from "@/components/slug/cart/cart-totals";
 import { createCartActions } from "@/components/slug/cart/cart-actions";
 import { CheckoutHeader } from "@/components/slug/cart/checkout-header";
@@ -20,6 +21,8 @@ import { InstructionsCard } from "@/components/slug/cart/instructions-card";
 import { OrderSummary } from "@/components/slug/cart/order-summary";
 import { TrustStrip } from "@/components/slug/cart/trust-strip";
 import { MobileActionBar } from "@/components/slug/cart/mobile-action-bar";
+import { GuestOrderDone } from "@/components/slug/cart/guest-order-done";
+import { allowsGuestDineIn, offersScheduling } from "@/lib/pos/pos-settings";
 import DeliveryLocationPicker from "@/components/slug/common/delivery-location-picker";
 import { getTenantCoordinates } from "@/lib/orders/delivery";
 
@@ -168,7 +171,6 @@ function CartPageContent() {
     staffList,
     isSalon,
     showStaffPreference,
-    canSchedule,
     productLabel,
     cod,
     online,
@@ -182,6 +184,8 @@ function CartPageContent() {
     storefrontModes,
     orderConfig,
   } = useCartStoreConfig({ setMode, slug, setForm });
+
+  useLinkedResource({ slug, storefrontModes, setMode, setForm });
 
   const {
     customerAuth,
@@ -261,9 +265,19 @@ function CartPageContent() {
     useWallet,
   });
 
+  const guest = !isSalon && !isLinked && mode === "dine-in" && allowsGuestDineIn(tenant);
+
+  const [guestOrder, setGuestOrder] = useState(null);
+
+  /* A time typed for another mode must not travel with an order that has none. */
+  const canSchedule = offersScheduling(tenant, mode);
+  const orderForm = canSchedule ? form : { ...form, scheduledAt: "" };
+
   const { selectPaymentMethod, handlePlaceOrder, sendEnquiry } = createCartActions({
     openSoftLogin,
-    form,
+    guest,
+    onGuestOrder: setGuestOrder,
+    form: orderForm,
     isSalon,
     setCustomerAuth,
     setNameAsked,
@@ -309,9 +323,8 @@ function CartPageContent() {
    * details that still need to be collected here.
    */
   const showDetailsCard =
-    nameAsked ||
+    (nameAsked && !guest) ||
     canSchedule ||
-    (!isSalon && mode === "dine-in") ||
     (showStaffPreference && staffList.length > 0);
 
   const selectedPaymentMethod = cod.enabled ? form.paymentMethod : "whatsapp";
@@ -325,7 +338,7 @@ function CartPageContent() {
 
   const primaryLabel = isSalon
     ? orderConfig.submitLabel
-    : online.enabled && primaryMethod !== "cod"
+    : online.enabled && primaryMethod !== "cod" && (!guest || storeUpiReady)
       ? "Pay Now"
       : "Order Now";
 
@@ -344,7 +357,9 @@ function CartPageContent() {
           brandSolidStyle={brandSolidStyle}
         />
 
-        {items.length === 0 ? (
+        {guestOrder && items.length === 0 ? (
+          <GuestOrderDone slug={slug} order={guestOrder} brandSolidStyle={brandSolidStyle} />
+        ) : items.length === 0 ? (
           <EmptyCart isSalon={isSalon} slug={slug} tenant={tenant} />
         ) : (
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
@@ -406,7 +421,7 @@ function CartPageContent() {
                   {showDetailsCard && (
                     <OrderDetailsCard
                       isSalon={isSalon}
-                      nameAsked={nameAsked}
+                      nameAsked={nameAsked && !guest}
                       form={form}
                       setForm={setForm}
                       canSchedule={canSchedule}

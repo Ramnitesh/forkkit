@@ -346,11 +346,12 @@ export function SimpleDateTimePicker({
 
   return (
     <div className="sm:col-span-2">
-      <Label>
+      <Label className="text-xs font-semibold">
         {isSalon ? "Appointment date & time" : "Scheduled date & time"}
+        {!isSalon && <span className="ml-1 font-normal text-slate-500">(optional)</span>}
       </Label>
 
-      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+      <div className="mt-1.5 grid grid-cols-2 gap-2">
         {/* =================================================
             DATE
         ================================================= */}
@@ -359,36 +360,25 @@ export function SimpleDateTimePicker({
           <button
             type="button"
             onClick={openCalendar}
-            className={`flex h-14 w-full items-center rounded-xl border px-4 text-left transition-all ${
+            aria-label={`Date: ${formatDate(date)}`}
+            className={`flex h-10 w-full items-center gap-2 rounded-lg border px-2.5 text-left transition-all ${
               showCalendar
                 ? "border-primary bg-background ring-4 ring-primary/10"
                 : "border-input bg-background hover:bg-secondary/50"
             }`}
           >
-            <div className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100">
-              <CalendarDays className="h-4 w-4 text-neutral-700" />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                Date
-              </div>
-
-              <div
-                className={`mt-0.5 text-sm font-bold ${date ? "text-neutral-900" : "text-neutral-400"}`}
-              >
-                {formatDate(date)}
-              </div>
-            </div>
-
+            <CalendarDays className="h-4 w-4 shrink-0 text-neutral-500" />
+            <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${date ? "text-neutral-900" : "text-neutral-400"}`}>
+              {formatDate(date)}
+            </span>
             <ChevronDown
-              className={`h-4 w-4 text-neutral-400 transition-transform ${showCalendar ? "rotate-180" : ""}`}
+              className={`h-4 w-4 shrink-0 text-neutral-400 transition-transform ${showCalendar ? "rotate-180" : ""}`}
             />
           </button>
 
           {showCalendar && (
             <div
-              className={`absolute left-0 z-50 w-[calc(100vw-32px)] max-w-[360px] rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xl ${calendarPosition === "above" ? "bottom-full mb-2" : "top-full mt-2"}`}
+              className={`absolute left-0 z-50 w-[calc(100vw-3.5rem)] max-w-[320px] rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xl ${calendarPosition === "above" ? "bottom-full mb-2" : "top-full mt-2"}`}
             >
               {/* Calendar header */}
               <div className="mb-2 flex items-center justify-between">
@@ -520,36 +510,25 @@ export function SimpleDateTimePicker({
             type="button"
             disabled={!date}
             onClick={openTimes}
-            className={`flex h-14 w-full items-center rounded-xl border px-4 text-left transition-all ${
+            aria-label={`Time: ${formatTime(time)}`}
+            className={`flex h-10 w-full items-center gap-2 rounded-lg border px-2.5 text-left transition-all ${
               showTimes
                 ? "border-primary bg-background ring-4 ring-primary/10"
                 : "border-input bg-background hover:bg-secondary/50"
             } ${!date ? "cursor-not-allowed opacity-50" : ""}`}
           >
-            <div className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100">
-              <Clock3 className="h-4 w-4 text-neutral-700" />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                Time
-              </div>
-
-              <div
-                className={`mt-0.5 text-sm font-bold ${time ? "text-neutral-900" : "text-neutral-400"}`}
-              >
-                {formatTime(time)}
-              </div>
-            </div>
-
+            <Clock3 className="h-4 w-4 shrink-0 text-neutral-500" />
+            <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${time ? "text-neutral-900" : "text-neutral-400"}`}>
+              {formatTime(time)}
+            </span>
             <ChevronDown
-              className={`h-4 w-4 text-neutral-400 transition-transform ${showTimes ? "rotate-180" : ""}`}
+              className={`h-4 w-4 shrink-0 text-neutral-400 transition-transform ${showTimes ? "rotate-180" : ""}`}
             />
           </button>
 
           {showTimes && (
             <div
-              className={`absolute left-0 z-50 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl ${timePosition === "above" ? "bottom-full mb-2" : "top-full mt-2"}`}
+              className={`absolute right-0 z-50 w-60 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl ${timePosition === "above" ? "bottom-full mb-2" : "top-full mt-2"}`}
             >
               <div className="border-b px-4 py-3">
                 <div className="text-sm font-bold text-neutral-900">

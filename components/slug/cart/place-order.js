@@ -12,6 +12,8 @@ import { inr, detectServiceType } from "./format";
 export async function submitCartOrder(
   {
     placingRef,
+    guest,
+    onGuestOrder,
     customerAuth,
     form,
     fullDeliveryAddress,
@@ -77,8 +79,9 @@ export async function submitCartOrder(
   const linked = customer || customerAuth?.customer || null;
 
   const identity = {
-    name: linked?.name || form.name,
-    phone: linked?.phone || form.phone,
+    /* A guest is asked for neither, so nothing left in the form is sent. */
+    name: guest ? "" : linked?.name || form.name,
+    phone: guest ? "" : linked?.phone || form.phone,
     address: fullDeliveryAddress,
     tableNumber: form.tableNumber,
     googleMapsUrl: form.googleMapsUrl,
@@ -92,7 +95,7 @@ export async function submitCartOrder(
     return toast.error(isSalon ? "No services selected" : "Cart is empty");
   }
 
-  if (!identity.phone) {
+  if (!guest && !identity.phone) {
     return toast.error("Phone number is required");
   }
 
@@ -104,7 +107,7 @@ export async function submitCartOrder(
    */
   const cleanPhone = normalizePhone(identity.phone);
 
-  if (!cleanPhone) {
+  if (!guest && !cleanPhone) {
     return toast.error("Please enter a valid phone number");
   }
 
@@ -118,7 +121,7 @@ export async function submitCartOrder(
    * it, and this guard only ever runs on a second submit with the field
    * visible.
    */
-  if (nameAsked && !identity.name?.trim()) {
+  if (!guest && nameAsked && !identity.name?.trim()) {
     return toast.error("Please enter your name");
   }
 
@@ -221,7 +224,7 @@ export async function submitCartOrder(
 
         customer: {
           name: identity.name,
-          phone: cleanPhone,
+          phone: cleanPhone || "",
           address: isSalon ? "" : identity.address,
           tableNumber:
             !isSalon && mode === "dine-in" ? identity.tableNumber.trim() : "",
@@ -371,6 +374,26 @@ export async function submitCartOrder(
 
       id: data.order?.id || data.orderId || data.id || null,
     };
+
+    /* A guest cannot open the account or checkout pages: confirm right here. */
+    if (guest) {
+      clear();
+      checkoutClearedRef.current = true;
+      clearCartCheckout(slug);
+      onGuestOrder({
+        orderId: createdOrder.id || "",
+        total: createdOrder.total,
+        tableNumber: identity.tableNumber.trim(),
+        upiPayment: data.upiPayment || null,
+        whatsappUrl: data.whatsappUrl || null,
+      });
+
+      if (whatsappSettings.afterOrder.redirectToWhatsApp && data.whatsappUrl) {
+        openExternalUrl(data.whatsappUrl);
+      }
+
+      return;
+    }
 
     /*
      * The confirmation lives on the account page from here.

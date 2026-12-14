@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Required } from "./settings-fields";
 import { StoreLink } from "./store-link";
 import { StoreOrdering } from "./store-ordering";
+import { ScheduleSetting } from "./schedule-setting";
+import { requiresScheduling, supportsScheduling } from "@/lib/business/business-capabilities";
 import { StoreStayTimes } from "./store-stay-times";
 import { StoreWeeklyHours } from "./store-weekly-hours";
 import { StoreProductConfiguration } from "./store-product-configuration";
@@ -65,6 +67,10 @@ export function StoreTab({
   returnSettings,
   setReturnSettings,
 }) {
+  /* Appointments always need a time, so there is nothing to switch for them. */
+  const offersScheduleSetting =
+    supportsScheduling(t?.template) && !requiresScheduling(t?.template);
+
   return (
     <div>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -179,6 +185,16 @@ export function StoreTab({
             setStoreSelectedLocation={setStoreSelectedLocation}
             deliveryPincodeDraft={deliveryPincodeDraft}
             setDeliveryPincodeDraft={setDeliveryPincodeDraft}
+          />
+        )}
+
+        {/* A section of its own, apart from the order types. */}
+        {offersScheduleSetting && (
+          <ScheduleSetting
+            t={t}
+            isBusy={isBusy}
+            setBusinessField={setBusinessField}
+            className="mt-2 rounded-lg border border-border md:col-span-2"
           />
         )}
 

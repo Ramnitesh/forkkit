@@ -98,3 +98,14 @@ test("storefront identity resolves account and JWT name fallbacks", () => {
     { ok: true, resolvedName: "JWT Name" },
   );
 });
+
+test("a dine-in guest needs no OTP or name and goes by the table", () => {
+  const accountRow = { id: "c1", name: "Real Owner" };
+  const base = { submittedPhone: "", accountRow, guest: true };
+
+  assert.deepEqual(resolveStorefrontIdentity({ ...base, tableNumber: "4" }), {
+    ok: true,
+    resolvedName: "Table 4",
+  });
+  assert.equal(resolveStorefrontIdentity({ ...base, tableNumber: "Table 7" }).resolvedName, "Table 7");
+});

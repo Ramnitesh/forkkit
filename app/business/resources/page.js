@@ -19,6 +19,10 @@ import {
 import { CommonAmenitiesCard } from "@/components/business/resources/common-amenities-card";
 import { ResourceList } from "@/components/business/resources/resource-list";
 import { ResourceDialog } from "@/components/business/resources/resource-dialog";
+import { ResourceQrDialog, copyText } from "@/components/business/resources/resource-qr-dialog";
+import { getRecordCapabilities } from "@/lib/business/business-capabilities";
+import { getTenantOrigin, ROOT_DOMAIN } from "@/lib/business/navigation";
+import { resourceLinkPath } from "@/lib/storefront/resource-link";
 import ListSkeleton from "@/components/common/list-skeleton";
 
 export default function BusinessResourcesPage() {
@@ -49,6 +53,21 @@ export default function BusinessResourcesPage() {
   const [savingCommon, setSavingCommon] = useState(false);
 
   const [form, setForm] = useState(EMPTY_RESOURCE_FORM);
+
+  /* The store the links and QR codes point to, and the resources to show codes for. */
+  const [store, setStore] = useState(null);
+  const [qrResources, setQrResources] = useState(null);
+
+  const linkFor = useCallback(
+    (resource) => {
+      const path = resourceLinkPath(resource, getRecordCapabilities(store?.template).hasOrders);
+      /* Off the live domain (local, preview) the store is served under /t/. */
+      return window.location.hostname.endsWith(ROOT_DOMAIN)
+        ? getTenantOrigin(store.slug, path)
+        : `${window.location.origin}/t/${store.slug}${path.replace(/^\/\?/, "?")}`;
+    },
+    [store],
+  );
 
   const [adding, setAdding] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -132,6 +151,7 @@ export default function BusinessResourcesPage() {
         : {};
 
       setData(payload);
+      setStore(tenantPayload.tenant || null);
       setResourceSettings(
         normalizeResourceSettings(tenantPayload.tenant?.resourceSettings),
       );
@@ -539,6 +559,9 @@ export default function BusinessResourcesPage() {
         atResourceLimit={atResourceLimit}
         openCreate={openCreate}
         openEdit={openEdit}
+        copyLink={(resource) => (store?.slug ? copyText(linkFor(resource)) : toast.error("Store link is not ready. Reload the page."))}
+        showQr={(resource) => store?.slug && setQrResources([resource])}
+        showAllQr={() => store?.slug && setQrResources(resources.filter((resource) => resource.isActive))}
         toggleActive={toggleActive}
         deleteResource={deleteResource}
       />
@@ -561,6 +584,14 @@ export default function BusinessResourcesPage() {
           outlets={outlets}
           uploading={uploading}
           uploadImages={uploadImages}
+        />
+      )}
+      {qrResources && (
+        <ResourceQrDialog
+          resources={qrResources}
+          linkFor={linkFor}
+          businessName={store?.name}
+          onClose={() => setQrResources(null)}
         />
       )}
       {confirmDialog}

@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 
 import CouponCapture from "@/components/slug/common/coupon-capture";
+import ResourceCapture from "@/components/slug/common/resource-capture";
 import StorefrontVisitTracker from "@/components/slug/common/storefront-visit-tracker";
 import StorefrontChrome from "@/components/slug/common/storefront-chrome";
 import { StorefrontSessionProvider } from "@/components/slug/common/storefront-session-provider";
@@ -422,6 +423,9 @@ export default async function TenantLayout({ children, params }) {
     <>
       {/* Picks up ?ref=CODE from a shared coupon link. Renders nothing. */}
       <CouponCapture slug={slug} />
+
+      {/* Picks up ?resource=ID from a table or room QR code. */}
+      <ResourceCapture slug={slug} />
 
       {/* Best-effort storefront page-view beacon. Renders nothing. */}
       <StorefrontVisitTracker slug={slug} />

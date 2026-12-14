@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useOutletStore } from "@/lib/business/outlet-context";
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
-import { Boxes, Trash2, Crown, AlertTriangle, CalendarClock, PackageX, History, Pencil, SlidersHorizontal, Power } from "lucide-react";
+import { Boxes, Trash2, Crown, AlertTriangle, History, Pencil, SlidersHorizontal, Power } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import Modal from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import FormField from "@/components/common/form-field";
 import DataList from "@/components/common/data-list";
+import { InventoryStats, filterInventory } from "@/components/business/inventory/inventory-stats";
 import StatusBadge from "@/components/common/status-badge";
 import SelectField from "@/components/common/select-field";
 import ListSkeleton from "@/components/common/list-skeleton";
@@ -56,6 +57,9 @@ export default function BusinessInventoryPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [adding, setAdding] = useState(false);
+
+  /* The stat card pressed; "all" shows every item. */
+  const [statFilter, setStatFilter] = useState("all");
 
   /* Edit dialog state */
   const [editing, setEditing] = useState(null);
@@ -160,7 +164,6 @@ export default function BusinessInventoryPage() {
   }
 
   const items = data.items || [];
-  const alerts = data.alerts || { low: 0, expiringSoon: 0 };
 
   const addItem = async () => {
     setAdding(true);
@@ -430,26 +433,11 @@ export default function BusinessInventoryPage() {
 
   return (
     <div className="space-y-6">
-      {alerts.low + alerts.expiringSoon > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {alerts.low > 0 && (
-            <StatusBadge tone="danger">
-              <PackageX className="h-3.5 w-3.5" />
-              {alerts.low} need attention
-            </StatusBadge>
-          )}
-          {alerts.expiringSoon > 0 && (
-            <StatusBadge tone="warning">
-              <CalendarClock className="h-3.5 w-3.5" />
-              {alerts.expiringSoon} expiring within 7 days
-            </StatusBadge>
-          )}
-        </div>
-      )}
+      <InventoryStats items={items} filter={statFilter} setFilter={setStatFilter} />
 
       <DataList
         columns={columns}
-        rows={items}
+        rows={filterInventory(items, statFilter)}
         rowActions={(item) => [
           { label: "Adjust", icon: SlidersHorizontal, onSelect: () => openAdjust(item) },
           { label: "Stock history", icon: History, onSelect: () => openHistory(item) },
@@ -459,8 +447,10 @@ export default function BusinessInventoryPage() {
         ]}
         empty={{
           icon: Boxes,
-          title: "No items yet",
-          description: "Add stock items and optionally link them to products so quantities deduct on every completed order.",
+          title: items.length ? "No items match this card" : "No items yet",
+          description: items.length
+            ? "Press the card again to see every item."
+            : "Add stock items and optionally link them to products so quantities deduct on every completed order.",
         }}
       />
 

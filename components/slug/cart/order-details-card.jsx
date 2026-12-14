@@ -17,19 +17,15 @@ export function OrderDetailsCard({
   return (
     <article
       id="order-details"
-      className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"
+      className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
     >
-      <div className="border-b border-slate-100 pb-2.5">
-        <h2 className="text-sm font-bold text-slate-900">
-          {isSalon
-            ? "Appointment details"
-            : nameAsked
-              ? "Your details"
-              : "Order details"}
+      {(isSalon || nameAsked) && (
+        <h2 className="mb-2 text-sm font-bold text-slate-900">
+          {isSalon ? "Appointment details" : "Your details"}
         </h2>
-      </div>
+      )}
 
-      <div className="grid gap-4 pt-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         {nameAsked && (
           <div className="sm:col-span-2">
             <Label>Name*</Label>
@@ -65,12 +61,6 @@ export function OrderDetailsCard({
                 }))
               }
             />
-            {!isSalon && (
-              <p className="sm:col-span-2 -mt-2 text-xs text-slate-500">
-                Optional: choose a requested order time, or
-                leave blank for the earliest available.
-              </p>
-            )}
           </>
         )}
 

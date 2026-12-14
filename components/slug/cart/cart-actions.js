@@ -9,6 +9,8 @@ import { submitCartOrder } from "./place-order";
 export function createCartActions(deps) {
   const {
     openSoftLogin,
+    guest,
+    onGuestOrder,
     form,
     isSalon,
     setCustomerAuth,
@@ -178,7 +180,7 @@ export function createCartActions(deps) {
       setForm((prev) => ({ ...prev, paymentMethod: requestedMethod }));
     }
 
-    if (!customerAuth?.token) {
+    if (!guest && !customerAuth?.token) {
       return askForVerification(form.phone);
     }
 
@@ -201,6 +203,8 @@ export function createCartActions(deps) {
     submitCartOrder(
       {
         placingRef,
+        guest,
+        onGuestOrder,
         customerAuth,
         form,
         fullDeliveryAddress,

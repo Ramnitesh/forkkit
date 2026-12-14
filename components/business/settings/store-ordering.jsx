@@ -100,10 +100,8 @@ export function StoreOrdering({
                 checked && selectedPosModes.length === 1;
 
               return (
-                <label
-                  key={option.id}
-                  className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 last:border-b-0 hover:bg-muted"
-                >
+                <div key={option.id} className="border-b last:border-b-0">
+                <label className="flex cursor-pointer items-center justify-between gap-3 p-3 hover:bg-muted">
                   <div>
                     <div className="text-sm font-medium">
                       {option.label}
@@ -122,6 +120,33 @@ export function StoreOrdering({
                     }
                   />
                 </label>
+
+                {/* Dine-in's own setting sits within its section. */}
+                {option.id === "dine-in" && checked && (
+                  <label className="mb-3 ml-6 mr-3 flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
+                    <div>
+                      <div className="text-sm font-medium">Dine-in without sign-in</div>
+                      <div className="text-xs text-muted-foreground">
+                        Customers order from the cart with only a table number:
+                        no name, mobile number or OTP. Wallet, points and
+                        membership still need sign-in.
+                      </div>
+                    </div>
+
+                    <Switch
+                      checked={t.posSettings?.guestDineIn === true}
+                      disabled={isBusy}
+                      onCheckedChange={(value) =>
+                        setBusinessField("posSettings", {
+                          ...(t.posSettings || {}),
+                          modes: selectedPosModes,
+                          guestDineIn: value,
+                        })
+                      }
+                    />
+                  </label>
+                )}
+                </div>
               );
             })}
 

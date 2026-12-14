@@ -23,10 +23,7 @@ import {
   takeStock,
 } from "@/lib/storefront/storefront-charge";
 import { buildCheckoutMessage } from "@/lib/orders/checkout-message";
-import {
-  supportsScheduling,
-  requiresScheduling,
-} from "@/lib/business/business-capabilities";
+import { requiresScheduling } from "@/lib/business/business-capabilities";
 import {
   buildUpiPaymentLink,
   isCodEnabled,
@@ -34,6 +31,7 @@ import {
   resolvePaymentSettings,
 } from "@/lib/payments/payment-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
+import { allowsGuestDineIn, offersScheduling } from "@/lib/pos/pos-settings";
 import { evaluateDelivery } from "@/lib/orders/delivery";
 import { resolveTeamSettings } from "@/lib/business/team-settings";
 import {
@@ -106,7 +104,7 @@ export async function POST(request) {
 
   if (
     !tenantSlug ||
-    !customer?.phone ||
+    !customer ||
     !Array.isArray(items) ||
     !items.length ||
     items.some((item) => !item)
@@ -128,9 +126,10 @@ export async function POST(request) {
    * surfacing, and guessing at one risks attaching the order to somebody
    * else's account.
    */
-  const customerPhone = normalizePhone(customer.phone);
+  const customerPhone = normalizePhone(customer.phone) || "";
 
-  if (!customerPhone) {
+  /* A missing number is judged below: a dine-in guest need not give one. */
+  if (!customerPhone && customer.phone) {
     return err("Please enter a valid mobile number", 400);
   }
 
@@ -185,6 +184,16 @@ export async function POST(request) {
     return err(modeValidation.error, 400);
   }
 
+  /*
+   * The business may take dine-in orders without sign-in. Such a shopper has
+   * proved nothing about who they are, so they get none of an account's benefits.
+   */
+  const guest = !jwtCustomerId && mode === "dine-in" && allowsGuestDineIn(tenant);
+
+  if (!guest && !customerPhone) {
+    return err("missing required fields", 400);
+  }
+
   /* Platform access control: no new orders for a suspended store. */
   const suspended = await tenantSuspendedGuard(tenant.id);
 
@@ -228,7 +237,7 @@ export async function POST(request) {
    */
   let scheduledAtValue = null;
 
-  if (supportsScheduling(tenant.template)) {
+  if (offersScheduling(tenant, mode)) {
     const raw = String(scheduledAt || "").trim();
 
     if (!raw) {
@@ -371,6 +380,8 @@ export async function POST(request) {
   });
 
   const identity = resolveStorefrontIdentity({
+    guest,
+    tableNumber: customer.tableNumber,
     jwtCustomerId,
     jwtPhone,
     submittedPhone: customerPhone,
@@ -414,7 +425,7 @@ export async function POST(request) {
     tenantId: tenant.id,
     phone: customerPhone,
     name: resolvedName,
-    email: customer.email || null,
+    email: guest ? null : customer.email || null,
     source: jwtCustomerId ? "signup" : "order",
     /*
      * Holding a token for this number means an OTP was cleared for it, so the
@@ -437,11 +448,10 @@ export async function POST(request) {
 
   let membershipEligibleAmount = 0;
 
-  // Only storefront orders linked to a customer produce an owner alert.
   if (orderCustomerId) {
     const modules = await getTenantEnabledModules(tenant.id);
 
-    if (modules.includes("membership")) {
+    if (!guest && modules.includes("membership")) {
       /*
        * Opt-in by default: the discount is only computed when the
        * member agreed to deduct from their membership balance
@@ -659,12 +669,12 @@ export async function POST(request) {
     total - pointsDiscount - walletApplied,
   );
 
-  const onlinePayment =
+  const wantsOnline =
     !requestedCod && isOnlinePaymentEnabled(tenant) && amountDueForPayment > 0;
 
   let upiPayment = null;
 
-  if (onlinePayment) {
+  if (wantsOnline) {
     const upi = resolvePaymentSettings(tenant).upi;
     const note = `Order ${orderId.slice(0, 8).toUpperCase()}`;
     const link = buildUpiPaymentLink(upi, amountDueForPayment, note);
@@ -679,6 +689,9 @@ export async function POST(request) {
       };
     }
   }
+
+  /* The hosted gateway needs a signed-in customer; a guest pays at the counter. */
+  const onlinePayment = wantsOnline && (Boolean(upiPayment) || !guest);
 
   const gatewayPayment = Boolean(onlinePayment && !upiPayment);
 
@@ -816,7 +829,8 @@ export async function POST(request) {
    * payment details ("Paid via membership amount").
    */
 
-  if (orderCustomerId) {
+  /* A guest may have given no number, but the team still has to hear of the order. */
+  if (orderCustomerId || guest) {
     await createNotification(tenant.id, {
       type: "order",
       orderId,
@@ -845,7 +859,8 @@ export async function POST(request) {
     });
   }
 
-  const storefrontCustomerId = jwtCustomerId || orderCustomerId;
+  /* An unproved number must not send alerts to the account that owns it. */
+  const storefrontCustomerId = guest && accountRow ? null : jwtCustomerId || orderCustomerId;
 
   if (storefrontCustomerId) {
     await createCustomerNotification(tenant.id, storefrontCustomerId, {
