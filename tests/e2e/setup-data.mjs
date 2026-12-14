@@ -18,7 +18,7 @@ const { hashPassword } = await import("../../lib/auth/password.mjs");
 await ensureSchema();
 const db = getDb();
 
-const FEATURES = ["premiumStorefront", "customers", "customerWallet", "coupons", "bookings", "membership", "teams", "inventory"];
+const FEATURES = ["premiumStorefront", "customers", "customerWallet", "coupons", "bookings", "membership", "teams", "inventory", "multiOutlet", "invoices"];
 
 for (const account of Object.values(ACCOUNTS.stores)) {
   const { rows: [store] } = await db.query(`SELECT id FROM tenants WHERE slug = $1`, [account.slug]);

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { createBarcode } from "./barcode";
 import { EanBarcode } from "./ean-barcode";
+import SelectField from "@/components/common/select-field";
 
 export function BarcodeSection({ hasProductBarcode, f, setF, schema }) {
   return (
@@ -65,26 +66,13 @@ export function BarcodeSection({ hasProductBarcode, f, setF, schema }) {
           </div>
 
           <div className="grid gap-3 pt-2 sm:grid-cols-2">
-            <div>
-              <Label className="text-xs">Label size</Label>
-              <select
+            <SelectField
+                form
+                label="Label size"
                 value={f.labelConfig.format}
-                onChange={(e) =>
-                  setF({
-                    ...f,
-                    labelConfig: {
-                      ...f.labelConfig,
-                      format: e.target.value,
-                    },
-                  })
-                }
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm"
-              >
-                <option>50 × 25 mm</option>
-                <option>38 × 25 mm</option>
-                <option>100 × 50 mm</option>
-              </select>
-            </div>
+                onChange={(format) => setF({ ...f, labelConfig: { ...f.labelConfig, format } })}
+                options={["50 × 25 mm", "38 × 25 mm", "100 × 50 mm"].map((size) => [size, size])}
+              />
             <div className="rounded-lg border bg-white px-3 py-2">
               <EanBarcode
                 value={f.barcode}

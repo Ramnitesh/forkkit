@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useTenantStore } from "@/lib/business/tenant-store";
 import { CHECKOUT_FEATURES_PARAM, CONFIGURABLE } from "@/components/business/features/catalog";
@@ -34,6 +33,7 @@ import { EmptyCheckout } from "@/components/business/features/empty-checkout";
 import { DetailsDialog } from "@/components/business/features/details-dialog";
 import { BillingHistoryDialog } from "@/components/business/features/billing-history-dialog";
 import { SelectionBar } from "@/components/business/features/selection-bar";
+import ListSkeleton from "@/components/common/list-skeleton";
 
 export default function FeaturesPage() {
   const [confirm, confirmDialog] = useConfirm();
@@ -230,9 +230,7 @@ export default function FeaturesPage() {
       )}
 
       {loading ? (
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <ListSkeleton />
       ) : (
         <>
           {!checkoutMode && (

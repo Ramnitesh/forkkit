@@ -23,14 +23,15 @@ import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import { normalizePhone } from "@/lib/core/phone";
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
+import FormField from "@/components/common/form-field";
+import ListSkeleton from "@/components/common/list-skeleton";
+import StatusBadge, { statusTone } from "@/components/common/status-badge";
+import SearchInput from "@/components/common/search-input";
+import DataList from "@/components/common/data-list";
+import Modal from "@/components/ui/modal";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
-
-const TOPUP_STATUS_STYLES = {
-  pending: "bg-yellow-100 text-yellow-800",
-  approved: "bg-green-100 text-green-800",
-  rejected: "bg-red-100 text-red-800",
-};
 
 /**
  * Customer Wallet & Loyalty management.
@@ -88,11 +89,23 @@ export default function WalletPanel({ embedded = false }) {
     load();
   }, [load]);
 
+  const customers = (data?.customers || []).filter((c) => {
+    if (!search.trim()) return true;
+
+    const q = search.toLowerCase();
+
+    return (
+      String(c.name || "")
+        .toLowerCase()
+        .includes(q) || String(c.phone || "").includes(q)
+    );
+  });
+
+  const customerPages = useClientPagination(customers, search);
+
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <ListSkeleton />
     );
   }
 
@@ -113,18 +126,6 @@ export default function WalletPanel({ embedded = false }) {
       </Card>
     );
   }
-
-  const customers = (data?.customers || []).filter((c) => {
-    if (!search.trim()) return true;
-
-    const q = search.toLowerCase();
-
-    return (
-      String(c.name || "")
-        .toLowerCase()
-        .includes(q) || String(c.phone || "").includes(q)
-    );
-  });
 
   const pendingTopups = (data?.topupRequests || []).filter(
     (t) => t.status === "pending",
@@ -241,10 +242,47 @@ export default function WalletPanel({ embedded = false }) {
     0,
   );
 
+  const customerColumns = [
+    {
+      key: "customer",
+      header: "Customer",
+      cell: (c) => (
+        <div className="flex min-w-0 items-center gap-2.5">
+          <ProfileCircle name={c.name} phone={c.phone} className="h-9 w-9 text-xs" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+              {c.name || "Unnamed"}
+              {c.tierName && (
+                <StatusBadge tone="warning">
+                  <Crown className="h-3 w-3" />
+                  {c.tierName}
+                </StatusBadge>
+              )}
+            </div>
+            <div className="text-xs text-muted-foreground">{normalizePhone(c.phone)}</div>
+          </div>
+        </div>
+      ),
+    },
+    { key: "points", header: "Points", cell: (c) => c.points || 0 },
+    { key: "spend", header: "Lifetime spend", cell: (c) => inr(c.lifetimeSpend) },
+    { key: "wallet", header: "Wallet", cell: (c) => <span className="font-semibold">{inr(c.walletBalance)}</span> },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "text-right",
+      cell: (c) => (
+        <Button size="sm" variant="outline" onClick={() => setAdjustCustomer(c)}>
+          Adjust
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {/* HEADER */}
-      <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5 sm:px-4">
+      <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-muted/70 px-3 py-2.5 sm:px-4">
         <div>
           {embedded ? (
             <p className="text-[11px] text-muted-foreground sm:text-xs">
@@ -267,7 +305,7 @@ export default function WalletPanel({ embedded = false }) {
         <Button
           variant="outline"
           size="sm"
-          className="h-8 shrink-0 px-2.5 text-xs shadow-sm sm:px-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+          className="shrink-0"
           onClick={load}
           aria-label="Refresh wallet data"
         >
@@ -342,11 +380,9 @@ export default function WalletPanel({ embedded = false }) {
                   <span>
                     {t.customerName} · {inr(t.amount)}
                   </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-bold ${ TOPUP_STATUS_STYLES[t.status] }`}
-                  >
+                  <StatusBadge tone={statusTone(t.status)} className="capitalize">
                     {t.status}
-                  </span>
+                  </StatusBadge>
                 </div>
               ))}
             </div>
@@ -378,8 +414,7 @@ export default function WalletPanel({ embedded = false }) {
             </p>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="point-value">1 point = ₹</Label>
+          <FormField label="1 point = ₹" htmlFor="point-value">
             <Input
               id="point-value"
               type="number"
@@ -388,7 +423,7 @@ export default function WalletPanel({ embedded = false }) {
               value={pointValue}
               onChange={(e) => setPointValue(e.target.value)}
             />
-          </div>
+          </FormField>
         </div>
 
         <Button
@@ -409,188 +444,91 @@ export default function WalletPanel({ embedded = false }) {
             Customers
           </h2>
 
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search name or phone"
-              className="h-9 border-slate-200 bg-slate-50 pl-10 text-sm placeholder:text-slate-500"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search name or phone"
+            label="Search customers"
+            className="w-full sm:max-w-xs sm:flex-none"
+          />
         </div>
 
-        {!customers.length ? (
-          <p className="text-sm text-muted-foreground">
-            No customers yet. They appear here after logging in from your
-            storefront.
-          </p>
-        ) : (
-          <div className="divide-y">
-            {customers.map((c) => (
-              <div
-                key={c.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3.5 first:pt-1 sm:flex sm:flex-wrap sm:justify-between sm:gap-2 sm:py-3"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <ProfileCircle
-                    name={c.name}
-                    phone={c.phone}
-                    className="h-9 w-9 text-xs"
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold leading-5">
-                      {c.name || "Unnamed"}{" "}
-                      {c.tierName && (
-                        <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                          <Crown className="h-3 w-3" />
-                          {c.tierName}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs leading-5 text-muted-foreground sm:hidden">
-                      {normalizePhone(c.phone)}
-                    </div>
-                    <div className="text-xs leading-5 text-slate-400 sm:hidden">
-                      {c.points || 0} points · {inr(c.lifetimeSpend)} lifetime
-                    </div>
-                    <div className="hidden text-xs text-muted-foreground sm:block">
-                      {normalizePhone(c.phone)} · {c.points} points ·{" "}
-                      {inr(c.lifetimeSpend)} lifetime
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 sm:gap-3">
-                  <div className="min-w-[54px] text-right">
-                    <div className="text-sm font-bold">
-                      {inr(c.walletBalance)}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground">
-                      wallet
-                    </div>
-                  </div>
-
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 px-3 text-sm font-medium border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                    onClick={() => setAdjustCustomer(c)}
-                  >
-                    Adjust
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <DataList
+          bare
+          columns={customerColumns}
+          rows={customerPages.pageRows}
+          pagination={customerPages.pagination}
+          itemLabel="customers"
+          empty={{
+            icon: Users,
+            title: search ? "No matching customers" : "No customers yet",
+            description: "Customers appear here after logging in from your storefront.",
+          }}
+        />
       </Card>
 
       {/* ADJUST DIALOG */}
       {adjustCustomer && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setAdjustCustomer(null)}
+        <Modal
+          title={`Adjust - ${adjustCustomer.name || adjustCustomer.phone}`}
+          description={`Current balance ${inr(adjustCustomer.walletBalance)} · ${adjustCustomer.points} points`}
+          maxWidth="max-w-sm"
+          onClose={() => setAdjustCustomer(null)}
+          onSave={submitAdjust}
+          saving={adjusting}
+          saveLabel="Apply"
         >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-2.5">
-              <ProfileCircle
-                name={adjustCustomer.name}
-                phone={adjustCustomer.phone}
-                className="h-9 w-9 text-xs"
-              />
-              <div>
-                <h3 className="font-bold">
-                  Adjust - {adjustCustomer.name || adjustCustomer.phone}
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Current balance {inr(adjustCustomer.walletBalance)} ·{" "}
-                  {adjustCustomer.points} points
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              <div className="space-y-2">
-                <Label htmlFor="wallet-delta">
-                  Wallet ₹ (+ credit / − debit)
-                </Label>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    type="button"
-                    onClick={() =>
-                      setWalletDelta((v) => String(-Math.abs(Number(v || 1))))
-                    }
-                  >
-                    <Minus className="h-4 w-4" />
-                  </Button>
-                  <Input
-                    id="wallet-delta"
-                    type="number"
-                    placeholder="e.g. 500 or -100"
-                    value={walletDelta}
-                    onChange={(e) => setWalletDelta(e.target.value)}
-                  />
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    type="button"
-                    onClick={() =>
-                      setWalletDelta((v) => String(Math.abs(Number(v || 1))))
-                    }
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="points-delta">Points (+ / −)</Label>
+          <div className="space-y-3">
+            <FormField label="Wallet ₹ (+ credit / − debit)" htmlFor="wallet-delta">
+              <div className="flex items-center gap-2">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  type="button"
+                  aria-label="Make it a debit"
+                  onClick={() => setWalletDelta((v) => String(-Math.abs(Number(v || 1))))}
+                >
+                  <Minus className="h-4 w-4" />
+                </Button>
                 <Input
-                  id="points-delta"
+                  id="wallet-delta"
                   type="number"
-                  placeholder="e.g. 50 or -10"
-                  value={pointsDelta}
-                  onChange={(e) => setPointsDelta(e.target.value)}
+                  placeholder="e.g. 500 or -100"
+                  value={walletDelta}
+                  onChange={(e) => setWalletDelta(e.target.value)}
                 />
+                <Button
+                  size="icon"
+                  variant="outline"
+                  type="button"
+                  aria-label="Make it a credit"
+                  onClick={() => setWalletDelta((v) => String(Math.abs(Number(v || 1))))}
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
               </div>
+            </FormField>
 
-              <div className="space-y-2">
-                <Label htmlFor="adjust-reason">Reason (optional)</Label>
-                <Input
-                  id="adjust-reason"
-                  placeholder="e.g. cash top-up at counter"
-                  value={adjustReason}
-                  onChange={(e) => setAdjustReason(e.target.value)}
-                />
-              </div>
-            </div>
+            <FormField label="Points (+ / −)" htmlFor="points-delta">
+              <Input
+                id="points-delta"
+                type="number"
+                placeholder="e.g. 50 or -10"
+                value={pointsDelta}
+                onChange={(e) => setPointsDelta(e.target.value)}
+              />
+            </FormField>
 
-            <div className="mt-5 flex gap-2">
-              <Button
-                variant="secondary"
-                className="flex-1"
-                onClick={() => setAdjustCustomer(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                className="flex-1"
-                onClick={submitAdjust}
-                disabled={adjusting}
-              >
-                {adjusting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Apply
-              </Button>
-            </div>
+            <FormField label="Reason (optional)" htmlFor="adjust-reason">
+              <Input
+                id="adjust-reason"
+                placeholder="e.g. cash top-up at counter"
+                value={adjustReason}
+                onChange={(e) => setAdjustReason(e.target.value)}
+              />
+            </FormField>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

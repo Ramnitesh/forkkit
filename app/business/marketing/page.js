@@ -15,6 +15,9 @@ import {
 import { Advertisement } from "@/components/business/marketing/advertisement";
 import { CampaignList } from "@/components/business/marketing/campaign-list";
 import { CampaignEditor } from "@/components/business/marketing/campaign-editor";
+import ListSkeleton from "@/components/common/list-skeleton";
+import EmptyState from "@/components/common/empty-state";
+import { Button } from "@/components/ui/button";
 
 const STORAGE_KEY = "indocia-marketing-campaigns";
 
@@ -395,18 +398,7 @@ ${storefrontUrl}
     return (
       <div className="min-h-screen bg-muted p-4 sm:p-6">
         <div className="mx-auto max-w-7xl">
-          <div className="h-10 w-64 animate-pulse rounded-xl bg-secondary" />
-
-          <div className="mt-3 h-5 w-96 max-w-full animate-pulse rounded-lg bg-secondary" />
-
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((item) => (
-              <div
-                key={item}
-                className="h-72 animate-pulse rounded-2xl bg-card shadow-none"
-              />
-            ))}
-          </div>
+          <ListSkeleton />
         </div>
       </div>
     );
@@ -414,16 +406,8 @@ ${storefrontUrl}
 
   if (!tenant) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center p-6">
-        <div className="text-center">
-          <Megaphone className="mx-auto h-10 w-10 text-muted-foreground/40" />
-
-          <h2 className="mt-4 text-xl font-bold">Unable to load marketing</h2>
-
-          <p className="mt-2 text-sm text-muted-foreground">
-            Please refresh the page and try again.
-          </p>
-        </div>
+      <div className="mx-auto max-w-md p-6">
+        <EmptyState icon={Megaphone} title="Unable to load marketing" description="Please refresh the page and try again." />
       </div>
     );
   }
@@ -447,14 +431,10 @@ ${storefrontUrl}
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-none transition hover:bg-primary/90"
-          >
-            <Plus className="mr-2 h-4 w-4" />
+          <Button type="button" onClick={openCreate}>
+            <Plus className="h-4 w-4" />
             Create Advertisement
-          </button>
+          </Button>
         </div>
 
         {storefrontUrl && (
@@ -475,14 +455,10 @@ ${storefrontUrl}
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => openAppRoute(storefrontUrl)}
-              className="inline-flex shrink-0 items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition bg-secondary text-secondary-foreground hover:bg-secondary/80"
-            >
+            <Button type="button" variant="secondary" className="shrink-0" onClick={() => openAppRoute(storefrontUrl)}>
               Open Storefront
-              <ExternalLink className="ml-2 h-4 w-4" />
-            </button>
+              <ExternalLink className="h-4 w-4" />
+            </Button>
           </div>
         )}
 

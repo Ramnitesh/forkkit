@@ -7,6 +7,7 @@ import { Plus, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { withReturnTo } from "@/lib/orders/invoice-share";
 import { date, inr, statusOf } from "./format";
+import StatusBadge from "@/components/common/status-badge";
 
 export function Empty({ text }) {
   return (
@@ -69,11 +70,9 @@ export function MembershipDetail({
     >
       <div className="flex flex-wrap items-center gap-2">
         <b className="min-w-0 truncate text-sm">{m.planName}</b>
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${active ? "bg-success-surface text-success-foreground" : "bg-muted text-muted-foreground"}`}
-        >
+        <StatusBadge tone={active ? "success" : "neutral"} className="capitalize">
           {status}
-        </span>
+        </StatusBadge>
         {m.sharedRunId && (
           <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
             Share · {inr(remaining)} left

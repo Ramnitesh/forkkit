@@ -1,9 +1,10 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import Modal from "@/components/ui/modal";
 import { ATTENDANCE_OPTIONS } from "@/components/business/team/constants";
+import SelectField from "@/components/common/select-field";
+import FormField from "@/components/common/form-field";
 
 export default function OverrideDialog({
   overrideFor,
@@ -29,30 +30,10 @@ export default function OverrideDialog({
       bodyClassName="space-y-3"
     >
       <div className="space-y-3">
-        <div className="space-y-2">
-          <Label htmlFor="ov-status">Status</Label>
-          <select
-            id="ov-status"
-            className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-            value={overrideForm.status}
-            onChange={(e) =>
-              setOverrideForm({
-                ...overrideForm,
-                status: e.target.value,
-              })
-            }
-          >
-            {ATTENDANCE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SelectField form label="Status" value={overrideForm.status} onChange={(next) => setOverrideForm({ ...overrideForm, status: next })} options={ATTENDANCE_OPTIONS.map((o) => [o.value, o.label])} />
 
         <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-2">
-            <Label htmlFor="ov-checkin">Check in (HH:MM)</Label>
+          <FormField label="Check in (HH:MM)" htmlFor="ov-checkin">
             <Input
               id="ov-checkin"
               type="time"
@@ -64,10 +45,9 @@ export default function OverrideDialog({
                 })
               }
             />
-          </div>
+          </FormField>
 
-          <div className="space-y-2">
-            <Label htmlFor="ov-checkout">Check out (HH:MM)</Label>
+          <FormField label="Check out (HH:MM)" htmlFor="ov-checkout">
             <Input
               id="ov-checkout"
               type="time"
@@ -79,11 +59,10 @@ export default function OverrideDialog({
                 })
               }
             />
-          </div>
+          </FormField>
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="ov-note">Note</Label>
+        <FormField label="Note" htmlFor="ov-note">
           <Input
             id="ov-note"
             value={overrideForm.note}
@@ -94,7 +73,7 @@ export default function OverrideDialog({
               })
             }
           />
-        </div>
+        </FormField>
       </div>
     </Modal>
   );

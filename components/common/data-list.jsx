@@ -68,7 +68,7 @@ export default function DataList({
   if (loading && !rows.length) return <ListSkeleton />;
 
   if (!rows.length) {
-    return error ? <ErrorAlert>{error}</ErrorAlert> : <EmptyState {...empty} />;
+    return error ? <ErrorAlert>{error}</ErrorAlert> : <EmptyState {...empty} className={cn(bare && "border-0 bg-transparent", empty?.className)} />;
   }
 
   return (

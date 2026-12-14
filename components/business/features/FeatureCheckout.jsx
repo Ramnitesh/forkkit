@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import CashfreePayment from "@/components/business/features/CashfreePayment";
+import { Input } from "@/components/ui/input";
 
 export default function FeatureCheckout({
   features,
@@ -132,16 +133,13 @@ export default function FeatureCheckout({
                 Have a coupon?
               </label>
               <div className="flex gap-2">
-                <input
+                <Input
                   id="feature-coupon-code"
-                  type="text"
                   value={couponCode}
-                  onChange={(event) =>
-                    onCouponCodeChange(event.target.value.toUpperCase())
-                  }
+                  onChange={(event) => onCouponCodeChange(event.target.value.toUpperCase())}
                   placeholder="Enter code"
                   autoComplete="off"
-                  className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2.5 text-sm uppercase outline-none focus:border-primary"
+                  className="min-w-0 flex-1 uppercase"
                 />
                 <Button
                   type="button"

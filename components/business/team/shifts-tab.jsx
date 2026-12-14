@@ -1,13 +1,17 @@
 "use client";
 
-import { Loader2, Trash2, Plus, UserCheck, CalendarDays } from "lucide-react";
+import { Trash2, Plus, UserCheck, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import Modal from "@/components/ui/modal";
 import { DAY_LABELS, inr } from "@/components/business/team/constants";
+import SelectField from "@/components/common/select-field";
+import FormField from "@/components/common/form-field";
+import EmptyState from "@/components/common/empty-state";
+import ListSkeleton from "@/components/common/list-skeleton";
+import StatusBadge from "@/components/common/status-badge";
 
 export default function ShiftsTab({
   data,
@@ -23,20 +27,13 @@ export default function ShiftsTab({
 }) {
   if (!data) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <ListSkeleton />
     );
   }
 
   if (!data.staff.length) {
     return (
-      <Card className="p-10 text-center">
-        <UserCheck className="mx-auto h-10 w-10 text-muted-foreground/30" />
-        <p className="mt-3 text-sm text-muted-foreground">
-          No staff yet. Add team members from the Members &amp; Roles tab.
-        </p>
-      </Card>
+      <EmptyState icon={UserCheck} title="No staff yet" description="Add team members from the Members & Roles tab." />
     );
   }
 
@@ -62,9 +59,7 @@ export default function ShiftsTab({
                   <div>
                     <div className="text-sm font-bold">
                       {member.name || "Unnamed"}
-                      <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
-                        {member.role}
-                      </span>
+                      <StatusBadge className="ml-2 capitalize">{member.role}</StatusBadge>
                       {member.responsibility ? (
                         <span className="ml-1 text-[11px] text-muted-foreground">
                           · {member.responsibility}
@@ -189,14 +184,16 @@ export default function ShiftsTab({
                     {shift.startTime}–{shift.endTime}
                   </span>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => deleteShift(shift.id)}
-                    className="text-danger hover:text-danger-foreground"
+                    className="h-7 w-7 text-danger hover:bg-danger-surface hover:text-danger"
                     aria-label="Delete shift"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  </Button>
                 </div>
               ))}
 
@@ -208,28 +205,9 @@ export default function ShiftsTab({
           </div>
 
           <div className="mt-4 grid grid-cols-3 gap-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Day</Label>
-              <select
-                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                value={shiftForm.dayOfWeek}
-                onChange={(e) =>
-                  setShiftForm({
-                    ...shiftForm,
-                    dayOfWeek: Number(e.target.value),
-                  })
-                }
-              >
-                {DAY_LABELS.map((day, index) => (
-                  <option key={day} value={index}>
-                    {day}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField form label="Day" value={shiftForm.dayOfWeek} onChange={(next) => setShiftForm({ ...shiftForm, dayOfWeek: Number(next) })} options={DAY_LABELS.map((day, index) => [index, day])} />
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Start</Label>
+            <FormField label="Start">
               <Input
                 type="time"
                 value={shiftForm.startTime}
@@ -240,10 +218,9 @@ export default function ShiftsTab({
                   })
                 }
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">End</Label>
+            <FormField label="End">
               <Input
                 type="time"
                 value={shiftForm.endTime}
@@ -254,7 +231,7 @@ export default function ShiftsTab({
                   })
                 }
               />
-            </div>
+            </FormField>
           </div>
         </Modal>
       )}

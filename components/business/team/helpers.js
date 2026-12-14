@@ -67,15 +67,11 @@ export function hoursBetween(checkIn, checkOut) {
   return `${h}h`;
 }
 
-export const STATUS_CHIP = {
-  present: "bg-success-surface text-success-foreground",
-  absent: "bg-danger-surface text-danger-foreground",
-  leave: "bg-info-surface text-info-foreground",
-  half_day: "bg-warning-surface text-warning-foreground",
+export const ATTENDANCE_TONES = {
+  present: "success",
+  absent: "danger",
+  leave: "info",
+  half_day: "warning",
 };
-
-export function statusChip(status) {
-  return STATUS_CHIP[status] || "bg-muted text-muted-foreground";
-}
 
 export const token = () => localStorage.getItem("indocia-token");

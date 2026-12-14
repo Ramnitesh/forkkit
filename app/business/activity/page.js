@@ -22,6 +22,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
+import StatCard from "@/components/common/stat-card";
+import FilterChips from "@/components/common/filter-chips";
+import ListSkeleton from "@/components/common/list-skeleton";
 
 const RANGES = [
   { value: 7, label: "7 days" },
@@ -63,29 +66,10 @@ function DeviceIcon({ device }) {
   return <Monitor className={cls} />;
 }
 
-function Kpi({ icon: Icon, label, value, sub, tone = "neutral" }) {
-  const tones = {
-    neutral: "text-foreground",
-    good: "text-success",
-    warn: "text-warning",
-  };
+const TONE_BORDERS = { warn: "border-warning/40 bg-warning-surface" };
 
-  return (
-    <Card className="p-3.5 sm:p-4">
-      <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground sm:text-xs">
-        <Icon className="h-4 w-4 shrink-0" />
-        <span className="truncate">{label}</span>
-      </div>
-
-      <div className={`mt-2 text-xl font-black sm:text-2xl ${tones[tone] || tones.neutral}`}>
-        {value}
-      </div>
-
-      {sub ? (
-        <div className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs">{sub}</div>
-      ) : null}
-    </Card>
-  );
+function Kpi({ icon, label, value, sub, tone }) {
+  return <StatCard large icon={icon} label={label} value={value} hint={sub} className={TONE_BORDERS[tone]} />;
 }
 
 function EmptyRow({ children }) {
@@ -177,18 +161,13 @@ export default function BusinessActivityPage() {
         </div>
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          <div className="grid w-full grid-cols-3 rounded-lg border border-border bg-muted p-0.5 sm:flex sm:w-auto">
-            {RANGES.map((range) => (
-              <button
-                key={range.value}
-                type="button"
-                onClick={() => setDays(range.value)}
-                className={`rounded-md px-2.5 py-2 text-xs font-semibold transition sm:px-3 sm:py-1.5 ${days === range.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-card"}`}
-              >
-                {range.label}
-              </button>
-            ))}
-          </div>
+          <FilterChips
+            label="Date range"
+            value={days}
+            onChange={setDays}
+            options={RANGES.map((range) => [range.value, range.label])}
+            className="flex-1 sm:flex-none"
+          />
 
           <Button
             variant="outline"
@@ -206,9 +185,7 @@ export default function BusinessActivityPage() {
       </div>
 
       {loading && !data ? (
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <ListSkeleton />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">

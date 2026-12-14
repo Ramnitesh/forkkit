@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useOutletStore } from "@/lib/business/outlet-context";
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
-import { Armchair, Loader2, Crown } from "lucide-react";
+import { Armchair, Crown } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import {
 import { CommonAmenitiesCard } from "@/components/business/resources/common-amenities-card";
 import { ResourceList } from "@/components/business/resources/resource-list";
 import { ResourceDialog } from "@/components/business/resources/resource-dialog";
+import ListSkeleton from "@/components/common/list-skeleton";
 
 export default function BusinessResourcesPage() {
   const [confirm, confirmDialog] = useConfirm();
@@ -248,9 +249,7 @@ export default function BusinessResourcesPage() {
 
   if (loading || !data) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <ListSkeleton />
     );
   }
 

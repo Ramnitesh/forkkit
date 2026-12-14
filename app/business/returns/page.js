@@ -18,6 +18,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import AppPagination from "@/components/ui/app-pagination";
+import FilterChips from "@/components/common/filter-chips";
+import ListSkeleton from "@/components/common/list-skeleton";
+import EmptyState from "@/components/common/empty-state";
+import StatusBadge from "@/components/common/status-badge";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -29,11 +33,11 @@ const formatDateTime = (value) =>
       })
     : "-";
 
-const STATUS_STYLES = {
-  requested: "bg-warning-surface text-warning-foreground",
-  approved: "bg-info-surface text-info-foreground",
-  rejected: "bg-danger-surface text-danger-foreground",
-  completed: "bg-success-surface text-success-foreground",
+const STATUS_TONES = {
+  requested: "warning",
+  approved: "info",
+  rejected: "danger",
+  completed: "success",
 };
 
 const STATUS_LABELS = {
@@ -176,42 +180,33 @@ export default function BusinessReturnsPage() {
         </p>
       </div>
 
-      <div className="mb-5 flex flex-wrap gap-2">
-        {FILTERS.map((entry) => (
-          <button
-            key={entry.key || "all"}
-            type="button"
-            onClick={() => {
-              setFilter(entry.key);
-              setPage(1);
-            }}
-            className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${ filter === entry.key ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted" }`}
-          >
-            {entry.label}
-            {entry.key === "requested" && pendingCount > 0 ? ` (${pendingCount})` : ""}
-          </button>
-        ))}
-      </div>
+      <FilterChips
+        label="Status"
+        className="mb-5"
+        value={filter}
+        onChange={(key) => {
+          setFilter(key);
+          setPage(1);
+        }}
+        options={FILTERS.map((entry) => [
+          entry.key,
+          entry.key === "requested" && pendingCount > 0 ? `${entry.label} (${pendingCount})` : entry.label,
+        ])}
+      />
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-muted-foreground">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-          Loading return requests...
-        </div>
+        <ListSkeleton />
       ) : returns.length === 0 ? (
-        <Card className="p-10 text-center">
-          <RotateCcw className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-
-          <p className="font-medium">No return requests</p>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            When a customer asks to return an order it will show up here.
-          </p>
-
-          <Button asChild variant="secondary" className="mt-4">
-            <Link href="/business/settings">Return settings</Link>
-          </Button>
-        </Card>
+        <EmptyState
+          icon={RotateCcw}
+          title="No return requests"
+          description="When a customer asks to return an order it will show up here."
+          action={
+            <Button asChild variant="secondary">
+              <Link href="/business/settings">Return settings</Link>
+            </Button>
+          }
+        />
       ) : (
         <div className="space-y-4">
           {returns.map((request) => {
@@ -227,11 +222,9 @@ export default function BusinessReturnsPage() {
                         Order #{String(request.orderId).slice(0, 8)}
                       </span>
 
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${ STATUS_STYLES[request.status] || "bg-muted" }`}
-                      >
+                      <StatusBadge tone={STATUS_TONES[request.status]}>
                         {STATUS_LABELS[request.status] || request.status}
-                      </span>
+                      </StatusBadge>
                     </div>
 
                     <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">

@@ -6,7 +6,6 @@ import { useOutletStore } from "@/lib/business/outlet-context";
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 import {
   Boxes,
-  Loader2,
   Trash2,
   Crown,
   AlertTriangle,
@@ -19,19 +18,18 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import Modal from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
+import FormField from "@/components/common/form-field";
+import DataList from "@/components/common/data-list";
+import StatusBadge from "@/components/common/status-badge";
+import SelectField from "@/components/common/select-field";
+import ListSkeleton from "@/components/common/list-skeleton";
 
 const UNITS = ["pcs", "kg", "g", "l", "ml", "pack", "box", "dozen"];
 
-const STATUS_STYLES = {
-  ok: "bg-success-surface text-success",
-  low: "bg-warning-surface text-warning",
-  out: "bg-danger-surface text-danger",
-  expired: "bg-danger-surface text-danger",
-};
+const STATUS_TONES = { ok: "success", low: "warning", out: "danger", expired: "danger" };
 
 const STATUS_LABELS = {
   ok: "In stock",
@@ -147,9 +145,7 @@ export default function BusinessInventoryPage() {
 
   if (loading || !data) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <ListSkeleton />
     );
   }
 
@@ -390,123 +386,114 @@ export default function BusinessInventoryPage() {
   const productName = (productId) =>
     data.products?.find((p) => p.id === productId)?.name || null;
 
+  const columns = [
+    {
+      key: "item",
+      header: "Item",
+      cell: (item) => {
+        const linked = productName(item.productId);
+        return (
+          <>
+            <div className="font-semibold">{item.name}</div>
+            <div className="text-xs text-muted-foreground">
+              {[linked && `linked: ${linked}`, item.sku].filter(Boolean).join(" · ")}
+            </div>
+          </>
+        );
+      },
+    },
+    {
+      key: "stock",
+      header: "Stock",
+      cell: (item) => (
+        <>
+          <div className="font-medium">
+            {item.stockQty} {item.unit}
+          </div>
+          {item.lowStockThreshold > 0 && (
+            <div className="text-xs text-muted-foreground">alert at ≤ {item.lowStockThreshold}</div>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "expiry",
+      header: "Expiry",
+      className: "text-xs text-muted-foreground",
+      cell: (item) => (item.expiryDate ? String(item.expiryDate).slice(0, 10) : "-"),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (item) => (
+        <div className="flex flex-wrap items-center gap-1">
+          <StatusBadge tone={STATUS_TONES[item.status] || "success"}>
+            {STATUS_LABELS[item.status] || "In stock"}
+          </StatusBadge>
+          {!item.isActive && <StatusBadge>Disabled</StatusBadge>}
+        </div>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "text-right",
+      cell: (item) => (
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <Button size="sm" variant="outline" onClick={() => openAdjust(item)}>
+            Adjust
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => openHistory(item)} title="Stock history" aria-label={`Stock history of ${item.name}`}>
+            <History className="h-3.5 w-3.5" />
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => openEdit(item)} title="Edit" aria-label={`Edit ${item.name}`}>
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => toggleActive(item)}>
+            {item.isActive ? "Disable" : "Enable"}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => deleteItem(item)}
+            className="text-danger hover:bg-danger-surface"
+            aria-label={`Delete ${item.name}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {alerts.low + alerts.expiringSoon > 0 && (
         <div className="flex flex-wrap gap-2">
           {alerts.low > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-surface px-3 py-1 text-xs font-medium text-danger">
+            <StatusBadge tone="danger">
               <PackageX className="h-3.5 w-3.5" />
               {alerts.low} need attention
-            </span>
+            </StatusBadge>
           )}
           {alerts.expiringSoon > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-surface px-3 py-1 text-xs font-medium text-warning">
+            <StatusBadge tone="warning">
               <CalendarClock className="h-3.5 w-3.5" />
               {alerts.expiringSoon} expiring within 7 days
-            </span>
+            </StatusBadge>
           )}
         </div>
       )}
 
-      <Card className="p-5">
-        {!items.length ? (
-          <div className="py-10 text-center">
-            <Boxes className="mx-auto h-10 w-10 text-muted-foreground/30" />
-            <p className="mt-3 text-sm text-muted-foreground">
-              No items yet. Add stock items and optionally link them to products
-              so quantities deduct on every completed order.
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y">
-            {items.map((item) => {
-              const linked = productName(item.productId);
-
-              return (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold">{item.name}</span>
-
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${STATUS_STYLES[item.status] || STATUS_STYLES.ok}`}
-                      >
-                        {STATUS_LABELS[item.status] || "In stock"}
-                      </span>
-
-                      {!item.isActive && (
-                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                          Disabled
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {item.stockQty} {item.unit}
-                      {item.lowStockThreshold > 0 &&
-                        ` · alert at ≤ ${item.lowStockThreshold}`}
-                      {linked && ` · linked: ${linked}`}
-                      {item.sku && ` · ${item.sku}`}
-                      {item.expiryDate &&
-                        ` · exp ${String(item.expiryDate).slice(0, 10)}`}
-                    </div>
-                  </div>
-
-                  <div className="flex gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openAdjust(item)}
-                    >
-                      Adjust
-                    </Button>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => openHistory(item)}
-                      className="text-muted-foreground"
-                      title="Stock history"
-                    >
-                      <History className="h-3.5 w-3.5" />
-                    </Button>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => openEdit(item)}
-                      title="Edit"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => toggleActive(item)}
-                    >
-                      {item.isActive ? "Disable" : "Enable"}
-                    </Button>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => deleteItem(item)}
-                      className="text-danger hover:bg-danger-surface"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
+      <DataList
+        columns={columns}
+        rows={items}
+        empty={{
+          icon: Boxes,
+          title: "No items yet",
+          description: "Add stock items and optionally link them to products so quantities deduct on every completed order.",
+        }}
+      />
 
       {/* ADD DIALOG */}
       {showAdd && (
@@ -522,58 +509,36 @@ export default function BusinessInventoryPage() {
           bodyClassName="space-y-3"
         >
             <div className="space-y-3">
-              <div className="space-y-2">
-                <Label htmlFor="inv-name">Name</Label>
+              <FormField label="Name" htmlFor="inv-name">
                 <Input
                   id="inv-name"
                   placeholder="Milk / Cake box / Ribbon roll"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                 />
-              </div>
+              </FormField>
 
-              <div className="space-y-2">
-                <Label htmlFor="inv-product">Linked product (optional)</Label>
-                <select
-                  id="inv-product"
-                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
+              <div className="space-y-1.5">
+                <SelectField
+                  form
+                  label="Linked product (optional)"
                   value={form.productId}
-                  onChange={(e) =>
-                    setForm({ ...form, productId: e.target.value })
-                  }
-                >
-                  <option value=""> - none - </option>
-                  {(data.products || []).map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.name}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-muted-foreground">
-                  Stock deducts automatically when an order containing this
-                  product completes.
-                </p>
+                  onChange={(productId) => setForm({ ...form, productId })}
+                  options={[["", " - none - "], ...(data.products || []).map((product) => [product.id, product.name])]}
+                />
+                <p className="text-xs text-muted-foreground">Stock deducts automatically when an order containing this product completes.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label htmlFor="inv-unit">Unit</Label>
-                  <select
-                    id="inv-unit"
-                    className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                    value={form.unit}
-                    onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                  >
-                    {UNITS.map((unit) => (
-                      <option key={unit} value={unit}>
-                        {unit}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <SelectField
+                  form
+                  label="Unit"
+                  value={form.unit}
+                  onChange={(unit) => setForm({ ...form, unit })}
+                  options={UNITS.map((unit) => [unit, unit])}
+                />
 
-                <div className="space-y-2">
-                  <Label htmlFor="inv-qty">Opening stock</Label>
+                <FormField label="Opening stock" htmlFor="inv-qty">
                   <Input
                     id="inv-qty"
                     type="number"
@@ -584,12 +549,11 @@ export default function BusinessInventoryPage() {
                       setForm({ ...form, stockQty: e.target.value })
                     }
                   />
-                </div>
+                </FormField>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label htmlFor="inv-threshold">Low-stock alert at</Label>
+                <FormField label="Low-stock alert at" htmlFor="inv-threshold">
                   <Input
                     id="inv-threshold"
                     type="number"
@@ -600,10 +564,9 @@ export default function BusinessInventoryPage() {
                       setForm({ ...form, lowStockThreshold: e.target.value })
                     }
                   />
-                </div>
+                </FormField>
 
-                <div className="space-y-2">
-                  <Label htmlFor="inv-expiry">Expiry date</Label>
+                <FormField label="Expiry date" htmlFor="inv-expiry">
                   <Input
                     id="inv-expiry"
                     type="date"
@@ -612,18 +575,17 @@ export default function BusinessInventoryPage() {
                       setForm({ ...form, expiryDate: e.target.value })
                     }
                   />
-                </div>
+                </FormField>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="inv-sku">SKU (optional)</Label>
+              <FormField label="SKU (optional)" htmlFor="inv-sku">
                 <Input
                   id="inv-sku"
                   placeholder="SKU-001"
                   value={form.sku}
                   onChange={(e) => setForm({ ...form, sku: e.target.value })}
                 />
-              </div>
+              </FormField>
             </div>
 
         </Modal>
@@ -643,8 +605,7 @@ export default function BusinessInventoryPage() {
           bodyClassName="space-y-3"
         >
             <div className="space-y-3">
-              <div className="space-y-2">
-                <Label htmlFor="edit-name">Name</Label>
+              <FormField label="Name" htmlFor="edit-name">
                 <Input
                   id="edit-name"
                   value={editForm.name}
@@ -652,48 +613,26 @@ export default function BusinessInventoryPage() {
                     setEditForm({ ...editForm, name: e.target.value })
                   }
                 />
-              </div>
+              </FormField>
 
-              <div className="space-y-2">
-                <Label htmlFor="edit-product">Linked product</Label>
-                <select
-                  id="edit-product"
-                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
+              <SelectField
+                  form
+                  label="Linked product"
                   value={editForm.productId}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, productId: e.target.value })
-                  }
-                >
-                  <option value=""> - none - </option>
-                  {(data.products || []).map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  onChange={(productId) => setEditForm({ ...editForm, productId })}
+                  options={[["", " - none - "], ...(data.products || []).map((product) => [product.id, product.name])]}
+                />
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label htmlFor="edit-unit">Unit</Label>
-                  <select
-                    id="edit-unit"
-                    className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
-                    value={editForm.unit}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, unit: e.target.value })
-                    }
-                  >
-                    {UNITS.map((unit) => (
-                      <option key={unit} value={unit}>
-                        {unit}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <SelectField
+                  form
+                  label="Unit"
+                  value={editForm.unit}
+                  onChange={(unit) => setEditForm({ ...editForm, unit })}
+                  options={UNITS.map((unit) => [unit, unit])}
+                />
 
-                <div className="space-y-2">
-                  <Label htmlFor="edit-threshold">Low-stock alert at</Label>
+                <FormField label="Low-stock alert at" htmlFor="edit-threshold">
                   <Input
                     id="edit-threshold"
                     type="number"
@@ -707,12 +646,11 @@ export default function BusinessInventoryPage() {
                       })
                     }
                   />
-                </div>
+                </FormField>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label htmlFor="edit-expiry">Expiry date</Label>
+                <FormField label="Expiry date" htmlFor="edit-expiry">
                   <Input
                     id="edit-expiry"
                     type="date"
@@ -721,10 +659,9 @@ export default function BusinessInventoryPage() {
                       setEditForm({ ...editForm, expiryDate: e.target.value })
                     }
                   />
-                </div>
+                </FormField>
 
-                <div className="space-y-2">
-                  <Label htmlFor="edit-sku">SKU</Label>
+                <FormField label="SKU" htmlFor="edit-sku">
                   <Input
                     id="edit-sku"
                     value={editForm.sku}
@@ -732,7 +669,7 @@ export default function BusinessInventoryPage() {
                       setEditForm({ ...editForm, sku: e.target.value })
                     }
                   />
-                </div>
+                </FormField>
               </div>
 
               <p className="text-[11px] text-muted-foreground">
@@ -760,26 +697,15 @@ export default function BusinessInventoryPage() {
           bodyClassName="space-y-3"
         >
             <div className="space-y-3">
-              <div className="space-y-2">
-                <Label htmlFor="adj-type">Type</Label>
-                <select
-                  id="adj-type"
-                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
+              <SelectField
+                  form
+                  label="Type"
                   value={adjustForm.type}
-                  onChange={(e) =>
-                    setAdjustForm({ ...adjustForm, type: e.target.value })
-                  }
-                >
-                  {ADJUST_TYPES.map((type) => (
-                    <option key={type.value} value={type.value}>
-                      {type.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  onChange={(type) => setAdjustForm({ ...adjustForm, type })}
+                  options={ADJUST_TYPES.map((type) => [type.value, type.label])}
+                />
 
-              <div className="space-y-2">
-                <Label htmlFor="adj-qty">Quantity</Label>
+              <FormField label="Quantity" htmlFor="adj-qty">
                 <Input
                   id="adj-qty"
                   type="number"
@@ -791,10 +717,9 @@ export default function BusinessInventoryPage() {
                     setAdjustForm({ ...adjustForm, qty: e.target.value })
                   }
                 />
-              </div>
+              </FormField>
 
-              <div className="space-y-2">
-                <Label htmlFor="adj-note">Note (optional)</Label>
+              <FormField label="Note (optional)" htmlFor="adj-note">
                 <Input
                   id="adj-note"
                   placeholder="Supplier delivery / spilled / …"
@@ -803,7 +728,7 @@ export default function BusinessInventoryPage() {
                     setAdjustForm({ ...adjustForm, note: e.target.value })
                   }
                 />
-              </div>
+              </FormField>
             </div>
 
         </Modal>
@@ -831,9 +756,7 @@ export default function BusinessInventoryPage() {
           }
         >
             {loadingHistory ? (
-              <div className="flex justify-center py-8">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              </div>
+              <ListSkeleton />
             ) : !history?.length ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
                 No movements recorded yet.

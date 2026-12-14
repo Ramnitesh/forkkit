@@ -9,7 +9,6 @@ import {
   Crown,
   IndianRupee,
   LayoutGrid,
-  Loader2,
   Percent,
   ShoppingBag,
   Users,
@@ -20,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 import { formatMembershipDate, inr } from "../utils";
+import ListSkeleton from "@/components/common/list-skeleton";
+import StatusBadge from "@/components/common/status-badge";
 
 function UsageActions({ onClose, onAllPlans }) {
   return (
@@ -59,9 +60,7 @@ export default function MembershipUsageScreen({
         <div className="mb-3">
           <UsageActions onClose={onClose} onAllPlans={onAllPlans} />
         </div>
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <ListSkeleton />
       </div>
     );
   }
@@ -215,11 +214,9 @@ export default function MembershipUsageScreen({
                 uses
               </p>
             </div>
-            <span
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold capitalize ${active ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600"}`}
-            >
-              {membership.status}
-            </span>
+            <StatusBadge tone={active ? "success" : "neutral"} className="capitalize">
+            {membership.status}
+          </StatusBadge>
           </div>
         </div>
         <div className="border-t border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs text-muted-foreground sm:px-5 sm:text-sm">

@@ -10,6 +10,7 @@ import Modal from "@/components/ui/modal";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 
 import { inr } from "../utils";
+import SelectField from "@/components/common/select-field";
 
 export default function SharedMembershipDialog({
   open,
@@ -101,42 +102,19 @@ export default function SharedMembershipDialog({
         onSubmit={handleSubmit}
         className="space-y-4"
       >
-        <div>
-          <Label>Plan *</Label>
-          <select
-            value={planId}
-            onChange={(event) => setPlanId(event.target.value)}
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            required
-          >
-            <option value="">Select a plan...</option>
-            {plans.map((plan) => (
-              <option key={plan.id} value={plan.id}>
-                {plan.name} - {inr(plan.price)}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SelectField form label="Plan *" value={planId} onChange={setPlanId} options={[["", "Select a plan..."], ...plans.map((plan) => [plan.id, `${plan.name} - ${inr(plan.price)}`])]} />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <Label>Existing group (optional)</Label>
-            <select
-              value={groupId}
-              onChange={(event) => {
-                setGroupId(event.target.value);
-                if (event.target.value) setGroupName("");
-              }}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              <option value="">No group</option>
-              {groups.map((group) => (
-                <option key={group.id} value={group.id}>
-                  {group.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SelectField
+            form
+            label="Existing group (optional)"
+            value={groupId}
+            onChange={(next) => {
+              setGroupId(next);
+              if (next) setGroupName("");
+            }}
+            options={[["", "No group"], ...groups.map((group) => [group.id, group.name])]}
+          />
           <div>
             <Label>Or new group name</Label>
             <Input

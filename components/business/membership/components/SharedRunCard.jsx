@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 
 import { formatMembershipDate, inr } from "../utils";
+import StatusBadge from "@/components/common/status-badge";
 
 export default function SharedRunCard({
   run,
@@ -84,15 +85,9 @@ export default function SharedRunCard({
                 <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
                   {membership.customerName || "Unnamed member"}
                 </p>
-                <span
-                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium capitalize sm:text-[10px] ${
-                    membership.status === "active"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-neutral-100 text-neutral-600"
-                  }`}
-                >
-                  {membership.status}
-                </span>
+                <StatusBadge tone={membership.status === "active" ? "success" : "neutral"} className="capitalize">
+            {membership.status}
+          </StatusBadge>
               </div>
               <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
                 {inr(membership.remaining)} left

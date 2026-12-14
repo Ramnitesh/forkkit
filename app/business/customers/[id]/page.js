@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -17,6 +17,8 @@ import { CustomerOrders } from "@/components/business/customer-detail/orders-car
 import { WalletHistory } from "@/components/business/customer-detail/wallet-history";
 import { MembershipDialogs } from "@/components/business/customer-detail/membership-dialogs";
 import { statusOf } from "@/components/business/customer-detail/format";
+import ListSkeleton from "@/components/common/list-skeleton";
+import StatusBadge from "@/components/common/status-badge";
 
 function makeRequestKey() {
   return createId();
@@ -277,9 +279,7 @@ export default function CustomerDetailsPage() {
 
   if (loading)
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <ListSkeleton />
     );
   if (!detail)
     return (
@@ -322,11 +322,9 @@ export default function CustomerDetailsPage() {
         >
           <ArrowLeft className="h-4 w-4" /> Customers
         </Link>
-        <span
-          className={`rounded-full px-3 py-1 text-xs font-semibold ${customer.isActive === false ? "bg-danger-surface text-danger-foreground" : "bg-success-surface text-success-foreground"}`}
-        >
+        <StatusBadge tone={customer.isActive === false ? "danger" : "success"}>
           {customer.isActive === false ? "Inactive" : "Active"}
-        </span>
+        </StatusBadge>
       </div>
 
       <CustomerProfileCard

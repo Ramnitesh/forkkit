@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import CustomerGroupsSection from "../components/CustomerGroupsSection";
 import MembershipStatCards from "../components/MembershipStatCards";
 import PlanCard from "../components/PlanCard";
+import EmptyState from "@/components/common/empty-state";
 
 export default function MembershipOverviewScreen({
   plans = [],
@@ -40,13 +41,9 @@ export default function MembershipOverviewScreen({
       </div>
 
       {!plans.length ? (
-        <Card className="mb-8 p-8 text-center">
-          <Crown className="mx-auto h-10 w-10 text-muted-foreground/40" />
-          <h3 className="mt-3 font-semibold">No membership plans yet</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Create a plan like "Gold - ₹999/year, 10% off, 12 free uses".
-          </p>
-        </Card>
+        <div className="mb-8">
+          <EmptyState icon={Crown} title="No membership plans yet" description='Create a plan like "Gold - ₹999/year, 10% off, 12 free uses".' />
+        </div>
       ) : (
         <div className="mb-8 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {plans.map((plan) => (
