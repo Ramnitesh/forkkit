@@ -9,7 +9,7 @@ import { useClientPagination } from "@/components/common/use-client-pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCallback, useEffect, useState } from "react";
-import { Eye, Pencil, Ticket, Trash2 } from "lucide-react";
+import { Eye, Pencil, Ticket, Trash2, Power } from "lucide-react";
 import PageHeader from "@/components/common/page-header";
 import PageSkeleton from "@/components/common/page-skeleton";
 import Modal from "@/components/ui/modal";
@@ -208,6 +208,12 @@ export default function CouponCodesPage() {
           <DataList
             columns={columns}
             rows={pageRows}
+            rowActions={(code) => [
+              { label: "View", icon: Eye, onSelect: () => setViewing(code) },
+              { label: "Edit", icon: Pencil, onSelect: () => setEditing(code) },
+              { label: code.active ? "Deactivate" : "Activate", icon: Power, onSelect: () => toggleCode(code) },
+              { label: "Delete", icon: Trash2, onSelect: () => setPendingDelete(code), destructive: true },
+            ]}
             pagination={pagination}
             itemLabel="codes"
             empty={{ icon: Ticket, title: "No coupon codes yet", description: "Codes you create appear here." }}

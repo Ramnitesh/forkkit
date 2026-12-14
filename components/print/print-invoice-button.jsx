@@ -12,6 +12,47 @@ import {
   printToDevice,
 } from "@/lib/printing/printer-transport";
 
+/* Prints straight away, or opens the print dialog. Errors are shown as a toast. */
+export async function printInvoice(invoiceId) {
+  try {
+    const token = localStorage.getItem("indocia-token");
+    const res = await fetch(`/api/business/invoices/${invoiceId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const payload = await res.json();
+
+    if (!res.ok) throw new Error(payload.error || "Failed to load invoice");
+
+    if (isDirectPrintSupported()) {
+      try {
+        const bytes = buildReceiptBytes(payload, {
+          url: `${window.location.origin}${payload.shareUrl}`,
+        });
+        const deviceName = await printToDevice(bytes);
+
+        toast.success(`Printed on ${deviceName}`);
+        return;
+      } catch (error) {
+        console.error("Direct print failed:", error);
+
+        toast.info(
+          error?.code === "cancel"
+            ? "Printer not selected - opening print dialog instead"
+            : "Couldn't reach the printer - opening print dialog instead",
+        );
+      }
+    }
+
+    const printUrl = `${window.location.origin}${payload.shareUrl}${
+      payload.shareUrl.includes("?") ? "&" : "?"
+    }print=1`;
+
+    window.location.assign(withInvoiceReturnTo(printUrl));
+  } catch (error) {
+    toast.error(error.message);
+  }
+}
+
 /**
  * Print an invoice straight from the dashboard.
  *
@@ -30,46 +71,8 @@ export default function PrintInvoiceButton({
   const run = async () => {
     if (busy) return;
     setBusy(true);
-
-    try {
-      const token = localStorage.getItem("indocia-token");
-      const res = await fetch(`/api/business/invoices/${invoiceId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const payload = await res.json();
-
-      if (!res.ok) throw new Error(payload.error || "Failed to load invoice");
-
-      if (isDirectPrintSupported()) {
-        try {
-          const bytes = buildReceiptBytes(payload, {
-            url: `${window.location.origin}${payload.shareUrl}`,
-          });
-          const deviceName = await printToDevice(bytes);
-
-          toast.success(`Printed on ${deviceName}`);
-          return;
-        } catch (error) {
-          console.error("Direct print failed:", error);
-
-          toast.info(
-            error?.code === "cancel"
-              ? "Printer not selected - opening print dialog instead"
-              : "Couldn't reach the printer - opening print dialog instead",
-          );
-        }
-      }
-
-      const printUrl = `${window.location.origin}${payload.shareUrl}${
-        payload.shareUrl.includes("?") ? "&" : "?"
-      }print=1`;
-
-      window.location.assign(withInvoiceReturnTo(printUrl));
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setBusy(false);
-    }
+    await printInvoice(invoiceId);
+    setBusy(false);
   };
 
   return (

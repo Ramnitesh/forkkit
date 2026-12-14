@@ -2,18 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Wallet,
-  Users,
-  RefreshCcw,
-  Loader2,
-  Check,
-  X,
-  Crown,
-  Search,
-  Plus,
-  Minus,
-} from "lucide-react";
+import { Wallet, Users, RefreshCcw, Loader2, Check, X, Crown, Search, Plus, Minus, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -457,6 +446,7 @@ export default function WalletPanel({ embedded = false }) {
           bare
           columns={customerColumns}
           rows={customerPages.pageRows}
+          rowActions={(c) => [{ label: "Adjust", icon: SlidersHorizontal, onSelect: () => setAdjustCustomer(c) }]}
           pagination={customerPages.pagination}
           itemLabel="customers"
           empty={{

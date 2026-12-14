@@ -7,6 +7,7 @@ import EmptyState from "@/components/common/empty-state";
 import ErrorAlert from "@/components/common/error-alert";
 import ListSkeleton from "@/components/common/list-skeleton";
 import { cn } from "@/lib/utils";
+import RowActions from "@/components/common/row-actions";
 
 const CARD = "rounded-xl border border-border bg-card p-3";
 const CLICKABLE = "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -43,11 +44,27 @@ function DefaultCard({ columns, row }) {
   );
 }
 
+const ACTION_KEYS = new Set(["action", "actions"]);
+
+/* A card with its actions in one menu. A column that only holds a note (no actions) stays. */
+function ActionCard({ columns, row, renderCard, actions }) {
+  const items = (actions || []).filter(Boolean);
+  const shown = columns.filter((column) => !ACTION_KEYS.has(column.key) || (!items.length && column.cell(row)));
+  return (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">{renderCard ? renderCard(row) : <DefaultCard columns={shown} row={row} />}</div>
+      <RowActions actions={items} />
+    </div>
+  );
+}
+
 /*
  * The standard list: a table on wide screens, cards on phones, with loading,
  * error, empty state and pagination.
  *
  * columns: [{ key, header, cell(row), className }]
+ * rowActions: (row) => actions for <RowActions>; phone cards show them in a menu
+ *             in place of the "action"/"actions" column.
  * empty:   props for <EmptyState>
  * pagination: props for <AppPagination>; leave out for a list shown in full.
  * bare:    for a list that already sits inside a card.
@@ -60,6 +77,7 @@ export default function DataList({
   error,
   empty,
   renderCard,
+  rowActions,
   onRowClick,
   pagination,
   itemLabel = "items",
@@ -82,7 +100,13 @@ export default function DataList({
             className={cn(CARD, onRowClick && CLICKABLE)}
             {...openOn(row, onRowClick)}
           >
-            {renderCard ? renderCard(row) : <DefaultCard columns={columns} row={row} />}
+            {rowActions ? (
+              <ActionCard columns={columns} row={row} renderCard={renderCard} actions={rowActions(row)} />
+            ) : renderCard ? (
+              renderCard(row)
+            ) : (
+              <DefaultCard columns={columns} row={row} />
+            )}
           </li>
         ))}
       </ul>

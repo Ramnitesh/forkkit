@@ -54,6 +54,7 @@ export default function UsersTable({ users, onEdit, loading, pagination, searchi
     <DataList
       columns={columnsFor(onEdit)}
       rows={users}
+      rowActions={(user) => [{ label: "Edit", icon: Pencil, onSelect: () => onEdit?.(user) }]}
       loading={loading}
       pagination={pagination}
       itemLabel="users"

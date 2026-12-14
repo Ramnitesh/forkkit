@@ -2,12 +2,13 @@
 
 /* The resources of a business, with their row actions. */
 
-import { Armchair, Pencil, Trash2 } from "lucide-react";
+import { Armchair, Pencil, Trash2, Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TYPE_ICONS } from "./resource-form";
 import StatusBadge from "@/components/common/status-badge";
 import EmptyState from "@/components/common/empty-state";
+import RowActions from "@/components/common/row-actions";
 
 export function ResourceList({
   resources,
@@ -120,7 +121,17 @@ export function ResourceList({
                   </div>
                 </div>
 
-                <div className="flex gap-1.5">
+                <RowActions
+                  className="sm:hidden"
+                  label={`Actions for ${resource.name}`}
+                  actions={[
+                    { label: "Edit", icon: Pencil, onSelect: () => openEdit(resource) },
+                    { label: resource.isActive ? "Disable" : "Enable", icon: Power, onSelect: () => toggleActive(resource) },
+                    { label: "Delete", icon: Trash2, onSelect: () => deleteResource(resource), destructive: true },
+                  ]}
+                />
+
+                <div className="hidden gap-1.5 sm:flex">
                   <Button
                     size="sm"
                     variant="outline"

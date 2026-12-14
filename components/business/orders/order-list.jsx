@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import AppPagination from "@/components/ui/app-pagination";
 import { STAGE_THEMES, DEFAULT_STAGE_THEME, STAGE_HINTS } from "./stage-theme";
 import { OrderCards } from "./order-cards";
 import { OrderTable } from "./order-table";
+import { OrderPayDialog } from "./order-pay-dialog";
+import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
 
 export function OrderList({
   activeStageDef,
@@ -26,6 +29,8 @@ export function OrderList({
   setConfirmDelete,
   workflowStages,
 }) {
+  const [payOrder, setPayOrder] = useState(null);
+
   return (
     <main className="bg-card rounded-xl border border-border shadow-none overflow-hidden">
       <div className="flex flex-col gap-1 px-5 py-3.5 bg-muted/70 border-b border-border sm:flex-row sm:items-center sm:justify-between">
@@ -71,6 +76,7 @@ export function OrderList({
         openInvoice={openInvoice}
         me={me}
         setConfirmDelete={setConfirmDelete}
+        onPay={setPayOrder}
       />
       {/* Desktop Table View */}
       <OrderTable
@@ -85,6 +91,7 @@ export function OrderList({
         openInvoice={openInvoice}
         me={me}
         setConfirmDelete={setConfirmDelete}
+        onPay={setPayOrder}
       />
       <AppPagination
         page={page}
@@ -95,6 +102,11 @@ export function OrderList({
         onPageSizeChange={setPageSize}
         itemLabel="orders"
         className="bg-muted/50"
+      />
+      <OrderPayDialog
+        payment={payOrder && getUpiPaymentForOrder(tenantInfo, payOrder)}
+        customerName={payOrder?.customer?.name}
+        onClose={() => setPayOrder(null)}
       />
     </main>
   );

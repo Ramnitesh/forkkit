@@ -229,6 +229,7 @@ export default function PlatformFollowupsPage() {
       <DataList
         columns={columns}
         rows={pageRows}
+        rowActions={(item) => [{ label: "Follow up", icon: Plus, onSelect: () => openDetail(item) }]}
         loading={loading}
         pagination={pagination}
         itemLabel="stores"

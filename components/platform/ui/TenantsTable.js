@@ -211,6 +211,7 @@ export default function TenantsTable({ tenants, onView, loading, pagination, sea
     <DataList
       columns={columnsFor(onView)}
       rows={tenants}
+      rowActions={(tenant) => [{ label: "View", icon: Eye, onSelect: () => onView(tenant) }]}
       loading={loading}
       pagination={pagination}
       itemLabel="stores"

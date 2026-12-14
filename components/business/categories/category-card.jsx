@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import RowActions from "@/components/common/row-actions";
 
 export default function CategoryCard({
   c,
@@ -105,8 +106,17 @@ export default function CategoryCard({
             </div>
           </div>
 
+          <RowActions
+            className="sm:hidden"
+            label={`Actions for ${c.name}`}
+            actions={[
+              { label: "Edit category", icon: Edit, onSelect: () => openEdit(c) },
+              { label: "Delete category", icon: Trash2, onSelect: () => del(c), destructive: true },
+            ]}
+          />
+
           {/* EDIT AND DELETE - RIGHT SIDE */}
-          <div className="flex shrink-0 gap-1 opacity-70 transition group-hover:opacity-100">
+          <div className="hidden shrink-0 gap-1 opacity-70 transition group-hover:opacity-100 sm:flex">
             <Button
               size="icon"
               variant="ghost"

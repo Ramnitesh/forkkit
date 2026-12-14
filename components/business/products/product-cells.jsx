@@ -145,7 +145,7 @@ export function ProductStock({ product, stockMode, onAdjust, adjusting, compact 
   );
 }
 
-export function ProductActions({ product, showPrint, onPrint, onCopy, onEdit, onDelete, compact = false }) {
+export function ProductActions({ product, showPrint, onPrint, onCopy, onEdit, onDelete }) {
   const actions = [
     showPrint && { key: "print", Icon: Printer, label: `Print label for ${product.name}`, title: "Print label", run: onPrint },
     { key: "copy", Icon: Copy, label: `Copy ${product.name}`, title: "Copy", run: onCopy },
@@ -154,7 +154,7 @@ export function ProductActions({ product, showPrint, onPrint, onCopy, onEdit, on
   ].filter(Boolean);
 
   return (
-    <div className={cn("inline-flex items-center", compact ? "gap-1" : "gap-0.5")} onClick={keepClick}>
+    <div className="inline-flex items-center gap-0.5" onClick={keepClick}>
       {actions.map(({ key, Icon, label, title, run }) => (
         <button
           key={key}
@@ -162,13 +162,13 @@ export function ProductActions({ product, showPrint, onPrint, onCopy, onEdit, on
           onClick={() => run(product)}
           className={cn(
             "grid place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground",
-            compact ? "h-6 w-6 border border-border bg-card" : "h-8 w-8",
+            "h-8 w-8",
             key === "delete" && "hover:bg-rose-50 hover:text-rose-600",
           )}
           aria-label={label}
           title={title}
         >
-          <Icon className={compact ? "h-3 w-3" : "h-4 w-4"} />
+          <Icon className="h-4 w-4" />
         </button>
       ))}
     </div>

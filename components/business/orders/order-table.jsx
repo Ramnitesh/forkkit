@@ -1,10 +1,10 @@
 "use client";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Clock, CalendarClock, Receipt, Trash2 } from "lucide-react";
+import { Clock, CalendarClock, Receipt, Smartphone, Trash2 } from "lucide-react";
 import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
 import { stageKeyForStatus } from "@/lib/orders/order-status-config";
-import UpiPayButton from "@/components/payment/upi-pay-button";
+import { Button } from "@/components/ui/button";
 import { canAccess } from "@/lib/auth/permissions";
 import { STAGE_THEMES, DEFAULT_STAGE_THEME, getPaymentState } from "./stage-theme";
 import { formatRowTime, formatRowDate, inr } from "./format";
@@ -22,6 +22,7 @@ export function OrderTable({
   openInvoice,
   me,
   setConfirmDelete,
+  onPay,
 }) {
   return (
     <div className="hidden overflow-x-auto lg:block">
@@ -250,12 +251,19 @@ export function OrderTable({
                 <TableCell className="py-4 px-3 text-right">
                   <div className="inline-flex items-center justify-end gap-1">
                     {upiPayment && (
-                      <UpiPayButton
-                        payment={upiPayment}
+                      <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         className="h-8 px-2 text-[11px]"
-                      />
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onPay(o);
+                        }}
+                      >
+                        <Smartphone className="h-4 w-4" />
+                        Pay Now
+                      </Button>
                     )}
                     {(rowIsCompleted ||
                       (o.invoiceId &&

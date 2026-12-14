@@ -2,15 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Building2,
-  Plus,
-  Trash2,
-  Crown,
-  MapPin,
-  Phone,
-  Pencil,
-} from "lucide-react";
+import { Building2, Plus, Trash2, Crown, MapPin, Phone, Pencil, Power } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -322,6 +314,11 @@ export default function BusinessOutletsPage() {
       <DataList
         columns={columns}
         rows={outlets}
+        rowActions={(outlet) => [
+          { label: "Edit", icon: Pencil, onSelect: () => openEdit(outlet) },
+          { label: outlet.isActive ? "Disable" : "Enable", icon: Power, onSelect: () => toggleActive(outlet) },
+          { label: "Delete", icon: Trash2, onSelect: () => deleteOutlet(outlet), destructive: true },
+        ]}
         empty={{
           icon: Building2,
           title: "No outlets yet",

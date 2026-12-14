@@ -2,20 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ReceiptText,
-  Search,
-  RefreshCcw,
-  MessageCircle,
-  ExternalLink,
-  XCircle,
-  Crown,
-} from "lucide-react";
+import { ReceiptText, Search, RefreshCcw, MessageCircle, ExternalLink, XCircle, Crown, Printer } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import PrintInvoiceButton from "@/components/print/print-invoice-button";
+import PrintInvoiceButton, { printInvoice } from "@/components/print/print-invoice-button";
 
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
@@ -271,6 +263,11 @@ export default function BusinessInvoicesPage() {
       <DataList
         columns={columns}
         rows={invoices}
+        rowActions={(invoice) => [
+          { label: "Share", icon: MessageCircle, onSelect: () => shareInvoice(invoice) },
+          { label: "Print", icon: Printer, onSelect: () => printInvoice(invoice.id) },
+          { label: "Open invoice", icon: ExternalLink, onSelect: () => openInvoice(invoice) },
+        ]}
         itemLabel="invoices"
         empty={{
           icon: ReceiptText,

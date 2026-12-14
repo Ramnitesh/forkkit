@@ -7,6 +7,7 @@ import { useClientPagination } from "@/components/common/use-client-pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill, inr } from "./pills";
+import { Check, X, IndianRupee } from "lucide-react";
 
 function columnsFor(payoutAction) {
   return [
@@ -46,6 +47,19 @@ function columnsFor(payoutAction) {
   ];
 }
 
+function actionsFor(payout, payoutAction) {
+  if (payout.status === "pending") {
+    return [
+      { label: "Approve", icon: Check, onSelect: () => payoutAction(payout, "approve") },
+      { label: "Reject", icon: X, onSelect: () => payoutAction(payout, "reject"), destructive: true },
+    ];
+  }
+  if (payout.status === "approved") {
+    return [{ label: "Mark paid", icon: IndianRupee, onSelect: () => payoutAction(payout, "paid") }];
+  }
+  return [];
+}
+
 export function PayoutsTab({ periodMonth, setPeriodMonth, generateBatch, payouts, payoutAction }) {
   const { pageRows, pagination } = useClientPagination(payouts);
 
@@ -65,6 +79,7 @@ export function PayoutsTab({ periodMonth, setPeriodMonth, generateBatch, payouts
       <DataList
         columns={columnsFor(payoutAction)}
         rows={pageRows}
+        rowActions={(payout) => actionsFor(payout, payoutAction)}
         pagination={pagination}
         itemLabel="payouts"
         empty={{ title: "No payouts yet" }}

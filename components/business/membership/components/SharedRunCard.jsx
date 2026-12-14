@@ -14,6 +14,7 @@ import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 
 import { formatMembershipDate, inr } from "../utils";
 import StatusBadge from "@/components/common/status-badge";
+import RowActions from "@/components/common/row-actions";
 
 export default function SharedRunCard({
   run,
@@ -120,7 +121,26 @@ export default function SharedRunCard({
                 </p>
               )}
             </div>
-            <div className="flex shrink-0 items-center gap-0.5 self-center sm:gap-1">
+            <RowActions
+              className="self-center sm:hidden"
+              label={`Actions for ${membership.customerName || "member"}`}
+              actions={[
+                { label: "View details", icon: ChevronRight, onSelect: () => onOpenUsage?.(membership.id) },
+                membership.status === "active" && { label: "Add funds", icon: Plus, onSelect: () => onTopup?.(membership) },
+                membership.status === "active" && {
+                  label: "Cancel membership",
+                  icon: XCircle,
+                  onSelect: () => onAction?.({ type: "cancel", membership }),
+                },
+                !Number(membership.usesCount || 0) && {
+                  label: "Delete duplicate",
+                  icon: Trash2,
+                  onSelect: () => onAction?.({ type: "delete", membership }),
+                  destructive: true,
+                },
+              ]}
+            />
+            <div className="hidden shrink-0 items-center gap-1 self-center sm:flex">
               {membership.status === "active" && (
                 <>
                   <Button
@@ -132,10 +152,9 @@ export default function SharedRunCard({
                       event.stopPropagation();
                       onTopup?.(membership);
                     }}
-                    className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
+                    className="h-8 px-2.5"
                   >
-                    <Plus className="h-3.5 w-3.5 sm:hidden" />
-                    <span className="hidden text-xs sm:inline">Add funds</span>
+                    <span className="text-xs">Add funds</span>
                   </Button>
                   <Button
                     size="sm"
@@ -146,10 +165,9 @@ export default function SharedRunCard({
                       event.stopPropagation();
                       onAction?.({ type: "cancel", membership });
                     }}
-                    className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
+                    className="h-8 px-2.5"
                   >
-                    <XCircle className="h-3.5 w-3.5 sm:hidden" />
-                    <span className="hidden text-xs sm:inline">Cancel</span>
+                    <span className="text-xs">Cancel</span>
                   </Button>
                 </>
               )}
@@ -162,10 +180,10 @@ export default function SharedRunCard({
                   event.stopPropagation();
                   onOpenUsage?.(membership.id);
                 }}
-                className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2"
+                className="h-8 px-2 text-violet-700 hover:text-violet-900"
               >
-                <span className="hidden text-xs sm:inline">View</span>
-                <ChevronRight className="h-4 w-4 sm:ml-0.5" />
+                <span className="text-xs">View</span>
+                <ChevronRight className="h-4 w-4 ml-0.5" />
               </Button>
               {!Number(membership.usesCount || 0) && (
                 <Button
@@ -177,10 +195,9 @@ export default function SharedRunCard({
                     event.stopPropagation();
                     onAction?.({ type: "delete", membership });
                   }}
-                  className="h-8 w-8 p-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:w-auto sm:px-2"
+                  className="h-8 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span className="hidden text-xs sm:inline">Delete</span>
+                  <span className="text-xs">Delete</span>
                 </Button>
               )}
             </div>

@@ -152,6 +152,9 @@ export default function FeaturePaymentRequests({ requests = [], loading, onView 
     <DataList
       columns={columnsFor(onView)}
       rows={pageRows}
+      rowActions={(request) => [
+        { label: statusOf(request) === "pending" ? "Review" : "Details", icon: Eye, onSelect: () => onView(request) },
+      ]}
       pagination={pagination}
       loading={loading}
       itemLabel="requests"

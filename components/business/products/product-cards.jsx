@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
-import { ProductIdentity, ProductPrice, ProductStock, ProductActions, stockOf } from "./product-cells";
+import { ChevronRight, Printer, Copy, Edit, Trash2 } from "lucide-react";
+import { ProductIdentity, ProductPrice, ProductStock, stockOf } from "./product-cells";
 import { CategoryHeading, EmptyCategory } from "./category-heading";
+import RowActions from "@/components/common/row-actions";
 
 /* Phone view: compact divided rows, as on the orders page. */
 export function ProductCards({ groups, identity, stockProps, actionProps, openEdit, openNewInCat, addDisabled, labels }) {
@@ -49,7 +50,15 @@ export function ProductCards({ groups, identity, stockProps, actionProps, openEd
                 ) : (
                   <span />
                 )}
-                <ProductActions product={product} compact {...actionProps} />
+                <RowActions
+                  label={`Actions for ${product.name}`}
+                  actions={[
+                    actionProps.showPrint && { label: "Print label", icon: Printer, onSelect: () => actionProps.onPrint(product) },
+                    { label: "Edit", icon: Edit, onSelect: () => actionProps.onEdit(product) },
+                    { label: "Copy", icon: Copy, onSelect: () => actionProps.onCopy(product) },
+                    { label: "Delete", icon: Trash2, onSelect: () => actionProps.onDelete(product), destructive: true },
+                  ]}
+                />
               </div>
             </div>
           ))}

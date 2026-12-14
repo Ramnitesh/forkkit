@@ -2,7 +2,7 @@
 
 /* Search, add and manage partner accounts. */
 
-import { Plus, Users } from "lucide-react";
+import { Plus, Users, Check, X, Ban, RotateCcw } from "lucide-react";
 
 import DataList from "@/components/common/data-list";
 import FormField from "@/components/common/form-field";
@@ -51,6 +51,19 @@ function columnsFor({ approve, reject, changeStatus }) {
       ),
     },
   ];
+}
+
+function actionsFor(account, { approve, reject, changeStatus }) {
+  if (account.status === "pending_approval") {
+    return [
+      { label: "Approve", icon: Check, onSelect: () => approve(account) },
+      { label: "Reject", icon: X, onSelect: () => reject(account), destructive: true },
+    ];
+  }
+  if (account.status === "active") {
+    return [{ label: "Suspend", icon: Ban, onSelect: () => changeStatus(account, "suspended"), destructive: true }];
+  }
+  return [{ label: "Reactivate", icon: RotateCcw, onSelect: () => changeStatus(account, "active") }];
 }
 
 export function PartnersTab({
@@ -103,6 +116,7 @@ export function PartnersTab({
       <DataList
         columns={columnsFor({ approve, reject, changeStatus })}
         rows={pageRows}
+        rowActions={(account) => actionsFor(account, { approve, reject, changeStatus })}
         loading={!overview}
         pagination={pagination}
         itemLabel="partners"

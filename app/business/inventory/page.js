@@ -4,16 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useOutletStore } from "@/lib/business/outlet-context";
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
-import {
-  Boxes,
-  Trash2,
-  Crown,
-  AlertTriangle,
-  CalendarClock,
-  PackageX,
-  History,
-  Pencil,
-} from "lucide-react";
+import { Boxes, Trash2, Crown, AlertTriangle, CalendarClock, PackageX, History, Pencil, SlidersHorizontal, Power } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -488,6 +479,13 @@ export default function BusinessInventoryPage() {
       <DataList
         columns={columns}
         rows={items}
+        rowActions={(item) => [
+          { label: "Adjust", icon: SlidersHorizontal, onSelect: () => openAdjust(item) },
+          { label: "Stock history", icon: History, onSelect: () => openHistory(item) },
+          { label: "Edit", icon: Pencil, onSelect: () => openEdit(item) },
+          { label: item.isActive ? "Disable" : "Enable", icon: Power, onSelect: () => toggleActive(item) },
+          { label: "Delete", icon: Trash2, onSelect: () => deleteItem(item), destructive: true },
+        ]}
         empty={{
           icon: Boxes,
           title: "No items yet",

@@ -203,6 +203,7 @@ export default function PlatformTeamPage() {
       <DataList
         columns={columns}
         rows={pageRows}
+        rowActions={(user) => [{ label: "Edit", icon: Pencil, onSelect: () => openEdit(user) }]}
         loading={loading}
         pagination={pagination}
         itemLabel="members"

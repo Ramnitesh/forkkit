@@ -1,11 +1,10 @@
 "use client";
 
-import { ChevronRight, CalendarClock, Receipt, Trash2 } from "lucide-react";
+import { ChevronRight, CalendarClock, Receipt, Smartphone, Trash2 } from "lucide-react";
 import { stageKeyForStatus } from "@/lib/orders/order-status-config";
 import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
-import UpiPayButton from "@/components/payment/upi-pay-button";
 import { canAccess } from "@/lib/auth/permissions";
-import { Button } from "@/components/ui/button";
+import RowActions from "@/components/common/row-actions";
 import { getPaymentState, PAYMENT_STATE_STYLES } from "./stage-theme";
 import { inr, formatRowTime, formatRowDate } from "./format";
 
@@ -20,6 +19,7 @@ export function OrderCards({
   openInvoice,
   me,
   setConfirmDelete,
+  onPay,
 }) {
   return (
     <div className="divide-y divide-border lg:hidden">
@@ -170,46 +170,22 @@ export function OrderCards({
               </span>
 
               <div className="ml-auto flex shrink-0 items-center">
-                {upiPayment && (
-                  <div onClick={(event) => event.stopPropagation()}>
-                    <UpiPayButton
-                      payment={upiPayment}
-                      size="sm"
-                      className="mr-1 h-6 px-1.5 text-[10px]"
-                    />
-                  </div>
-                )}
-
-                {(rowStageKey === "completed" ||
-                  (o.invoiceId && o.invoiceStatus === "issued")) && (
-                  <button
-                    type="button"
-                    title="View invoice"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      openInvoice(o);
-                    }}
-                    className="mr-1 inline-flex h-6 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-[10px] font-semibold text-muted-foreground hover:text-primary"
-                  >
-                    <Receipt className="h-3 w-3" />
-                  </button>
-                )}
-
-                {canAccess(me?.permissions, "orders", "delete") && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    title="Delete record"
-                    aria-label="Delete record"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setConfirmDelete({ open: true, order: o });
-                    }}
-                    className="h-6 w-6 rounded-md border border-border bg-card p-1 text-muted-foreground hover:border-red-300 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                )}
+                <RowActions
+                  actions={[
+                    upiPayment && { label: "Pay Now", icon: Smartphone, onSelect: () => onPay(o) },
+                    (rowStageKey === "completed" || (o.invoiceId && o.invoiceStatus === "issued")) && {
+                      label: "View invoice",
+                      icon: Receipt,
+                      onSelect: () => openInvoice(o),
+                    },
+                    canAccess(me?.permissions, "orders", "delete") && {
+                      label: "Delete record",
+                      icon: Trash2,
+                      onSelect: () => setConfirmDelete({ open: true, order: o }),
+                      destructive: true,
+                    },
+                  ]}
+                />
               </div>
             </div>
           </div>
