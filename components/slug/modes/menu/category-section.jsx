@@ -4,13 +4,13 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Plus, Minus } from "lucide-react";
-import { getTenantUrl } from "@/lib/navigation";
-import { productRef } from "@/lib/product-slug";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { productRef } from "@/lib/catalog/product-slug";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import {
   useStorefrontSession,
 } from "@/components/slug/common/storefront-session-provider";
-import { normalizeProductValue } from "@/lib/product-types";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 

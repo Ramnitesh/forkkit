@@ -1,8 +1,8 @@
 import Link from "next/link";
 
 import JsonLd from "@/components/seo/json-ld";
-import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
-import { loadProductIndex } from "@/lib/seo-directory";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/marketing/seo";
+import { loadProductIndex } from "@/lib/marketing/seo-directory";
 
 export const dynamic = "force-dynamic";
 

@@ -1,11 +1,11 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import {
   getResourceBookingAvailability,
   normalizeResourceIds,
-} from "@/lib/bookings";
+} from "@/lib/bookings/bookings";
 
 /**
  * GET /api/business/resources/availability

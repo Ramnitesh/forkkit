@@ -1,9 +1,9 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
-import { normalizePhone, phoneLookupValues } from "@/lib/phone";
-import { verifyLoginOtp } from "@/lib/phone-auth";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
+import { verifyLoginOtp } from "@/lib/auth/phone-auth";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * POST /api/business/user/update-phone

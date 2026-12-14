@@ -4,7 +4,7 @@ import {
   sanitizeVariantCombinations,
   resolveVariantPricingMode,
   validateVariantCombinations,
-} from "@/lib/variant-combinations";
+} from "@/lib/catalog/variant-combinations";
 import { schemaFor } from "./product-codes";
 import { createBarcode } from "./barcode";
 

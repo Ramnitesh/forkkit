@@ -23,33 +23,33 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
-import { getTenantUrl } from "@/lib/navigation";
-import { withInvoiceReturnTo } from "@/lib/invoice-share";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import {
   getStoredCustomer,
   customerAuthHeaders,
-} from "@/lib/customer-session";
-import { getOrderStatusLabel } from "@/lib/order-status";
+} from "@/lib/auth/customer-session";
+import { getOrderStatusLabel } from "@/lib/orders/order-status";
 import {
   getStatusLabel,
   kindForMode,
   resolveOrderStatusSettings,
-} from "@/lib/order-status-config";
+} from "@/lib/orders/order-status-config";
 import {
   canPayOnline,
   getOrderAmountDue,
   getUpiPaymentForOrder,
   isUpiEnabled,
-} from "@/lib/payment-settings";
-import { canRequestReturn, resolveReturnSettings } from "@/lib/return-settings";
+} from "@/lib/payments/payment-settings";
+import { canRequestReturn, resolveReturnSettings } from "@/lib/business/return-settings";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import OrderItemOptions from "@/components/business/OrderItemOptions";
-import { resolveProductMessage } from "@/lib/product-message";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
 import {
   formatStaySummary,
   hasStayDetails,
   stayDetailsFromOrder,
-} from "@/lib/stay-details";
+} from "@/lib/bookings/stay-details";
 import UpiPayButton from "@/components/payment/upi-pay-button";
 import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
 import OnlinePayButton from "@/components/payment/online-pay-button";

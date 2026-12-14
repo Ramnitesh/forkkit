@@ -14,10 +14,10 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
-const { addFreeFeature } = await import("../../../lib/feature-free.js");
-const { getActiveFeatures, grantFeature, revokeFeature, deactivateFeature } = await import("../../../lib/features.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
+const { addFreeFeature } = await import("../../../lib/growth/feature-free.js");
+const { getActiveFeatures, grantFeature, revokeFeature, deactivateFeature } = await import("../../../lib/growth/features.js");
 
 let db;
 let before_ = [];

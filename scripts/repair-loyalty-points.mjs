@@ -9,7 +9,7 @@
  * point" can save 100 - meaning 100 points per 100, i.e. 1 point per
  * rupee. A 159 order then banks 159 points instead of 1.
  *
- *   earned = Math.floor((total / 100) * pointsRate)     lib/wallet.js
+ *   earned = Math.floor((total / 100) * pointsRate)     lib/growth/wallet.js
  *
  * WHY THIS SUBTRACTS A DELTA RATHER THAN RECOMPUTING
  * ----------------------------------------------------
@@ -86,7 +86,7 @@ const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL || process.env.POSTGRES_URL,
 });
 
-/** Same formula as computePointsEarned in lib/wallet.js. */
+/** Same formula as computePointsEarned in lib/growth/wallet.js. */
 const correctPointsFor = (total, rate) => {
   const r = Math.max(0, Math.floor(rate));
 

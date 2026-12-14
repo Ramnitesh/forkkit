@@ -3,15 +3,15 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useMemo } from "react";
 import { Loader2 } from "lucide-react";
-import { useOutletStore } from "@/lib/outlet-context";
-import { hasPermission } from "@/lib/permissions";
+import { useOutletStore } from "@/lib/business/outlet-context";
+import { hasPermission } from "@/lib/auth/permissions";
 import { getPosConfig } from "@/lib/pos/industry-config";
 import {
   resolveOrderStatusSettings,
   withCurrentStatusOption,
   statusOptionsForKind,
   canonicalStatusKey,
-} from "@/lib/order-status-config";
+} from "@/lib/orders/order-status-config";
 import { isResourceMode } from "@/components/pos/workspace/helpers";
 import { useRegisterState } from "@/components/pos/workspace/use-register-state";
 import { useUnsavedGuard } from "@/components/pos/workspace/use-unsaved-guard";
@@ -49,7 +49,7 @@ import {
 } from "@/components/pos/shared/pos-dialogs";
 import { searchCustomers } from "@/lib/pos/api";
 import PosProductOptionsDialog from "@/components/pos/catalog/pos-product-options-dialog";
-import { resolvePaymentSettings } from "@/lib/payment-settings";
+import { resolvePaymentSettings } from "@/lib/payments/payment-settings";
 import { StatusDialog } from "@/components/pos/workspace/status-dialog";
 import { UnsavedPill } from "@/components/pos/workspace/unsaved-pill";
 
@@ -117,7 +117,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const posConfig = useMemo(() => getPosConfig(tenant), [tenant]);
 
   /*
-   * The tenant's resolved status workflows (lib/order-status-config.js):
+   * The tenant's resolved status workflows (lib/orders/order-status-config.js):
    * the register's status stepper and its change dialog follow the same
    * renamed / hidden steps the orders list reads. Falls back to the
    * canonical workflow until the bootstrap answers.

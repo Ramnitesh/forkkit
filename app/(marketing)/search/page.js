@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { loadSearchResults } from "@/lib/seo-directory";
+import { loadSearchResults } from "@/lib/marketing/seo-directory";
 
 export const dynamic = "force-dynamic";
 

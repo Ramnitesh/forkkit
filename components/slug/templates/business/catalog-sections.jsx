@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { productRef } from "@/lib/product-slug";
+import { productRef } from "@/lib/catalog/product-slug";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getDefaultIndustrySetup } from "@/lib/industry-setup";
+import { getDefaultIndustrySetup } from "@/lib/business/industry-setup";
 import { DRAFT_KEY, INITIAL_FORM, STEP_KEY } from "./constants";
 
 /* Restores a half-finished signup after a refresh and keeps saving it. */

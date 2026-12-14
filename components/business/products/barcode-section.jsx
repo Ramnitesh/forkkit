@@ -3,7 +3,7 @@
 import { Barcode, ArrowUpRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Label } from "@/components/ui/label";
-import { featureDetailsHref } from "@/lib/feature-upgrade";
+import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { createBarcode } from "./barcode";

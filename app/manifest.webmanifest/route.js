@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 
-import brandTheme from "@/lib/brand-theme";
+import brandTheme from "@/lib/storefront/brand-theme";
 
 export async function GET(request) {
   const isSite = request.nextUrl.searchParams.get("variant") === "site";

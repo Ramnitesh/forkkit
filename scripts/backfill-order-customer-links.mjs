@@ -32,7 +32,7 @@
  *   2. Rewrites `orders.customer->>'phone'` into canonical 10-digit form.
  *
  * Both steps are driven by the same `normalizePhone` the application now
- * uses (lib/phone.js), so a number this script links is a number the running
+ * uses (lib/core/phone.js), so a number this script links is a number the running
  * app can also match.
  *
  * ROWS IT DELIBERATELY DOES NOT TOUCH
@@ -64,7 +64,7 @@
  * Dry run is the default and prints exactly what --apply would do.
  */
 
-import { normalizePhone } from "../lib/phone.js";
+import { normalizePhone } from "../lib/core/phone.js";
 
 const argv = process.argv.slice(2);
 
@@ -111,7 +111,7 @@ console.log(
 
 /*
  * Mirror of ensureCustomerRecord's normalization: digits only, then the
- * country-code / trunk-prefix repairs lib/phone.js performs.
+ * country-code / trunk-prefix repairs lib/core/phone.js performs.
  *
  * Customers are matched through this same function in JS rather than in SQL
  * so the script and the application can never disagree about what a phone

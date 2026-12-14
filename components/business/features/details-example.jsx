@@ -1,9 +1,9 @@
 "use client";
 
 import { Settings2, Clock3, X, ArrowRight } from "lucide-react";
-import { FEATURES } from "@/lib/modules";
+import { FEATURES } from "@/lib/business/modules";
 import { Button } from "@/components/ui/button";
-import { replaceTopBackLayer } from "@/lib/navigation";
+import { replaceTopBackLayer } from "@/lib/business/navigation";
 import { getFeatureGuide, getRequirementLabels } from "./feature-utils";
 
 export function DetailsExample({

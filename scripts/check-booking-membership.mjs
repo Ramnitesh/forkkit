@@ -8,7 +8,7 @@
  *   2. The membership opt-in staying ticked after the customer link was
  *      cleared or the phone number replaced.
  *
- * These mirror the server guards in lib/membership.js - the storefront must
+ * These mirror the server guards in lib/growth/membership.js - the storefront must
  * never promise a discount the server will refuse, nor hide one it will
  * happily grant.
  */
@@ -19,7 +19,7 @@ import {
   isCustomerLinked,
   maskPhone,
   normalizePhone,
-} from "../lib/booking-membership.js";
+} from "../lib/bookings/booking-membership.js";
 
 let failures = 0;
 

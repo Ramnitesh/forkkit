@@ -60,7 +60,7 @@ export function useCreateEffects({
       /*
        * Advisory only against the roster the tenant actually has. The
        * owner - the default assignee while there is no staff yet, see
-       * lib/assign-staff.js - and anyone who has since left the team are
+       * lib/bookings/assign-staff.js - and anyone who has since left the team are
        * not on that roster, so the check could only ever come back "No
        * shift covers this time": noise on every record of a new business
        * that has no shifts to be covered by.

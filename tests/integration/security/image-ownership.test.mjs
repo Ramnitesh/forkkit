@@ -16,8 +16,8 @@ process.env.DATABASE_URL = url;
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { signToken } = await import("../../../lib/auth.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { signToken } = await import("../../../lib/auth/auth.js");
 const images = await import("../../../app/api/(private)/business/delete-image/route.js");
 const folders = await import("../../../app/api/(private)/business/delete-folder/route.js");
 

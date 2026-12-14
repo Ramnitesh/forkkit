@@ -10,7 +10,7 @@ import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import {
   getStoredCustomer,
   customerAuthHeaders,
-} from "@/lib/customer-session";
+} from "@/lib/auth/customer-session";
 import { inr, tintOver } from "./format";
 
 /* =========================================================

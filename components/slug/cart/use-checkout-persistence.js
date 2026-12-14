@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
-import { readCartCheckout, writeCartCheckout } from "@/lib/cart-checkout";
+import { readCartCheckout, writeCartCheckout } from "@/lib/orders/cart-checkout";
 
 export function useCheckoutPersistence({
   slug,

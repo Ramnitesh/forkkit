@@ -17,9 +17,9 @@ import {
   addonKeyForIndex,
   buildProductSelection,
   variantKeyForIndex,
-} from "@/lib/product-options";
-import { resolveProductMessage } from "@/lib/product-message";
-import { usesVariantCombinations } from "@/lib/variant-combinations";
+} from "@/lib/catalog/product-options";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
+import { usesVariantCombinations } from "@/lib/catalog/variant-combinations";
 
 /**
  * POS product options sheet. Unlike the old add-on-only dialog this supports

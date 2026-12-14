@@ -2,7 +2,7 @@
 
 import { useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
-import { safeInvoiceReturnTo } from "@/lib/invoice-share";
+import { safeInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import { printPaymentSlip } from "@/lib/pos/print";
 
 /* Clearing, leaving, the payment slip and keyboard shortcuts. */

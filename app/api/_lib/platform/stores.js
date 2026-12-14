@@ -3,8 +3,8 @@
  * app/api/(private)/platform/route.js after it has checked the permission.
  * A handler returns nothing when the action is not one of its own.
  */
-import { setTenantAccess, TENANT_STATUSES, DEFAULT_SUSPENSION_REASON } from "@/lib/tenant-access";
-import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform-audit";
+import { setTenantAccess, TENANT_STATUSES, DEFAULT_SUSPENSION_REASON } from "@/lib/auth/tenant-access";
+import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform/platform-audit";
 import { json } from "@/api/_lib/platform/shared";
 
 export async function storesGet(context) {

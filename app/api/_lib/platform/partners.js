@@ -3,8 +3,8 @@
  * app/api/(private)/platform/route.js after it has checked the permission.
  * A handler returns nothing when the action is not one of its own.
  */
-import { getDb } from "@/lib/mongodb";
-import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform-audit";
+import { getDb } from "@/lib/core/mongodb";
+import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform/platform-audit";
 import {
   listPartnerAccounts,
   listPartnerTeamsWithReferrals,
@@ -16,8 +16,8 @@ import {
   setPartnerAccountStatus,
   getPartnerSettings,
   updatePartnerSettings,
-} from "@/lib/partners";
-import { listAllCommissions, reverseCommissionsForPayment } from "@/lib/partner-commission";
+} from "@/lib/partner/partners";
+import { listAllCommissions, reverseCommissionsForPayment } from "@/lib/partner/partner-commission";
 import {
   createPayoutBatch,
   approvePayout,
@@ -25,7 +25,7 @@ import {
   rejectPayout,
   listPayouts,
   getPayoutCommissions,
-} from "@/lib/partner-payouts";
+} from "@/lib/partner/partner-payouts";
 import { json } from "@/api/_lib/platform/shared";
 
 export async function partnersGet(context) {

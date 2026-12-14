@@ -13,10 +13,10 @@ Customer Login, Invoices, Resources, Inventory, Modular Billing.
 - Phase 5 (multi-outlet): **DONE** - outlets table + outletId scoping on
   products/categories/orders/resources/customers/users/inventory; outlets
   API + dashboard page; storefront selector; checkout + availability wiring;
-  plan allowance Business=1 / Growth=unlimited (`lib/outlets.js`).
+  plan allowance Business=1 / Growth=unlimited (`lib/business/outlets.js`).
 - Phase 6 (resources): **DONE**
 - Phase 7 (inventory): **DONE** - inventory_items + stock_movements;
-  auto-deduct on completion / restore on cancel (`lib/inventory.js`);
+  auto-deduct on completion / restore on cancel (`lib/orders/inventory.js`);
   inventory API + dashboard page; dashboard alerts.
 - Phase 8 (modular billing/gating): **DONE** - `requireModule()` in
   `app/api/_lib/auth.js` (403 + upgradeRequired); plan features seeded with
@@ -41,12 +41,12 @@ pages has since been added.
 
 Verified against the current codebase:
 
-- **DB**: PostgreSQL via `pg` pool (`lib/mongodb.js`). These phases added their
+- **DB**: PostgreSQL via `pg` pool (`lib/core/mongodb.js`). These phases added their
   schema in `ensureSchema()`. A migration runner now exists (`migrations/`,
   `npm run migrate`): put new schema changes there.
 - **IDs / columns**: text UUIDs (`crypto.randomUUID()` / `uuid`), camelCase
   quoted columns (`"tenantId"`, `"createdAt"`), jsonb for blobs.
-- **Auth**: custom HS256 JWT (`lib/auth.js`), `requireAuth(request, roles)`
+- **Auth**: custom HS256 JWT (`lib/auth/auth.js`), `requireAuth(request, roles)`
   from `app/api/_lib/auth.js`. Business roles today: `owner`, `manager`,
   `super_admin`. Token + user in localStorage (`indocia-token` /
   `indocia-user`).
@@ -57,7 +57,7 @@ Verified against the current codebase:
 - **API layout**: route handlers under `app/api/(public)/...` and
   `app/api/(private)/business/...` using `json()` / `err()` helpers.
 - **UI**: Next 15 App Router, shadcn (`components/ui`), zustand
-  (`lib/tenant-store.js`), sonner, lucide, tailwind. Storefront under
+  (`lib/business/tenant-store.js`), sonner, lucide, tailwind. Storefront under
   `app/t/[slug]`, dashboard under `app/business`.
 - **Subscriptions**: `lib/subscription.js` with Free/Business/Growth plans
   (365-day paid, lifetime free, expiry auto-downgrade). Per the decision:
@@ -79,7 +79,7 @@ Verified against the current codebase:
 | Inventory             | ❌   | ❌       | ✅     |
 | Multi-Outlet          | ❌   | ❌       | ✅ (1 outlet on Business) |
 
-Enforced in one place: `lib/modules.js` (catalog + `tenantHasModule()`),
+Enforced in one place: `lib/business/modules.js` (catalog + `tenantHasModule()`),
 `requireModule()` wrapper for private APIs, and nav-gating in
 `app/business/layout.js`.
 
@@ -101,7 +101,7 @@ Enforced in one place: `lib/modules.js` (catalog + `tenantHasModule()`),
 
 **Code**
 
-3. `lib/modules.js` - `MODULE_CATALOG` (key, label, description, minPlan,
+3. `lib/business/modules.js` - `MODULE_CATALOG` (key, label, description, minPlan,
    icon), `getEnabledModules(planSlug)`, `tenantHasModule(tenant, key)`,
    `requireModule(key)` API wrapper (403 + upgrade hint when missing).
 4. `app/api/_lib/customer-auth.js` - `requireCustomer(request, tenantId)`
@@ -354,7 +354,7 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
       whose friend said the code out loud, someone who signed up before the
       feature was on.
     - **Share links must be a full canonical origin**
-      (`getTenantOrigin` in `lib/navigation.js` → `https://<slug>.indocia.in`),
+      (`getTenantOrigin` in `lib/business/navigation.js` → `https://<slug>.indocia.in`),
       never `getTenantUrl`. The canonical storefront is a subdomain, where a
       hostless `/t/<slug>` path does not resolve, and `getTenantUrl` returns a
       *relative* path by design once it detects a tenant subdomain.

@@ -11,24 +11,24 @@ import { Badge } from "@/components/ui/badge";
 
 import { Star, Minus, Plus, ArrowLeft, ShoppingBag } from "lucide-react";
 
-import { useCart } from "@/lib/cart-store";
+import { useCart } from "@/lib/storefront/cart-store";
 import { toast } from "sonner";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { getReadableTextColor, getReadableColor } from "@/lib/utils";
-import { badgeList } from "@/lib/badges";
+import { badgeList } from "@/lib/business/badges";
 import {
   resolveProductLabel,
   storefrontShowsVariantPriceDelta,
-} from "@/lib/storefront-settings";
-import { resolveProductMessage } from "@/lib/product-message";
-import { normalizeProductValue } from "@/lib/product-types";
+} from "@/lib/storefront/storefront-settings";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
-import { buildProductSelection } from "@/lib/product-options";
-import { usesVariantCombinations } from "@/lib/variant-combinations";
+import { buildProductSelection } from "@/lib/catalog/product-options";
+import { usesVariantCombinations } from "@/lib/catalog/variant-combinations";
 import {
   selectionFromVariantQuery,
   variantQueryFromSelection,
-} from "@/lib/variant-query";
+} from "@/lib/catalog/variant-query";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -265,7 +265,7 @@ export default function ProductDetail({ initialData }) {
 
   /*
    * Markers are an industry-level decision with optional custom option
-   * names (see lib/storefront-settings.js), not a hard-coded template
+   * names (see lib/storefront/storefront-settings.js), not a hard-coded template
    * check.
    */
   const productLabel = resolveProductLabel(data?.tenant || {});

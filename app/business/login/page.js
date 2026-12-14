@@ -1,5 +1,5 @@
 "use client";
-import { storeBusinessSession } from "@/lib/business-session";
+import { storeBusinessSession } from "@/lib/auth/business-session";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -12,8 +12,8 @@ import { Card } from "@/components/ui/card";
 import LoadingScreen from "@/components/loading-screen";
 import { toast } from "sonner";
 import { ArrowLeft, Check, Loader2, LogIn, ShieldCheck } from "lucide-react";
-import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
-import { normalizePhone } from "@/lib/phone";
+import { requestLoginOtp, verifyLoginOtp } from "@/lib/auth/phone-auth";
+import { normalizePhone } from "@/lib/core/phone";
 import { PinInput } from "@/components/ui/pin-input";
 
 const OTP_LENGTH = 6;

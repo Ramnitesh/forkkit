@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
 
-import { getTenantIconImageUrl } from "@/lib/tenant-icon-image";
+import { getTenantIconImageUrl } from "@/lib/business/tenant-icon-image";
 import { getReadableColor } from "@/lib/utils";
 
 export const size = {

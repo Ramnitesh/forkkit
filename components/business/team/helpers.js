@@ -1,4 +1,4 @@
-import { PERMISSION_ACTIONS } from "@/lib/permissions";
+import { PERMISSION_ACTIONS } from "@/lib/auth/permissions";
 
 /* ------------------------------------------------------------------ */
 /* small helpers                                                       */

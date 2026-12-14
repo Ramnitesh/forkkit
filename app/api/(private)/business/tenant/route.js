@@ -1,27 +1,27 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err, buildUpdate, refuseBody } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
 import { checkSlug } from "@/api/_lib/slug";
 import { getTenantById } from "@/api/_lib/tenant";
-import { ALLOWED_TEMPLATES } from "@/lib/templates";
-import { isKnownIndustry } from "@/lib/industry-setup";
-import { normalizeStorefrontSettings } from "@/lib/storefront-settings";
-import { normalizePosSettings } from "@/lib/pos-settings";
+import { ALLOWED_TEMPLATES } from "@/lib/storefront/templates";
+import { isKnownIndustry } from "@/lib/business/industry-setup";
+import { normalizeStorefrontSettings } from "@/lib/storefront/storefront-settings";
+import { normalizePosSettings } from "@/lib/pos/pos-settings";
 import {
   isValidUpiId,
   normalizePaymentSettings,
-} from "@/lib/payment-settings";
-import { normalizeWhatsappSettings } from "@/lib/whatsapp-settings";
-import { normalizeTeamSettings } from "@/lib/team-settings";
-import { normalizeResourceSettings } from "@/lib/resource-settings";
-import { normalizeReturnSettings } from "@/lib/return-settings";
-import { normalizeOrderStatusSettings } from "@/lib/order-status-config";
+} from "@/lib/payments/payment-settings";
+import { normalizeWhatsappSettings } from "@/lib/messaging/whatsapp-settings";
+import { normalizeTeamSettings } from "@/lib/business/team-settings";
+import { normalizeResourceSettings } from "@/lib/bookings/resource-settings";
+import { normalizeReturnSettings } from "@/lib/business/return-settings";
+import { normalizeOrderStatusSettings } from "@/lib/orders/order-status-config";
 import {
   normalizeDeliverySettings,
   normalizeTenantLocation,
-} from "@/lib/delivery";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/orders/delivery";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /** PUT /api/business/tenant - update the business's storefront settings. */
 export async function PUT(request) {
@@ -177,7 +177,7 @@ export async function PUT(request) {
    * Status workflows are clamped the same way as the other jsonb settings:
    * canonical keys and owner-added `custom_*` keys survive, labels are capped,
    * and a half-formed merge from whatever client sent it cannot widen the
-   * vocabulary the server settles bills against. See lib/order-status-config.js.
+   * vocabulary the server settles bills against. See lib/orders/order-status-config.js.
    */
   if (Object.prototype.hasOwnProperty.call(body, "orderStatusSettings")) {
     body.orderStatusSettings = normalizeOrderStatusSettings(

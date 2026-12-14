@@ -1,5 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-const brandTheme = require('./lib/brand-theme');
+const brandTheme = require('./lib/storefront/brand-theme');
 
 module.exports = {
     darkMode: ["class"],

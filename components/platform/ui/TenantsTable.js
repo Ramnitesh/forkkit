@@ -5,9 +5,9 @@ import { Eye, MapPin, MessageCircle, Phone } from "lucide-react";
 import StatusBadge from "./StatusBadge";
 import EmptyState from "./EmptyState";
 import StoreSlugLink from "@/components/ui/store-slug-link";
-import { getGoogleMapsUrl } from "@/lib/navigation";
-import { getTemplateLabel } from "@/lib/templates";
-import { getBusinessTypeLabel, getIndustryLabel } from "@/lib/industry-setup";
+import { getGoogleMapsUrl } from "@/lib/business/navigation";
+import { getTemplateLabel } from "@/lib/storefront/templates";
+import { getBusinessTypeLabel, getIndustryLabel } from "@/lib/business/industry-setup";
 
 /* The business type of a store - the free-text "Other" type, the industry
  * label, or the storefront layout for stores created before the industry

@@ -1,11 +1,11 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb } from "@/lib/mongodb";
-import { normalizePhone, phoneLookupValues } from "@/lib/phone";
+import { getDb } from "@/lib/core/mongodb";
+import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * GET /api/business/customers - the customer directory.

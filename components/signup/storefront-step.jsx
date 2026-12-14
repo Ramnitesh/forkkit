@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Loader2, LocateFixed, Pencil } from "lucide-react";
-import { INDUSTRY_GROUPS } from "@/lib/industry-setup";
+import { INDUSTRY_GROUPS } from "@/lib/business/industry-setup";
 import { IndustrySetupFields } from "@/components/ui/industry-picker";
 import SlugField from "./slug-field";
 

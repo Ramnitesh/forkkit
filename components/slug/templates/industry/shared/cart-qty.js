@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 
-import { useCart } from "@/lib/cart-store";
+import { useCart } from "@/lib/storefront/cart-store";
 
 /**
  * Per-product cart quantity, for the storefront's add → stepper controls.

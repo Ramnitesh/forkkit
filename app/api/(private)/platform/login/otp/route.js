@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { requestPhoneOtp } from "@hexatech-dev/shared/auth-client";
-import { getDb } from "@/lib/mongodb";
-import { supabase, toE164 } from "@/lib/supabase";
-import { normalizePhone } from "@/lib/phone";
-import { findActivePlatformAdminByPhone } from "@/lib/platform-login.mjs";
-import { consumeDistributedFixedWindow, getRequestIp } from "@/lib/rate-limit.mjs";
+import { getDb } from "@/lib/core/mongodb";
+import { supabase, toE164 } from "@/lib/core/supabase";
+import { normalizePhone } from "@/lib/core/phone";
+import { findActivePlatformAdminByPhone } from "@/lib/platform/platform-login.mjs";
+import { consumeDistributedFixedWindow, getRequestIp } from "@/lib/core/rate-limit.mjs";
 import { parseJsonRequest, phoneRequestSchema } from "@/api/_lib/helpers";
 
 const requestSchema = phoneRequestSchema();

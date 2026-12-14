@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { normalizeResourceSettings } from "@/lib/resource-settings";
+import { normalizeResourceSettings } from "@/lib/bookings/resource-settings";
 
 export function CommonAmenitiesCard({
   resourceSettings,

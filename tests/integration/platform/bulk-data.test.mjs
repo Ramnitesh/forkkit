@@ -12,7 +12,7 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
 const { bulkDataPost } = await import("../../../app/api/_lib/platform/bulk-data.js");
 
 let db;

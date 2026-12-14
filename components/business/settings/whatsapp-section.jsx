@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   DEFAULT_ENQUIRY_WHATSAPP_MESSAGE,
   formatEnquiryWhatsAppMessage,
-} from "@/lib/whatsapp-settings";
+} from "@/lib/messaging/whatsapp-settings";
 import { Button } from "@/components/ui/button";
 
 export function WhatsappSection({ whatsappSettings, isBusy, setEnquirySettings, t, setAfterOrderSettings }) {

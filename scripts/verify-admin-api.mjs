@@ -22,8 +22,8 @@ const {
   BUSINESS_TOKEN_AUDIENCE,
   PLATFORM_TOKEN_AUDIENCE,
   signToken,
-} = await import("../lib/auth.js");
-const { PLATFORM_SESSION_COOKIE } = await import("../lib/platform-session.mjs");
+} = await import("../lib/auth/auth.js");
+const { PLATFORM_SESSION_COOKIE } = await import("../lib/platform/platform-session.mjs");
 
 let pass = 0;
 let fail = 0;

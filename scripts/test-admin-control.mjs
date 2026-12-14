@@ -25,7 +25,7 @@ const pool = new pg.Pool({
 
 /* The domain layer is ESM-without-extensions; import via a shim. */
 const { getTenantAccess, setTenantAccess, isTenantSuspended } = await import(
-  "../lib/tenant-access.js"
+  "../lib/auth/tenant-access.js"
 ).catch(() => ({}));
 
 async function main() {
@@ -169,7 +169,7 @@ async function main() {
   );
 
   const { grantFeature, getActiveFeatures, revokeFeature } = await import(
-    "../lib/features.js"
+    "../lib/growth/features.js"
   ).catch(() => ({}));
 
   if (grantFeature) {
@@ -238,7 +238,7 @@ async function main() {
       (await getActiveFeatures(tenant.id)).includes(target.key),
     );
 
-    const { deactivateFeature } = await import("../lib/features.js");
+    const { deactivateFeature } = await import("../lib/growth/features.js");
 
     const selfDeactivate = await deactivateFeature(tenant.id, target.key);
 
@@ -256,11 +256,11 @@ async function main() {
       !(await getActiveFeatures(tenant.id)).includes(target.key),
     );
   } else {
-    console.log("SKIP  feature grant checks (could not import lib/features.js)");
+    console.log("SKIP  feature grant checks (could not import lib/growth/features.js)");
   }
 
   /* ---- 5. Base feature cannot be disabled ---- */
-  const { setFeatureAvailability } = await import("../lib/features.js").catch(() => ({}));
+  const { setFeatureAvailability } = await import("../lib/growth/features.js").catch(() => ({}));
 
   if (setFeatureAvailability) {
     const res = await setFeatureAvailability("customerLogin", "disabled");
@@ -319,7 +319,7 @@ async function main() {
 
   /* ---- 6. Audit log round-trip ---- */
   const { logPlatformAction, getPlatformAuditLog } = await import(
-    "../lib/platform-audit.js"
+    "../lib/platform/platform-audit.js"
   ).catch(() => ({}));
 
   if (logPlatformAction) {

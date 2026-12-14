@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import LoadingState from "@/components/platform/ui/LoadingState";
-import { FEATURES } from "@/lib/modules";
+import { FEATURES } from "@/lib/business/modules";
 import FeatureCatalogTable from "@/components/platform/ui/FeatureCatalogTable";
 import FeatureModal from "@/components/platform/ui/FeatureModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
@@ -25,7 +25,7 @@ export default function PlatformFeaturesPage() {
 
   /*
    * The catalog is stored in the `features` table and is editable from
-   * this page (price, label, icon, status). lib/modules.js is only a
+   * this page (price, label, icon, status). lib/business/modules.js is only a
    * fallback so the page still renders if the platform API is down.
    * Re-fetching after every save is what makes edits visibly stick.
    */

@@ -6,7 +6,7 @@ import { CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { payForOrder } from "@/lib/order-payment-client";
+import { payForOrder } from "@/lib/payments/order-payment-client";
 
 /** Pay Now for an order that still has a balance to collect online. */
 export default function OnlinePayButton({

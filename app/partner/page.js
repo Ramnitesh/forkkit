@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Check, Users, Share2, Wallet, Clock, Store } from "lucide-react";
 
 import { partnerApi, getStoredPartner } from "@/components/partner/partnerApi";
-import { getTenantUrl, openAppRoute } from "@/lib/navigation";
+import { getTenantUrl, openAppRoute } from "@/lib/business/navigation";
 import {
   CommissionPlanCard,
   CommissionPlanPopup,

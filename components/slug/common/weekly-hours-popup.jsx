@@ -16,7 +16,7 @@ import {
   getDayKey,
   formatTimeShort,
   isDayOpenAllDay,
-} from "@/lib/business-hours";
+} from "@/lib/business/business-hours";
 
 /**
  * Clickable trigger + small popup listing the full week's working hours in

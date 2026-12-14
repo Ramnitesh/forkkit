@@ -6,7 +6,7 @@
  * on every status change to completed, so an order that is completed, reopened
  * and completed again runs the payout path more than once. The
  * `sharerCreditedAt IS NULL` / `redeemerCreditedAt IS NULL` conditional
- * UPDATE claims in lib/coupons.js are the only thing standing between that
+ * UPDATE claims in lib/growth/coupons.js are the only thing standing between that
  * and a doubled wallet credit.
  *
  * Covers the sharer side of the payout. The redeemer customer's bonus now
@@ -38,11 +38,11 @@ function check(name, ok, detail = "") {
 
 /* The pure rules are worth importing here too: the live run proves the
    plumbing, these prove the gate that the plumbing calls. */
-const { evaluateQualification } = await import("../lib/coupon-rules.js");
+const { evaluateQualification } = await import("../lib/growth/coupon-rules.js");
 
 const { default: pg } = await import("pg");
-const { signToken } = await import("../lib/auth.js");
-const { randomCodeBody } = await import("../lib/coupon-rules.js");
+const { signToken } = await import("../lib/auth/auth.js");
+const { randomCodeBody } = await import("../lib/growth/coupon-rules.js");
 
 const db = new pg.Pool({
   connectionString:
@@ -234,10 +234,10 @@ try {
   ]);
 
   /* Mint a code and bind the coupon with plain SQL, mirroring what
-     lib/coupons.js does. This script cannot import that module - its import
+     lib/growth/coupons.js does. This script cannot import that module - its import
      chain uses extensionless specifiers that only webpack resolves - and the
      point here is to exercise the live HTTP payout path end to end. The
-     decision rules it calls are imported from lib/coupon-rules.js below, and
+     decision rules it calls are imported from lib/growth/coupon-rules.js below, and
      the bind guards are covered by check-coupons.mjs.
 
      The seed must include the immediate redeemer-side credit, because that

@@ -18,9 +18,9 @@ process.env.DATABASE_URL = url;
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
-const { checkPublicLimit, PUBLIC_LIMITS } = await import("../../../lib/public-rate-limit.mjs");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
+const { checkPublicLimit, PUBLIC_LIMITS } = await import("../../../lib/core/public-rate-limit.mjs");
 
 let db;
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { getStoredCustomer } from "@/lib/customer-session";
+import { getStoredCustomer } from "@/lib/auth/customer-session";
 
 /* Keeps a half-filled form across reloads. */
 export function useBookingDraft({

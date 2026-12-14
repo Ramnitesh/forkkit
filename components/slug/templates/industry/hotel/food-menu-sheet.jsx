@@ -11,8 +11,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Search, X } from "lucide-react";
-import { useCart } from "@/lib/cart-store";
-import { getTenantUrl } from "@/lib/navigation";
+import { useCart } from "@/lib/storefront/cart-store";
+import { getTenantUrl } from "@/lib/business/navigation";
 import { formatInr } from "../shared/ui";
 import { LabelChips, filterByProductLabel } from "@/components/slug/common/product-label";
 import MenuChip from "./menu-chip";

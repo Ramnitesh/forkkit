@@ -1,9 +1,9 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err, buildUpdate, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
-import { normalizeAddresses } from "@/lib/addresses";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { normalizeAddresses } from "@/lib/core/addresses";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * GET /api/customer/me

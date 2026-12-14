@@ -1,8 +1,8 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { isPlatformToken, verifyToken } from "@/lib/auth";
-import { getPlatformSessionToken, isPlatformSessionActive } from "@/lib/platform-session.mjs";
-import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platformAuth";
-import { getPlatformActionPermissions } from "@/lib/platform-action-permissions.mjs";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { isPlatformToken, verifyToken } from "@/lib/auth/auth";
+import { getPlatformSessionToken, isPlatformSessionActive } from "@/lib/platform/platform-session.mjs";
+import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platform/platformAuth";
+import { getPlatformActionPermissions } from "@/lib/platform/platform-action-permissions.mjs";
 import { json } from "@/api/_lib/platform/shared";
 import { teamGet, teamPost, teamPut } from "@/api/_lib/platform/team";
 import { overviewGet } from "@/api/_lib/platform/overview";
@@ -15,7 +15,7 @@ import { partnersGet, partnersPost, partnersPut } from "@/api/_lib/platform/part
 import { analyticsGet, analyticsPost } from "@/api/_lib/platform/analytics";
 import { messagingGet, messagingPost } from "@/api/_lib/platform/messaging";
 import { bulkDataGet, bulkDataPost } from "@/api/_lib/platform/bulk-data";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 import { refuseBody } from "@/api/_lib/helpers";
 
 /* Each action lives in app/api/_lib/platform; the first module that knows it answers. */

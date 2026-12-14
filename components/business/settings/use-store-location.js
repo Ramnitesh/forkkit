@@ -7,10 +7,10 @@ import {
   resolveDeliveryVerificationMode,
   getTenantCoordinates,
   normalizeTenantLocation,
-} from "@/lib/delivery";
+} from "@/lib/orders/delivery";
 import { getCurrentLocation, getLocationErrorMessage } from "@/lib/utils";
-import { normalizeBusinessHours, resolveStayTimes } from "@/lib/business-hours";
-import { normalizePhone } from "@/lib/phone";
+import { normalizeBusinessHours, resolveStayTimes } from "@/lib/business/business-hours";
+import { normalizePhone } from "@/lib/core/phone";
 
 /* Delivery settings, the store's map pin and opening hours. */
 export function useStoreLocation({ t, setBusinessField, setT, setLocatingStore }) {

@@ -1,7 +1,7 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { normalizePhone, phoneLookupValues } from "@/lib/phone";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
@@ -9,8 +9,8 @@ import {
   PERMISSION_KEYS,
   DEFAULT_STAFF_PERMISSIONS,
   sanitizePermissions,
-} from "@/lib/permissions";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/auth/permissions";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * The whole Team & Staff area - this page and every tab on it - is one
@@ -174,7 +174,7 @@ export async function POST(request) {
     let passwordHash = null;
 
     if (tempPassword) {
-      const { hashPassword } = await import("@/lib/auth");
+      const { hashPassword } = await import("@/lib/auth/auth");
 
       passwordHash = hashPassword(tempPassword);
     }

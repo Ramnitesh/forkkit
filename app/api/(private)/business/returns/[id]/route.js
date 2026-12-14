@@ -1,11 +1,11 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { normalizeOrderItems } from "@/lib/order-items";
-import { normalizeReturnStatus } from "@/lib/return-settings";
-import { getStaffRecordScope } from "@/lib/staff-access";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
+import { normalizeReturnStatus } from "@/lib/business/return-settings";
+import { getStaffRecordScope } from "@/lib/auth/staff-access";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /*
  * PATCH /api/business/returns/:id

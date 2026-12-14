@@ -2,7 +2,7 @@
 
 import { Clock, ChevronDown } from "lucide-react";
 import { getReadableTextColor } from "@/lib/utils";
-import { WEEK_DAYS } from "@/lib/business-hours";
+import { WEEK_DAYS } from "@/lib/business/business-hours";
 import { formatTime } from "./date-utils";
 import { PERIODS } from "./config";
 

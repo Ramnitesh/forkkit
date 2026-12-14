@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect } from "react";
 
-import { useCart } from "@/lib/cart-store";
+import { useCart } from "@/lib/storefront/cart-store";
 
 /**
  * The one place the retail pages put a product in the cart.

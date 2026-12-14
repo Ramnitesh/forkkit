@@ -1,7 +1,7 @@
 import IndustryLandingPage from "@/components/landing/IndustryLandingPage";
 import JsonLd from "@/components/seo/json-ld";
-import { getIndustryLanding } from "@/lib/industry-landing-data";
-import { organizationJsonLd, websiteJsonLd, pageMetadata } from "@/lib/seo";
+import { getIndustryLanding } from "@/lib/marketing/industry-landing-data";
+import { organizationJsonLd, websiteJsonLd, pageMetadata } from "@/lib/marketing/seo";
 
 export const revalidate = 3600;
 

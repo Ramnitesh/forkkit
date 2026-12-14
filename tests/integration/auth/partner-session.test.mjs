@@ -17,16 +17,16 @@ process.env.DATABASE_URL = url;
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
-const partners = await import("../../../lib/partners.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
+const partners = await import("../../../lib/partner/partners.js");
 const { signPartnerToken } = await import("../../../app/api/_lib/partner-auth.js");
 const { signCustomerToken } = await import("../../../app/api/_lib/customer-auth.js");
 const me = await import("../../../app/api/(private)/partner/me/route.js");
 const settings = await import("../../../app/api/(private)/partner/settings/route.js");
 const session = await import("../../../app/api/(private)/partner/session/route.js");
 const login = await import("../../../app/api/(private)/partner/login/route.js");
-const { hashLoginPin } = await import("../../../lib/login-pin.js");
+const { hashLoginPin } = await import("../../../lib/auth/login-pin.js");
 
 const COOKIE = "indocia-partner-session";
 let db;

@@ -1,10 +1,10 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { getTenantAccess } from "@/lib/tenant-access";
-import { verifyToken } from "@/lib/auth";
-import { customerSessionToken } from "@/lib/session-cookies.mjs";
-import { logVisit, purgeOldActivity } from "@/lib/customer-activity";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { getTenantAccess } from "@/lib/auth/tenant-access";
+import { verifyToken } from "@/lib/auth/auth";
+import { customerSessionToken } from "@/lib/auth/session-cookies.mjs";
+import { logVisit, purgeOldActivity } from "@/lib/business/customer-activity";
 
 import { json } from "@/api/_lib/helpers";
 

@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Footer, Navbar } from "@/components/landing/IndustryLandingPage";
 import JsonLd from "@/components/seo/json-ld";
-import { getIndustryLanding } from "@/lib/industry-landing-data";
-import { INDUSTRIES } from "@/lib/industries";
+import { getIndustryLanding } from "@/lib/marketing/industry-landing-data";
+import { INDUSTRIES } from "@/lib/business/industries";
 import {
   pageMetadata,
   breadcrumbJsonLd,
-} from "@/lib/seo";
+} from "@/lib/marketing/seo";
 
 export const metadata = pageMetadata({
   title: "Industries We Serve - Websites for 20+ Business Types | Indocia",

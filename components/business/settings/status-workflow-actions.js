@@ -1,5 +1,5 @@
-import { hasBookingWorkflow, CUSTOM_STATUS_PREFIX } from "@/lib/order-status-config";
-import { resolveReturnSettings } from "@/lib/return-settings";
+import { hasBookingWorkflow, CUSTOM_STATUS_PREFIX } from "@/lib/orders/order-status-config";
+import { resolveReturnSettings } from "@/lib/business/return-settings";
 
 /* Editing the order and booking status workflows, and returns. */
 export function createStatusWorkflowActions({

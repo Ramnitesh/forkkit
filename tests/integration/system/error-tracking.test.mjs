@@ -13,8 +13,8 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
 const route = await import("../../../app/api/(public)/client-error/route.js");
 
 let db;

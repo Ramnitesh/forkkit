@@ -1,9 +1,9 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
-import { normalizePhone } from "@/lib/phone";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { normalizePhone } from "@/lib/core/phone";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /** PUT /api/business/user - update the authenticated user's profile. */
 export async function PUT(request) {

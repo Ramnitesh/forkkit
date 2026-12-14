@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createId as createUuid } from "@/lib/id";
-import { getTenantUrl, openAppRoute } from "@/lib/navigation";
+import { createId as createUuid } from "@/lib/core/id";
+import { getTenantUrl, openAppRoute } from "@/lib/business/navigation";
 import { toast } from "sonner";
 import { ExternalLink, Megaphone, Plus } from "lucide-react";
 import {

@@ -13,9 +13,9 @@ import {
   Phone,
   Star,
 } from "lucide-react";
-import { getGoogleMapsUrl } from "@/lib/navigation";
+import { getGoogleMapsUrl } from "@/lib/business/navigation";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
-import { normalizePhone, whatsappNumber as waNumber } from "@/lib/phone";
+import { normalizePhone, whatsappNumber as waNumber } from "@/lib/core/phone";
 import IndociaFooter from "@/components/slug/indocia-footer";
 
 export function BusinessVisit({

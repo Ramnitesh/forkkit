@@ -1,12 +1,12 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { getStaffRecordScope } from "@/lib/staff-access";
+import { getStaffRecordScope } from "@/lib/auth/staff-access";
 import {
   makeUnmappedResource,
   UNMAPPED_RESOURCE_ID,
-} from "@/lib/resource-details";
+} from "@/lib/bookings/resource-details";
 
 /**
  * GET /api/business/resources/:id/bookings

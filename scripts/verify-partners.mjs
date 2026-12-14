@@ -26,7 +26,7 @@ const {
   parseReferralCookie,
   getPartnerSettings,
   getPartnerAccountById,
-} = await import("../lib/partners.js");
+} = await import("../lib/partner/partners.js");
 
 const {
   calculateCommissionsForPayment,
@@ -34,15 +34,15 @@ const {
   reverseCommissionsForPayment,
   getCommissionTotals,
   listAllCommissions,
-} = await import("../lib/partner-commission.js");
+} = await import("../lib/partner/partner-commission.js");
 
 const {
   createPayoutBatch,
   approvePayout,
   markPayoutPaid,
-} = await import("../lib/partner-payouts.js");
+} = await import("../lib/partner/partner-payouts.js");
 
-const { getDb, ensureSchema } = await import("../lib/mongodb.js");
+const { getDb, ensureSchema } = await import("../lib/core/mongodb.js");
 
 let passed = 0;
 let failed = 0;

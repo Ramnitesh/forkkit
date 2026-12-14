@@ -1,5 +1,5 @@
-import { isSafeFolder } from "@/lib/media-paths.mjs";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { isSafeFolder } from "@/lib/core/media-paths.mjs";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";

@@ -2,7 +2,7 @@
 
 import { useCallback, useRef } from "react";
 import { toast } from "sonner";
-import { canEditRecord } from "@/lib/order-status";
+import { canEditRecord } from "@/lib/orders/order-status";
 import { updateOrder } from "@/lib/pos/api";
 import { findProductByCode } from "@/components/pos/shared/pos-utils";
 

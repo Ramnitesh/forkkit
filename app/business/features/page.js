@@ -4,13 +4,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { useTenantStore } from "@/lib/tenant-store";
+import { useTenantStore } from "@/lib/business/tenant-store";
 import { CHECKOUT_FEATURES_PARAM, CONFIGURABLE } from "@/components/business/features/catalog";
 import {
   FEATURE_UPGRADE_CHECKOUT_PARAM,
   FEATURE_UPGRADE_KEYS_PARAM,
   FEATURE_DETAILS_PARAM,
-} from "@/lib/feature-upgrade";
+} from "@/lib/growth/feature-upgrade";
 import { useFeatureCatalog } from "@/components/business/features/use-feature-catalog";
 import { useBillingHistory } from "@/components/business/features/use-billing-history";
 import { createFeatureNavigation } from "@/components/business/features/feature-navigation";

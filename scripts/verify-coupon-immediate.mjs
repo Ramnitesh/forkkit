@@ -49,8 +49,8 @@ function check(name, ok, detail = "") {
 }
 
 const { default: pg } = await import("pg");
-const { signToken } = await import("../lib/auth.js");
-const { randomCodeBody } = await import("../lib/coupon-rules.js");
+const { signToken } = await import("../lib/auth/auth.js");
+const { randomCodeBody } = await import("../lib/growth/coupon-rules.js");
 
 const db = new pg.Pool({
   connectionString:

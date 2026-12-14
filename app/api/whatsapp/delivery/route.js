@@ -1,11 +1,11 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 
-import { ensureSchema } from "@/lib/mongodb";
+import { ensureSchema } from "@/lib/core/mongodb";
 import {
   updateWhatsappMessageStatus,
   WHATSAPP_MESSAGE_STATUSES,
-} from "@/lib/whatsapp-messaging";
+} from "@/lib/messaging/whatsapp-messaging";
 
 /*
  * Delivery callback for manual WhatsApp sends.

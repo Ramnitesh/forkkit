@@ -1,10 +1,10 @@
-import { extractToken, verifyToken } from "@/lib/auth";
+import { extractToken, verifyToken } from "@/lib/auth/auth";
 import {
   clearSessionCookie,
   isSameOrigin,
   PARTNER_SESSION_COOKIE,
   setSessionCookie,
-} from "@/lib/session-cookies.mjs";
+} from "@/lib/auth/session-cookies.mjs";
 import { err, json } from "@/api/_lib/helpers";
 import { PARTNER_TOKEN_SCOPE } from "@/api/_lib/partner-auth";
 

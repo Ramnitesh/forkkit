@@ -1,6 +1,6 @@
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { checkStaffAvailability } from "@/lib/staff-availability";
+import { checkStaffAvailability } from "@/lib/bookings/staff-availability";
 
 /**
  * GET /api/business/staff/availability?staffId=&from=&to=&orderId=

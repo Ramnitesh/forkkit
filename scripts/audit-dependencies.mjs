@@ -7,7 +7,7 @@ import {
   auditPackageUsage,
   findCircularImports,
   walkSourceFiles,
-} from "../lib/dependency-audit.mjs";
+} from "../lib/core/dependency-audit.mjs";
 
 const rootDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

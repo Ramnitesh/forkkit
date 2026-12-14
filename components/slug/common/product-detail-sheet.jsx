@@ -17,19 +17,19 @@ import { Loader2, Minus, Plus, ShoppingBag } from "lucide-react";
 
 import { toast } from "sonner";
 
-import { useCart } from "@/lib/cart-store";
+import { useCart } from "@/lib/storefront/cart-store";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
-import { badgeList } from "@/lib/badges";
+import { badgeList } from "@/lib/business/badges";
 import {
   resolveProductLabel,
   storefrontShowsVariantPriceDelta,
-} from "@/lib/storefront-settings";
-import { resolveProductMessage } from "@/lib/product-message";
-import { normalizeProductValue } from "@/lib/product-types";
+} from "@/lib/storefront/storefront-settings";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
-import { buildProductSelection } from "@/lib/product-options";
-import { usesVariantCombinations } from "@/lib/variant-combinations";
+import { buildProductSelection } from "@/lib/catalog/product-options";
+import { usesVariantCombinations } from "@/lib/catalog/variant-combinations";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

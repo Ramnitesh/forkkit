@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
   formatInvoiceWhatsAppMessage,
-} from "@/lib/payment-settings";
+} from "@/lib/payments/payment-settings";
 import { Button } from "@/components/ui/button";
 
 export function InvoiceMessage({

@@ -8,8 +8,8 @@ import LoadingState from "@/components/platform/ui/LoadingState";
 import TenantsTable from "@/components/platform/ui/TenantsTable";
 import TenantModal from "@/components/platform/ui/TenantModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
-import { getTemplateLabel } from "@/lib/templates";
-import { getBusinessTypeLabel, getIndustryLabel } from "@/lib/industry-setup";
+import { getTemplateLabel } from "@/lib/storefront/templates";
+import { getBusinessTypeLabel, getIndustryLabel } from "@/lib/business/industry-setup";
 
 function businessTypeLabel(tenant) {
   return getBusinessTypeLabel(

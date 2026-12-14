@@ -3,7 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { useCart } from "@/lib/cart-store";
+import { useCart } from "@/lib/storefront/cart-store";
 import { useCheckoutPersistence } from "@/components/slug/cart/use-checkout-persistence";
 import { useCartStoreConfig } from "@/components/slug/cart/use-cart-store-config";
 import { useCartCustomer } from "@/components/slug/cart/use-cart-customer";
@@ -21,7 +21,7 @@ import { OrderSummary } from "@/components/slug/cart/order-summary";
 import { TrustStrip } from "@/components/slug/cart/trust-strip";
 import { MobileActionBar } from "@/components/slug/cart/mobile-action-bar";
 import DeliveryLocationPicker from "@/components/slug/common/delivery-location-picker";
-import { getTenantCoordinates } from "@/lib/delivery";
+import { getTenantCoordinates } from "@/lib/orders/delivery";
 
 function CartPageContent() {
   const { slug } = useParams();

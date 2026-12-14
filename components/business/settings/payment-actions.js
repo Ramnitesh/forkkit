@@ -1,5 +1,5 @@
-import { resolvePaymentSettings, isValidUpiId } from "@/lib/payment-settings";
-import { resolveWhatsappSettings } from "@/lib/whatsapp-settings";
+import { resolvePaymentSettings, isValidUpiId } from "@/lib/payments/payment-settings";
+import { resolveWhatsappSettings } from "@/lib/messaging/whatsapp-settings";
 
 /* Payment, WhatsApp, enquiry and after-order settings. */
 export function createPaymentActions({ t, setT, setBusinessField }) {

@@ -1,24 +1,24 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { normalizeProductValue } from "@/lib/product-types";
-import { resolveProductLabel } from "@/lib/storefront-settings";
-import { normalizeBadges } from "@/lib/badges";
-import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
+import { normalizeBadges } from "@/lib/business/badges";
+import { sanitizeVariants, sanitizeAddons } from "@/lib/catalog/product-sync";
 import {
   MAX_VARIANT_GROUPS,
   resolveVariantPricingMode,
   sanitizeVariantCombinations,
   syncVariantCombinations,
   validateVariantCombinations,
-} from "@/lib/variant-combinations";
+} from "@/lib/catalog/variant-combinations";
 import {
   rememberProductSlug,
   uniqueProductSlug,
-} from "@/lib/product-slug";
+} from "@/lib/catalog/product-slug";
 
 import { json, err, buildUpdate, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { getTenantEnabledModules } from "@/lib/wallet";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { getTenantEnabledModules } from "@/lib/growth/wallet";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /** PUT/DELETE /api/business/products/:id */
 export async function PUT(request, { params }) {

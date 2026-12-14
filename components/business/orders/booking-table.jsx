@@ -1,8 +1,8 @@
 "use client";
 
 import { Receipt, ChevronRight } from "lucide-react";
-import { hasStayDetails, formatStaySummary, stayDetailsFromOrder } from "@/lib/stay-details";
-import { stageKeyForStatus } from "@/lib/order-status-config";
+import { hasStayDetails, formatStaySummary, stayDetailsFromOrder } from "@/lib/bookings/stay-details";
+import { stageKeyForStatus } from "@/lib/orders/order-status-config";
 import { STAGE_THEMES, DEFAULT_STAGE_THEME, getPaymentState } from "./stage-theme";
 import { formatRowTime, formatRowDate, formatCalendarDate, inr } from "./format";
 import { getDurationMinutes } from "./booking-time";

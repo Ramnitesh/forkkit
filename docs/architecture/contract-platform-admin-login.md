@@ -26,7 +26,7 @@ A PIN is saved during OTP sign-in (the optional "New 4-digit PIN" field), or wit
 ## UI
 
 - Entry: `app/platform/login/page.js`
-- Shared OTP helpers: `lib/platform-phone-auth.js`
+- Shared OTP helpers: `lib/platform/platform-phone-auth.js`
 - Legacy platform localStorage keys are removed on login and logout.
 - Business session storage is not cleared.
 
@@ -48,7 +48,7 @@ platform OTP or login session.
   `isActive IS NOT FALSE`.
 - Login verification: Supabase phone token must match the submitted phone.
 - Live database user must remain an active tenantless admin.
-- Live lookups are centralized in `lib/platform-login.mjs`; route handlers retain
+- Live lookups are centralized in `lib/platform/platform-login.mjs`; route handlers retain
   HTTP, OTP, rate-limit, and cookie concerns.
 - Platform API calls read the dedicated cookie and verify the live admin record
   plus server-side section permissions.

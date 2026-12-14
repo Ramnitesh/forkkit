@@ -1,12 +1,12 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import {
   DEFAULT_STAFF_PERMISSIONS,
   sanitizePermissions,
-} from "@/lib/permissions";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/auth/permissions";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 const EDITABLE_ROLES = ["staff", "manager"];
 

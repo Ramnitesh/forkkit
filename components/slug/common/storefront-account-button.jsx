@@ -3,7 +3,7 @@
 import { UserRound } from "lucide-react";
 
 import { getReadableColor } from "@/lib/utils";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone } from "@/lib/core/phone";
 
 import { useStorefrontSession } from "./storefront-session-provider";
 

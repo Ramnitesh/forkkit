@@ -1,8 +1,8 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
-import { normalizeOrderItems } from "@/lib/order-items";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
 
 /**
  * GET /api/tenant/:slug/invoice/:id
@@ -250,7 +250,7 @@ export async function GET(request, { params }) {
          * one raised from a pre-canonical booking line would otherwise
          * print "undefined × Haircut & Styling - ₹0" here. Read-side
          * normalization keeps every already-issued invoice correct
-         * without touching a row. See lib/order-items.js.
+         * without touching a row. See lib/orders/order-items.js.
          */
         items: normalizeOrderItems(invoice.items),
         subtotal: invoice.subtotal,

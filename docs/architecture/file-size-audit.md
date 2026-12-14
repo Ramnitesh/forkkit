@@ -19,7 +19,7 @@ list with `npm run audit:file-size`. Split areas for the largest files are in th
 
 ## Priority
 
-1. `lib/mongodb.js`
+1. `lib/core/mongodb.js`
 2. `app/business/orders/page.js`
 3. `app/api/(private)/platform/route.js`
 4. `app/api/(private)/business/orders/[id]/route.js`

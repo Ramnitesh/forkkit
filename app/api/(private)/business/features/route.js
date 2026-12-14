@@ -1,18 +1,18 @@
-import { ensureSchema } from "@/lib/mongodb";
+import { ensureSchema } from "@/lib/core/mongodb";
 
 import { json, refuseBody } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
-import { getTenantFeatureStates, deactivateFeature } from "@/lib/features";
+import { getTenantFeatureStates, deactivateFeature } from "@/lib/growth/features";
 import {
   createFeatureRequest,
   getTenantFeaturePaymentHistory,
   getTenantPendingFeatureRequests,
   getFeatureBundlePrice,
-} from "@/lib/feature-payments";
-import { getCouponDiscount } from "@/lib/coupon-codes";
-import { logTenantActivity } from "@/lib/platform-analytics";
-import { addFreeFeature } from "@/lib/feature-free";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/growth/feature-payments";
+import { getCouponDiscount } from "@/lib/growth/coupon-codes";
+import { logTenantActivity } from "@/lib/platform/platform-analytics";
+import { addFreeFeature } from "@/lib/growth/feature-free";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /*
  * =========================================================

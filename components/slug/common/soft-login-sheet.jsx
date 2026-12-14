@@ -21,9 +21,9 @@ import {
   readPendingCouponCode,
   customerAuthHeaders,
   cookieSession,
-} from "@/lib/customer-session";
+} from "@/lib/auth/customer-session";
 import { getReadableColor } from "@/lib/utils";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone } from "@/lib/core/phone";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;

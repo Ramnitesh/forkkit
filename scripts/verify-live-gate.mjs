@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   runMigrationStatus,
-} from "../lib/migration-runner.mjs";
+} from "../lib/core/migration-runner.mjs";
 
 const testUrl =
   process.env.TEST_DATABASE_URL ||

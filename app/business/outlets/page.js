@@ -21,7 +21,7 @@ import { Card } from "@/components/ui/card";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { useConfirm } from "@/components/ui/use-confirm";
 
-import { featureUpgradeHref } from "@/lib/feature-upgrade";
+import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 
 const EMPTY_FORM = {
   name: "",

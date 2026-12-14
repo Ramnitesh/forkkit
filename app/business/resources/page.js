@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useOutletStore } from "@/lib/outlet-context";
-import { featureUpgradeHref } from "@/lib/feature-upgrade";
+import { useOutletStore } from "@/lib/business/outlet-context";
+import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 import { Armchair, Loader2, Crown } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { normalizeResourceSettings } from "@/lib/resource-settings";
+import { normalizeResourceSettings } from "@/lib/bookings/resource-settings";
 import { useConfirm } from "@/components/ui/use-confirm";
 import {
   EMPTY_RESOURCE_FORM,

@@ -17,8 +17,8 @@ process.env.JWT_SECRET ||= `test-${randomUUID()}-${randomUUID()}`;
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { signToken } = await import("../../../lib/jwt.mjs");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { signToken } = await import("../../../lib/auth/jwt.mjs");
 const route = await import("../../../app/api/(private)/business/products/[id]/route.js");
 
 let db;

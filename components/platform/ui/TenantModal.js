@@ -14,14 +14,14 @@ import StoreSlugLink from "@/components/ui/store-slug-link";
 import IndustryPicker, {
   IndustrySetupFields,
 } from "@/components/ui/industry-picker";
-import { getTemplateLabel } from "@/lib/templates";
+import { getTemplateLabel } from "@/lib/storefront/templates";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getBusinessTypeLabel,
   getIndustryLabel,
   getIndustrySetup,
   getIndustryTemplate,
-} from "@/lib/industry-setup";
+} from "@/lib/business/industry-setup";
 
 const TABS = [
   { key: "overview", label: "Overview" },

@@ -13,14 +13,14 @@ import UpiPaymentPanel from "@/components/payment/upi-payment-panel";
 import {
   getStoredCustomer,
   customerAuthHeaders,
-} from "@/lib/customer-session";
-import { getTenantUrl } from "@/lib/navigation";
-import { getOrderPaymentState } from "@/lib/order-payment-state";
+} from "@/lib/auth/customer-session";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { getOrderPaymentState } from "@/lib/payments/order-payment-state";
 import {
   getCheckoutQrImage,
   getUpiPaymentForOrder,
   uploadedQrFirst,
-} from "@/lib/payment-settings";
+} from "@/lib/payments/payment-settings";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

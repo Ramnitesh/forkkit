@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { canAccess } from "@/lib/permissions";
-import { resolveOrderStatusSettings } from "@/lib/order-status-config";
+import { canAccess } from "@/lib/auth/permissions";
+import { resolveOrderStatusSettings } from "@/lib/orders/order-status-config";
 
 /* What this user may change. */
 export function usePermissions({ teamsEnabled, me, tenantInfo, staffList }) {
@@ -23,7 +23,7 @@ export function usePermissions({ teamsEnabled, me, tenantInfo, staffList }) {
     canAccess(me?.permissions, "resources", "edit");
 
   /*
-   * The tenant's resolved status workflows (lib/order-status-config.js):
+   * The tenant's resolved status workflows (lib/orders/order-status-config.js):
    * per-business-type steps, renamed / hidden / reordered from Settings.
    * Undefined until the first list load resolves, but every consumer
    * guards on it and falls back to canonical labels, so the first paint
@@ -43,7 +43,7 @@ export function usePermissions({ teamsEnabled, me, tenantInfo, staffList }) {
 
     /*
      * The owner is a legitimate assignee - the DEFAULT while the team has
-     * no staff (see lib/assign-staff.js) - but /api/business/staff lists
+     * no staff (see lib/bookings/assign-staff.js) - but /api/business/staff lists
      * only `staff` and `manager`, so the owner is never in `staffList`.
      * Without this fallback every owner-assigned record rendered as
      * "Unassigned" while actually holding someone.

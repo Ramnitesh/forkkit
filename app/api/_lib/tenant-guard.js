@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
+import { getTenantAccess, tenantSuspendedError } from "@/lib/auth/tenant-access";
 
 /**
  * Public-facing half of the platform access control.

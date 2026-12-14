@@ -2,11 +2,11 @@
 
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { canEditRecord } from "@/lib/order-status";
-import { canonicalStatusKey } from "@/lib/order-status-config";
+import { canEditRecord } from "@/lib/orders/order-status";
+import { canonicalStatusKey } from "@/lib/orders/order-status-config";
 import { updateOrder, createOrder } from "@/lib/pos/api";
 import { cartLineFromOrderItem, firstImageUrl, cartLineFromResource } from "@/components/pos/shared/pos-utils";
-import { getRecordKind } from "@/lib/record-access";
+import { getRecordKind } from "@/lib/auth/record-access";
 import {
   toLocalInput,
   DEFAULT_TAX_RATE,

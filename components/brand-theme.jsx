@@ -1,4 +1,4 @@
-﻿import brandTheme from "@/lib/brand-theme";
+﻿import brandTheme from "@/lib/storefront/brand-theme";
 
 function varsToCss(selector, vars) {
   const body = Object.entries(vars)
@@ -9,7 +9,7 @@ function varsToCss(selector, vars) {
 
 /**
  * Global brand theme component.
- * Renders CSS variables from `lib/brand-theme.js` so changing colors in one
+ * Renders CSS variables from `lib/storefront/brand-theme.js` so changing colors in one
  * place updates the whole app. Include once in the root layout.
  */
 export function BrandTheme() {

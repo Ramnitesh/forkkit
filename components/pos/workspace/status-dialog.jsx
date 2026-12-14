@@ -16,7 +16,7 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { canonicalStatusKey } from "@/lib/order-status-config";
+import { canonicalStatusKey } from "@/lib/orders/order-status-config";
 import { cn } from "@/lib/utils";
 import { STATUS_DOT_STYLES } from "@/components/business/OrderStatusBadge";
 import { Textarea } from "@/components/ui/textarea";

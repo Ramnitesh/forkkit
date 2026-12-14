@@ -5,10 +5,10 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
-import { getTenantUrl } from "@/lib/navigation";
-import { toDisplayName } from "@/lib/display-name";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { toDisplayName } from "@/lib/core/display-name";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
-import { resolveProductLabel } from "@/lib/storefront-settings";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
 import {
   LabelChips,
   ProductLabelMarker,

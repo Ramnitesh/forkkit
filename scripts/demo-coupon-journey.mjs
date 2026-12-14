@@ -13,7 +13,7 @@ const TENANT_SLUG = process.argv[2] || "hayatrestaurent";
 const CUSTOMER_PHONE = process.argv[3] || "8769886969";
 
 const { default: pg } = await import("pg");
-const { signToken } = await import("../lib/auth.js");
+const { signToken } = await import("../lib/auth/auth.js");
 
 const db = new pg.Pool({
   connectionString:

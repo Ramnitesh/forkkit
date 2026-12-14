@@ -1,15 +1,15 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
-import { getActiveFeatures } from "@/lib/features";
-import { PREMIUM_STOREFRONT_KEY, BOOKINGS_KEY } from "@/lib/modules";
-import { getCatalogEntitlement } from "@/lib/plan-limits";
-import { getStaffRecordScope } from "@/lib/staff-access";
-import { BOOKING_MODES, ORDER_MODES } from "@/lib/record-access";
-import { listNotifications } from "@/lib/notifications";
-import { hasPermission } from "@/lib/permissions";
+import { getActiveFeatures } from "@/lib/growth/features";
+import { PREMIUM_STOREFRONT_KEY, BOOKINGS_KEY } from "@/lib/business/modules";
+import { getCatalogEntitlement } from "@/lib/growth/plan-limits";
+import { getStaffRecordScope } from "@/lib/auth/staff-access";
+import { BOOKING_MODES, ORDER_MODES } from "@/lib/auth/record-access";
+import { listNotifications } from "@/lib/messaging/notifications";
+import { hasPermission } from "@/lib/auth/permissions";
 
 /** Only "completed" orders/bookings count towards revenue figures. */
 const REVENUE_STATUSES = ["completed"];
@@ -85,7 +85,7 @@ function buildAnalytics(orders) {
        * something, not none. Rows written before the booking route
        * stored canonical lines carry no `qty` at all, and counting them
        * as zero printed the service that had just been booked into the
-       * chart as zero sales. See lib/order-items.js.
+       * chart as zero sales. See lib/orders/order-items.js.
        */
       const quantity = Number(item.qty) || 1;
       productTotals[item.name] = (productTotals[item.name] || 0) + quantity;

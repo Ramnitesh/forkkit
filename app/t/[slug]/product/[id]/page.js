@@ -1,5 +1,5 @@
 import ProductDetail from "@/components/slug/product-page-client";
-import { getStorefrontProduct } from "@/lib/storefront-data";
+import { getStorefrontProduct } from "@/lib/storefront/storefront-data";
 
 /*
  * Server-renders the product payload so product name, description, price and

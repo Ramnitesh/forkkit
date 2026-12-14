@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { TRAFFIC_EVENT_TYPES, logTrafficEvent } from "@/lib/platform-analytics";
-import { clientIpFromRequest, locationFromRequest } from "@/lib/geo";
+import { TRAFFIC_EVENT_TYPES, logTrafficEvent } from "@/lib/platform/platform-analytics";
+import { clientIpFromRequest, locationFromRequest } from "@/lib/core/geo";
 
 /* =========================================================
    POST /api/track

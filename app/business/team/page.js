@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Users, Loader2, Clock, UserCheck, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { resolveTeamSettings } from "@/lib/team-settings";
+import { resolveTeamSettings } from "@/lib/business/team-settings";
 import { today } from "@/components/business/team/constants";
 import { hoursBetween, token } from "@/components/business/team/helpers";
 import ShiftsTab from "@/components/business/team/shifts-tab";

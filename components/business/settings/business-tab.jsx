@@ -2,8 +2,8 @@
 
 import { Store } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { getIndustry } from "@/lib/industries";
-import { getTemplateLabel } from "@/lib/templates";
+import { getIndustry } from "@/lib/business/industries";
+import { getTemplateLabel } from "@/lib/storefront/templates";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Required } from "./settings-fields";

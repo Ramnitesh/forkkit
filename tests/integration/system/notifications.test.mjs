@@ -16,8 +16,8 @@ process.env.DATABASE_URL = url;
 /* No push keys, so nothing is ever sent. */
 delete process.env.WEB_PUSH_PUBLIC_KEY;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const notifications = await import("../../../lib/notifications.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const notifications = await import("../../../lib/messaging/notifications.js");
 
 const tenantId = `tenant-${randomUUID()}`;
 const customerId = `customer-${randomUUID()}`;

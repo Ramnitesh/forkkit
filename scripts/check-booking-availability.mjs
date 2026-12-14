@@ -1,5 +1,5 @@
-import { getDayShifts } from "../lib/business-hours.js";
-import { storeClock, storeInstant } from "../lib/store-time.mjs";
+import { getDayShifts } from "../lib/business/business-hours.js";
+import { storeClock, storeInstant } from "../lib/core/store-time.mjs";
 
 /* Mirrors the slot/capacity logic in app/api/(public)/booking/availability/route.js */
 

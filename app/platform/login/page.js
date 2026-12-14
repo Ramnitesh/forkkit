@@ -12,9 +12,9 @@ import { PinInput } from "@/components/ui/pin-input";
 import {
   requestPlatformLoginOtp,
   verifyPlatformLoginOtp,
-} from "@/lib/platform-phone-auth";
-import { PLATFORM_PIN_LENGTH, platformPinProblem } from "@/lib/platform-pin.mjs";
-import { normalizePhone } from "@/lib/phone";
+} from "@/lib/platform/platform-phone-auth";
+import { PLATFORM_PIN_LENGTH, platformPinProblem } from "@/lib/platform/platform-pin.mjs";
+import { normalizePhone } from "@/lib/core/phone";
 
 const OTP_LENGTH = 6;
 

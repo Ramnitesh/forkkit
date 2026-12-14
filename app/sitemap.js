@@ -1,13 +1,13 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 import {
   ROOT_DOMAIN,
   staticMarketingPaths,
   industryPathList,
-} from "@/lib/seo";
-import { INDUSTRIES_WITH_CITIES } from "@/lib/industries";
-import { CITIES } from "@/lib/cities";
-import { getAllPosts } from "@/lib/blog";
-import { isPublicTenantSlug } from "@/lib/public-tenants";
+} from "@/lib/marketing/seo";
+import { INDUSTRIES_WITH_CITIES } from "@/lib/business/industries";
+import { CITIES } from "@/lib/marketing/cities";
+import { getAllPosts } from "@/lib/marketing/blog";
+import { isPublicTenantSlug } from "@/lib/storefront/public-tenants";
 
 function pathEntry(path, priority = 0.7, changeFrequency = "monthly") {
   return {

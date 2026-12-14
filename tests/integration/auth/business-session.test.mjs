@@ -17,10 +17,10 @@ process.env.DATABASE_URL = url;
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
-const { hashLoginPin } = await import("../../../lib/login-pin.js");
-const { signToken } = await import("../../../lib/auth.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
+const { hashLoginPin } = await import("../../../lib/auth/login-pin.js");
+const { signToken } = await import("../../../lib/auth/auth.js");
 const { requireAuth, requirePermission } = await import("../../../app/api/_lib/auth.js");
 const login = await import("../../../app/api/(private)/business/login/route.js");
 const session = await import("../../../app/api/(private)/business/session/route.js");

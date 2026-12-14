@@ -1,5 +1,5 @@
-import { formatEnquiryWhatsAppMessage } from "@/lib/whatsapp-settings";
-import { normalizePhone, openExternalUrl, buildWhatsAppUrl } from "@/lib/phone";
+import { formatEnquiryWhatsAppMessage } from "@/lib/messaging/whatsapp-settings";
+import { normalizePhone, openExternalUrl, buildWhatsAppUrl } from "@/lib/core/phone";
 import { inr } from "./format";
 
 /*

@@ -21,7 +21,7 @@
     "test:map": "node scripts/test-map.mjs",
     "verify:closeout": "node scripts/verify-closeout.mjs",
     "verify:live-gate": "node scripts/verify-live-gate.mjs",
-    "seed": "node lib/seed.js",
+    "seed": "node lib/seed/seed.js",
     "deploy:prepare": "npm run migrate -- up"
   },
   "dependencies": {

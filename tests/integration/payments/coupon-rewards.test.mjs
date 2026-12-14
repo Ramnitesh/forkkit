@@ -15,11 +15,11 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
-const { grantFeature } = await import("../../../lib/features.js");
-const coupons = await import("../../../lib/coupons.js");
-const { runStatusEffects } = await import("../../../lib/order-update/status-effects.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
+const { grantFeature } = await import("../../../lib/growth/features.js");
+const coupons = await import("../../../lib/growth/coupons.js");
+const { runStatusEffects } = await import("../../../lib/orders/update/status-effects.js");
 
 let db;
 

@@ -1,9 +1,9 @@
-import { BUSINESS_SESSION_COOKIE, isSameOrigin, setSessionCookie } from "@/lib/session-cookies.mjs";
+import { BUSINESS_SESSION_COOKIE, isSameOrigin, setSessionCookie } from "@/lib/auth/session-cookies.mjs";
 import { NextResponse } from "next/server";
 
-import { getDb } from "@/lib/mongodb";
-import { BUSINESS_TOKEN_AUDIENCE, signToken, verifyToken } from "@/lib/auth";
-import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
+import { getDb } from "@/lib/core/mongodb";
+import { BUSINESS_TOKEN_AUDIENCE, signToken, verifyToken } from "@/lib/auth/auth";
+import { getTenantAccess, tenantSuspendedError } from "@/lib/auth/tenant-access";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
@@ -12,9 +12,9 @@ import {
   canLogin,
   isPlatformAdmin,
   getEffectivePermissions,
-} from "@/lib/permissions";
-import { logTenantActivity } from "@/lib/platform-analytics";
-import { normalizePhone, phoneLookupValues } from "@/lib/phone";
+} from "@/lib/auth/permissions";
+import { logTenantActivity } from "@/lib/platform/platform-analytics";
+import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 import {
   clearLoginPinFailures,
   hashLoginPin,
@@ -22,8 +22,8 @@ import {
   isValidLoginPin,
   recordLoginPinFailure,
   verifyLoginPin,
-} from "@/lib/login-pin";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
+} from "@/lib/auth/login-pin";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 
 /** POST /api/business/login - OTP setup/reset or phone-and-PIN sign-in. */
 export async function POST(request) {

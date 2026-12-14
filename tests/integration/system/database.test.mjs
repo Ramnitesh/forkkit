@@ -16,12 +16,12 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
 const { persistPhoneSignup } = await import("../../../lib/signup/phone-persistence.mjs");
-const sessions = await import("../../../lib/platform-session.mjs");
-const { checkPublicLimit, PUBLIC_LIMITS } = await import("../../../lib/public-rate-limit.mjs");
-const { applyWalletTransaction } = await import("../../../lib/wallet.js");
+const sessions = await import("../../../lib/platform/platform-session.mjs");
+const { checkPublicLimit, PUBLIC_LIMITS } = await import("../../../lib/core/public-rate-limit.mjs");
+const { applyWalletTransaction } = await import("../../../lib/growth/wallet.js");
 
 const run = randomUUID().slice(0, 8);
 let db;

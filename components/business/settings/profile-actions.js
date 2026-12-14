@@ -1,6 +1,6 @@
 import { toast } from "sonner";
-import { normalizePhone } from "@/lib/phone";
-import { requestLoginOtp } from "@/lib/phone-auth";
+import { normalizePhone } from "@/lib/core/phone";
+import { requestLoginOtp } from "@/lib/auth/phone-auth";
 
 /* The verified mobile change and saving the profile. */
 export function createProfileActions({

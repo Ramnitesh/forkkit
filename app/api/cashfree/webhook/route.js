@@ -1,15 +1,15 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
 import {
   resolveStatusOnPayment,
   resolveStatusOnPaymentSetting,
-} from "@/lib/pos-settings";
+} from "@/lib/pos/pos-settings";
 import {
   kindForMode,
   resolveOrderStatusSettings,
-} from "@/lib/order-status-config";
+} from "@/lib/orders/order-status-config";
 
 /*
  * Cashfree webhook receiver.

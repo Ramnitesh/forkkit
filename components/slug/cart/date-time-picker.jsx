@@ -9,7 +9,7 @@ import {
   Clock3,
   Check,
 } from "lucide-react";
-import { getDayShifts, getDayKey, WEEK_DAYS } from "@/lib/business-hours";
+import { getDayShifts, getDayKey, WEEK_DAYS } from "@/lib/business/business-hours";
 import { Label } from "@/components/ui/label";
 
 const DAY_LABELS = Object.fromEntries(

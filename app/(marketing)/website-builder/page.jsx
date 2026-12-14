@@ -1,6 +1,6 @@
 import InfoPage from "@/components/landing/info-page";
-import { getUseCase } from "@/lib/use-cases";
-import { pageMetadata } from "@/lib/seo";
+import { getUseCase } from "@/lib/marketing/use-cases";
+import { pageMetadata } from "@/lib/marketing/seo";
 
 const page = getUseCase("website-builder");
 

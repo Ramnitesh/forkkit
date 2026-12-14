@@ -3,8 +3,8 @@
  * from app/api/(private)/platform/route.js after it has checked the permission.
  * A handler returns nothing when the action is not one of its own.
  */
-import { normalizePhone } from "@/lib/phone";
-import { isPlatformSuperAdmin } from "@/lib/platform-permissions";
+import { normalizePhone } from "@/lib/core/phone";
+import { isPlatformSuperAdmin } from "@/lib/platform/platform-permissions";
 import { json } from "@/api/_lib/platform/shared";
 
 /*

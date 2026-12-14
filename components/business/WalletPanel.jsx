@@ -21,8 +21,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
-import { normalizePhone } from "@/lib/phone";
-import { featureUpgradeHref } from "@/lib/feature-upgrade";
+import { normalizePhone } from "@/lib/core/phone";
+import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

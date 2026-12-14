@@ -4,8 +4,8 @@ import { Toaster } from "sonner";
 import { PWARegister } from "@/components/pwa-register";
 import { BrandTheme } from "@/components/brand-theme";
 import MicrosoftClarity from "@/components/analytics/microsoft-clarity";
-import brandTheme from "@/lib/brand-theme";
-import { ROOT_DOMAIN, SITE_NAME, ogImageUrl } from "@/lib/seo";
+import brandTheme from "@/lib/storefront/brand-theme";
+import { ROOT_DOMAIN, SITE_NAME, ogImageUrl } from "@/lib/marketing/seo";
 
 const homeTitle = "Indocia - Your business, online in 60 seconds";
 const homeDescription =

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import brandTheme from "@/lib/brand-theme";
-import { clearBackLayers } from "@/lib/navigation";
+import brandTheme from "@/lib/storefront/brand-theme";
+import { clearBackLayers } from "@/lib/business/navigation";
 
 const ROUTE_KEY = "indocia-last-app-route";
 const APP_PREFIXES = ["/business", "/partner", "/platform"];

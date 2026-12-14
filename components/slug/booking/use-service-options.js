@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState, useEffect } from "react";
-import { buildProductSelection } from "@/lib/product-options";
-import { usesVariantCombinations } from "@/lib/variant-combinations";
+import { buildProductSelection } from "@/lib/catalog/product-options";
+import { usesVariantCombinations } from "@/lib/catalog/variant-combinations";
 
 /* The chosen service with its variants and add-ons. */
 export function useServiceOptions({ serviceId, data }) {

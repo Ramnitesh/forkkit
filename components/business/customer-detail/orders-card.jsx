@@ -6,8 +6,8 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import AppPagination from "@/components/ui/app-pagination";
-import { withReturnTo } from "@/lib/invoice-share";
-import { orderBalanceDue } from "@/lib/order-payments";
+import { withReturnTo } from "@/lib/orders/invoice-share";
+import { orderBalanceDue } from "@/lib/payments/order-payments";
 import { date, inr, orderStatusTone } from "./format";
 import { Empty } from "./membership-detail";
 

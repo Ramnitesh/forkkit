@@ -1,4 +1,4 @@
-import { formatOrderItemOptions } from "@/lib/product-options";
+import { formatOrderItemOptions } from "@/lib/catalog/product-options";
 
 /**
  * One renderer for stored item options. Every order surface passes its own

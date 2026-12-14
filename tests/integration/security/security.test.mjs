@@ -21,9 +21,9 @@ process.env.CASHFREE_WEBHOOK_SECRET = WEBHOOK_SECRET;
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
-const { signToken } = await import("../../../lib/jwt.mjs");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
+const { signToken } = await import("../../../lib/auth/jwt.mjs");
 const { requireAuth, requirePermission, requireModule } = await import("../../../app/api/_lib/auth.js");
 const orderRoute = await import("../../../app/api/(private)/business/orders/[id]/route.js");
 const productRoute = await import("../../../app/api/(private)/business/products/[id]/route.js");

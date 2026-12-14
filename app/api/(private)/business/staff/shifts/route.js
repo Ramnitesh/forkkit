@@ -1,10 +1,10 @@
 import { v4 as uuid } from "uuid";
 
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /*
  * The "orders" permission is kept as-is (see staff/route.js for why);

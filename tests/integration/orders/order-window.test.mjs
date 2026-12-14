@@ -9,7 +9,7 @@ import test, { after } from "node:test";
 import pg from "pg";
 import "../resolve-aliases.mjs";
 
-import { bindFulfillmentInstant } from "../../../lib/order-window.js";
+import { bindFulfillmentInstant } from "../../../lib/orders/order-window.js";
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.includes("test")) {
@@ -17,8 +17,8 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 
 process.env.DATABASE_URL = url;
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { listOrders } = await import("../../../lib/order-list.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { listOrders } = await import("../../../lib/orders/order-list.js");
 
 const client = new pg.Client({ connectionString: url });
 await client.connect();

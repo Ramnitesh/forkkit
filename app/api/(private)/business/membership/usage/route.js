@@ -1,6 +1,6 @@
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { getMembershipUsageDetail } from "@/lib/membership";
+import { getMembershipUsageDetail } from "@/lib/growth/membership";
 
 /**
  * GET /api/business/membership/usage?membershipId=…

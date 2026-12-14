@@ -6,15 +6,15 @@ import {
   getStoredCustomer,
   storeCustomerSession,
   customerAuthHeaders,
-} from "@/lib/customer-session";
-import { newAddressId, normalizeAddresses } from "@/lib/addresses";
+} from "@/lib/auth/customer-session";
+import { newAddressId, normalizeAddresses } from "@/lib/core/addresses";
 import {
   extractPincode,
   resolveDeliverySettings,
   resolveDeliveryVerificationMode,
   getTenantCoordinates,
   evaluateDelivery,
-} from "@/lib/delivery";
+} from "@/lib/orders/delivery";
 
 /* The delivery address: map pin, fee, eligibility and the details sheet. */
 export function useCartDelivery({

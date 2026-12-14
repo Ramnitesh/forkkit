@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useEffect } from "react";
-import { getRecordKind, getRecordAccess } from "@/lib/record-access";
-import { isServiceTemplate } from "@/lib/product-types";
-import { getRecordCapabilities } from "@/lib/business-capabilities";
+import { getRecordKind, getRecordAccess } from "@/lib/auth/record-access";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
+import { getRecordCapabilities } from "@/lib/business/business-capabilities";
 
 /* Stage counts, the business type and what it can do. */
 export function useStageSummary({
@@ -24,7 +24,7 @@ export function useStageSummary({
   /**
    * Classify a record as "order" or "booking".
    *
-   * The rule itself now lives in getRecordKind() (lib/record-access.js)
+   * The rule itself now lives in getRecordKind() (lib/auth/record-access.js)
    * because the API's grandfather count and this filter have to classify
    * identically - a divergence would let the server grandfather a tenant
    * on records this filter does not recognise as bookings.

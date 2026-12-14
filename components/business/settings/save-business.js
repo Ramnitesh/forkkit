@@ -1,6 +1,6 @@
 import { toast } from "sonner";
-import { normalizePhone } from "@/lib/phone";
-import { WEEK_DAYS } from "@/lib/business-hours";
+import { normalizePhone } from "@/lib/core/phone";
+import { WEEK_DAYS } from "@/lib/business/business-hours";
 
 /* Saving the business settings. */
 export function createBusinessSave({
@@ -95,7 +95,7 @@ export function createBusinessSave({
         /*
          * Verification mode, delivery radius, free radius, per-km fee,
          * out-of-range rule and PIN-code whitelist. Sanitized to the
-         * canonical shape server-side. See lib/delivery.js.
+         * canonical shape server-side. See lib/orders/delivery.js.
          */
         deliverySettings: {
           ...deliverySettings,
@@ -125,7 +125,7 @@ export function createBusinessSave({
 
         /*
          * Return policy (enabled / window / text). Sanitized to the canonical
-         * shape server-side. See lib/return-settings.js.
+         * shape server-side. See lib/business/return-settings.js.
          */
         returnSettings: {
           ...returnSettings,
@@ -134,7 +134,7 @@ export function createBusinessSave({
         /*
          * Checkout payment preferences (COD on/off + note, UPI ID for
          * post-order payments). Sanitized to the canonical shape server-side.
-         * See lib/payment-settings.js.
+         * See lib/payments/payment-settings.js.
          */
         paymentSettings: {
           ...(t.paymentSettings || {}),
@@ -143,7 +143,7 @@ export function createBusinessSave({
         /*
          * Cart WhatsApp options (enquiry button + message, auto-redirect after
          * an order). Sanitized to the canonical shape server-side. See
-         * lib/whatsapp-settings.js.
+         * lib/messaging/whatsapp-settings.js.
          */
         whatsappSettings: {
           ...whatsappSettings,
@@ -153,7 +153,7 @@ export function createBusinessSave({
          * Status workflow overrides (canonical keys, custom labels, hidden
          * steps). Sanitized to the canonical shape server-side. Absent when
          * untouched, so the template defaults stay in charge. See
-         * lib/order-status-config.js.
+         * lib/orders/order-status-config.js.
          */
         ...(t.orderStatusSettings
           ? { orderStatusSettings: t.orderStatusSettings }

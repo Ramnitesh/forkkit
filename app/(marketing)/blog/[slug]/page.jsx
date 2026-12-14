@@ -2,14 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Footer, Navbar } from "@/components/landing/IndustryLandingPage";
 import JsonLd from "@/components/seo/json-ld";
-import { getIndustryLanding } from "@/lib/industry-landing-data";
-import { getAllPosts, getPost } from "@/lib/blog";
-import { POST_CONTENT } from "@/lib/blog/content";
+import { getIndustryLanding } from "@/lib/marketing/industry-landing-data";
+import { getAllPosts, getPost } from "@/lib/marketing/blog";
+import { POST_CONTENT } from "@/lib/marketing/blog/content";
 import {
   pageMetadata,
   blogPostJsonLd,
   breadcrumbJsonLd,
-} from "@/lib/seo";
+} from "@/lib/marketing/seo";
 
 export const dynamicParams = false;
 

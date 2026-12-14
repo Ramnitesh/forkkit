@@ -9,17 +9,17 @@ import TemplateRenderer from "@/components/slug/templates/template-renderer";
 
 import { Building2 } from "lucide-react";
 
-import { useCart } from "@/lib/cart-store";
-import { getTenantOrigin } from "@/lib/navigation";
+import { useCart } from "@/lib/storefront/cart-store";
+import { getTenantOrigin } from "@/lib/business/navigation";
 import { getReadableColor } from "@/lib/utils";
-import { ALLOWED_TEMPLATES, getTemplateLabel } from "@/lib/templates";
-import { productHasOptions } from "@/lib/product-options";
+import { ALLOWED_TEMPLATES, getTemplateLabel } from "@/lib/storefront/templates";
+import { productHasOptions } from "@/lib/catalog/product-options";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
   getFirstTouchAttribution,
   getVisitorId,
   sendVisitorEvent,
-} from "@/lib/visitor-tracking";
+} from "@/lib/core/visitor-tracking";
 
 /* =========================================================
    PAGE

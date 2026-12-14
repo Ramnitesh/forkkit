@@ -1,10 +1,10 @@
 import Link from "next/link";
 
 import JsonLd from "@/components/seo/json-ld";
-import { getDb } from "@/lib/mongodb";
-import { getTenantOrigin } from "@/lib/navigation";
-import { PUBLIC_TENANT_SLUGS } from "@/lib/public-tenants";
-import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+import { getDb } from "@/lib/core/mongodb";
+import { getTenantOrigin } from "@/lib/business/navigation";
+import { PUBLIC_TENANT_SLUGS } from "@/lib/storefront/public-tenants";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/marketing/seo";
 
 export const dynamic = "force-dynamic";
 

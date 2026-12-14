@@ -1,14 +1,14 @@
 /**
- * Pure-logic checks for the coupon reward rules in lib/coupon-rules.js.
+ * Pure-logic checks for the coupon reward rules in lib/growth/coupon-rules.js.
  *
  * No database and no server: everything asserted here is a decision function
  * that decides whether money moves, so it is the part worth pinning down
  * exactly. The live payout path (including the double-credit guard) is covered
  * by scripts/verify-coupons.mjs.
  *
- * Imports lib/coupon-rules.js rather than lib/coupons.js on purpose - the
+ * Imports lib/growth/coupon-rules.js rather than lib/growth/coupons.js on purpose - the
  * rules module has no imports at all, so it loads under plain node, whereas
- * lib/coupons.js reaches the database through extensionless specifiers that
+ * lib/growth/coupons.js reaches the database through extensionless specifiers that
  * only webpack resolves.
  *
  * Usage: node --env-file=.env scripts/check-coupons.mjs
@@ -28,7 +28,7 @@ const {
   randomCodeBody,
   shouldRestoreClawedBackBonus,
   availableRedeemerBonus,
-} = await import("../lib/coupon-rules.js");
+} = await import("../lib/growth/coupon-rules.js");
 
 let passed = 0;
 let failed = 0;

@@ -7,14 +7,14 @@ import {
   breadcrumbJsonLd,
   faqJsonLd,
   pageMetadata,
-} from "@/lib/seo";
+} from "@/lib/marketing/seo";
 import {
   firstImage,
   formatPrice,
   humanizeRef,
   loadProductMatches,
   storeProductUrl,
-} from "@/lib/seo-directory";
+} from "@/lib/marketing/seo-directory";
 
 export const dynamic = "force-dynamic";
 

@@ -9,7 +9,7 @@ import {
   findGrowth,
   HARD_LIMIT_LINES,
   WARNING_LIMIT_LINES,
-} from "../lib/file-size-audit.mjs";
+} from "../lib/core/file-size-audit.mjs";
 
 const rootDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

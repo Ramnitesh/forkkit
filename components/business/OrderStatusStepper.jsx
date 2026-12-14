@@ -10,13 +10,13 @@ import {
   XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getOrderStatusLabel } from "@/lib/order-status";
+import { getOrderStatusLabel } from "@/lib/orders/order-status";
 import {
   canonicalStatusKey,
   kindForMode,
   getStatusLabel,
   statusOptionsForKind,
-} from "@/lib/order-status-config";
+} from "@/lib/orders/order-status-config";
 
 const STEP_ICONS = {
   pending: Clock,
@@ -95,7 +95,7 @@ export default function OrderStatusStepper({
 
   /*
    * Labels come from the tenant's resolved status workflow when one is
-   * passed in (lib/order-status-config.js) - a salon says "In service"
+   * passed in (lib/orders/order-status-config.js) - a salon says "In service"
    * where a restaurant says "Preparing". Without a config this stays a
    * plain canonical stepper, so every existing call keeps working.
    */

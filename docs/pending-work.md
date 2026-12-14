@@ -57,14 +57,14 @@ Found by reading checkout:
    closed without `0002`; `0003` provides the cross-instance request limits; `0004`
    restores the traffic analytics `referrer` column. Check with `node scripts/migrate.mjs status` (see the
    [deploy runbook](deployment/deploy-runbook.md)).
-3. **Move schema changes to migrations.** `lib/mongodb.js` can no longer grow, so
+3. **Move schema changes to migrations.** `lib/core/mongodb.js` can no longer grow, so
    new changes go in `migrations/`. Still open: a baseline migration, then
    removing the runtime calls (after item 1).
 
 
 ## Should do
 
-9. **Split large files.** Only `lib/mongodb.js` is over 1,000 lines; it waits for
+9. **Split large files.** Only `lib/core/mongodb.js` is over 1,000 lines; it waits for
    item 1. CI fails if it grows or a new one appears
    (`scripts/file-size-baseline.json`; after a split, run
    `node scripts/audit-file-size.mjs --update-baseline`).
@@ -74,8 +74,8 @@ Found by reading checkout:
     businesses use a cookie. Left, a week after release: stop accepting tokens in
     the header.
 11. **Request validation.** Public, sign-in and signed-in routes that take JSON
-    check field types and sizes (`lib/public-body-schemas.mjs`,
-    `lib/private-body-schemas.mjs`; platform login has its own schema). A new
+    check field types and sizes (`lib/core/public-body-schemas.mjs`,
+    `lib/core/private-body-schemas.mjs`; platform login has its own schema). A new
     body field needs an entry there to be checked. Uploads
     require an image of at most 5 MB in a plain folder of the signed-in store.
     Still open: the Cashfree routes, which wait for that integration.
@@ -132,7 +132,7 @@ Found by reading checkout:
   two simultaneous bookings for the last one. A cancelled booking frees its slot.
   Slots are compared as overlapping windows, stays night by night.
 - Request limits on OTP request and verification, signup, checkout and booking
-  (`lib/public-rate-limit.mjs`). Business and partner login lock after wrong PINs.
+  (`lib/core/public-rate-limit.mjs`). Business and partner login lock after wrong PINs.
 - Exact CORS allowlist, frame denial, request IDs, database health check.
 - Versioned migration runner and three migrations.
 - Database tests (`npm run test:integration`), run in CI.
@@ -142,13 +142,13 @@ Found by reading checkout:
   coupon bonus and its wallet credit.
 - Stock is deducted and restored once per order, with stock and movement saved
   together.
-- Slow-query log (`lib/db-pool.mjs`); spreadsheet, PDF-capture, image-export and
+- Slow-query log (`lib/core/db-pool.mjs`); spreadsheet, PDF-capture, image-export and
   QR libraries load when used.
 - Security tests for tokens, permissions, cross-store access and the webhook.
 - Checkout and booking save the charge and the order in one transaction, so a
   failure leaves nothing charged and no slot held.
 - Two orders for the last item in stock can no longer both be accepted.
-- Checkout and booking price items from the catalog (`lib/storefront-pricing.js`)
+- Checkout and booking price items from the catalog (`lib/storefront/storefront-pricing.js`)
   and refuse unlisted or unavailable items and bad quantities.
 - Cancelling a storefront order, or deleting an open one, returns its product
   stock; reopening takes it again.

@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { canEditRecord } from "@/lib/order-status";
+import { canEditRecord } from "@/lib/orders/order-status";
 import {
   resourceIdsFromCart,
   resourceAvailableLimit,
@@ -10,7 +10,7 @@ import {
   cartLineFromResource,
 } from "@/components/pos/shared/pos-utils";
 import { updateOrder, createOrder } from "@/lib/pos/api";
-import { orderItemOptionSignature, productHasOptions } from "@/lib/product-options";
+import { orderItemOptionSignature, productHasOptions } from "@/lib/catalog/product-options";
 import { orderEditSnapshot, cartSnapshot, isResourceMode } from "./helpers";
 
 /* Saving the draft and changing its lines. */

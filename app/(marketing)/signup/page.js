@@ -7,15 +7,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Store } from "lucide-react";
-import { getIndustry } from "@/lib/industries";
+import { getIndustry } from "@/lib/business/industries";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getIndustrySetup,
   getIndustryTemplate,
   getDefaultIndustrySetup,
   isKnownIndustry,
-} from "@/lib/industry-setup";
-import { normalizePhone } from "@/lib/phone";
+} from "@/lib/business/industry-setup";
+import { normalizePhone } from "@/lib/core/phone";
 import { getCurrentLocation } from "@/lib/utils";
 import SignupHeader from "@/components/signup/signup-header";
 import StepBar from "@/components/signup/step-bar";

@@ -13,7 +13,7 @@ import {
   Star,
   Truck,
 } from "lucide-react";
-import { getGoogleMapsUrl } from "@/lib/navigation";
+import { getGoogleMapsUrl } from "@/lib/business/navigation";
 import { getReadableColor } from "@/lib/utils";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 

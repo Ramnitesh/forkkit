@@ -1,13 +1,13 @@
 import IndustryLandingPage from "@/components/landing/IndustryLandingPage";
 import JsonLd from "@/components/seo/json-ld";
 import { notFound } from "next/navigation";
-import { getCity } from "@/lib/cities";
+import { getCity } from "@/lib/marketing/cities";
 import {
   buildCityConfig,
   cityMetadata,
   cityJsonLd,
   cityParams,
-} from "@/lib/city-landing";
+} from "@/lib/marketing/city-landing";
 
 export const dynamicParams = false;
 

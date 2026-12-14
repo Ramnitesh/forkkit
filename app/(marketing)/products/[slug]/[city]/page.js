@@ -2,20 +2,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import JsonLd from "@/components/seo/json-ld";
-import { getCity } from "@/lib/cities";
+import { getCity } from "@/lib/marketing/cities";
 import {
   absoluteUrl,
   breadcrumbJsonLd,
   faqJsonLd,
   pageMetadata,
-} from "@/lib/seo";
+} from "@/lib/marketing/seo";
 import {
   firstImage,
   formatPrice,
   humanizeRef,
   loadProductMatches,
   storeProductUrl,
-} from "@/lib/seo-directory";
+} from "@/lib/marketing/seo-directory";
 
 export const dynamic = "force-dynamic";
 

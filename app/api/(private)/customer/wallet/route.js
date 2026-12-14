@@ -1,12 +1,12 @@
 import { v4 as uuid } from "uuid";
 
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { getLoyaltySettings, getTenantEnabledModules } from "@/lib/wallet";
-import { getHeldRedeemerBonus } from "@/lib/coupons";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { getLoyaltySettings, getTenantEnabledModules } from "@/lib/growth/wallet";
+import { getHeldRedeemerBonus } from "@/lib/growth/coupons";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
  * GET /api/customer/wallet

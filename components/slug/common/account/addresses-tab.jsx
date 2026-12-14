@@ -5,14 +5,14 @@ import { Loader2, MapPin, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { normalizeAddresses } from "@/lib/addresses";
+import { normalizeAddresses } from "@/lib/core/addresses";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
   getStoredCustomer,
   customerAuthHeaders,
-} from "@/lib/customer-session";
+} from "@/lib/auth/customer-session";
 import { AddressBook } from "./address-book";
 
 /* =========================================================

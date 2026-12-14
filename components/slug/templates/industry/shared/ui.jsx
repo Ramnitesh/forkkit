@@ -25,11 +25,11 @@ import {
   Plus,
   Star,
 } from "lucide-react";
-import { supportsBookings, supportsOrders } from "@/lib/business-capabilities";
-import { BOOKINGS_KEY } from "@/lib/modules";
-import { badgeList } from "@/lib/badges";
-import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
-import { normalizePhone, whatsappNumber as waNumber } from "@/lib/phone";
+import { supportsBookings, supportsOrders } from "@/lib/business/business-capabilities";
+import { BOOKINGS_KEY } from "@/lib/business/modules";
+import { badgeList } from "@/lib/business/badges";
+import { getGoogleMapsUrl, getTenantUrl } from "@/lib/business/navigation";
+import { normalizePhone, whatsappNumber as waNumber } from "@/lib/core/phone";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { formatInr } from "../../common/format-currency";
 

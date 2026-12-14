@@ -1,5 +1,5 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { phoneLookupDigits } from "@/lib/phone";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { phoneLookupDigits } from "@/lib/core/phone";
 
 import { err, json, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
@@ -7,21 +7,21 @@ import {
   getOrderAmountDue,
   getUpiPaymentForOrder,
   isOnlinePaymentEnabled,
-} from "@/lib/payment-settings";
+} from "@/lib/payments/payment-settings";
 import {
   resolveStatusOnPayment,
   resolveStatusOnPaymentSetting,
-} from "@/lib/pos-settings";
+} from "@/lib/pos/pos-settings";
 import {
   cashfreeConfigError,
   createCashfreeOrder,
   fetchCashfreeOrder,
-} from "@/lib/cashfree";
+} from "@/lib/payments/cashfree";
 import {
   kindForMode,
   resolveOrderStatusSettings,
-} from "@/lib/order-status-config";
-import { publicBodies } from "@/lib/public-body-schemas.mjs";
+} from "@/lib/orders/order-status-config";
+import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 
 /*
  * Hosted checkout for storefront orders.

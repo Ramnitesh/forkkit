@@ -13,7 +13,7 @@
  * and receives the next value through `onChange`. Nothing is stored here
  * except the drill-down state (which group is open).
  *
- * Server-safe imports only - `lib/industries.js` and `lib/industry-setup.js`
+ * Server-safe imports only - `lib/business/industries.js` and `lib/business/industry-setup.js`
  * have no React or DB dependencies.
  */
 
@@ -40,7 +40,7 @@ import {
   getIndustryGroup,
   getIndustrySetup,
   getIndustriesByGroup,
-} from "@/lib/industry-setup";
+} from "@/lib/business/industry-setup";
 
 /* Group → icon, used for the picker tiles and the theme preview. */
 export const INDUSTRY_GROUP_ICONS = {
@@ -280,7 +280,7 @@ export default function IndustryPicker({
  *
  * Rendered on signup step 2 and in the platform admin "Change Business
  * Type" panel. The fields come from `INDUSTRY_SETUP[industry].fields`, so a
- * new industry only has to be described once in lib/industry-setup.js.
+ * new industry only has to be described once in lib/business/industry-setup.js.
  *
  * @param {object}   props
  * @param {string}   props.industry - the selected industry slug.

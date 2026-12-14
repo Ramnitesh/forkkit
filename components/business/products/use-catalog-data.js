@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { useOutletStore } from "@/lib/outlet-context";
+import { useOutletStore } from "@/lib/business/outlet-context";
 
 /* Loads the business profile and the catalog. */
 export function useCatalogData({ setT, setLoading, setItems, setCats, labels }) {

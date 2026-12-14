@@ -3,8 +3,8 @@ import { requireAuth, requirePermission } from "@/api/_lib/auth";
 import {
   removePushSubscription,
   savePushSubscription,
-} from "@/lib/notifications";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+} from "@/lib/messaging/notifications";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 const PUSH_SERVICE_HOSTS = new Set([
   "android.googleapis.com",

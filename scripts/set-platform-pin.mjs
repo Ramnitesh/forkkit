@@ -7,9 +7,9 @@ import "dotenv/config";
 import readline from "node:readline";
 import pg from "pg";
 
-import { hashPassword } from "../lib/password.mjs";
-import { phoneLookupValues } from "../lib/phone.js";
-import { platformPinProblem } from "../lib/platform-pin.mjs";
+import { hashPassword } from "../lib/auth/password.mjs";
+import { phoneLookupValues } from "../lib/core/phone.js";
+import { platformPinProblem } from "../lib/platform/platform-pin.mjs";
 
 const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 if (!connectionString) {

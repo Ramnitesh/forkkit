@@ -14,13 +14,13 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
-const { grantFeature } = await import("../../../lib/features.js");
-const coupons = await import("../../../lib/coupons.js");
-const inventory = await import("../../../lib/inventory.js");
-const payouts = await import("../../../lib/partner-payouts.js");
-const { cleanupDuplicateEnrollments } = await import("../../../lib/membership.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
+const { grantFeature } = await import("../../../lib/growth/features.js");
+const coupons = await import("../../../lib/growth/coupons.js");
+const inventory = await import("../../../lib/orders/inventory.js");
+const payouts = await import("../../../lib/partner/partner-payouts.js");
+const { cleanupDuplicateEnrollments } = await import("../../../lib/growth/membership.js");
 
 let db;
 

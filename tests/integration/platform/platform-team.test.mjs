@@ -15,12 +15,12 @@ if (!url || !new URL(url).pathname.includes("test")) {
 process.env.DATABASE_URL = url;
 process.env.JWT_SECRET ||= "platform-team-test-secret-0123456789abcdef";
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
-const { signToken } = await import("../../../lib/jwt.mjs");
-const session = await import("../../../lib/platform-session.mjs");
-const { findPlatformAdminLoginUserByPhone } = await import("../../../lib/platform-login.mjs");
-const analytics = await import("../../../lib/platform-analytics.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
+const { signToken } = await import("../../../lib/auth/jwt.mjs");
+const session = await import("../../../lib/platform/platform-session.mjs");
+const { findPlatformAdminLoginUserByPhone } = await import("../../../lib/platform/platform-login.mjs");
+const analytics = await import("../../../lib/platform/platform-analytics.js");
 const route = await import("../../../app/api/(private)/platform/route.js");
 
 let db;

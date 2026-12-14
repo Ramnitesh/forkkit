@@ -10,7 +10,7 @@
 
 ```sh
 npm run test:map                  # every tested source file and its tests
-npm run test:map -- lib/coupons   # only files whose path contains this
+npm run test:map -- lib/growth/coupons   # only files whose path contains this
 ```
 
 ## Integration folders

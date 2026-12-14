@@ -7,7 +7,7 @@ import {
   tokenKey,
   customerKey,
   customerAuthHeaders,
-} from "@/lib/customer-session";
+} from "@/lib/auth/customer-session";
 
 /* The signed-in customer: wallet, membership, unlinking. */
 export function useBookingCustomer({ slug, setPhone, setName, signOut, setNameAsked }) {

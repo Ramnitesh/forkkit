@@ -5,11 +5,11 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Plus, Minus, ChevronRight } from "lucide-react";
-import { getTenantUrl } from "@/lib/navigation";
-import { productRef } from "@/lib/product-slug";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { productRef } from "@/lib/catalog/product-slug";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
-import { normalizeProductValue } from "@/lib/product-types";
-import { badgeList } from "@/lib/badges";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
+import { badgeList } from "@/lib/business/badges";
 import { detectServiceType, getDiscountPercent, inr } from "./classic-helpers";
 
 /* One section of product cards for each visible category. */

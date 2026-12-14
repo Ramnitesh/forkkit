@@ -29,10 +29,10 @@ const {
   rejectFeatureRequest,
   getTenantFeatureRequest,
   countPendingFeatureRequests,
-} = await import("../lib/feature-payments.js");
+} = await import("../lib/growth/feature-payments.js");
 
 const { grantFeature, getActiveFeatures, getFeatureRecord } = await import(
-  "../lib/features.js"
+  "../lib/growth/features.js"
 );
 
 const pool = new pg.Pool({
@@ -233,7 +233,7 @@ async function restore() {
 
   /* Re-sync the mirrors the harness invalidated. */
   for (const tenant of [tenantA, tenantB]) {
-    const { syncTenantFeatureCache } = await import("../lib/features.js");
+    const { syncTenantFeatureCache } = await import("../lib/growth/features.js");
     await syncTenantFeatureCache(tenant.id);
   }
 }

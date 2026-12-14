@@ -12,8 +12,8 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { logTrafficEvent } = await import("../../../lib/platform-analytics.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { logTrafficEvent } = await import("../../../lib/platform/platform-analytics.js");
 
 let db;
 

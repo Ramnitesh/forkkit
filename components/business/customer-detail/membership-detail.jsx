@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { Plus, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { withReturnTo } from "@/lib/invoice-share";
+import { withReturnTo } from "@/lib/orders/invoice-share";
 import { date, inr, statusOf } from "./format";
 
 export function Empty({ text }) {

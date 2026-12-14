@@ -34,7 +34,7 @@ import {
   CATALOG_250_KEY,
   UNLIMITED_CATALOG_KEY,
   BOOKINGS_KEY,
-} from "../lib/modules.js";
+} from "../lib/business/modules.js";
 
 const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
@@ -58,7 +58,7 @@ const BOOKINGS = FEATURES[BOOKINGS_KEY];
 
 if (!BOOKINGS) {
   console.error(
-    `Feature "${BOOKINGS_KEY}" is missing from lib/modules.js. Add it before migrating.`,
+    `Feature "${BOOKINGS_KEY}" is missing from lib/business/modules.js. Add it before migrating.`,
   );
   process.exit(1);
 }

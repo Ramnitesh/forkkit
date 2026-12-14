@@ -1,12 +1,12 @@
 "use client";
 
-import { storeBusinessSession } from "@/lib/business-session";
+import { storeBusinessSession } from "@/lib/auth/business-session";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { CUSTOM_INDUSTRY_SLUG } from "@/lib/industry-setup";
-import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
-import { normalizePhone } from "@/lib/phone";
-import { getFirstTouchAttribution, getVisitorId, sendVisitorEvent } from "@/lib/visitor-tracking";
+import { CUSTOM_INDUSTRY_SLUG } from "@/lib/business/industry-setup";
+import { requestLoginOtp, verifyLoginOtp } from "@/lib/auth/phone-auth";
+import { normalizePhone } from "@/lib/core/phone";
+import { getFirstTouchAttribution, getVisitorId, sendVisitorEvent } from "@/lib/core/visitor-tracking";
 import { DRAFT_KEY, STEP_KEY } from "./constants";
 
 /* Sends the code, then creates the business once the number is verified. */

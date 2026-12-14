@@ -59,7 +59,7 @@ const MODULES = [
 ];
 
 const { default: pg } = await import("pg");
-const { signToken } = await import("../lib/auth.js");
+const { signToken } = await import("../lib/auth/auth.js");
 
 const db = new pg.Pool({
   connectionString:
@@ -265,7 +265,7 @@ try {
 
   /* --- THE NAV CONDITION ITSELF ----------------------------------- */
 
-  const { canAccess } = await import("../lib/permissions.js").catch(() => ({
+  const { canAccess } = await import("../lib/auth/permissions.js").catch(() => ({
     canAccess: null,
   }));
 
@@ -297,7 +297,7 @@ try {
       ),
     );
   } else {
-    console.log("⚠️  SKIP  could not import lib/permissions.js under plain node");
+    console.log("⚠️  SKIP  could not import lib/auth/permissions.js under plain node");
   }
 
   /* Both halves true is what actually renders the entry. */

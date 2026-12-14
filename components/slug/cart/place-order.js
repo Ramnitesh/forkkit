@@ -1,12 +1,12 @@
 import { toast } from "sonner";
-import { normalizePhone, openExternalUrl } from "@/lib/phone";
+import { normalizePhone, openExternalUrl } from "@/lib/core/phone";
 import {
   writeStoredOrderSuccess,
   customerAuthHeaders,
-} from "@/lib/customer-session";
-import { clearCartCheckout } from "@/lib/cart-checkout";
-import { getTenantUrl } from "@/lib/navigation";
-import { payForOrder } from "@/lib/order-payment-client";
+} from "@/lib/auth/customer-session";
+import { clearCartCheckout } from "@/lib/orders/cart-checkout";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { payForOrder } from "@/lib/payments/order-payment-client";
 import { inr, detectServiceType } from "./format";
 
 export async function submitCartOrder(

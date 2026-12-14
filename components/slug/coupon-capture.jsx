@@ -27,7 +27,7 @@ export default function CouponCapture({ slug }) {
 
       if (!code) return;
 
-      /* Same normalisation as normalizeCodeInput in lib/coupon-rules.js -
+      /* Same normalisation as normalizeCodeInput in lib/growth/coupon-rules.js -
          the server re-normalises anyway, this just avoids storing junk. */
       const clean = code
         .trim()

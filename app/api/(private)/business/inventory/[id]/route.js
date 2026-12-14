@@ -1,9 +1,9 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/core/mongodb";
 
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { tenantHasInventory, applyStockMovement } from "@/lib/inventory";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { tenantHasInventory, applyStockMovement } from "@/lib/orders/inventory";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 const ADJUSTMENT_TYPES = [
   "purchase",

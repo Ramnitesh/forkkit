@@ -30,9 +30,9 @@ import AppPagination from "@/components/ui/app-pagination";
 import { FilterButton } from "@/components/business/filter-button";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
 import StatCard from "@/components/business/stat-card";
-import { canAccess } from "@/lib/permissions";
-import { useTenantStore } from "@/lib/tenant-store";
-import { normalizePhone } from "@/lib/phone";
+import { canAccess } from "@/lib/auth/permissions";
+import { useTenantStore } from "@/lib/business/tenant-store";
+import { normalizePhone } from "@/lib/core/phone";
 
 const inr = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 

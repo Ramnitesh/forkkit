@@ -13,10 +13,10 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
 const { requireCustomer, signCustomerToken } = await import("../../../app/api/_lib/customer-auth.js");
-const { signToken } = await import("../../../lib/auth.js");
+const { signToken } = await import("../../../lib/auth/auth.js");
 const session = await import("../../../app/api/(private)/customer/session/route.js");
 
 let db;

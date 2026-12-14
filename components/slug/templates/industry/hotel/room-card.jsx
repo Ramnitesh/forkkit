@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { formatTimeShort } from "@/lib/business-hours";
+import { formatTimeShort } from "@/lib/business/business-hours";
 import { Clock, Sparkles, Users } from "lucide-react";
 import { formatInr } from "../shared/ui";
 

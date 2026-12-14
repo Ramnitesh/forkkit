@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useOutletStore } from "@/lib/outlet-context";
-import { featureUpgradeHref } from "@/lib/feature-upgrade";
+import { useOutletStore } from "@/lib/business/outlet-context";
+import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 import {
   Boxes,
   Loader2,

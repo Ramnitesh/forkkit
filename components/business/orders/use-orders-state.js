@@ -11,13 +11,13 @@ export function useOrdersState() {
   /*
    * The tenant row as the list API returned it, kept whole so the status
    * workflow resolver can read the tenant's stored `orderStatusSettings`
-   * (lib/order-status-config.js). `tenantTemplate` above already serves the
+   * (lib/orders/order-status-config.js). `tenantTemplate` above already serves the
    * capability checks; this serves label resolution.
    */
   const [tenantInfo, setTenantInfo] = useState(null);
 
   /*
-   * Server-resolved booking entitlement (lib/record-access.js). Preferred
+   * Server-resolved booking entitlement (lib/auth/record-access.js). Preferred
    * over re-deriving it here because the server's verdict includes the
    * all-time grandfather count, which the client cannot see from a single
    * filtered page of results, and because only the server knows the

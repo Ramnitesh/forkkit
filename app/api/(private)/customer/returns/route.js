@@ -1,12 +1,12 @@
-import { getDb, ensureSchema } from "@/lib/mongodb";
-import { phoneLookupDigits } from "@/lib/phone";
+import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { phoneLookupDigits } from "@/lib/core/phone";
 
 import { json, err, jsonValue, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
-import { canRequestReturn, OPEN_RETURN_STATUSES } from "@/lib/return-settings";
-import { normalizeOrderItems } from "@/lib/order-items";
-import { createCustomerNotification } from "@/lib/notifications";
-import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { canRequestReturn, OPEN_RETURN_STATUSES } from "@/lib/business/return-settings";
+import { normalizeOrderItems } from "@/lib/orders/order-items";
+import { createCustomerNotification } from "@/lib/messaging/notifications";
+import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /*
  * Return requests, customer side.
@@ -17,7 +17,7 @@ import { privateBodies } from "@/lib/private-body-schemas.mjs";
  * before the account existed) a normalized-phone match - so a customer can
  * only ever see or create requests against their own orders in their own
  * store. Eligibility (returns enabled, delivered, inside the window) is
- * decided by the shared lib/return-settings resolver so this handler and the
+ * decided by the shared lib/business/return-settings resolver so this handler and the
  * order page cannot disagree.
  */
 

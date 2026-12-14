@@ -11,8 +11,8 @@
 
 const BASE = process.env.VERIFY_BASE_URL || "http://localhost:3111";
 
-const { PLATFORM_TOKEN_AUDIENCE, signToken } = await import("../lib/auth.js");
-const { PLATFORM_SESSION_COOKIE } = await import("../lib/platform-session.mjs");
+const { PLATFORM_TOKEN_AUDIENCE, signToken } = await import("../lib/auth/auth.js");
+const { PLATFORM_SESSION_COOKIE } = await import("../lib/platform/platform-session.mjs");
 
 const { default: pg } = await import("pg");
 

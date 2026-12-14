@@ -1,8 +1,8 @@
 import IndustryLandingPage from "@/components/landing/IndustryLandingPage";
 import JsonLd from "@/components/seo/json-ld";
-import { getIndustryLanding } from "@/lib/industry-landing-data";
-import { getIndustry } from "@/lib/industries";
-import { pageMetadata, industryJsonLd } from "@/lib/seo";
+import { getIndustryLanding } from "@/lib/marketing/industry-landing-data";
+import { getIndustry } from "@/lib/business/industries";
+import { pageMetadata, industryJsonLd } from "@/lib/marketing/seo";
 
 const industry = getIndustry("hotel");
 

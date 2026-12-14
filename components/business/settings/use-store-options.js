@@ -1,20 +1,20 @@
 "use client";
 
 import { useMemo } from "react";
-import { isStayBusiness } from "@/lib/stay-details";
-import { getStorefrontNature, resolveProductLabel } from "@/lib/storefront-settings";
+import { isStayBusiness } from "@/lib/bookings/stay-details";
+import { getStorefrontNature, resolveProductLabel } from "@/lib/storefront/storefront-settings";
 import { getPosConfig } from "@/lib/pos/industry-config";
 import {
   POS_FULFILLMENT_MODES,
   resolvePosModes,
   resolveStatusOnPaymentSetting,
-} from "@/lib/pos-settings";
-import { getIndustryGroup as getIndustryGroupBySlug } from "@/lib/industry-setup";
+} from "@/lib/pos/pos-settings";
+import { getIndustryGroup as getIndustryGroupBySlug } from "@/lib/business/industry-setup";
 import {
   resolveOrderStatusSettings,
   withCurrentStatusOption,
   statusOptionsForKind,
-} from "@/lib/order-status-config";
+} from "@/lib/orders/order-status-config";
 import { POS_MODE_OPTIONS } from "./helpers";
 
 /* What this kind of business offers: order types and storefront options. */
@@ -28,7 +28,7 @@ export function useStoreOptions({ t, setBusinessField }) {
   /*
    * Per-industry storefront display (Veg/Non-Veg for food, Men/Women for
    * beauty). The switches write `storefrontSettings`; unset keys fall back
-   * to the per-industry default. See lib/storefront-settings.js.
+   * to the per-industry default. See lib/storefront/storefront-settings.js.
    */
   const storefrontNature = getStorefrontNature(t || {});
 

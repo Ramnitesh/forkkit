@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
-import { getTenantUrl } from "@/lib/navigation";
-import { normalizePhone, whatsappNumber as waNumber } from "@/lib/phone";
-import { isServiceTemplate, normalizeProductValue } from "@/lib/product-types";
-import { resolveProductLabel } from "@/lib/storefront-settings";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { normalizePhone, whatsappNumber as waNumber } from "@/lib/core/phone";
+import { isServiceTemplate, normalizeProductValue } from "@/lib/catalog/product-types";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
 import { getReadableColor } from "@/lib/utils";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { isAlwaysOpenTemplate } from "@/lib/business-capabilities";
-import { isAccommodationBusiness } from "@/lib/accommodation";
-import { BOOKINGS_KEY } from "@/lib/modules";
-import { isDayOpenAllDay, isOpenAroundTheClock } from "@/lib/business-hours";
+import { isAlwaysOpenTemplate } from "@/lib/business/business-capabilities";
+import { isAccommodationBusiness } from "@/lib/bookings/accommodation";
+import { BOOKINGS_KEY } from "@/lib/business/modules";
+import { isDayOpenAllDay, isOpenAroundTheClock } from "@/lib/business/business-hours";
 import StoreHero from "./classic/store-hero";
 import SearchFilters from "./classic/search-filters";
 import CategoryNav from "./classic/category-nav";
@@ -21,7 +21,7 @@ import CategorySections from "./classic/category-sections";
 import CartSummary from "./classic/cart-summary";
 import StoreFooter from "./classic/store-footer";
 import { detectServiceType } from "./classic/classic-helpers";
-import { storeNow } from "@/lib/store-time.mjs";
+import { storeNow } from "@/lib/core/store-time.mjs";
 
 export default function ClassicTemplate({
   data,
@@ -90,7 +90,7 @@ export default function ClassicTemplate({
    * Whether the storefront shows a Veg / Non-Veg or Men / Women label is
    * an industry-level decision (food vs beauty vs retail vs custom), not
    * the hard-coded `isSalon` switch - and the store may rename the two
-   * options or hide the label entirely. See lib/storefront-settings.js.
+   * options or hide the label entirely. See lib/storefront/storefront-settings.js.
    */
   const productLabel = resolveProductLabel(t);
 

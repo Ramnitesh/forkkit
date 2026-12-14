@@ -2,20 +2,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import JsonLd from "@/components/seo/json-ld";
-import { getTenantOrigin } from "@/lib/navigation";
-import { isPublicTenantSlug } from "@/lib/public-tenants";
+import { getTenantOrigin } from "@/lib/business/navigation";
+import { isPublicTenantSlug } from "@/lib/storefront/public-tenants";
 import {
   breadcrumbJsonLd,
   faqJsonLd,
   pageMetadata,
   absoluteUrl,
-} from "@/lib/seo";
+} from "@/lib/marketing/seo";
 import {
   firstImage,
   formatPrice,
   loadStoreProfile,
   storeProductUrl,
-} from "@/lib/seo-directory";
+} from "@/lib/marketing/seo-directory";
 
 export const dynamic = "force-dynamic";
 

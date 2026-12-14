@@ -14,13 +14,13 @@ import { toast } from "sonner";
 
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
-import { useWishlistStore } from "@/lib/wishlist-store";
-import { getTenantUrl } from "@/lib/navigation";
-import { productRef } from "@/lib/product-slug";
+import { useWishlistStore } from "@/lib/storefront/wishlist-store";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { productRef } from "@/lib/catalog/product-slug";
 import {
   selectionFromVariantQuery,
   variantQueryFromSelection,
-} from "@/lib/variant-query";
+} from "@/lib/catalog/variant-query";
 import {
   ProductCard,
   formatInr,
@@ -28,10 +28,10 @@ import {
 import { useCartQty } from "@/components/slug/templates/industry/shared/cart-qty";
 import { useStorefrontCart } from "@/components/slug/templates/industry/shared/cart-add";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
-import { resolveProductMessage } from "@/lib/product-message";
-import { storefrontShowsVariantPriceDelta } from "@/lib/storefront-settings";
-import { buildProductSelection } from "@/lib/product-options";
-import { usesVariantCombinations } from "@/lib/variant-combinations";
+import { resolveProductMessage } from "@/lib/messaging/product-message";
+import { storefrontShowsVariantPriceDelta } from "@/lib/storefront/storefront-settings";
+import { buildProductSelection } from "@/lib/catalog/product-options";
+import { usesVariantCombinations } from "@/lib/catalog/variant-combinations";
 
 /**
  * One product, on its own page, with related products underneath.

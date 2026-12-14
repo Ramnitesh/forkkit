@@ -29,7 +29,7 @@ const BASE = process.env.VERIFY_BASE_URL || "http://localhost:3111";
 
 const { default: pg } = await import("pg");
 
-const { signToken } = await import("../lib/auth.js");
+const { signToken } = await import("../lib/auth/auth.js");
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL || process.env.POSTGRES_URL,

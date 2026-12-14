@@ -11,7 +11,7 @@
  *   node --env-file=.env scripts/smoke-analytics.mjs
  */
 
-const { ensureSchema } = await import("../lib/mongodb.js");
+const { ensureSchema } = await import("../lib/core/mongodb.js");
 
 const {
   logTrafficEvent,
@@ -22,7 +22,7 @@ const {
   getTenantActivitySearch,
   getTenantActivityTimeline,
   getRecentActivity,
-} = await import("../lib/platform-analytics.js");
+} = await import("../lib/platform/platform-analytics.js");
 
 const { default: pg } = await import("pg");
 

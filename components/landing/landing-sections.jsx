@@ -17,8 +17,8 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { getTenantUrl } from "@/lib/navigation";
-import { getDemoFallbacks } from "@/lib/demo-fallbacks";
+import { getTenantUrl } from "@/lib/business/navigation";
+import { getDemoFallbacks } from "@/lib/storefront/demo-fallbacks";
 
 export function Marquee({ items }) {
   return (

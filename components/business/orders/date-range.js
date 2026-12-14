@@ -18,7 +18,7 @@ import { getDateKey, formatCalendarDate } from "./format";
  * The list also sends this browser's UTC offset as `tz`. `scheduledAt` is a
  * text column holding a mix of shapes, some of them offset-free
  * (`2026-10-04T20:00`), and a server reading those has to be told which
- * clock they were typed on - see lib/order-window.js. Without it the server
+ * clock they were typed on - see lib/orders/order-window.js. Without it the server
  * falls back to the database's own zone, which is right on this deployment
  * and quietly wrong for anyone whose browser is set elsewhere.
  */

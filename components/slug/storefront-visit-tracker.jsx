@@ -7,8 +7,8 @@ import { usePathname } from "next/navigation";
 import {
   getStoredCustomer,
   customerAuthHeaders,
-} from "@/lib/customer-session";
-import { createId } from "@/lib/id";
+} from "@/lib/auth/customer-session";
+import { createId } from "@/lib/core/id";
 
 /**
  * Sends a best-effort page-view beacon to /api/public/track.

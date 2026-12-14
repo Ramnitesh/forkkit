@@ -20,9 +20,9 @@ import { Card } from "@/components/ui/card";
 import AppPagination from "@/components/ui/app-pagination";
 import PrintInvoiceButton from "@/components/print/print-invoice-button";
 
-import { featureUpgradeHref } from "@/lib/feature-upgrade";
-import { withInvoiceReturnTo } from "@/lib/invoice-share";
-import { buildWhatsAppUrl } from "@/lib/phone";
+import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
+import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
+import { buildWhatsAppUrl } from "@/lib/core/phone";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

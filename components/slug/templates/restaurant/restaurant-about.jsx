@@ -1,10 +1,10 @@
 "use client";
 
 import { Clock, MapPin, Phone, Instagram, Facebook, Info } from "lucide-react";
-import { normalizePhone, whatsappNumber as waNumber } from "@/lib/phone";
+import { normalizePhone, whatsappNumber as waNumber } from "@/lib/core/phone";
 import TodayHours from "@/components/slug/common/today-hours";
 import { getReadableTextColor } from "@/lib/utils";
-import { getGoogleMapsUrl } from "@/lib/navigation";
+import { getGoogleMapsUrl } from "@/lib/business/navigation";
 
 /* About, contact and footer at the bottom of the page. */
 export default function RestaurantAbout({

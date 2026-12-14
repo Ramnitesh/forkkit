@@ -21,7 +21,7 @@ import {
   UNLIMITED_CATALOG_KEY,
   BOOKINGS_KEY,
   BASE_FEATURE_KEY,
-} from "../lib/modules.js";
+} from "../lib/business/modules.js";
 
 const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 

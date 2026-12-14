@@ -202,7 +202,7 @@ export function CreateOrderDialog({
               ) : (
                 /*
                  * Said rather than left out. The record is assigned to
-                 * the owner on save (see lib/assign-staff.js), so an
+                 * the owner on save (see lib/bookings/assign-staff.js), so an
                  * empty panel would read as "nobody gets this booking"
                  * - and the tenant has no staff to put there anyway.
                  */

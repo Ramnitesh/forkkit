@@ -10,7 +10,7 @@
 | Platform admin | platform audience and its HttpOnly cookie | accept a bearer token from `localStorage` |
 
 Business, partner and customer sessions are HttpOnly cookies
-(`lib/session-cookies.mjs`). Read the token with `businessSessionToken()`,
+(`lib/auth/session-cookies.mjs`). Read the token with `businessSessionToken()`,
 `sessionToken()` (partner) or `customerSessionToken()`, which refuse a
 cookie-signed write from another origin. The dashboard asks for its cookie with
 `Authorization: Bearer cookie`; there is one customer cookie per store, picked
@@ -28,27 +28,27 @@ A public route that resolves a store calls `tenantSuspendedGuard` (`_lib/tenant-
 
 ## Money and stock
 
-- Use `withTransaction()` or `inTransaction()` (`lib/transaction.mjs`). Never
+- Use `withTransaction()` or `inTransaction()` (`lib/core/transaction.mjs`). Never
   `BEGIN` on the pool: each query can take a different connection.
 - Wallet balances change only through `applyWalletTransaction()`, which guards the
   balance inside the `UPDATE` and writes the ledger row in the same transaction.
-- Stock changes only through `lib/inventory.js`. It locks the item row, and takes
+- Stock changes only through `lib/orders/inventory.js`. It locks the item row, and takes
   a per-order advisory lock so one order is deducted or restored once.
 - A coupon's "paid" mark and its wallet credit commit together
-  (`lib/coupon-bonus.js`).
+  (`lib/growth/coupon-bonus.js`).
 - Payout batches claim commissions with a status guard; reversals lock the row.
 - Checkout and booking take money only inside `chargeAndRecord()`
-  (`lib/storefront-charge.js`), with the order. Add new charges there, never
+  (`lib/storefront/storefront-charge.js`), with the order. Add new charges there, never
   before the order is saved.
 - Booking availability is checked again inside that transaction, under a
-  per-store lock (`recheckBookingAvailability()` in `lib/booking-availability.js`).
+  per-store lock (`recheckBookingAvailability()` in `lib/bookings/booking-availability.js`).
 - Product stock follows order status through `syncProductStockForOrder()`; call it
   from any new path that changes a status. A storefront order holds its stock
   until cancelled; one entered by the business holds it while completed.
 
 ## Prices
 
-Public routes take prices and names from the catalog (`lib/storefront-pricing.js`).
+Public routes take prices and names from the catalog (`lib/storefront/storefront-pricing.js`).
 Never save or total a price sent by a shopper. Staff routes may set prices.
 
 ## Public actions

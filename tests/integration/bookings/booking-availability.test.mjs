@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { after, before } from "node:test";
-import { storeInstant } from "../../../lib/store-time.mjs";
+import { storeInstant } from "../../../lib/core/store-time.mjs";
 import "../resolve-aliases.mjs";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -14,8 +14,8 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { findBookingResources, checkBookingAvailability } = await import("../../../lib/booking-availability.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { findBookingResources, checkBookingAvailability } = await import("../../../lib/bookings/booking-availability.js");
 const picker = await import("../../../app/api/(public)/booking/availability/route.js");
 
 let db;

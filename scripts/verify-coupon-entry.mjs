@@ -30,14 +30,14 @@ function check(name, ok, detail = "") {
 }
 
 const { default: pg } = await import("pg");
-const { signToken } = await import("../lib/auth.js");
+const { signToken } = await import("../lib/auth/auth.js");
 
 /*
  * Mirrors signCustomerToken() in app/api/_lib/customer-auth.js.
  *
  * That module cannot be imported here: it pulls in `next/server` with an
  * extensionless specifier that only webpack resolves, so plain node fails to
- * load it. lib/auth.js does import cleanly, and signCustomerToken is a thin
+ * load it. lib/auth/auth.js does import cleanly, and signCustomerToken is a thin
  * wrapper over its signToken. The claim list is duplicated rather than shared.
  * If it ever drifts, the token stops verifying and every authenticated check
  * below fails with a 401 - loudly, not silently.

@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-import { featureUpgradeHref } from "@/lib/feature-upgrade";
+import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 
 const RANGES = [
   { value: 7, label: "7 days" },

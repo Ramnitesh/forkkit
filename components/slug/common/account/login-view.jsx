@@ -9,7 +9,7 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { getReadableColor } from "@/lib/utils";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone } from "@/lib/core/phone";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
@@ -17,7 +17,7 @@ import {
   clearPendingCouponCode,
   readPendingCouponCode,
   cookieSession,
-} from "@/lib/customer-session";
+} from "@/lib/auth/customer-session";
 import { inr } from "./format";
 
 /* =========================================================

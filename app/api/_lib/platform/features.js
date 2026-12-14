@@ -10,15 +10,15 @@ import {
   setFeatureAvailability,
   grantFeature,
   revokeFeature,
-} from "@/lib/features";
-import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform-audit";
+} from "@/lib/growth/features";
+import { logPlatformAction, PLATFORM_AUDIT_ACTIONS } from "@/lib/platform/platform-audit";
 import {
   getFeatureRequests,
   countPendingFeatureRequests,
   approveFeatureRequest,
   rejectFeatureRequest,
-} from "@/lib/feature-payments";
-import { BASE_FEATURE_KEY, STOREFRONT_PRO_KEY } from "@/lib/modules";
+} from "@/lib/growth/feature-payments";
+import { BASE_FEATURE_KEY, STOREFRONT_PRO_KEY } from "@/lib/business/modules";
 import { json, normalizeText } from "@/api/_lib/platform/shared";
 
 export async function featuresGet(context) {

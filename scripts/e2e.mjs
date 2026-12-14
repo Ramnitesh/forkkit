@@ -101,7 +101,7 @@ try {
   console.log("preparing the database");
   spawnSync("dropdb", ["--if-exists", "--force", DATABASE]);
   run("createdb", [DATABASE]);
-  run("node", ["--import", "./tests/integration/resolve-aliases.mjs", "lib/seed.js"], {
+  run("node", ["--import", "./tests/integration/resolve-aliases.mjs", "lib/seed/seed.js"], {
     env: { ...env, ALLOW_DEMO_SEED: "true" },
   });
   run("node", ["scripts/migrate.mjs", "up"]);

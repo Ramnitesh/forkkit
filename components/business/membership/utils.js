@@ -1,4 +1,4 @@
-import { createId } from "@/lib/id";
+import { createId } from "@/lib/core/id";
 
 export const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 

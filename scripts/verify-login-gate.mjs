@@ -19,7 +19,7 @@
 const BASE = process.env.VERIFY_BASE_URL || "http://localhost:3111";
 
 const { canLogin, isPlatformAdmin, STAFF_LOGIN_ROLES } = await import(
-  "../lib/permissions.js"
+  "../lib/auth/permissions.js"
 );
 
 const { default: pg } = await import("pg");

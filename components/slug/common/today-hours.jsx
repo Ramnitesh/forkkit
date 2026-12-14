@@ -6,8 +6,8 @@ import {
   getDayHoursDetail,
   formatTimeShort,
   isDayOpenAllDay,
-} from "@/lib/business-hours";
-import { storeNow } from "@/lib/store-time.mjs";
+} from "@/lib/business/business-hours";
+import { storeNow } from "@/lib/core/store-time.mjs";
 
 /**
  * Compact, color-coded summary of TODAY's schedule for hero areas:

@@ -19,8 +19,8 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 process.env.CASHFREE_CLIENT_ID = "";
 process.env.CASHFREE_CLIENT_SECRET = "";
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { signToken } = await import("../../../lib/auth.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { signToken } = await import("../../../lib/auth/auth.js");
 const orders = await import("../../../app/api/cashfree/orders/route.js");
 
 const tenantId = `tenant-${randomUUID()}`;

@@ -14,9 +14,9 @@ if (!url || !new URL(url).pathname.includes("test")) {
 }
 process.env.DATABASE_URL = url;
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const followups = await import("../../../lib/platform-followups.js");
-const { logVisit } = await import("../../../lib/customer-activity.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const followups = await import("../../../lib/platform/platform-followups.js");
+const { logVisit } = await import("../../../lib/business/customer-activity.js");
 
 const sql = await readFile(
   new URL("../../../migrations/0006_fix_followup_and_visit_columns.up.sql", import.meta.url),

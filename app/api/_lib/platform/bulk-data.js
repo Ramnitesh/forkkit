@@ -4,10 +4,10 @@
  * A handler returns nothing when the action is not one of its own.
  */
 import crypto from "crypto";
-import { getDb } from "@/lib/mongodb";
-import { normalizeProductValue } from "@/lib/product-types";
-import { backfillProductSlugs, migrateProductSlugs } from "@/lib/product-slug";
-import { resolveProductLabel } from "@/lib/storefront-settings";
+import { getDb } from "@/lib/core/mongodb";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
+import { backfillProductSlugs, migrateProductSlugs } from "@/lib/catalog/product-slug";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
 import {
   json,
   normalizeText,

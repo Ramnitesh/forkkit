@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { Bell, CheckCheck } from "lucide-react";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/business/navigation";
 
 export function NotificationMenu({ slug, inbox, iconButton }) {
   const {

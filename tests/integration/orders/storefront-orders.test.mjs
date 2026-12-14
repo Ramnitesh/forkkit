@@ -19,11 +19,11 @@ process.env.JWT_SECRET ||= `test-${randomUUID()}-${randomUUID()}`;
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 
-const { getDb, ensureSchema } = await import("../../../lib/mongodb.js");
-const { applyMigrations } = await import("../../../lib/migration-runner.mjs");
-const { grantFeature } = await import("../../../lib/features.js");
-const { signToken } = await import("../../../lib/jwt.mjs");
-const coupons = await import("../../../lib/coupons.js");
+const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
+const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
+const { grantFeature } = await import("../../../lib/growth/features.js");
+const { signToken } = await import("../../../lib/auth/jwt.mjs");
+const coupons = await import("../../../lib/growth/coupons.js");
 const checkout = await import("../../../app/api/(public)/checkout/route.js");
 const booking = await import("../../../app/api/(public)/booking/route.js");
 
@@ -295,7 +295,7 @@ test("a product without a stock count can always be ordered", async () => {
 
 const businessOrder = await import("../../../app/api/(private)/business/orders/[id]/route.js");
 const customerOrder = await import("../../../app/api/(private)/customer/orders/[id]/route.js");
-const inventory = await import("../../../lib/inventory.js");
+const inventory = await import("../../../lib/orders/inventory.js");
 
 async function patch(route, token, orderId, body) {
   const response = await route.PATCH(
