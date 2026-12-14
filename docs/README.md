@@ -12,6 +12,7 @@ implementation.
 - [Pending work](pending-work.md): the one list of open work
 - [Module plan](module-plan.md): wallet, staff, outlets, inventory and coupons
 - [Web push notifications](web-push-notifications.md)
+- [Release test checklist](testing/release-test-checklist.md): manual checks before release
 
 ## Architecture
 
