@@ -3,8 +3,35 @@
 /* What the file contains, row by row, before anything is imported. */
 
 import { CheckCircle2, FileSpreadsheet, Loader2 } from "lucide-react";
+import DataList from "@/components/common/data-list";
+import StatusBadge from "@/components/common/status-badge";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+
+const STATUS_TONES = { Ready: "success", Existing: "warning", Duplicate: "info" };
+
+const text = (key, header) => ({ key, header, cell: (entry) => entry[key] || "-" });
+const amount = (key, header) => ({ key, header, cell: (entry) => entry[key] ?? "-" });
+const STATUS = {
+  key: "status",
+  header: "Status",
+  cell: (entry) => <StatusBadge tone={STATUS_TONES[entry.status] || "danger"}>{entry.status}</StatusBadge>,
+};
+
+const CATEGORY_COLUMNS = [text("name", "Name"), text("icon", "Icon"), amount("order", "Order"), STATUS];
+const PRODUCT_COLUMNS = [
+  text("category", "Category"),
+  text("name", "Product"),
+  amount("price", "Price"),
+  amount("discountPrice", "Discount"),
+  text("diet", "Diet"),
+  { key: "available", header: "Available", cell: (entry) => (entry.available === null ? "-" : String(entry.available)) },
+  STATUS,
+];
+
+/* Two rows of a sheet can share a name, so the row number is part of the key. */
+const withIds = (rows) => rows.map((entry) => ({ ...entry, id: `${entry.row}-${entry.name || "empty"}` }));
 
 export function ImportPreview({
   parsedPreview,
@@ -18,79 +45,82 @@ export function ImportPreview({
   importing,
   handleImport,
 }) {
+  const categories = useClientPagination(withIds(parsedPreview.categories), fileName);
+  const products = useClientPagination(withIds(parsedPreview.products), fileName);
+
   return (
     <>
       <Card className="p-5 sm:p-6">
-        <div className="mb-4 flex items-center gap-2 text-lg font-semibold text-slate-900">
-          <FileSpreadsheet className="h-5 w-5 text-indigo-600" />
+        <div className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+          <FileSpreadsheet className="h-5 w-5 text-primary" />
           Import Preview
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="text-sm text-slate-500">Business</div>
-            <div className="mt-1 text-xl font-semibold text-slate-900">
+          <div className="rounded-2xl border border-border bg-muted p-4">
+            <div className="text-sm text-muted-foreground">Business</div>
+            <div className="mt-1 text-xl font-semibold text-foreground">
               {selectedTenant?.name || "Selected business"}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="text-sm text-slate-500">File</div>
-            <div className="mt-1 text-xl font-semibold text-slate-900">
+          <div className="rounded-2xl border border-border bg-muted p-4">
+            <div className="text-sm text-muted-foreground">File</div>
+            <div className="mt-1 text-xl font-semibold text-foreground">
               {fileName}
             </div>
           </div>
         </div>
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 p-4">
-            <div className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+          <div className="rounded-2xl border border-border p-4">
+            <div className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Categories
             </div>
 
             <div className="grid grid-cols-3 gap-2 text-sm">
-              <div className="rounded-lg bg-emerald-50 p-3 text-center">
-                <div className="text-slate-500">New</div>
-                <div className="text-xl font-bold text-emerald-600">
+              <div className="rounded-lg bg-success-surface p-3 text-center">
+                <div className="text-muted-foreground">New</div>
+                <div className="text-xl font-bold text-success">
                   {categorySummary.new}
                 </div>
               </div>
-              <div className="rounded-lg bg-amber-50 p-3 text-center">
-                <div className="text-slate-500">Existing</div>
-                <div className="text-xl font-bold text-amber-600">
+              <div className="rounded-lg bg-warning-surface p-3 text-center">
+                <div className="text-muted-foreground">Existing</div>
+                <div className="text-xl font-bold text-warning">
                   {categorySummary.existing}
                 </div>
               </div>
-              <div className="rounded-lg bg-red-50 p-3 text-center">
-                <div className="text-slate-500">Error</div>
-                <div className="text-xl font-bold text-red-600">
+              <div className="rounded-lg bg-danger-surface p-3 text-center">
+                <div className="text-muted-foreground">Error</div>
+                <div className="text-xl font-bold text-danger">
                   {categorySummary.errors}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 p-4">
-            <div className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+          <div className="rounded-2xl border border-border p-4">
+            <div className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Products
             </div>
 
             <div className="grid grid-cols-3 gap-2 text-sm">
-              <div className="rounded-lg bg-emerald-50 p-3 text-center">
-                <div className="text-slate-500">New</div>
-                <div className="text-xl font-bold text-emerald-600">
+              <div className="rounded-lg bg-success-surface p-3 text-center">
+                <div className="text-muted-foreground">New</div>
+                <div className="text-xl font-bold text-success">
                   {productSummary.new}
                 </div>
               </div>
-              <div className="rounded-lg bg-amber-50 p-3 text-center">
-                <div className="text-slate-500">Existing</div>
-                <div className="text-xl font-bold text-amber-600">
+              <div className="rounded-lg bg-warning-surface p-3 text-center">
+                <div className="text-muted-foreground">Existing</div>
+                <div className="text-xl font-bold text-warning">
                   {productSummary.existing}
                 </div>
               </div>
-              <div className="rounded-lg bg-red-50 p-3 text-center">
-                <div className="text-slate-500">Error</div>
-                <div className="text-xl font-bold text-red-600">
+              <div className="rounded-lg bg-danger-surface p-3 text-center">
+                <div className="text-muted-foreground">Error</div>
+                <div className="text-xl font-bold text-danger">
                   {productSummary.errors}
                 </div>
               </div>
@@ -100,145 +130,33 @@ export function ImportPreview({
       </Card>
 
       <Card className="p-5 sm:p-6">
-        <div className="mb-4 text-lg font-semibold text-slate-900">
+        <div className="mb-4 text-lg font-semibold text-foreground">
           Categories
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full border-separate border-spacing-0 text-left text-sm">
-            <thead>
-              <tr>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Name
-                </th>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Icon
-                </th>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Order
-                </th>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Status
-                </th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {parsedPreview.categories.length === 0 ? (
-                <tr>
-                  <td className="px-3 py-6 text-slate-500" colSpan={4}>
-                    No category rows found.
-                  </td>
-                </tr>
-              ) : (
-                parsedPreview.categories.map((entry) => (
-                  <tr
-                    key={`category-${entry.row}-${entry.name || "empty"}`}
-                    className="border-b border-slate-100"
-                  >
-                    <td className="px-3 py-2 align-top text-slate-800">
-                      {entry.name || "-"}
-                    </td>
-                    <td className="px-3 py-2 align-top text-slate-800">
-                      {entry.icon || "-"}
-                    </td>
-                    <td className="px-3 py-2 align-top text-slate-800">
-                      {entry.order ?? "-"}
-                    </td>
-                    <td className="px-3 py-2 align-top">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${entry.status === "Ready" ? "bg-emerald-100 text-emerald-700" : entry.status === "Existing" ? "bg-amber-100 text-amber-700" : entry.status === "Duplicate" ? "bg-violet-100 text-violet-700" : "bg-red-100 text-red-700"}`}
-                      >
-                        {entry.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataList
+          bare
+          columns={CATEGORY_COLUMNS}
+          rows={categories.pageRows}
+          pagination={categories.pagination}
+          itemLabel="categories"
+          empty={{ title: "No category rows found." }}
+        />
       </Card>
 
       <Card className="p-5 sm:p-6">
-        <div className="mb-4 text-lg font-semibold text-slate-900">
+        <div className="mb-4 text-lg font-semibold text-foreground">
           Products
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full border-separate border-spacing-0 text-left text-sm">
-            <thead>
-              <tr>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Category
-                </th>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Product
-                </th>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Price
-                </th>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Discount
-                </th>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Diet
-                </th>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Available
-                </th>
-                <th className="border-b border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-600">
-                  Status
-                </th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {parsedPreview.products.length === 0 ? (
-                <tr>
-                  <td className="px-3 py-6 text-slate-500" colSpan={7}>
-                    No product rows found.
-                  </td>
-                </tr>
-              ) : (
-                parsedPreview.products.map((entry) => (
-                  <tr
-                    key={`product-${entry.row}-${entry.name || "empty"}`}
-                    className="border-b border-slate-100"
-                  >
-                    <td className="px-3 py-2 align-top text-slate-800">
-                      {entry.category || "-"}
-                    </td>
-                    <td className="px-3 py-2 align-top text-slate-800">
-                      {entry.name || "-"}
-                    </td>
-                    <td className="px-3 py-2 align-top text-slate-800">
-                      {entry.price ?? "-"}
-                    </td>
-                    <td className="px-3 py-2 align-top text-slate-800">
-                      {entry.discountPrice ?? "-"}
-                    </td>
-                    <td className="px-3 py-2 align-top text-slate-800">
-                      {entry.diet || "-"}
-                    </td>
-                    <td className="px-3 py-2 align-top text-slate-800">
-                      {entry.available === null
-                        ? "-"
-                        : String(entry.available)}
-                    </td>
-                    <td className="px-3 py-2 align-top">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${entry.status === "Ready" ? "bg-emerald-100 text-emerald-700" : entry.status === "Existing" ? "bg-amber-100 text-amber-700" : entry.status === "Duplicate" ? "bg-violet-100 text-violet-700" : "bg-red-100 text-red-700"}`}
-                      >
-                        {entry.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataList
+          bare
+          columns={PRODUCT_COLUMNS}
+          rows={products.pageRows}
+          pagination={products.pagination}
+          itemLabel="products"
+          empty={{ title: "No product rows found." }}
+        />
 
         {parsedPreview.products.some(
           (entry) => entry.errors.length > 0,
@@ -250,7 +168,7 @@ export function ImportPreview({
               .map((entry) => (
                 <div
                   key={`error-${entry.row}`}
-                  className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                  className="rounded-xl border border-danger/20 bg-danger-surface p-3 text-sm text-danger"
                 >
                   <div className="font-semibold">
                     Products Row {entry.row}
@@ -270,7 +188,7 @@ export function ImportPreview({
       </Card>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-sm text-slate-600">
+        <div className="text-sm text-muted-foreground">
           {hasBlockingErrors
             ? "Fix the invalid rows before importing. Nothing is imported until then."
             : `${validProductsForImport.length} valid products will be imported.`}
@@ -279,7 +197,7 @@ export function ImportPreview({
         <Button
           onClick={handleImport}
           disabled={importing || hasBlockingErrors || !selectedTenantId}
-          className="min-w-[180px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+          className="min-w-[180px]"
         >
           {importing ? (
             <>

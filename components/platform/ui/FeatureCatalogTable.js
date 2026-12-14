@@ -1,5 +1,8 @@
 "use client";
 
+import EmptyState from "@/components/common/empty-state";
+import StatusBadge from "@/components/common/status-badge";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -32,17 +35,17 @@ const STATUS_META = {
   available: {
     label: "Available",
     icon: CheckCircle2,
-    chip: "bg-green-50 text-green-700",
+    tone: "success",
   },
   hidden: {
     label: "Hidden",
     icon: EyeOff,
-    chip: "bg-amber-50 text-amber-700",
+    tone: "warning",
   },
   disabled: {
     label: "Disabled",
     icon: Ban,
-    chip: "bg-red-50 text-red-700",
+    tone: "danger",
   },
 };
 
@@ -118,28 +121,16 @@ export default function FeatureCatalogTable({ features, onEdit, onRefresh }) {
   return (
     <div>
       <div className="mb-6">
-        <h2 className="text-lg font-bold text-slate-900">Feature Catalog</h2>
+        <h2 className="text-lg font-bold text-foreground">Feature Catalog</h2>
 
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="text-sm text-muted-foreground mt-1">
           Set what each feature costs per year, and control whether
           businesses can buy it.
         </p>
       </div>
 
       {features.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
-          <div className="mx-auto h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center">
-            <Sparkles className="h-5 w-5 text-slate-400" />
-          </div>
-
-          <h3 className="mt-4 text-base font-semibold text-slate-900">
-            No features configured
-          </h3>
-
-          <p className="mt-1 text-sm text-slate-500">
-            The catalog seeds itself on first run. Refresh to load it.
-          </p>
-        </div>
+        <EmptyState icon={Sparkles} title="No features configured" description="The catalog seeds itself on first run. Refresh to load it." />
       ) : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
           {features.map((feature) => {
@@ -153,17 +144,17 @@ export default function FeatureCatalogTable({ features, onEdit, onRefresh }) {
               <motion.div
                 key={feature.key}
                 layout
-                className={`bg-white border rounded-2xl p-6 shadow-sm transition-shadow hover:shadow-lg ${ feature.status === "disabled" ? "border-red-200 opacity-80" : "border-slate-200" }`}
+                className={`bg-card border rounded-2xl p-6 shadow-sm transition-shadow hover:shadow-lg ${ feature.status === "disabled" ? "border-danger/20 opacity-80" : "border-border" }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="font-bold text-lg text-slate-900 truncate flex items-center gap-2">
+                    <h3 className="font-bold text-lg text-foreground flex flex-wrap items-center gap-2">
                       {feature.label}
 
                       {feature.isBase && (
                         <span
                           title="Included with every business"
-                          className="shrink-0 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium"
+                          className="shrink-0 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium"
                         >
                           <Lock className="h-3 w-3" />
                           Base
@@ -171,59 +162,53 @@ export default function FeatureCatalogTable({ features, onEdit, onRefresh }) {
                       )}
                     </h3>
 
-                    <div className="text-xs text-slate-400 mt-1 font-mono">
+                    <div className="text-xs text-muted-foreground mt-1 font-mono">
                       {feature.key}
                     </div>
                   </div>
 
-                  <span
-                    className={`shrink-0 inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-medium ${meta.chip}`}
-                  >
+                  <StatusBadge tone={meta.tone}>
                     <StatusIcon className="h-3 w-3" />
                     {isUpdating ? "Saving" : meta.label}
-                  </span>
+                  </StatusBadge>
                 </div>
 
                 <div className="mt-6 flex items-baseline gap-2">
                   {feature.isBase ? (
-                    <span className="text-3xl font-black text-slate-400">Free</span>
+                    <span className="text-3xl font-black text-muted-foreground">Free</span>
                   ) : (
-                    <span className="text-3xl font-black text-slate-900">
+                    <span className="text-3xl font-black text-foreground">
                       ₹{Number(feature.yearlyPrice || 0).toLocaleString("en-IN")}
                     </span>
                   )}
 
                   {!feature.isBase && (
-                    <span className="text-sm text-slate-400">/ year</span>
+                    <span className="text-sm text-muted-foreground">/ year</span>
                   )}
                 </div>
 
-                <p className="text-sm text-slate-500 mt-4 min-h-[40px]">
+                <p className="text-sm text-muted-foreground mt-4 min-h-[40px]">
                   {feature.description || "No description"}
                 </p>
 
-                <div className="mt-5 flex items-center gap-4 text-xs text-slate-500">
+                <div className="mt-5 flex items-center gap-4 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <Users className="h-3.5 w-3.5" />
                     {feature.activeTenants} active
                   </span>
 
                   {Number(feature.adminGranted) > 0 && (
-                    <span className="inline-flex items-center gap-1.5 text-indigo-600">
+                    <span className="inline-flex items-center gap-1.5 text-primary">
                       <ShieldAlert className="h-3.5 w-3.5" />
                       {feature.adminGranted} granted by admin
                     </span>
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onEdit(feature)}
-                  className="mt-5 w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50"
-                >
+                <Button type="button" variant="outline" className="mt-5 w-full" onClick={() => onEdit(feature)}>
                   <Pencil className="h-4 w-4" />
                   Edit Price &amp; Details
-                </button>
+                </Button>
 
                 {/*
                  * Availability. Kept as an explicit segmented control
@@ -231,7 +216,7 @@ export default function FeatureCatalogTable({ features, onEdit, onRefresh }) {
                  * reached by a single stray click.
                  */}
                 <div className="mt-3">
-                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                  <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
                     Availability
                   </div>
 
@@ -250,11 +235,11 @@ export default function FeatureCatalogTable({ features, onEdit, onRefresh }) {
                           className={`inline-flex items-center justify-center gap-1 h-9 rounded-lg text-xs font-medium border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                             isActive
                               ? status === "disabled"
-                                ? "border-red-300 bg-red-50 text-red-700"
+                                ? "border-danger/20 bg-danger-surface text-danger"
                                 : status === "hidden"
-                                  ? "border-amber-300 bg-amber-50 text-amber-700"
-                                  : "border-green-300 bg-green-50 text-green-700"
-                              : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                                  ? "border-warning/20 bg-warning-surface text-warning"
+                                  : "border-success/20 bg-success-surface text-success"
+                              : "border-border text-muted-foreground hover:bg-muted"
                           }`}
                         >
                           <OptionIcon className="h-3.5 w-3.5" />
@@ -282,7 +267,7 @@ export default function FeatureCatalogTable({ features, onEdit, onRefresh }) {
         message={
           confirm.nextStatus === "disabled" ? (
             <>
-              <span className="font-semibold text-red-600">
+              <span className="font-semibold text-danger">
                 {confirm.feature?.label}
               </span>{" "}
               will be switched off for{" "}

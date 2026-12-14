@@ -11,6 +11,7 @@ import {
   ShieldOff,
   TrendingUp,
 } from "lucide-react";
+import StatCard from "@/components/common/stat-card";
 
 function ProgressRow({ label, value, total }) {
   const percentage =
@@ -21,14 +22,14 @@ function ProgressRow({ label, value, total }) {
   return (
     <div>
       <div className="flex justify-between text-sm mb-2">
-        <span className="text-slate-600">{label}</span>
+        <span className="text-muted-foreground">{label}</span>
 
-        <span className="font-medium text-slate-900">{value || 0}</span>
+        <span className="font-medium text-foreground">{value || 0}</span>
       </div>
 
-      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+      <div className="h-2 rounded-full bg-muted overflow-hidden">
         <div
-          className="h-full bg-indigo-600 rounded-full transition-all duration-500"
+          className="h-full bg-primary rounded-full transition-all duration-500"
           style={{
             width: `${percentage}%`,
           }}
@@ -78,50 +79,36 @@ export default function DashboardView({ dashboard }) {
     },
     {
       label: "Feature Run-Rate",
-      value: `₹${Number(dashboard?.featureMrr || 0).toLocaleString("en-IN")}`,
+      value: `₹${Number(dashboard?.featureMrr || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`,
       icon: TrendingUp,
     },
     {
       label: "Suspended",
       value: suspendedTenants,
       icon: ShieldOff,
-      /* Only shout when something is actually suspended. */
-      tone: suspendedTenants > 0 ? "alert" : "default",
+      alert: suspendedTenants > 0,
     },
   ];
 
   return (
     <div>
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-4">
-        {cards.map((card) => {
-          const Icon = card.icon;
-
-          const isAlert = card.tone === "alert" && Number(card.value) > 0;
-
-          return (
-            <div
-              key={card.label}
-              className={`animate-in fade-in slide-in-from-bottom-2 duration-300 bg-white rounded-2xl border p-5 ${ isAlert ? "border-red-200" : "border-slate-200" }`}
-            >
-              <div
-                className={`h-10 w-10 rounded-xl flex items-center justify-center mb-4 ${ isAlert ? "bg-red-50 text-red-600" : "bg-indigo-50 text-indigo-600" }`}
-              >
-                <Icon className="h-5 w-5" />
-              </div>
-
-              <div className="text-2xl font-bold text-slate-900">
-                {card.value}
-              </div>
-
-              <div className="text-xs text-slate-500 mt-1">{card.label}</div>
-            </div>
-          );
-        })}
+        {cards.map((card) => (
+          <StatCard
+            key={card.label}
+            large
+            icon={card.icon}
+            label={card.label}
+            value={card.value}
+            /* Only shout when something is actually suspended. */
+            className={card.alert ? "border-danger/40 bg-danger-surface" : ""}
+          />
+        ))}
       </div>
 
       <div className="mt-8 grid lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-slate-200 rounded-2xl p-6">
-          <h2 className="font-semibold text-slate-900">Platform Overview</h2>
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <h2 className="font-semibold text-foreground">Platform Overview</h2>
 
           <div className="mt-5 space-y-4">
             <ProgressRow
@@ -144,20 +131,20 @@ export default function DashboardView({ dashboard }) {
           </div>
         </div>
 
-        <div className="bg-slate-950 text-white rounded-2xl p-6">
+        <div className="bg-foreground text-background rounded-2xl p-6">
           <div className="flex items-center gap-3">
             <Crown className="h-6 w-6 text-yellow-400" />
 
             <div>
               <h2 className="font-semibold">Indocia Platform</h2>
 
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-background/70">
                 Your business, online in <span className="font-semibold text-primary">60 seconds</span>
               </p>
             </div>
           </div>
 
-          <div className="mt-8 text-sm text-slate-300">
+          <div className="mt-8 text-sm text-background/60">
             Manage stores, users and feature access from one place.
           </div>
         </div>

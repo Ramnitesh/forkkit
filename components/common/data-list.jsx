@@ -50,6 +50,7 @@ function DefaultCard({ columns, row }) {
  * columns: [{ key, header, cell(row), className }]
  * empty:   props for <EmptyState>
  * pagination: props for <AppPagination>; leave out for a list shown in full.
+ * bare:    for a list that already sits inside a card.
  */
 export default function DataList({
   columns,
@@ -62,6 +63,7 @@ export default function DataList({
   onRowClick,
   pagination,
   itemLabel = "items",
+  bare = false,
 }) {
   if (loading && !rows.length) return <ListSkeleton />;
 
@@ -85,7 +87,7 @@ export default function DataList({
         ))}
       </ul>
 
-      <Card className="hidden overflow-hidden shadow-none md:block">
+      <Card className={cn("hidden overflow-hidden shadow-none md:block", bare && "rounded-none border-0 bg-transparent")}>
         <Table>
           <TableHeader className="bg-muted">
             <TableRow>

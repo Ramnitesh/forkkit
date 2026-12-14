@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingState from "@/components/platform/ui/LoadingState";
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
+import PageSkeleton from "@/components/common/page-skeleton";
+import PageHeader from "@/components/common/page-header";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import { BusinessPicker } from "@/components/platform/bulk-data/business-picker";
 import { UploadCard } from "@/components/platform/bulk-data/upload-card";
@@ -305,12 +305,12 @@ export default function BulkDataPage() {
   }
 
   if (loadingTenants) {
-    return <LoadingState />;
+    return <PageSkeleton />;
   }
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Bulk Data"
         description="Import categories and products for a selected business."
       />

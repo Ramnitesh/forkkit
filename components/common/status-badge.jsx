@@ -22,3 +22,23 @@ export default function StatusBadge({ tone = "neutral", className, children }) {
     </span>
   );
 }
+
+const STATUS_TONES = {
+  active: "success",
+  approved: "success",
+  paid: "success",
+  qualified: "success",
+  pending: "warning",
+  pending_approval: "warning",
+  suspended: "danger",
+  expired: "danger",
+  rejected: "danger",
+  cancelled: "danger",
+  canceled: "danger",
+  disabled: "danger",
+};
+
+/* The colour for a status word, so it is the same on every screen. */
+export function statusTone(status) {
+  return STATUS_TONES[String(status || "").toLowerCase()] || "neutral";
+}

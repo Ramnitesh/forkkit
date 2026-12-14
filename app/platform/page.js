@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
-import LoadingState from "@/components/platform/ui/LoadingState";
+import EmptyState from "@/components/common/empty-state";
+import ErrorAlert from "@/components/common/error-alert";
+import PageHeader from "@/components/common/page-header";
+import PageSkeleton from "@/components/common/page-skeleton";
 import DashboardView from "@/components/platform/dashboard/DashboardView";
 import { platformApi } from "@/components/platform/ui/platformApi";
 
@@ -43,28 +45,22 @@ export default function PlatformPage() {
   }, [loadDashboard]);
 
   if (loading) {
-    return <LoadingState />;
+    return <PageSkeleton />;
   }
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Platform Dashboard"
         description="Manage your Indocia platform"
         onRefresh={() => loadDashboard(false)}
         refreshing={refreshing}
       />
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <ErrorAlert>{error}</ErrorAlert>
 
       {!dashboard ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-          Dashboard data is unavailable.
-        </div>
+        <EmptyState title="Dashboard data is unavailable." />
       ) : (
         <DashboardView dashboard={dashboard} />
       )}

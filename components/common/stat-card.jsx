@@ -10,6 +10,8 @@ export default function StatCard({
   labelTitle,
   value,
   className = "",
+  large = false,
+  hint,
 }) {
   const displayValue =
     value === null || value === undefined || value === "" ? "0" : String(value);
@@ -25,7 +27,7 @@ export default function StatCard({
           <Icon className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
         ) : null}
         <p
-          className="min-w-0 truncate text-[11px] font-bold leading-tight text-neutral-700 sm:text-xs"
+          className={`min-w-0 text-[11px] font-bold leading-tight text-neutral-700 sm:text-xs ${large ? "" : "truncate"}`}
           title={resolvedLabelTitle}
         >
           {label}
@@ -33,11 +35,16 @@ export default function StatCard({
       </div>
 
       <p
-        className="mt-1 min-w-0 break-words text-[10px] font-medium leading-tight text-foreground tabular-nums sm:text-[11px]"
+        className={
+          large
+            ? "mt-1 min-w-0 break-words text-2xl font-semibold text-foreground tabular-nums"
+            : "mt-1 min-w-0 break-words text-[10px] font-medium leading-tight text-foreground tabular-nums sm:text-[11px]"
+        }
         title={displayValue}
       >
         {displayValue}
       </p>
+      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
     </Card>
   );
 }

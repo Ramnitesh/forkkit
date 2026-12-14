@@ -4,7 +4,10 @@ import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { History } from "lucide-react";
 
-import EmptyState from "./EmptyState";
+import ListSkeleton from "@/components/common/list-skeleton";
+import StatusBadge from "@/components/common/status-badge";
+import { Button } from "@/components/ui/button";
+import EmptyState from "@/components/common/empty-state";
 import { platformApi } from "./platformApi";
 
 /**
@@ -13,30 +16,19 @@ import { platformApi } from "./platformApi";
  * disappears: why is my feature gone, and who turned it off.
  */
 
-const ACTION_CHIP = {
-  "tenant.suspend": "bg-red-50 text-red-700",
-  "tenant.restore": "bg-green-50 text-green-700",
-  "feature.update": "bg-indigo-50 text-indigo-700",
-  "feature.availability": "bg-amber-50 text-amber-700",
-  "feature.grant": "bg-sky-50 text-sky-700",
-  "feature.revoke": "bg-slate-100 text-slate-700",
+const ACTION_TONES = {
+  "tenant.suspend": "danger",
+  "tenant.restore": "success",
+  "feature.update": "primary",
+  "feature.availability": "warning",
+  "feature.grant": "info",
+  "feature.revoke": "neutral",
 };
 
 export default function AuditLogTable({ entries, loading, onRefresh }) {
   const rows = useMemo(() => entries || [], [entries]);
 
-  if (loading) {
-    return (
-      <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100">
-        {[0, 1, 2, 3, 4].map((row) => (
-          <div key={row} className="p-5 animate-pulse">
-            <div className="h-4 w-48 bg-slate-100 rounded" />
-            <div className="mt-2 h-3 w-72 bg-slate-100 rounded" />
-          </div>
-        ))}
-      </div>
-    );
-  }
+  if (loading) return <ListSkeleton />;
 
   if (rows.length === 0) {
     return (
@@ -45,49 +37,41 @@ export default function AuditLogTable({ entries, loading, onRefresh }) {
         title="No activity recorded yet"
         description="Price changes, suspensions and feature grants will appear here."
         action={
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
-          >
+          <Button type="button" variant="secondary" onClick={onRefresh}>
             Refresh
-          </button>
+          </Button>
         }
       />
     );
   }
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100">
+    <div className="bg-card border border-border rounded-2xl divide-y divide-border">
       {rows.map((entry) => (
         <motion.div
           key={entry.id}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="p-5 hover:bg-slate-50/60 transition-colors"
+          className="p-5 hover:bg-muted/60 transition-colors"
         >
           <div className="flex flex-wrap items-center gap-3">
-            <span
-              className={`shrink-0 text-xs px-2.5 py-1 rounded-full font-medium ${ ACTION_CHIP[entry.action] || "bg-slate-100 text-slate-700" }`}
-            >
-              {entry.action}
-            </span>
+            <StatusBadge tone={ACTION_TONES[entry.action]}>{entry.action}</StatusBadge>
 
-            <p className="text-sm font-medium text-slate-900 min-w-0 flex-1">
+            <p className="text-sm font-medium text-foreground min-w-0 flex-1">
               {entry.targetLabel || entry.targetId || "-"}
             </p>
 
             <time
               dateTime={entry.createdAt}
-              className="shrink-0 text-xs text-slate-400"
+              className="shrink-0 text-xs text-muted-foreground"
             >
               {formatWhen(entry.createdAt)}
             </time>
           </div>
 
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-muted-foreground">
             by{" "}
-            <span className="font-medium text-slate-700">
+            <span className="font-medium text-foreground">
               {entry.actorName || "Unknown admin"}
             </span>
             {entry.targetType && (
@@ -124,7 +108,7 @@ function DetailChips({ detail }) {
       {entries.map(([key, value]) => (
         <span
           key={key}
-          className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600"
+          className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-muted-foreground"
         >
           {key}: {formatValue(value)}
         </span>

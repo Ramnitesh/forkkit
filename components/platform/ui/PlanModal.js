@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 
-import Modal from "./Modal";
+import Modal from "@/components/ui/modal";
 import { platformApi } from "./platformApi";
 
 export default function PlanModal({ plan, onClose, onRefresh }) {
@@ -168,7 +168,7 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
       saveLabel={editing ? "Save Changes" : "Create Plan"}
     >
       {error && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className="mb-5 rounded-xl border border-danger/20 bg-danger-surface p-3 text-sm text-danger">
           {error}
         </div>
       )}
@@ -176,7 +176,7 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
       <div className="space-y-5">
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-foreground">
               Plan name
             </label>
 
@@ -185,12 +185,12 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
               onChange={(event) => updateField("name", event.target.value)}
               placeholder="Pro"
               disabled={saving}
-              className="mt-2 w-full h-11 rounded-xl border border-slate-200 px-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className="mt-2 w-full h-11 rounded-xl border border-border px-3 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
           </div>
 
           <div>
-            <label className="text-sm font-medium text-slate-700">Slug</label>
+            <label className="text-sm font-medium text-foreground">Slug</label>
 
             <input
               value={form.slug}
@@ -205,14 +205,14 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
               }
               placeholder="pro"
               disabled={saving || isFreePlan}
-              className="mt-2 w-full h-11 rounded-xl border border-slate-200 px-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-50"
+              className="mt-2 w-full h-11 rounded-xl border border-border px-3 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-muted"
             />
           </div>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-foreground">
               Price (₹)
             </label>
 
@@ -223,12 +223,12 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
               value={form.price}
               onChange={(event) => updateField("price", event.target.value)}
               disabled={saving}
-              className="mt-2 w-full h-11 rounded-xl border border-slate-200 px-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className="mt-2 w-full h-11 rounded-xl border border-border px-3 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
           </div>
 
           <div>
-            <label className="text-sm font-medium text-slate-700">
+            <label className="text-sm font-medium text-foreground">
               Duration (days)
             </label>
 
@@ -242,17 +242,17 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
               }
               disabled={saving}
               placeholder="365"
-              className="mt-2 w-full h-11 rounded-xl border border-slate-200 px-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className="mt-2 w-full h-11 rounded-xl border border-border px-3 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
 
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-muted-foreground">
               Use 0 for lifetime/no expiry.
             </p>
           </div>
         </div>
 
         <div>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-foreground">
             Description
           </label>
 
@@ -262,12 +262,12 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
             disabled={saving}
             rows={3}
             placeholder="Everything you need to run your online store."
-            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none resize-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="mt-2 w-full rounded-xl border border-border px-3 py-2.5 outline-none resize-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
           />
         </div>
 
         <div>
-          <label className="text-sm font-medium text-slate-700">Features</label>
+          <label className="text-sm font-medium text-foreground">Features</label>
 
           <div className="mt-2 flex gap-2">
             <input
@@ -276,7 +276,7 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
               onKeyDown={handleFeatureKeyDown}
               disabled={saving}
               placeholder="e.g. Unlimited products"
-              className="flex-1 h-11 rounded-xl border border-slate-200 px-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className="flex-1 h-11 rounded-xl border border-border px-3 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
 
             <button
@@ -294,10 +294,10 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
               {form.features.map((feature, index) => (
                 <div
                   key={`${feature}-${index}`}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-xl bg-muted border border-border px-3 py-2"
                 >
-                  <div className="flex items-center gap-2 text-sm text-slate-700">
-                    <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
+                  <div className="flex items-center gap-2 text-sm text-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
 
                     <span>{feature}</span>
                   </div>
@@ -306,7 +306,7 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
                     type="button"
                     onClick={() => removeFeature(index)}
                     disabled={saving}
-                    className="text-slate-400 hover:text-red-500 text-lg"
+                    className="text-muted-foreground hover:text-danger text-lg"
                   >
                     ×
                   </button>
@@ -316,13 +316,13 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
           )}
         </div>
 
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 p-4">
+        <div className="flex items-center justify-between rounded-xl border border-border p-4">
           <div>
-            <div className="text-sm font-semibold text-slate-900">
+            <div className="text-sm font-semibold text-foreground">
               Plan availability
             </div>
 
-            <div className="text-xs text-slate-500 mt-1">
+            <div className="text-xs text-muted-foreground mt-1">
               Inactive plans cannot be assigned to businesses.
             </div>
           </div>
@@ -332,10 +332,10 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
             onClick={() => updateField("active", !form.active)}
             disabled={saving || isFreePlan}
             aria-label="Toggle plan availability"
-            className={`relative h-6 w-11 rounded-full transition ${ form.active ? "bg-indigo-600" : "bg-slate-300" } disabled:opacity-50`}
+            className={`relative h-6 w-11 rounded-full transition ${ form.active ? "bg-primary" : "bg-border" } disabled:opacity-50`}
           >
             <span
-              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${ form.active ? "left-6" : "left-1" }`}
+              className={`absolute top-1 h-4 w-4 rounded-full bg-card transition ${ form.active ? "left-6" : "left-1" }`}
             />
           </button>
         </div>

@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
-import PlatformSearch from "@/components/platform/ui/PlatformSearch";
-import LoadingState from "@/components/platform/ui/LoadingState";
+import PageHeader from "@/components/common/page-header";
+import SearchInput from "@/components/common/search-input";
+import ErrorAlert from "@/components/common/error-alert";
+import FormField from "@/components/common/form-field";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import { Input } from "@/components/ui/input";
 import UsersTable from "@/components/platform/ui/UsersTable";
 import { platformApi } from "@/components/platform/ui/platformApi";
-import Modal from "@/components/platform/ui/Modal";
+import Modal from "@/components/ui/modal";
 
 export default function PlatformUsersPage() {
   const [users, setUsers] = useState([]);
@@ -55,6 +58,8 @@ export default function PlatformUsersPage() {
     });
   }, [users, search]);
 
+  const { pageRows, pagination } = useClientPagination(filteredUsers, search.trim());
+
   async function saveUser() {
     if (!editing?.id) return;
     try {
@@ -77,31 +82,27 @@ export default function PlatformUsersPage() {
     }
   }
 
-  if (loading) return <LoadingState />;
-
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Users"
         description="Manage users and platform accounts"
         onRefresh={() => loadUsers(false)}
         refreshing={refreshing}
       />
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <ErrorAlert>{error}</ErrorAlert>
 
-      <PlatformSearch
+      <SearchInput
         value={search}
         onChange={setSearch}
-        placeholder="Search users, phone, store, role..."
-      />
+        placeholder="Search users, phone, store, role..." className="mb-4 max-w-xl" />
 
       <UsersTable
-        users={filteredUsers}
+        users={pageRows}
+        loading={loading}
+        pagination={pagination}
+        searching={Boolean(search.trim())}
         onEdit={(user) => {
           setSaveError("");
           setEditing({ id: user.id, name: user.name || "", phone: user.phone || "", role: user.role, tenantName: user.tenantName });
@@ -113,24 +114,18 @@ export default function PlatformUsersPage() {
           title="Edit User"
           description={editing.tenantName ? `Store: ${editing.tenantName}` : "Platform account"}
           onClose={() => !saving && setEditing(null)}
-          footer={
-            <div className="flex justify-end gap-3">
-              <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 rounded-xl border text-sm bg-secondary text-secondary-foreground" disabled={saving}>Cancel</button>
-              <button type="button" onClick={saveUser} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium disabled:opacity-50" disabled={saving}>{saving ? "Saving..." : "Save"}</button>
-            </div>
-          }
+          onSave={saveUser}
+          saving={saving}
+          saveLabel="Save"
         >
           <div className="space-y-4">
-            {saveError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{saveError}</div>}
-            <label className="block">
-              <span className="text-sm font-medium text-slate-700">Name</span>
-              <input value={editing.name} onChange={(e) => setEditing((s) => ({ ...s, name: e.target.value }))} className="mt-1 w-full h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-500" />
-            </label>
-            <label className="block">
-              <span className="text-sm font-medium text-slate-700">Phone number</span>
-              <input value={editing.phone} onChange={(e) => setEditing((s) => ({ ...s, phone: e.target.value }))} className="mt-1 w-full h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-500" placeholder="e.g. 9876543210" />
-              <span className="mt-1 block text-xs text-slate-400">This is the user's login/mobile number.</span>
-            </label>
+            <ErrorAlert>{saveError}</ErrorAlert>
+            <FormField label="Name" htmlFor="user-name">
+              <Input id="user-name" value={editing.name} onChange={(e) => setEditing((s) => ({ ...s, name: e.target.value }))} />
+            </FormField>
+            <FormField label="Phone number" htmlFor="user-phone" hint="This is the user's login/mobile number.">
+              <Input id="user-phone" value={editing.phone} onChange={(e) => setEditing((s) => ({ ...s, phone: e.target.value }))} placeholder="e.g. 9876543210" />
+            </FormField>
           </div>
         </Modal>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -41,15 +42,15 @@ const EVENT_ICONS = {
 };
 
 const EVENT_COLORS = {
-  login: "bg-emerald-50 text-emerald-700",
-  page_view: "bg-slate-100 text-slate-600",
+  login: "bg-success-surface text-success",
+  page_view: "bg-muted text-muted-foreground",
   plan_chooser_open: "bg-primary/5 text-primary",
   feature_manage_open: "bg-violet-50 text-violet-700",
   feature_interest: "bg-fuchsia-50 text-fuchsia-700",
-  dashboard_error: "bg-red-50 text-red-700",
-  payment_submitted: "bg-rose-50 text-rose-700",
+  dashboard_error: "bg-danger-surface text-danger",
+  payment_submitted: "bg-danger-surface text-danger",
   feature_requested: "bg-fuchsia-50 text-fuchsia-700",
-  feature_deactivated: "bg-amber-50 text-amber-700",
+  feature_deactivated: "bg-warning-surface text-warning",
   free_plan_activated: "bg-sky-50 text-sky-700",
 };
 
@@ -176,7 +177,7 @@ export default function TenantActivityFeed({
   if (loading && !data) {
     return (
       <div className="py-10 flex justify-center">
-        <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600" />
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-primary" />
       </div>
     );
   }
@@ -184,15 +185,11 @@ export default function TenantActivityFeed({
   if (error && !data) {
     return (
       <div className="py-10 text-center">
-        <div className="text-sm text-red-600">{error}</div>
+        <div className="text-sm text-danger">{error}</div>
 
-        <button
-          type="button"
-          onClick={() => load(0)}
-          className="mt-3 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-medium"
-        >
+        <Button type="button" size="sm" className="mt-3" onClick={() => load(0)}>
           Try Again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -216,15 +213,15 @@ export default function TenantActivityFeed({
   return (
     <div className="space-y-4">
       {/* Interest summary */}
-      <div className="rounded-xl bg-slate-50 p-4">
+      <div className="rounded-xl bg-muted p-4">
         <div className="flex items-center gap-2 mb-3">
           <Sparkles className="h-4 w-4 text-primary" />
 
-          <span className="text-sm font-semibold text-slate-800">
+          <span className="text-sm font-semibold text-foreground">
             Feature interest
           </span>
 
-          <span className="ml-auto text-xs text-slate-500">
+          <span className="ml-auto text-xs text-muted-foreground">
             {logins > 0 && `${logins} sign-in${logins === 1 ? "" : "s"}`}
             {logins > 0 && interestTotal > 0 && " · "}
             {interestTotal > 0 &&
@@ -234,7 +231,7 @@ export default function TenantActivityFeed({
         </div>
 
         {summary.length === 0 ? (
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-muted-foreground">
             No sign-ins or feature interest recorded yet.
           </p>
         ) : (
@@ -242,7 +239,7 @@ export default function TenantActivityFeed({
             {summary.map((item) => (
               <span
                 key={item.eventType}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${ EVENT_COLORS[item.eventType] || "bg-slate-100 text-slate-600" }`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${ EVENT_COLORS[item.eventType] || "bg-muted text-muted-foreground" }`}
               >
                 {labels[item.eventType] || item.eventType}
 
@@ -255,7 +252,7 @@ export default function TenantActivityFeed({
 
       {/* Timeline */}
       {entries.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-400">
+        <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           Nothing recorded yet - once this tenant signs in and explores the
           dashboard, their activity shows up here.
         </div>
@@ -269,21 +266,21 @@ export default function TenantActivityFeed({
             return (
               <div
                 key={entry.id}
-                className="flex items-start gap-3 rounded-xl px-2 py-2.5 hover:bg-slate-50"
+                className="flex items-start gap-3 rounded-xl px-2 py-2.5 hover:bg-muted"
               >
                 <span
-                  className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${ EVENT_COLORS[entry.eventType] || "bg-slate-100 text-slate-600" }`}
+                  className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${ EVENT_COLORS[entry.eventType] || "bg-muted text-muted-foreground" }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium text-slate-800">
+                  <div className="text-sm font-medium text-foreground">
                     {labels[entry.eventType] || entry.eventType}
                   </div>
 
                   {(detailText || entry.pagePath || entry.actorName) && (
-                    <div className="mt-0.5 text-xs text-slate-500 truncate">
+                    <div className="mt-0.5 text-xs text-muted-foreground truncate">
                       {detailText ||
                         (entry.pagePath
                           ? `On ${entry.pagePath}`
@@ -292,7 +289,7 @@ export default function TenantActivityFeed({
                   )}
                 </div>
 
-                <span className="shrink-0 text-[11px] text-slate-400">
+                <span className="shrink-0 text-[11px] text-muted-foreground">
                   {formatTime(entry.createdAt)}
                 </span>
               </div>
@@ -302,19 +299,14 @@ export default function TenantActivityFeed({
       )}
 
       {hasMore && (
-        <button
-          type="button"
-          onClick={() => load(offset + 50)}
-          disabled={loading}
-          className="w-full rounded-xl border border-slate-200 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 inline-flex items-center justify-center gap-1"
-        >
+        <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => load(offset + 50)} disabled={loading}>
           {loading ? (
-            <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600" />
+            <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-primary" />
           ) : (
             <ChevronDown className="h-3.5 w-3.5" />
           )}
           Load more ({data.total - entries.length} remaining)
-        </button>
+        </Button>
       )}
     </div>
   );
