@@ -17,6 +17,7 @@ import SearchInput from "@/components/common/search-input";
 import StatCard from "@/components/common/stat-card";
 import { CustomerCard, customerColumns, formatDate } from "@/components/business/customers/customer-list";
 import { useTenantStore } from "@/lib/business/tenant-store";
+import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
 
 export default function BusinessCustomersPage() {
   const searchParams = useSearchParams();
@@ -26,6 +27,9 @@ export default function BusinessCustomersPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
+  const term = useDebouncedValue(search);
+  const [fetching, setFetching] = useState(false);
+  const latest = useLatestRequest();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [statusFilter, setStatusFilter] = useState("");
@@ -138,7 +142,7 @@ export default function BusinessCustomersPage() {
 
   const customerQuery = useCallback(
     (withPagination = true) => {
-      const params = new URLSearchParams({ q: search });
+      const params = new URLSearchParams({ q: term });
 
       if (withPagination) {
         params.set("page", String(page));
@@ -155,11 +159,13 @@ export default function BusinessCustomersPage() {
 
       return params.toString();
     },
-    [search, page, pageSize, statusFilter, membershipFilter, sourceFilter],
+    [term, page, pageSize, statusFilter, membershipFilter, sourceFilter],
   );
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
+    const isCurrent = latest();
+    setFetching(true);
 
     try {
       const res = await fetch(`/api/business/customers?${customerQuery()}`, {
@@ -172,23 +178,27 @@ export default function BusinessCustomersPage() {
         throw new Error(payload.error || "Failed to load");
       }
 
+      if (!isCurrent()) return;
+
       setData(payload);
       setLoadError("");
       setTotal(Number(payload.total) || 0);
       setTotalPages(Math.max(Number(payload.totalPages) || 1, 1));
     } catch (error) {
+      if (!isCurrent()) return;
       setLoadError(error.message);
       toast.error(error.message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        setLoading(false);
+        setFetching(false);
+      }
     }
-  }, [customerQuery]);
+  }, [customerQuery, latest]);
 
   useEffect(() => {
-    const timer = setTimeout(load, search ? 300 : 0);
-
-    return () => clearTimeout(timer);
-  }, [load, search]);
+    load();
+  }, [load]);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
@@ -337,6 +347,7 @@ export default function BusinessCustomersPage() {
       {/* Search, filters and export */}
       <div className="mb-4 flex items-center gap-2 sm:mb-5">
         <SearchInput
+          busy={fetching || search !== term}
           value={search}
           onChange={filterBy(setSearch)}
           placeholder="Search name, phone or email..."

@@ -21,7 +21,7 @@ import { useStockActions } from "@/components/business/products/use-stock-action
 import { createLabelActions } from "@/components/business/products/label-actions";
 import { getVariantEditing } from "@/components/business/products/variant-editing";
 import { DeleteProductDialog } from "@/components/business/products/delete-product-dialog";
-import { StockStats } from "@/components/business/products/stock-stats";
+import { StockStats, AddedStat } from "@/components/business/products/stock-stats";
 import { LimitBanner } from "@/components/business/products/limit-banner";
 import { CatalogActions } from "@/components/business/products/catalog-actions";
 import { SearchFilters } from "@/components/business/products/search-filters";
@@ -337,8 +337,14 @@ function ProductsInner() {
         handleDeleteProduct={handleDeleteProduct}
       />
 
-      {!salonMode && (
+      {salonMode ? (
+        <div className="mb-2 grid grid-cols-3 gap-2 sm:mb-3 sm:gap-3 lg:grid-cols-6">
+          <AddedStat countLabel={productCountLabel} itemsLabel={labels.items} />
+        </div>
+      ) : (
         <StockStats
+          countLabel={productCountLabel}
+          itemsLabel={labels.items}
           setStockFilter={setStockFilter}
           stockFilter={stockFilter}
           inStockProducts={inStockProducts}
@@ -400,7 +406,6 @@ function ProductsInner() {
         visibleCategories={visibleCategories}
         toggleCategory={toggleCategory}
         countFor={countFor}
-        productCountLabel={productCountLabel}
         cats={cats}
       />
 

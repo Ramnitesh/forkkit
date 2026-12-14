@@ -17,6 +17,7 @@ import SearchInput from "@/components/common/search-input";
 import SelectField from "@/components/common/select-field";
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
+import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -27,10 +28,15 @@ export default function BusinessInvoicesPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const term = useDebouncedValue(search);
+  const [fetching, setFetching] = useState(false);
+  const latest = useLatestRequest();
 
   const load = useCallback(
     async (q = "", status = "", nextPage = page, nextLimit = pageSize) => {
       const token = localStorage.getItem("indocia-token");
+      const isCurrent = latest();
+      setFetching(true);
 
       try {
         const params = new URLSearchParams();
@@ -48,19 +54,22 @@ export default function BusinessInvoicesPage() {
 
         if (!res.ok) throw new Error(payload.error || "Failed to load");
 
-        setData(payload);
+        if (isCurrent()) setData(payload);
       } catch (error) {
-        toast.error(error.message);
+        if (isCurrent()) toast.error(error.message);
       } finally {
-        setLoading(false);
+        if (isCurrent()) {
+          setLoading(false);
+          setFetching(false);
+        }
       }
     },
     [],
   );
 
   useEffect(() => {
-    load(search, statusFilter, page, pageSize);
-  }, [load, search, statusFilter, page, pageSize]);
+    load(term, statusFilter, page, pageSize);
+  }, [load, term, statusFilter, page, pageSize]);
 
   if (loading) {
     return (
@@ -209,6 +218,7 @@ export default function BusinessInvoicesPage() {
         }}
       >
         <SearchInput
+          busy={fetching || search !== term}
           value={search}
           onChange={(value) => {
             setSearch(value);

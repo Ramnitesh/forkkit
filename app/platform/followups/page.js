@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import Modal from "@/components/ui/modal";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import StoreSlugLink from "@/components/ui/store-slug-link";
+import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
 
 function fmtDate(value) {
   if (!value) return "-";
@@ -31,6 +32,8 @@ export default function PlatformFollowupsPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("open");
+  const term = useDebouncedValue(search);
+  const latest = useLatestRequest();
 
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -39,19 +42,22 @@ export default function PlatformFollowupsPage() {
   const [savingNote, setSavingNote] = useState(false);
   const [noteError, setNoteError] = useState("");
 
-  const load = useCallback(async (showLoader = true) => {
+  const load = useCallback(async () => {
+    const isCurrent = latest();
     try {
-      if (showLoader) setLoading(true); else setRefreshing(true);
+      setRefreshing(true);
       setError("");
-      const data = await platformApi("followups", { query: { q: search, filter, limit: 300 } });
-      setItems(data.items || []);
+      const data = await platformApi("followups", { query: { q: term, filter, limit: 300 } });
+      if (isCurrent()) setItems(data.items || []);
     } catch (err) {
-      setError(err?.message || "Unable to load follow-ups.");
+      if (isCurrent()) setError(err?.message || "Unable to load follow-ups.");
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (isCurrent()) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [search, filter]);
+  }, [term, filter, latest]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -86,7 +92,7 @@ export default function PlatformFollowupsPage() {
       await platformApi("add-followup-note", { method: "POST", body: { tenantId: selected.id, note: note.trim(), status: "open" } });
       setNote("");
       await openDetail(selected);
-      await load(false);
+      await load();
     } catch (err) {
       setNoteError(err?.message || "Unable to save note.");
     } finally {
@@ -100,7 +106,7 @@ export default function PlatformFollowupsPage() {
     interested: items.filter((i) => i.interestCount > 0).length,
   }), [items]);
 
-  const { pageRows, pagination } = useClientPagination(items, `${search}|${filter}`);
+  const { pageRows, pagination } = useClientPagination(items, `${term}|${filter}`);
 
   const columns = [
     {
@@ -184,7 +190,7 @@ export default function PlatformFollowupsPage() {
       <PageHeader
         title="Follow-ups"
         description="Stores that need attention: exhausted limits, feature interest, and call/discussion logs."
-        onRefresh={() => load(false)}
+        onRefresh={() => load()}
         refreshing={refreshing}
       />
 
@@ -197,7 +203,7 @@ export default function PlatformFollowupsPage() {
       </div>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search store, slug, phone..." label="Search follow-ups" className="w-full max-w-xl" />
+        <SearchInput busy={refreshing || search !== term} value={search} onChange={setSearch} placeholder="Search store, slug, phone..." label="Search follow-ups" className="w-full max-w-xl" />
         <SelectField
           ariaLabel="Show"
           value={filter}

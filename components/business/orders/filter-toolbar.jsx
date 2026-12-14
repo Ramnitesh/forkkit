@@ -57,7 +57,7 @@ export function FilterToolbar({
                   search: value.trim() || undefined,
                   page: undefined,
                 });
-              }, 400);
+              }, 300);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {

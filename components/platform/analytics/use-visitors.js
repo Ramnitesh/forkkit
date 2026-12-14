@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { platformApi } from "@/components/platform/ui/platformApi";
+import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
 
 export default function useVisitors({ dateFrom, dateTo, setError }) {
   const [visitors, setVisitors] = useState([]);
@@ -15,9 +16,16 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
   const [visitorViewsTotal, setVisitorViewsTotal] = useState(0);
   const [visitorViewsOffset, setVisitorViewsOffset] = useState(0);
   const [visitorViewsLoading, setVisitorViewsLoading] = useState(false);
+  const typed = useDebouncedValue(visitorQuery);
+  const latest = useLatestRequest();
+
+  useEffect(() => {
+    setVisitorTerm(typed.trim());
+  }, [typed]);
 
   const loadVisitors = useCallback(
     async (term, useOffset) => {
+      const isCurrent = latest();
       setVisitorLoading(true);
 
       try {
@@ -30,6 +38,8 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
             offset: useOffset || 0,
           },
         });
+
+        if (!isCurrent()) return;
 
         setVisitors((prev) =>
           useOffset
@@ -45,7 +55,7 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
 
         setError(err?.message || "Unable to load visitors.");
       } finally {
-        setVisitorLoading(false);
+        if (isCurrent()) setVisitorLoading(false);
       }
     },
     [dateFrom, dateTo],

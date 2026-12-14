@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import { RECENT_LABELS } from "@/components/platform/analytics/constants";
 import { saveCsv } from "@/components/platform/analytics/csv";
+import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
 
 export default function useTenantActivity({ dateFrom, dateTo, setError }) {
   const [searchTerm, setSearchTerm] = useState("");
@@ -13,9 +14,16 @@ export default function useTenantActivity({ dateFrom, dateTo, setError }) {
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [exportingActivity, setExportingActivity] = useState(false);
   const [exportNotice, setExportNotice] = useState("");
+  const typed = useDebouncedValue(searchTerm);
+  const latest = useLatestRequest();
+
+  useEffect(() => {
+    setAppliedSearchTerm(typed.trim());
+  }, [typed]);
 
   const loadTenants = useCallback(
     async (term) => {
+      const isCurrent = latest();
       try {
         const result = await platformApi("analytics-tenants", {
           query: {
@@ -26,7 +34,7 @@ export default function useTenantActivity({ dateFrom, dateTo, setError }) {
           },
         });
 
-        setTenants(result.tenants || []);
+        if (isCurrent()) setTenants(result.tenants || []);
       } catch (err) {
         console.error("Tenant activity load error:", err);
 

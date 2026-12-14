@@ -26,6 +26,7 @@ import SearchInput from "@/components/common/search-input";
 import SelectField from "@/components/common/select-field";
 import DataList from "@/components/common/data-list";
 import { useClientPagination } from "@/components/common/use-client-pagination";
+import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -103,12 +104,17 @@ function maskPhone(phone) {
 export default function CouponPanel({ embedded = false }) {
   const [program, setProgram] = useState(null);
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [programReady, setProgramReady] = useState(false);
+  const [listReady, setListReady] = useState(false);
+  const loading = !(programReady && listReady);
+  const [fetching, setFetching] = useState(false);
+  const latest = useLatestRequest();
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const term = useDebouncedValue(search);
 
   /* Draft form - held separately from `program` so a half-typed edit never
      makes the on-screen settings lie about what is saved. */
@@ -122,52 +128,64 @@ export default function CouponPanel({ embedded = false }) {
     requirePaid: true,
   });
 
-  const load = useCallback(async () => {
+  const loadProgram = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
 
     try {
-      const [programRes, listRes] = await Promise.all([
-        fetch("/api/business/coupons/program", {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch(
-          `/api/business/coupons?status=${encodeURIComponent(status)}&q=${encodeURIComponent(search)}`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        ),
-      ]);
+      const res = await fetch("/api/business/coupons/program", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Failed to load");
 
-      const programPayload = await programRes.json();
-      if (!programRes.ok) {
-        throw new Error(programPayload.error || "Failed to load");
-      }
-
-      const listPayload = await listRes.json();
-      if (!listRes.ok) {
-        throw new Error(listPayload.error || "Failed to load");
-      }
-
-      setProgram(programPayload.program);
-      setData(listPayload);
-
+      setProgram(payload.program);
       setForm({
-        isActive: Boolean(programPayload.program.isActive),
-        sharerRewardAmount: String(programPayload.program.sharerRewardAmount ?? 0),
-        redeemerRewardAmount: String(programPayload.program.redeemerRewardAmount ?? 0),
-        minOrderValue: String(programPayload.program.minOrderValue ?? 0),
-        attributionWindowDays: String(programPayload.program.attributionWindowDays ?? 30),
-        qualifiesOn: programPayload.program.qualifiesOn || "both",
-        requirePaid: Boolean(programPayload.program.requirePaid),
+        isActive: Boolean(payload.program.isActive),
+        sharerRewardAmount: String(payload.program.sharerRewardAmount ?? 0),
+        redeemerRewardAmount: String(payload.program.redeemerRewardAmount ?? 0),
+        minOrderValue: String(payload.program.minOrderValue ?? 0),
+        attributionWindowDays: String(payload.program.attributionWindowDays ?? 30),
+        qualifiesOn: payload.program.qualifiesOn || "both",
+        requirePaid: Boolean(payload.program.requirePaid),
       });
     } catch (error) {
       toast.error(error.message);
     } finally {
-      setLoading(false);
+      setProgramReady(true);
     }
-  }, [status, search]);
+  }, []);
+
+  const loadList = useCallback(async () => {
+    const token = localStorage.getItem("indocia-token");
+    const isCurrent = latest();
+    setFetching(true);
+
+    try {
+      const res = await fetch(
+        `/api/business/coupons?status=${encodeURIComponent(status)}&q=${encodeURIComponent(term)}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Failed to load");
+
+      if (isCurrent()) setData(payload);
+    } catch (error) {
+      if (isCurrent()) toast.error(error.message);
+    } finally {
+      if (isCurrent()) {
+        setListReady(true);
+        setFetching(false);
+      }
+    }
+  }, [status, term, latest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadProgram();
+  }, [loadProgram]);
+
+  useEffect(() => {
+    loadList();
+  }, [loadList]);
 
   const set = (key) => (event) => {
     const value = event?.target?.type === "checkbox"
@@ -215,13 +233,13 @@ export default function CouponPanel({ embedded = false }) {
 
   async function refresh() {
     setRefreshing(true);
-    await load();
+    await Promise.all([loadProgram(), loadList()]);
     setRefreshing(false);
   }
 
   const stats = data?.stats;
   const coupons = data?.coupons || [];
-  const couponPages = useClientPagination(coupons, `${status}|${search}`);
+  const couponPages = useClientPagination(coupons, `${status}|${term}`);
 
   const dirty =
     program &&
@@ -486,6 +504,7 @@ export default function CouponPanel({ embedded = false }) {
 
               <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
                 <SearchInput
+                  busy={fetching || search !== term}
                   value={search}
                   onChange={setSearch}
                   placeholder="Search name, phone or code"

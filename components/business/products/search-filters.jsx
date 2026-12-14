@@ -23,7 +23,6 @@ export function SearchFilters({
   visibleCategories,
   toggleCategory,
   countFor,
-  productCountLabel,
   cats,
 }) {
   return (
@@ -183,10 +182,6 @@ export function SearchFilters({
           )}
         </div>
       </div>
-
-      <p className="text-xs text-muted-foreground">
-        Added {productCountLabel} {labels.items.toLowerCase()}
-      </p>
 
       {selectedCategories.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1 pt-1">
