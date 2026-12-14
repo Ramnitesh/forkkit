@@ -2,7 +2,7 @@
 
 import { Crown, FolderOpen, Users } from "lucide-react";
 
-import StatCard from "@/components/business/shared/stat-card";
+import StatCard from "@/components/common/stat-card";
 
 export default function MembershipStatCards({ memberships = [], plans = [] }) {
   return (

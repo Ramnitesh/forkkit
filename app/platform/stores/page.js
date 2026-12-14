@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import PlatformHeader from "@/components/platform/ui/PlatformHeader";
-import PlatformSearch from "@/components/platform/ui/PlatformSearch";
-import LoadingState from "@/components/platform/ui/LoadingState";
+import ErrorAlert from "@/components/common/error-alert";
+import PageHeader from "@/components/common/page-header";
+import SearchInput from "@/components/common/search-input";
+import SelectField from "@/components/common/select-field";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import TenantsTable from "@/components/platform/ui/TenantsTable";
 import TenantModal from "@/components/platform/ui/TenantModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
@@ -87,45 +89,44 @@ export default function PlatformTenantsPage() {
     });
   }, [filteredTenants, sort]);
 
-  if (loading) return <LoadingState />;
+  const { pageRows, pagination } = useClientPagination(sortedTenants, `${search.trim()}|${sort}`);
 
   return (
     <main className="p-4 sm:p-6 lg:p-8">
-      <PlatformHeader
+      <PageHeader
         title="Stores"
         description="Manage all businesses using Indocia"
         onRefresh={() => loadTenants(false)}
         refreshing={refreshing}
       />
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <ErrorAlert>{error}</ErrorAlert>
 
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <PlatformSearch
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
           value={search}
           onChange={setSearch}
           placeholder="Search stores, email, phone, location, business type..."
-          className="relative max-w-xl"
+          label="Search stores"
+          className="w-full max-w-xl"
         />
 
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          Sort by
-          <select
-            value={sort}
-            onChange={(event) => setSort(event.target.value)}
-            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-          >
-            <option value="recent">Recently created</option>
-            <option value="name">Name (A-Z)</option>
-          </select>
-        </label>
+        <SelectField
+          inline
+          label="Sort by"
+          value={sort}
+          onChange={setSort}
+          options={[["recent", "Recently created"], ["name", "Name (A-Z)"]]}
+        />
       </div>
 
-      <TenantsTable tenants={sortedTenants} onView={setSelectedTenant} />
+      <TenantsTable
+        tenants={pageRows}
+        onView={setSelectedTenant}
+        loading={loading}
+        pagination={pagination}
+        searching={Boolean(search.trim())}
+      />
 
       {selectedTenant && (
         <TenantModal

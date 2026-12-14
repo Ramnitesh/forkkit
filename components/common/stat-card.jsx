@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
 
 /*
- * Shared stat tile for business pages. Labels stay readable on small screens,
+ * Shared stat tile. Labels stay readable on small screens,
  * values wrap instead of being clipped, and the card height follows content.
  */
 export default function StatCard({

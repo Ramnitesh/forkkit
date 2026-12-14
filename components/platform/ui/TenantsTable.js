@@ -1,9 +1,10 @@
 "use client";
 
-import { Eye, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Eye, MapPin, MessageCircle, Phone, Store } from "lucide-react";
 
-import StatusBadge from "./StatusBadge";
-import EmptyState from "./EmptyState";
+import DataList from "@/components/common/data-list";
+import StatusBadge from "@/components/common/status-badge";
+import { Button } from "@/components/ui/button";
 import StoreSlugLink from "@/components/ui/store-slug-link";
 import { getGoogleMapsUrl } from "@/lib/business/navigation";
 import { getTemplateLabel } from "@/lib/storefront/templates";
@@ -80,147 +81,144 @@ function isRecentlyCreated(value) {
   return Number.isFinite(time) && Date.now() - time <= 7 * 86400000;
 }
 
-export default function TenantsTable({ tenants, onView }) {
+const STATUS_TONES = {
+  active: "success",
+  suspended: "danger",
+  expired: "danger",
+  cancelled: "danger",
+  pending: "warning",
+};
+
+function columnsFor(onView) {
+  return [
+    {
+      key: "store",
+      header: "Store",
+      cell: (tenant) => (
+        <>
+          <div className="font-medium text-foreground">{tenant.name || "Unnamed Store"}</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            <StoreSlugLink slug={tenant.slug} />
+          </div>
+        </>
+      ),
+    },
+    {
+      key: "location",
+      header: "Location",
+      cell: (tenant) =>
+        tenant.address ? (
+          <a
+            href={getGoogleMapsUrl(tenant.name, tenant.address)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={tenant.address}
+            className="flex items-start gap-1.5 text-xs text-muted-foreground hover:text-primary"
+          >
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span className="line-clamp-2 max-w-[16rem] break-words">{tenant.address}</span>
+          </a>
+        ) : (
+          <span className="text-xs text-muted-foreground">-</span>
+        ),
+    },
+    {
+      key: "type",
+      header: "Type",
+      cell: (tenant) => (
+        <>
+          <StatusBadge>{businessTypeLabel(tenant)}</StatusBadge>
+          {tenant.industry && <div className="mt-1 text-xs text-muted-foreground">{typeSecondaryLabel(tenant)}</div>}
+        </>
+      ),
+    },
+    {
+      key: "created",
+      header: "Created",
+      cell: (tenant) => (
+        <>
+          <div>{createdDateLabel(tenant.createdAt)}</div>
+          {createdRelativeLabel(tenant.createdAt) && (
+            <div
+              className={`mt-1 text-xs ${
+                isRecentlyCreated(tenant.createdAt) ? "font-medium text-success" : "text-muted-foreground"
+              }`}
+            >
+              {isRecentlyCreated(tenant.createdAt) && "New · "}
+              {createdRelativeLabel(tenant.createdAt)}
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "contact",
+      header: "Contact",
+      cell: (tenant) => (
+        <>
+          {tenant.whatsappNumber && (
+            <div className="mt-1 flex items-center gap-1 text-xs text-success">
+              <MessageCircle className="h-3 w-3" />
+              {tenant.whatsappNumber}
+            </div>
+          )}
+          {tenant.phone && (
+            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+              <Phone className="h-3 w-3" />
+              {tenant.phone}
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "features",
+      header: "Paid Features",
+      cell: (tenant) => (
+        <StatusBadge tone={tenant.activePaidFeatureCount > 0 ? "primary" : "neutral"}>
+          {tenant.activePaidFeatureCount || 0}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (tenant) => {
+        const status = tenant.status || "active";
+        return (
+          <StatusBadge tone={STATUS_TONES[status.toLowerCase()]} className="capitalize">
+            {status}
+          </StatusBadge>
+        );
+      },
+    },
+    {
+      key: "action",
+      header: "Action",
+      className: "text-right",
+      cell: (tenant) => (
+        <Button type="button" variant="ghost" size="sm" onClick={() => onView(tenant)}>
+          <Eye className="h-4 w-4" />
+          View
+        </Button>
+      ),
+    },
+  ];
+}
+
+export default function TenantsTable({ tenants, onView, loading, pagination, searching }) {
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b">
-            <tr>
-              <th className="text-left px-5 py-4 font-semibold">Store</th>
-
-              <th className="text-left px-5 py-4 font-semibold">Location</th>
-
-              <th className="text-left px-5 py-4 font-semibold">Type</th>
-
-              <th className="text-left px-5 py-4 font-semibold">Created</th>
-
-              <th className="text-left px-5 py-4 font-semibold">Contact</th>
-
-              <th className="text-left px-5 py-4 font-semibold">
-                Paid Features
-              </th>
-
-              <th className="text-left px-5 py-4 font-semibold">Status</th>
-
-              <th className="text-right px-5 py-4 font-semibold">Action</th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y">
-            {tenants.map((tenant) => (
-              <tr key={tenant.id} className="hover:bg-slate-50">
-                <td className="px-5 py-4">
-                  <div className="font-medium text-slate-900">
-                    {tenant.name || "Unnamed Store"}
-                  </div>
-
-                  <div className="text-xs text-slate-400 mt-1">
-                    <StoreSlugLink slug={tenant.slug} />
-                  </div>
-                </td>
-
-                <td className="px-5 py-4">
-                  {tenant.address ? (
-                    <a
-                      href={getGoogleMapsUrl(tenant.name, tenant.address)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={tenant.address}
-                      className="flex items-start gap-1.5 text-xs text-slate-600 hover:text-indigo-600"
-                    >
-                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span className="line-clamp-2 max-w-[16rem] break-words">
-                        {tenant.address}
-                      </span>
-                    </a>
-                  ) : (
-                    <span className="text-xs text-slate-400">-</span>
-                  )}
-                </td>
-
-                <td className="px-5 py-4">
-                  <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
-                    {businessTypeLabel(tenant)}
-                  </span>
-
-                  {tenant.industry && (
-                    <div className="text-xs text-slate-400 mt-1">
-                      {typeSecondaryLabel(tenant)}
-                    </div>
-                  )}
-                </td>
-
-                <td className="px-5 py-4">
-                  <div>{createdDateLabel(tenant.createdAt)}</div>
-
-                  {createdRelativeLabel(tenant.createdAt) && (
-                    <div
-                      className={`text-xs mt-1 ${
-                        isRecentlyCreated(tenant.createdAt)
-                          ? "font-medium text-emerald-600"
-                          : "text-slate-400"
-                      }`}
-                    >
-                      {isRecentlyCreated(tenant.createdAt) && "New · "}
-                      {createdRelativeLabel(tenant.createdAt)}
-                    </div>
-                  )}
-                </td>
-
-                <td className="px-5 py-4">
-                  {/* {tenant.email || "-"} */}
-
-                  {tenant.whatsappNumber && (
-                    <div className="text-xs text-green-600 flex items-center gap-1 mt-1">
-                      <MessageCircle className="h-3 w-3" />
-                      {tenant.whatsappNumber}
-                    </div>
-                  )}
-
-                  {tenant.phone && (
-                    <div className="text-xs text-slate-400 flex items-center gap-1 mt-1">
-                      <Phone className="h-3 w-3" />
-                      {tenant.phone}
-                    </div>
-                  )}
-                </td>
-
-                <td className="px-5 py-4">
-                  <span
-                    className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${tenant.activePaidFeatureCount > 0 ? "bg-indigo-50 text-indigo-700" : "bg-primary/5 text-primary"}`}
-                  >
-                    {tenant.activePaidFeatureCount || 0}
-                  </span>
-                </td>
-
-                <td className="px-5 py-4">
-                  {tenant.status === "suspended" ? (
-                    <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-medium bg-red-50 text-red-700">
-                      Suspended
-                    </span>
-                  ) : (
-                    <StatusBadge status={tenant.status || "active"} />
-                  )}
-                </td>
-
-                <td className="px-5 py-4 text-right">
-                  <button
-                    type="button"
-                    onClick={() => onView(tenant)}
-                    className="inline-flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700"
-                  >
-                    <Eye className="h-4 w-4" />
-                    View
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {!tenants.length && <EmptyState text="No stores found." />}
-    </div>
+    <DataList
+      columns={columnsFor(onView)}
+      rows={tenants}
+      loading={loading}
+      pagination={pagination}
+      itemLabel="stores"
+      empty={{
+        icon: Store,
+        title: "No stores found",
+        description: searching ? "Try a different search." : undefined,
+      }}
+    />
   );
 }
