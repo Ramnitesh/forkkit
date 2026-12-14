@@ -6,7 +6,7 @@ const checks = [
   {
     name: "unit-tests",
     command: process.execPath,
-    args: ["--test", "tests/*.test.mjs"],
+    args: ["--test", "tests/unit/**/*.test.mjs"],
   },
   {
     name: "lint",

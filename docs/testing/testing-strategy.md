@@ -8,7 +8,7 @@
   persistence behavior, JWT structure/expiry/secret configuration, and
   password hash, platform-admin authorization, session audience, and
   platform-action permission validation.
-- `npm test` runs every `tests/*.test.mjs` file. A Claude Code Stop hook runs the
+- `npm test` runs every `tests/unit/**/*.test.mjs` file. A Claude Code Stop hook runs the
   same tests, plus lint, when code has uncommitted changes.
 - `npm run test:integration` runs `tests/integration/` against a disposable
   PostgreSQL database; CI runs it in its own job. It covers signup rollback,
@@ -24,7 +24,7 @@
   signs up a business, adds a product and takes a partner from application to
   sign-in. Add `-- --serve` to keep the app running for debugging. CI does not
   run it.
-- `tests/rule-checks.test.mjs` runs the database-free `scripts/check-*.mjs` rule
+- `tests/unit/scripts/rule-checks.test.mjs` runs the database-free `scripts/check-*.mjs` rule
   checks. Add a new one to its list.
 - Not covered: most checkout and booking rules, order status changes, membership, commission
   accrual, most routes' tenant scoping and component tests. In the browser:

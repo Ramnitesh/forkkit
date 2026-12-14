@@ -83,6 +83,6 @@ reopening it takes it again.
 - Unit: dine-in table and delivery address validation
 - Unit: existing-phone OTP gate, signed-in phone mismatch, and name fallback
 - Database: charges, refused debits and rollback
-  (`tests/integration/storefront-orders.test.mjs`)
+  (`tests/integration/orders/storefront-orders.test.mjs`)
 - Remaining: live checkout characterization, OTP identity mismatch, inventory rollback, membership limits, concurrent
   payment, suspended tenant, delivery radius/PIN, and notification behavior

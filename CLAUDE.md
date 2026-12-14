@@ -19,7 +19,7 @@ Next.js App Router (JavaScript, not TypeScript, except `middleware.ts`), Tailwin
 - `lib/`: domain logic (one file per domain: orders, coupons, membership, wallet, ...), `lib/pos/`
 - `components/ui/`: shadcn primitives, reuse before writing new ones · `components/<area>/`: feature components
 - `migrations/`: SQL up/down files, run with `npm run migrate` · `scripts/`: one-off verify/backfill scripts
-- `tests/`: `node --test` unit tests (`*.test.mjs`)
+- `tests/`: `unit/` mirrors the source tree, `integration/<feature>/`, `e2e/` (see `tests/README.md`)
 
 ## API route pattern
 ```js
@@ -38,8 +38,8 @@ Validate bodies with `parseJsonRequest(request, schema)` (zod). Business, platfo
 
 ## Commands
 - `npm run dev`: dev server on :3000
-- `node --test tests/<file>.test.mjs`: run ONE test file (prefer this over the full suite)
-- `npm test`: all unit tests (`tests/*.test.mjs`) · `npm run verify:closeout`: what CI runs (tests + audits) · `npm run build`: production build
+- `node --test tests/unit/<source path>.test.mjs`: run ONE test file (prefer this over the full suite) · `npm run test:map -- <name>`: which tests cover a file
+- `npm test`: all unit tests (`tests/unit/`) · `npm run verify:closeout`: what CI runs (tests + audits) · `npm run build`: production build
 - `npm run lint`: Biome, bug-level rules only (no formatting) · `npm run test:integration`: needs `TEST_DATABASE_URL` pointing at a disposable database
 - `npm run test:e2e`: browser tests in `tests/e2e/`; builds its own copy and database (`docs/testing/testing-strategy.md`)
 - A Stop hook (`.claude/hooks/stop-check.sh`) runs lint and the unit tests when code has uncommitted changes
