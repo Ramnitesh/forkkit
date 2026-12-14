@@ -31,6 +31,8 @@ import {
   Scissors,
   HeartPulse,
   BedDouble,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/common/loading-screen";
@@ -53,6 +55,10 @@ import { resolveReturnSettings } from "@/lib/business/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
 import BusinessErrorTracker from "@/components/analytics/BusinessErrorTracker";
 import AppHeader from "@/components/business/header/app-header";
+import { useSidebarCompact } from "@/hooks/use-sidebar-compact";
+import { FeatureStory } from "@/components/business/features/feature-story";
+import { StoryRing } from "@/components/business/features/story-ring";
+import { getBusinessHighlights } from "@/components/common/feature-highlights";
 
 const BUSINESS_PAGE_NAMES = {
   activity: "Activity",
@@ -107,6 +113,8 @@ export default function BusinessLayout({ children }) {
   const [tenant, setTenant] = useState(null);
   const [ready, setReady] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [compact, toggleCompact] = useSidebarCompact();
   const [permissions, setPermissions] = useState([]);
   const [suspended, setSuspended] = useState(null);
 
@@ -458,6 +466,9 @@ export default function BusinessLayout({ children }) {
    * comes from /business/me (tenants.enabledModules mirrors the
    * feature_activations table).
    */
+  const highlights = getBusinessHighlights(tenant);
+  const industryLabel = getIndustry(tenant?.industry)?.label;
+
   const enabledModules = Array.isArray(tenant?.enabledModules)
     ? tenant.enabledModules
     : [];
@@ -479,21 +490,25 @@ export default function BusinessLayout({ children }) {
     return (
       <Link
         href={href}
-        className={`flex flex-1 items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
+        title={compact ? String(children) : undefined}
+        className={`flex flex-1 items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors lg:group-data-[compact=true]/shell:justify-center lg:group-data-[compact=true]/shell:px-0 ${
           active
             ? "bg-primary/10 text-primary font-semibold"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
         }`}
       >
         <Icon className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{children}</span>
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
+        <span className="min-w-0 flex-1 truncate lg:group-data-[compact=true]/shell:sr-only">{children}</span>
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60 lg:group-data-[compact=true]/shell:hidden" />
       </Link>
     );
   };
 
   return (
-    <div className="dashboard-scope min-h-[100dvh] bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
+    <div
+      data-compact={compact}
+      className="group/shell dashboard-scope min-h-[100dvh] bg-background pb-[env(safe-area-inset-bottom)] text-foreground"
+    >
       {/* Reports dashboard page views for tenant activity analytics. */}
       <ActivityTracker />
       <BusinessErrorTracker />
@@ -508,23 +523,46 @@ export default function BusinessLayout({ children }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col transform transition-transform duration-200 ease-out ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col transform transition-[transform,width] duration-200 ease-out lg:group-data-[compact=true]/shell:w-16 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
-        <div className="border-b border-neutral-200 px-4 py-3">
-          <Link href="/" className="mb-4 hidden lg:flex lg:items-center">
-            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
+        <div className="border-b border-neutral-200 px-4 py-3 lg:group-data-[compact=true]/shell:px-2">
+          <div className="mb-4 flex items-center justify-between gap-2 lg:group-data-[compact=true]/shell:flex-col">
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarOpen(false);
+                setStoryOpen(true);
+              }}
+              className="relative flex h-12 w-[8.5rem] shrink-0 items-center justify-center rounded-2xl transition hover:bg-primary/10 lg:group-data-[compact=true]/shell:h-10 lg:group-data-[compact=true]/shell:w-10"
+              aria-label={`See ${highlights.length} Indocia features`}
+              title="See Indocia features"
+            >
+              <StoryRing count={highlights.length} width={136} height={48} radius={15} className="lg:group-data-[compact=true]/shell:hidden" />
+              <StoryRing count={highlights.length} width={40} height={40} radius={12} className="hidden lg:group-data-[compact=true]/shell:block" />
+              <span className="flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary shadow-lg lg:group-data-[compact=true]/shell:hidden">
+                <img src="/indocia.webp?v=2" alt="" className="h-12 w-28 rounded-xl object-cover" />
+              </span>
               <img
-                src="/indocia.webp?v=2"
-                alt="Indocia"
-                className="h-12 w-28 rounded-xl object-cover"
+                src="/indocia_logo.webp"
+                alt=""
+                className="hidden h-8 w-8 rounded-lg object-cover lg:group-data-[compact=true]/shell:block"
               />
-            </span>
-          </Link>
+            </button>
+            <button
+              type="button"
+              onClick={toggleCompact}
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground lg:flex"
+              aria-label={compact ? "Expand menu" : "Compact menu"}
+              title={compact ? "Expand menu" : "Compact menu"}
+            >
+              {compact ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            </button>
+          </div>
           <div className="flex items-start justify-between gap-2">
             <button
               type="button"
               onClick={openStorefront}
-              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left lg:group-data-[compact=true]/shell:justify-center"
               aria-label={`View ${toDisplayName(tenant?.name) || "storefront"}`}
             >
               <span
@@ -554,7 +592,7 @@ export default function BusinessLayout({ children }) {
                 </span>
               </span>
 
-              <span className="min-w-0">
+              <span className="min-w-0 lg:group-data-[compact=true]/shell:hidden">
                 <span className="block truncate text-sm font-bold text-neutral-900">
                   {toDisplayName(tenant?.name) || "My store"}
                 </span>
@@ -578,7 +616,7 @@ export default function BusinessLayout({ children }) {
           </div>
 
           {displayOutlets.length > 1 ? (
-            <div className="mt-2">
+            <div className="mt-2 lg:group-data-[compact=true]/shell:hidden">
               <span className="mb-1 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wide text-neutral-400">
                 <Building2 className="h-3 w-3 text-primary" />
                 Outlet
@@ -604,7 +642,7 @@ export default function BusinessLayout({ children }) {
               </div>
             </div>
           ) : displayOutlets[0]?.address ? (
-            <div className="mt-2 flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5">
+            <div className="mt-2 flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 lg:group-data-[compact=true]/shell:hidden">
               <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
               <p className="truncate text-[11px] font-semibold text-neutral-800">
                 Outlet: {displayOutlets[0].address}
@@ -612,7 +650,7 @@ export default function BusinessLayout({ children }) {
             </div>
           ) : null}
         </div>
-        <nav className="mt-2 space-y-1 flex-1 overflow-y-auto px-4">
+        <nav className="mt-2 space-y-1 flex-1 overflow-y-auto px-4 lg:group-data-[compact=true]/shell:px-2">
           <NavItem href="/business" icon={LayoutDashboard}>
             Dashboard
           </NavItem>
@@ -739,11 +777,12 @@ export default function BusinessLayout({ children }) {
             </NavItem>
           )}
         </nav>
-        <div className="border-t p-4 shrink-0">
+        <div className="border-t p-4 shrink-0 lg:group-data-[compact=true]/shell:p-2">
           {["owner", "manager", "super_admin"].includes(user?.role) && (
             <Link
               href="/business/features"
-              className={`mb-3 flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
+              title={compact ? "Features" : undefined}
+              className={`mb-3 flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors lg:group-data-[compact=true]/shell:justify-center lg:group-data-[compact=true]/shell:px-0 ${
                 pathname === "/business/features"
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-slate-200 bg-white text-slate-900 hover:border-primary/40 hover:bg-primary/5"
@@ -752,7 +791,7 @@ export default function BusinessLayout({ children }) {
               <span className="flex h-7 w-7 items-center justify-center rounded-md">
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 lg:group-data-[compact=true]/shell:sr-only">
                 <span className="block">Features</span>
                 <span
                   className={`block text-[10px] font-medium ${
@@ -764,12 +803,13 @@ export default function BusinessLayout({ children }) {
                   Plan &amp; add-on modules
                 </span>
               </span>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60 lg:group-data-[compact=true]/shell:hidden" />
             </Link>
           )}
           <Link
             href="/business/customer-support"
-            className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold shadow-sm transition-colors ${
+            title={compact ? "Help & Support" : undefined}
+            className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold shadow-sm transition-colors lg:group-data-[compact=true]/shell:justify-center lg:group-data-[compact=true]/shell:px-0 ${
               pathname === "/business/customer-support"
                 ? "border-primary/40 bg-primary/10 text-primary"
                 : "border-slate-200 bg-white text-slate-900 hover:border-primary/40 hover:bg-primary/5"
@@ -784,7 +824,7 @@ export default function BusinessLayout({ children }) {
             >
               <Headset className="h-4 w-4" />
             </span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 lg:group-data-[compact=true]/shell:sr-only">
               <span className="block">Help &amp; Support</span>
               <span
                 className={`block text-[11px] font-medium ${pathname === "/business/customer-support" ? "text-primary/70" : "text-slate-500"}`}
@@ -792,7 +832,7 @@ export default function BusinessLayout({ children }) {
                 Get help on WhatsApp
               </span>
             </span>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60 lg:group-data-[compact=true]/shell:hidden" />
           </Link>
         </div>
       </aside>
@@ -800,7 +840,14 @@ export default function BusinessLayout({ children }) {
       {/* MAIN HEADER - one merged bar for every page: hamburger (mobile),
           the page's icon + name on the left, the live notification bell and
           profile on the right. The old mobile logo bar folded into this. */}
-      <div className="sticky top-0 z-30 lg:ml-64">
+      <FeatureStory
+        open={storyOpen}
+        onOpenChange={setStoryOpen}
+        features={highlights}
+        title={industryLabel ? `Indocia for ${industryLabel.toLowerCase()}` : "Indocia features"}
+      />
+
+      <div data-app-header className="sticky top-0 z-30 lg:ml-64 lg:group-data-[compact=true]/shell:ml-16">
         <AppHeader
           user={user}
           tenant={tenant}
@@ -810,7 +857,7 @@ export default function BusinessLayout({ children }) {
       </div>
 
       {/* Main content */}
-      <main className="lg:ml-64 min-h-[calc(100dvh-3.5rem)] overflow-x-clip bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
+      <main className="lg:ml-64 lg:group-data-[compact=true]/shell:ml-16 min-h-[calc(100dvh-3.5rem)] overflow-x-clip bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
         {children}
       </main>
     </div>

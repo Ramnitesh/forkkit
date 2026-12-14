@@ -111,7 +111,7 @@ export default function BusinessCategories() {
 
   const isFiltering = search.trim() !== "" || selectedCategoryIds.length > 0;
 
-  const { reorderingId, moveCategory } = useCategoryReorder({
+  const { reorderingId, moveCategory, sort } = useCategoryReorder({
     cats,
     setCats,
     isFiltering,
@@ -231,6 +231,7 @@ export default function BusinessCategories() {
               isFiltering={isFiltering}
               reorderingId={reorderingId}
               moveCategory={moveCategory}
+              sort={sort}
               openEdit={openEdit}
               del={del}
             />

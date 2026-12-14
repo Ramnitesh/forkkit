@@ -2,24 +2,16 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { moveItem } from "@/lib/core/move-item";
+import { useDragSort } from "@/hooks/use-drag-sort";
 
 export default function useCategoryReorder({ cats, setCats, isFiltering }) {
   const [reorderingId, setReorderingId] = useState(null);
 
-  const moveCategory = async (categoryId, direction) => {
-    if (isFiltering || reorderingId) return;
+  const canReorder = !isFiltering && reorderingId === null;
 
-    const index = cats.findIndex((c) => c.id === categoryId);
-    const targetIndex = index + direction;
-    if (index < 0 || targetIndex < 0 || targetIndex >= cats.length) return;
-
-    const previous = cats;
-    const next = [...cats];
-    const [moved] = next.splice(index, 1);
-    next.splice(targetIndex, 0, moved);
-
+  const saveOrder = async (next, previous, categoryId) => {
     const order = next.map((c, i) => ({ id: c.id, orderIndex: i + 1 }));
-    setCats(next);
     setReorderingId(categoryId);
 
     try {
@@ -45,8 +37,30 @@ export default function useCategoryReorder({ cats, setCats, isFiltering }) {
     }
   };
 
+  /* One step at a time, from the card's menu. */
+  const moveCategory = (categoryId, direction) => {
+    if (!canReorder) return;
+
+    const index = cats.findIndex((c) => c.id === categoryId);
+    const next = moveItem(cats, index, index + direction);
+    if (next === cats) return;
+
+    setCats(next);
+    saveOrder(next, cats, categoryId);
+  };
+
+  const sort = useDragSort({
+    group: "categories",
+    items: cats,
+    getId: (c) => c.id,
+    onChange: setCats,
+    onCommit: (next, previous) => saveOrder(next, previous, "drag"),
+    disabled: !canReorder,
+  });
+
   return {
     reorderingId,
     moveCategory,
+    sort,
   };
 }

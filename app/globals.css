@@ -428,3 +428,10 @@ code {
     display: none;
   }
 }
+
+/* The POS register takes the whole screen on phones and tablets: no app header. */
+@media (max-width: 1023px) {
+  .dashboard-scope:has([data-pos-view]) [data-app-header] {
+    display: none;
+  }
+}

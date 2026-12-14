@@ -65,17 +65,6 @@ export function createStatusWorkflowActions({
       return next;
     });
 
-  const moveStep = (kind, index, direction) => {
-    const rows = [...(statusConfig[kind] || [])];
-    const target = index + direction;
-
-    if (target < 0 || target >= rows.length) return;
-
-    [rows[index], rows[target]] = [rows[target], rows[index]];
-
-    writeStatusConfig(kind, rows);
-  };
-
   const toggleStep = (kind, index, enabled) =>
     writeStatusConfig(
       kind,
@@ -152,7 +141,7 @@ export function createStatusWorkflowActions({
     statusLabelValue,
     updateStatusLabelDraft,
     clearStatusLabelDraft,
-    moveStep,
+    setSteps: writeStatusConfig,
     toggleStep,
     addStep,
     removeStep,

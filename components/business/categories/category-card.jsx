@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import RowActions from "@/components/common/row-actions";
+import { DragHandle } from "@/components/common/drag-handle";
 
 export default function CategoryCard({
   c,
@@ -24,6 +25,7 @@ export default function CategoryCard({
   isFiltering,
   reorderingId,
   moveCategory,
+  sort,
   openEdit,
   del,
 }) {
@@ -40,15 +42,28 @@ export default function CategoryCard({
 
   return (
     <div
+      {...sort.itemProps(c.id)}
       className="animate-in fade-in slide-in-from-bottom-2 duration-300"
     >
-      <Card className="group p-5 transition">
+      <Card
+        className={`group h-full p-5 transition ${
+          sort.draggingId === c.id ? "border-primary shadow-lg ring-2 ring-primary/30" : ""
+        }`}
+      >
         {/* =================================================
             CATEGORY HEADER
         ================================================= */}
 
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
+            {!isFiltering && (
+              <DragHandle
+                className="-ml-2"
+                label={`Reorder ${c.name}`}
+                {...sort.handleProps(c.id)}
+              />
+            )}
+
             {/* CATEGORY ICON AND NAME */}
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-muted text-2xl">

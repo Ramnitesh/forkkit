@@ -223,7 +223,7 @@ export default function BusinessSettings() {
     statusLabelValue,
     updateStatusLabelDraft,
     clearStatusLabelDraft,
-    moveStep,
+    setSteps,
     toggleStep,
     addStep,
     removeStep,
@@ -554,7 +554,7 @@ export default function BusinessSettings() {
             addStep={addStep}
             resetWorkflow={resetWorkflow}
             statusConfig={statusConfig}
-            moveStep={moveStep}
+            setSteps={setSteps}
             statusLabelValue={statusLabelValue}
             updateStatusLabelDraft={updateStatusLabelDraft}
             renameStep={renameStep}

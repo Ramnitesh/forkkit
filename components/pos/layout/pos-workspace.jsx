@@ -27,7 +27,7 @@ import { useHeldOrders } from "@/components/pos/workspace/use-held-orders";
 import { useOrderSave } from "@/components/pos/workspace/use-order-save";
 import { useNewOrder } from "@/components/pos/workspace/use-new-order";
 import { useRegisterControls } from "@/components/pos/workspace/use-register-controls";
-import { RegisterLoading } from "@/components/pos/workspace/register-loading";
+import LoadingScreen from "@/components/common/loading-screen";
 import { RegisterError } from "@/components/pos/workspace/register-error";
 import { RegisterDenied } from "@/components/pos/workspace/register-denied";
 import { HeaderQuickActions } from "@/components/pos/workspace/header-quick-actions";
@@ -345,15 +345,15 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   if (loading) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-muted sm:-m-6">
-        <RegisterLoading />
+      <div data-pos-view className="fixed inset-0 z-[60] overflow-y-auto">
+        <LoadingScreen title="Opening the register..." subtitle="Loading products and order details" />
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-muted p-6 sm:-m-6">
+      <div data-pos-view className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-muted p-6 sm:-m-6">
         <RegisterError loadError={loadError} exit={exit} />
       </div>
     );
@@ -361,7 +361,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   if (!canUsePos) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-muted p-6 sm:-m-6">
+      <div data-pos-view className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-muted p-6 sm:-m-6">
         <RegisterDenied exit={exit} />
       </div>
     );
@@ -399,6 +399,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     (showMobilePaidStrip || cartItemCount > 0);
 
   /*
+   * Phones and tablets hide the app header here (globals.css), so the register
+   * gets the full height; desktop keeps the header and its 3.5rem.
+   *
    * iOS Safari sizes 100vh from the *large* viewport (toolbar hidden), while
    * the business layout's <main> uses min-h-[calc(100vh-3.5rem)]. Sizing the
    * register itself with 100dvh left the toolbar-height difference as blank,
@@ -450,7 +453,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    */
   return (
     <div
-      className={`-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-y-auto bg-muted sm:-m-6 lg:overflow-hidden lg:pb-0 ${
+      data-pos-view
+      className={`-m-4 flex h-[100vh] flex-col overflow-y-auto bg-muted sm:-m-6 lg:h-[calc(100vh-3.5rem)] lg:overflow-hidden lg:pb-0 ${
         showMobileBillBar
           ? "pb-[calc(4.5rem+env(safe-area-inset-bottom))]"
           : "pb-[env(safe-area-inset-bottom)]"
