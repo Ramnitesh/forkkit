@@ -27,8 +27,7 @@ import { LimitBanner } from "@/components/business/products/limit-banner";
 import { CatalogActions } from "@/components/business/products/catalog-actions";
 import { SearchFilters } from "@/components/business/products/search-filters";
 import { NoCategories } from "@/components/business/products/no-categories";
-import { GroupedProducts } from "@/components/business/products/grouped-products";
-import { FlatProducts } from "@/components/business/products/flat-products";
+import { ProductList } from "@/components/business/products/product-list";
 import { LabelCustomizer } from "@/components/business/products/label-customizer";
 import { BarcodeScanner } from "@/components/business/products/barcode-scanner";
 import { BulkStockDialog } from "@/components/business/products/bulk-stock-dialog";
@@ -46,12 +45,6 @@ function ProductsInner() {
   const [loading, setLoading] = useState(true);
 
   const [q, setQ] = useState("");
-
-  const PAGE_SIZE = 10;
-
-  const [page, setPage] = useState(1);
-
-  const [expandedCats, setExpandedCats] = useState({});
 
   const [selectedCategories, setSelectedCategories] = useState([]);
 
@@ -220,9 +213,6 @@ function ProductsInner() {
     loading,
     setLoading,
     q,
-    PAGE_SIZE,
-    page,
-    setPage,
     selectedCategories,
     setSelectedCategories,
     categoryQuery,
@@ -304,9 +294,8 @@ function ProductsInner() {
     del,
     handleDeleteProduct,
     filtered,
-    totalPages,
-    safePage,
-    pagedItems,
+    pageRows,
+    pagination,
     countFor,
     visibleCategories,
     inStockProducts,
@@ -440,57 +429,29 @@ function ProductsInner() {
       {cats.length === 0 && !loading ? (
         <NoCategories labels={labels} />
       ) : (
-        <>
-          {/* =================================================
-              PRODUCT LIST
-          ================================================= */}
-
-          {selectedCategories.length === 0 ? (
-            <GroupedProducts
-              cats={cats}
-              filtered={filtered}
-              q={q}
-              salonMode={salonMode}
-              stockFilter={stockFilter}
-              expandedCats={expandedCats}
-              openNewInCat={openNewInCat}
-              t={t}
-              loading={loading}
-              labels={labels}
-              openEdit={openEdit}
-              openCopy={openCopy}
-              del={del}
-              hasProductBarcode={hasProductBarcode}
-              stockMode={stockMode}
-              adjustStock={adjustStock}
-              openLabelCustomizer={openLabelCustomizer}
-              adjustingId={adjustingId}
-              setExpandedCats={setExpandedCats}
-            />
-          ) : (
-            <FlatProducts
-              filtered={filtered}
-              labels={labels}
-              openNewInCat={openNewInCat}
-              selectedCategories={selectedCategories}
-              pagedItems={pagedItems}
-              cats={cats}
-              openEdit={openEdit}
-              openCopy={openCopy}
-              del={del}
-              salonMode={salonMode}
-              hasProductBarcode={hasProductBarcode}
-              stockMode={stockMode}
-              adjustStock={adjustStock}
-              openLabelCustomizer={openLabelCustomizer}
-              adjustingId={adjustingId}
-              totalPages={totalPages}
-              safePage={safePage}
-              PAGE_SIZE={PAGE_SIZE}
-              setPage={setPage}
-            />
-          )}
-        </>
+        <ProductList
+          filtered={filtered}
+          rows={pageRows}
+          pagination={pagination}
+          cats={cats}
+          loading={loading}
+          t={t}
+          labels={labels}
+          q={q}
+          stockFilter={stockFilter}
+          barcodeFilter={barcodeFilter}
+          salonMode={salonMode}
+          stockMode={stockMode}
+          hasProductBarcode={hasProductBarcode}
+          selectedCategories={selectedCategories}
+          openNewInCat={openNewInCat}
+          openEdit={openEdit}
+          openCopy={openCopy}
+          del={del}
+          adjustStock={adjustStock}
+          adjustingId={adjustingId}
+          openLabelCustomizer={openLabelCustomizer}
+        />
       )}
 
       {hasProductBarcode && (

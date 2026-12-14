@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo } from "react";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import { normalizeCode, skuFor } from "./product-codes";
 
 /* Search, filters, paging and the stock figures. */
@@ -13,9 +14,6 @@ export function useProductList({
   q,
   hasProductBarcode,
   cats,
-  PAGE_SIZE,
-  page,
-  setPage,
   outletId,
   categoryQuery,
   bulkProductIds,
@@ -74,7 +72,12 @@ export function useProductList({
       });
     }
 
-    return list;
+    /* Keeps each category's items together, in the order of the categories. */
+    const order = new Map(cats.map((c, index) => [c.id, index]));
+
+    return [...list].sort(
+      (a, b) => (order.get(a.categoryId) ?? cats.length) - (order.get(b.categoryId) ?? cats.length),
+    );
   }, [
     items,
     selectedCategories,
@@ -86,22 +89,10 @@ export function useProductList({
     salonMode,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-
-  const safePage = Math.min(page, totalPages);
-
-  const pagedItems = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, safePage]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [q, selectedCategories, stockFilter, barcodeFilter, salonMode, outletId]);
-
-  useEffect(() => {
-    if (page !== safePage) setPage(safePage);
-  }, [page, safePage]);
+  const { pageRows, pagination } = useClientPagination(
+    filtered,
+    JSON.stringify([q, selectedCategories, stockFilter, barcodeFilter, salonMode, outletId]),
+  );
 
   /* =========================================================
      CATEGORY COUNT
@@ -161,9 +152,8 @@ export function useProductList({
 
   return {
     filtered,
-    totalPages,
-    safePage,
-    pagedItems,
+    pageRows,
+    pagination,
     countFor,
     visibleCategories,
     trackedProducts,
