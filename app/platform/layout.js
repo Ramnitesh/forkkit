@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useAbortableRequest, isAbortError } from "@/hooks/use-abortable-request";
 import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { platformApi } from "@/components/platform/ui/platformApi";
 import {
   LayoutDashboard,
   Store,
@@ -141,92 +144,74 @@ export default function PlatformLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const authRequest = useAbortableRequest();
 
   useEffect(() => {
-    let cancelled = false;
+    if (pathname === "/platform/login") {
+      localStorage.removeItem("indocia-platform-token");
+      localStorage.removeItem("indocia-platform-user");
+      setCheckingAuth(false);
+      return;
+    }
 
     async function verifyAuthentication() {
       try {
-        const token = localStorage.getItem("indocia-token");
+        const { user: verifiedUser } = await authRequest.run((signal) =>
+          platformApi("me", { signal }),
+        );
 
-        if (!token) {
-          router.replace("/business/login");
+        if (!canAccessPlatformSection(verifiedUser, null)) {
+          localStorage.removeItem("indocia-platform-user");
+          router.replace("/platform/login");
           return;
         }
 
-        /*
-         * Platform authentication was removed during plan-to-entitlements migration.
-         * Skip server-side verification; rely on localStorage role check below.
-         */
-        
-        /*
-         * =====================================================
-         * LOCAL USER CHECK
-         * =====================================================
-         */
-
-        let parsedUser = null;
-
-        try {
-          const storedUser = localStorage.getItem("indocia-user");
-          parsedUser = storedUser ? JSON.parse(storedUser) : null;
-        } catch (error) {
-          console.error("Unable to parse stored platform user:", error);
-        }
-
-        /*
-         * Only platform administrators are allowed here.
-         *
-         * IMPORTANT:
-         * Your current platform role is "admin".
-         * Business owners should NOT be allowed to access
-         * /platform.
-         */
-
-        if (!parsedUser || parsedUser.role !== "admin") {
-          localStorage.removeItem("indocia-token");
-          localStorage.removeItem("indocia-user");
-          localStorage.removeItem("indocia-tenant");
-
-          router.replace("/business/login");
-          return;
-        }
-
-        setUser(parsedUser);
+        setUser(verifiedUser);
       } catch (error) {
-        console.error("Platform authentication error:", error);
+        if (isAbortError(error)) return;
 
-        localStorage.removeItem("indocia-token");
-        localStorage.removeItem("indocia-user");
-        localStorage.removeItem("indocia-tenant");
-
-        router.replace("/business/login");
+        /* Signed out is normal here: just go to sign-in. */
+        if (error.status !== 401 && error.status !== 403) {
+          console.error("Platform authentication error:", error);
+        }
+        localStorage.removeItem("indocia-platform-user");
+        router.replace("/platform/login");
       } finally {
         setCheckingAuth(false);
       }
     }
 
     verifyAuthentication();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [router]);
-        // Platform API removed during migration; authentication handled elsewhere
+  }, [pathname, router, authRequest.run]);
   /*
    * =========================================================
    * LOGOUT
    * =========================================================
    */
 
-  function logout() {
-    localStorage.removeItem("indocia-token");
-    localStorage.removeItem("indocia-user");
-    localStorage.removeItem("indocia-tenant");
+  async function logout() {
+    try {
+      const response = await fetch("/api/platform/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
 
-    setUser(null);
+      if (!response.ok) {
+        throw new Error("The platform session could not be cleared.");
+      }
 
-    router.replace("/business/login");
+      localStorage.removeItem("indocia-platform-token");
+      localStorage.removeItem("indocia-platform-user");
+
+      setUser(null);
+      router.replace("/platform/login");
+    } catch (error) {
+      console.error("Platform logout error:", error);
+      toast.error(
+        error instanceof Error ? error.message : "Unable to sign out.",
+      );
+    }
   }
 
   /*
@@ -259,6 +244,8 @@ export default function PlatformLayout({ children }) {
   const accessDenied = Boolean(
     user && activeItem && !canAccessPlatformSection(user, activeItem.permission),
   );
+
+  if (pathname === "/platform/login") return children;
 
   /*
    * =========================================================

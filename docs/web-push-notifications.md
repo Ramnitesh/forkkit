@@ -59,3 +59,15 @@ and Focus/Do Not Disturb behavior. Web Push can request a visible notification
 but cannot override silent mode or force a sound when the device has disabled
 notification sounds. While the storefront is open, new updates also play an
 in-page chime after the user has interacted with the page.
+
+## How open pages stay current
+
+Nothing checks the server on a timer. A bell loads when its page opens, when a
+push for its side arrives (the service worker tells open pages) and when it is
+clicked. The Orders page and the WhatsApp history reload from their refresh
+buttons. A device without push therefore does not ring or update by itself; the
+dashboard says so.
+
+A browser holds one push subscription per web address. On one address, such as
+localhost, the dashboard and a storefront in the same browser replace each
+other's subscription.

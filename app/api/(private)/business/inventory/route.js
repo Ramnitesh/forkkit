@@ -1,10 +1,11 @@
 import { v4 as uuid } from "uuid";
 
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { tenantHasInventory, applyStockMovement } from "@/lib/inventory";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 const UNITS = ["pcs", "kg", "g", "l", "ml", "pack", "box", "dozen"];
 
@@ -36,8 +37,6 @@ export async function GET(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const hasInventory = await tenantHasInventory(user.tenantId);
@@ -155,8 +154,6 @@ export async function POST(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const hasInventory = await tenantHasInventory(user.tenantId);
@@ -166,6 +163,8 @@ export async function POST(request) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.inventory, body);
+    if (invalid) return invalid;
 
     const name = String(body.name || "").trim();
 

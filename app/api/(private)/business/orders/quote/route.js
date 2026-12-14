@@ -1,6 +1,6 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { supportsDelivery } from "@/lib/business-capabilities";
 import { normalizeOrderItems } from "@/lib/order-items";
@@ -9,6 +9,7 @@ import { applyResourcePricing } from "@/lib/bookings";
 import { applyMembershipDiscount } from "@/lib/membership";
 import { getTenantEnabledModules } from "@/lib/wallet";
 import { computeOrderPricing } from "@/lib/order-pricing";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 export async function POST(request) {
   const { user, error } = await requirePermission(
@@ -20,10 +21,10 @@ export async function POST(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.orderQuote, body);
+    if (invalid) return invalid;
 
     let items = normalizeOrderItems(body.items)
       .filter((item) => item.name)

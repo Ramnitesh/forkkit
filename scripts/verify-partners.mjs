@@ -180,14 +180,19 @@ async function main() {
     agentAccount?.teamOwnerId,
   );
 
-  const dup = await createTeamMember({
+  /* Adding a number already in the team keeps the one account. */
+  const again = await createTeamMember({
     recruiter: partnerAccount,
     accountType: "agent",
-    name: "Duplicate",
+    name: "Verify Agent",
     phone: agentPhone,
   });
 
-  check("duplicate phone is rejected", dup.ok === false);
+  check(
+    "re-adding a team member keeps the same account",
+    again.ok && again.account.id === agentAccount.id,
+    again.error,
+  );
 
   /* ============================================================
      MERCHANT ATTRIBUTION
@@ -311,7 +316,7 @@ async function main() {
     String(second.commissions.length),
   );
 
-  /* Subscription payment is a separate source and books independently. */
+  /* Subscriptions became features, so this source earns nothing. */
   const sub = await calculateCommissionsForPayment({
     tenantId: tenantA,
     sourceType: "subscription_payment",
@@ -320,11 +325,8 @@ async function main() {
   });
 
   check(
-    "subscription payment books commissions at 15% / 5%",
-    sub.ok &&
-      sub.commissions.length === 2 &&
-      money(sub.commissions.find((r) => r.type === "agent")?.amount) === 75 &&
-      money(sub.commissions.find((r) => r.type === "team_owner")?.amount) === 25,
+    "a subscription payment books no commission",
+    sub.commissions.length === 0,
     JSON.stringify(sub.commissions.map((r) => [r.type, r.amount])),
   );
 
@@ -338,7 +340,7 @@ async function main() {
 
   const qualified = await qualifyPendingCommissions({ accountIds: scopeIds });
 
-  check("hold sweep qualifies pending commissions", qualified.qualified >= 4, String(qualified.qualified));
+  check("hold sweep qualifies pending commissions", qualified.qualified >= 2, String(qualified.qualified));
 
   const batch = await createPayoutBatch({ periodMonth: PERIOD, createdBy: "verify", accountIds: scopeIds });
 
@@ -347,18 +349,15 @@ async function main() {
   const agentPayout = batch.payouts.find((p) => p.accountId === agentAccount.id);
   const ownerPayout = batch.payouts.find((p) => p.accountId === partnerAccount.id);
 
-  const expectedAgentPayout = money(expectedAgent + 75);
-  const expectedOwnerPayout = money(expectedOwner + 25);
-
   check(
-    `agent payout is ${expectedAgentPayout} (feature + subscription)`,
-    money(agentPayout?.amount) === expectedAgentPayout,
+    `agent payout is ${expectedAgent}`,
+    money(agentPayout?.amount) === expectedAgent,
     String(agentPayout?.amount),
   );
 
   check(
-    `owner payout is ${expectedOwnerPayout} (feature + subscription)`,
-    money(ownerPayout?.amount) === expectedOwnerPayout,
+    `owner payout is ${expectedOwner}`,
+    money(ownerPayout?.amount) === expectedOwner,
     String(ownerPayout?.amount),
   );
 
@@ -378,7 +377,7 @@ async function main() {
 
   check(
     "agent totals after payout: paid in full, nothing available",
-    money(agentTotals.paid) === expectedAgentPayout && money(agentTotals.available) === 0,
+    money(agentTotals.paid) === expectedAgent && money(agentTotals.available) === 0,
     JSON.stringify(agentTotals),
   );
 
@@ -397,18 +396,18 @@ async function main() {
   const agentAfter = await getCommissionTotals(agentAccount.id);
 
   check(
-    "paid-then-reversed agent nets to the subscription remainder",
-    money(agentAfter.paid) === expectedAgentPayout &&
+    "paid-then-reversed agent owes the commission back",
+    money(agentAfter.paid) === expectedAgent &&
       money(agentAfter.available) === -expectedAgent &&
-      money(agentAfter.earned) === 75,
+      money(agentAfter.earned) === 0,
     JSON.stringify(agentAfter),
   );
 
   const ownerAfter = await getCommissionTotals(partnerAccount.id);
 
   check(
-    "unpaid-then-reversed owner keeps only the subscription share",
-    money(ownerAfter.paid) === 0 && money(ownerAfter.available) === 25,
+    "unpaid-then-reversed owner keeps nothing",
+    money(ownerAfter.paid) === 0 && money(ownerAfter.available) === 0,
     JSON.stringify(ownerAfter),
   );
 
@@ -427,7 +426,7 @@ async function main() {
 
   const all = await listAllCommissions({ tenantId: tenantA, limit: 100 });
 
-  check("commission ledger is readable", all.length >= 5, String(all.length));
+  check("commission ledger is readable", all.length >= 2, String(all.length));
 
   const reloaded = await getPartnerAccountById(partnerAccount.id);
 

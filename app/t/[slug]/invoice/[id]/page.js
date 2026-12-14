@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Printer, Share2, XCircle } from "lucide-react";
-import html2canvas from "html2canvas";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -192,6 +191,7 @@ export default function CustomerInvoicePage() {
         };
       };
 
+      const { default: html2canvas } = await import("html2canvas");
       const canvas = await html2canvas(receipt, {
         backgroundColor: "#ffffff",
         imageTimeout: 15000,
@@ -313,14 +313,7 @@ export default function CustomerInvoicePage() {
 
     const key = url.searchParams.get("key") || "";
 
-    const stored =
-      typeof window !== "undefined"
-        ? localStorage.getItem(`indocia-customer-token-${slug}`)
-        : null;
-
-    fetch(`/api/tenant/${slug}/invoice/${id}?key=${encodeURIComponent(key)}`, {
-      headers: stored ? { Authorization: `Bearer ${stored}` } : {},
-    })
+    fetch(`/api/tenant/${slug}/invoice/${id}?key=${encodeURIComponent(key)}`)
       .then(async (r) => {
         const payload = await r.json();
 

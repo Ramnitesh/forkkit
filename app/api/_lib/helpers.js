@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  parseJsonRequestData,
+  phoneRequestSchema,
+} from "../../../lib/api-validation.mjs";
 
 /**
  * Centralized response + serialization helpers shared by all API routes.
@@ -25,6 +29,22 @@ export const publicJson = (data, maxAge = 60) =>
  */
 export const err = (msg, status = 400, code = null) =>
   NextResponse.json(code ? { error: msg, code } : { error: msg }, { status });
+
+export async function parseJsonRequest(request, schema) {
+  const result = await parseJsonRequestData(request, schema);
+  if (!result.ok) {
+    return {
+      error: err("Invalid request body", 400),
+    };
+  }
+  return { data: result.data };
+}
+
+export { phoneRequestSchema };
+
+/** The response to send when a body has the wrong shape, else null. */
+export const refuseBody = (schema, body) =>
+  schema.safeParse(body).success ? null : err("Invalid request body", 400);
 
 export function jsonValue(value) {
   if (value === undefined || value === null) return null;

@@ -113,7 +113,7 @@ export default function PartnerLoginPage() {
   };
 
   const finishLogin = (data) => {
-    storePartnerSession(data.token, data.account);
+    storePartnerSession(data.account);
     router.replace("/partner");
   };
 

@@ -2,10 +2,8 @@
 /**
  * Regression harness for the login role gate.
  *
- * The bug: STAFF_LOGIN_ROLES = [owner, manager, staff, super_admin] did
- * not include "admin", and the login route tested that list *before*
- * its platform-admin branch. Every platform admin therefore got
- * 401 "Invalid credentials" and the /platform branch was unreachable.
+ * Platform administrators must be denied by business login and must
+ * receive a platform session only through the dedicated OTP endpoint.
  *
  * Real OTP is not available here, so this exercises the app against
  * scripts/supabase-stub.mjs, which treats the bearer token as the
@@ -51,6 +49,20 @@ async function login(phone) {
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
+async function platformLogin(phone) {
+  const res = await fetch(`${BASE}/api/platform/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone, accessToken: phone }),
+  });
+
+  return {
+    status: res.status,
+    body: await res.json().catch(() => null),
+    setCookie: res.headers.get("set-cookie"),
+  };
+}
+
 async function main() {
   console.log(`\n--- Login role gate verification against ${BASE} ---\n`);
 
@@ -60,6 +72,11 @@ async function main() {
     '"admin" is not a business staff role',
     !STAFF_LOGIN_ROLES.includes("admin"),
     STAFF_LOGIN_ROLES.join(","),
+  );
+
+  check(
+    "platform admin is refused by the business login predicate",
+    canLogin({ role: "admin", tenantId: null }) === false,
   );
 
   check(
@@ -92,27 +109,32 @@ async function main() {
   /* ---------- Integration: the real route, real DB rows ---------- */
 
   const { rows: adminRows } = await pool.query(
-    `SELECT phone, role, "tenantId" FROM users WHERE role = 'admin' AND "tenantId" IS NULL LIMIT 1`,
+    `SELECT phone, role, "tenantId" FROM users
+      WHERE role = 'admin' AND "tenantId" IS NULL AND "isActive" IS NOT FALSE
+      LIMIT 1`,
   );
 
   const adminLogin = await login(adminRows[0].phone);
 
   check(
-    "platform admin gets a token (was 401 Invalid credentials)",
-    adminLogin.status === 200 && Boolean(adminLogin.body?.token),
+    "business login rejects platform admin with redirect code",
+    adminLogin.status === 403 &&
+      adminLogin.body?.code === "platform_login_required",
     `status=${adminLogin.status} ${JSON.stringify(adminLogin.body).slice(0, 120)}`,
   );
 
-  check(
-    "platform admin is routed to /platform",
-    adminLogin.body?.redirect === "/platform",
-    `redirect=${adminLogin.body?.redirect}`,
-  );
+  const platformAdminLogin = await platformLogin(adminRows[0].phone);
 
   check(
-    "platform admin gets no tenant attached",
-    adminLogin.body?.tenant === null,
-    `tenant=${JSON.stringify(adminLogin.body?.tenant)}`,
+    "dedicated platform login returns a platform session",
+    platformAdminLogin.status === 200 &&
+      !platformAdminLogin.body?.token &&
+      platformAdminLogin.body?.redirect === "/platform" &&
+      platformAdminLogin.body?.user?.tenantId === null &&
+      platformAdminLogin.setCookie?.includes("indocia-platform-session=") &&
+      /;\s*httponly/i.test(platformAdminLogin.setCookie) &&
+      /;\s*samesite=lax/i.test(platformAdminLogin.setCookie),
+    `status=${platformAdminLogin.status} ${JSON.stringify(platformAdminLogin.body).slice(0, 120)}`,
   );
 
   /* Not every seeded business user has a phone on file, so drive the
@@ -159,9 +181,9 @@ async function main() {
   const ghost = await login("7000000000");
 
   check(
-    "OTP-verified phone with no account is still refused",
-    ghost.status === 401 && ghost.body?.error === "Invalid credentials",
-    `status=${ghost.status} error=${ghost.body?.error}`,
+    "OTP-verified phone with no account is not given a session",
+    ghost.status === 200 && ghost.body?.needsSignup === true && !ghost.body?.token,
+    `status=${ghost.status} needsSignup=${ghost.body?.needsSignup}`,
   );
 
   console.log(`\n${pass}/${pass + fail} checks passed.`);

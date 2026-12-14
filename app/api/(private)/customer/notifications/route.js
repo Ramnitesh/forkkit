@@ -1,9 +1,10 @@
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import {
   listCustomerNotifications,
   markCustomerNotificationsRead,
 } from "@/lib/notifications";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 export async function GET(request) {
   const { customer, error } = await requireCustomer(request);
@@ -36,6 +37,8 @@ export async function PATCH(request) {
 
   try {
     const body = await request.json().catch(() => ({}));
+    const invalid = refuseBody(privateBodies.markRead, body);
+    if (invalid) return invalid;
     if (body?.all !== true && !Array.isArray(body?.ids)) {
       return err("Provide notification ids or request all notifications", 400);
     }

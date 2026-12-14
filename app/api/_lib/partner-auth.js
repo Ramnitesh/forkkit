@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { extractToken, signToken, verifyToken } from "@/lib/auth";
+import { signToken, verifyToken } from "@/lib/auth";
 import { getPartnerAccountById } from "@/lib/partners";
+import { PARTNER_SESSION_COOKIE, sessionToken } from "@/lib/session-cookies.mjs";
 import { err } from "./helpers";
 
 /**
@@ -43,7 +44,11 @@ export function signPartnerToken(account) {
  * NextResponse) on failure.
  */
 export async function requirePartner(request, allowedTypes = null) {
-  const payload = verifyToken(extractToken(request));
+  const { token, refused } = sessionToken(request, PARTNER_SESSION_COOKIE);
+
+  if (refused) return { error: err("forbidden", 403) };
+
+  const payload = verifyToken(token);
 
   if (!payload || payload.scope !== PARTNER_TOKEN_SCOPE || !payload.partnerId) {
     return { error: err("unauthorized", 401) };

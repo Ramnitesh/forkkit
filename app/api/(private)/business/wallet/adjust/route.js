@@ -1,4 +1,4 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import {
   applyWalletTransaction,
   adjustCustomerPoints,
@@ -6,8 +6,9 @@ import {
   tenantHasWallet,
 } from "@/lib/wallet";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * POST /api/business/wallet/adjust
@@ -30,11 +31,11 @@ export async function POST(request) {
       return err("Upgrade your plan to use the customer wallet", 403);
     }
 
-    await ensureSchema();
-
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.walletAdjust, body);
+    if (invalid) return invalid;
 
     const customerId = String(body.customerId || "");
 

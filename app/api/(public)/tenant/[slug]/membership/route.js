@@ -1,6 +1,7 @@
+import { customerSessionToken } from "@/lib/session-cookies.mjs";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
@@ -10,6 +11,7 @@ import {
   getSharedRunView,
   topUpShare,
 } from "@/lib/membership";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /**
  * GET /api/tenant/:slug/membership - active membership plans for the
@@ -66,10 +68,10 @@ export async function GET(request, { params }) {
      */
     let myMembership = null;
 
-    const authHeader = request.headers.get("authorization") || "";
+    const { token } = customerSessionToken(request);
 
-    if (authHeader.startsWith("Bearer ")) {
-      const payload = verifyToken(authHeader.slice(7));
+    if (token) {
+      const payload = verifyToken(token);
 
       if (payload?.role === "customer" && payload.customerId) {
         const membership = await getActiveCustomerMembership(
@@ -235,17 +237,19 @@ export async function POST(request, { params }) {
     /*
      * Only logged-in customers can self-join / self-serve.
      */
-    const authHeader = request.headers.get("authorization") || "";
+    const { token, refused } = customerSessionToken(request);
 
-    const payload = authHeader.startsWith("Bearer ")
-      ? verifyToken(authHeader.slice(7))
-      : null;
+    if (refused) return err("forbidden", 403);
+
+    const payload = token ? verifyToken(token) : null;
 
     if (payload?.role !== "customer" || !payload.customerId) {
       return err("Log in to manage your membership", 401);
     }
 
     const body = await request.json();
+    const invalid = refuseBody(publicBodies.membership, body);
+    if (invalid) return invalid;
 
     /*
      * Self-service: top up their own share of a shared membership.

@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { extractToken, verifyToken } from "@/lib/auth";
+import { isPlatformToken, verifyToken } from "@/lib/auth";
+import {
+  getPlatformSessionToken,
+  isPlatformSessionActive,
+} from "@/lib/platform-session.mjs";
 import { createStarterCatalog } from "@/lib/catalog";
 import { seedDefaultAccommodationResources } from "@/lib/accommodation-resources";
 import { seedDefaultAccommodationMenu } from "@/lib/accommodation-catalog";
@@ -15,6 +19,8 @@ import {
   isKnownIndustry,
   sanitizeIndustrySetup,
 } from "@/lib/industry-setup";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
+import { refuseBody } from "@/api/_lib/helpers";
 
 function getDefaultTagline(industry, template, businessName) {
   const name = businessName?.trim() || "Your Business";
@@ -59,18 +65,22 @@ function json(data, status = 200) {
   return NextResponse.json(data, { status });
 }
 
-async function requirePlatformAdmin(request) {
-  const token = extractToken(request);
+async function requirePlatformAdmin(request, permission = "stores") {
+  const token = getPlatformSessionToken(request);
   const payload = verifyToken(token);
 
-  if (!payload?.userId) {
+  if (!payload?.userId || !isPlatformToken(payload)) {
     return { response: json({ error: "unauthorized" }, 401) };
   }
 
   const db = getDb();
+  if (!(await isPlatformSessionActive(db, payload))) {
+    return { response: json({ error: "unauthorized" }, 401) };
+  }
+
   const result = await db.query(
     `
-      SELECT id, "tenantId", role
+      SELECT id, "tenantId", role, "platformPermissions", "isActive"
       FROM users
       WHERE id = $1
       LIMIT 1
@@ -78,7 +88,7 @@ async function requirePlatformAdmin(request) {
     [payload.userId],
   );
 
-  const auth = requirePlatformAdminUser(result.rows[0]);
+  const auth = requirePlatformAdminUser(result.rows[0], permission);
 
   if (!auth.ok) {
     return { response: json({ error: auth.error }, auth.status) };
@@ -108,6 +118,8 @@ export async function PUT(request, { params }) {
     const resolvedParams = await params;
     const tenantId = resolvedParams?.tenantId;
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.storeType, body);
+    if (invalid) return invalid;
 
     const requestedIndustry = String(body?.industry || "")
       .trim()

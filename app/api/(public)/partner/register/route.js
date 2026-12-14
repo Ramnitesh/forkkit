@@ -1,6 +1,7 @@
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { normalizePhone, registerPartner } from "@/lib/partners";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /**
  * POST /api/partner/register - apply to join the partner program.
@@ -19,6 +20,9 @@ export async function POST(request) {
   } catch {
     return err("Invalid request body", 400);
   }
+
+  const invalid = refuseBody(publicBodies.partnerRegister, body || {});
+  if (invalid) return invalid;
 
   const { name, phone, email, accessToken, payoutMethod, payoutDetails } =
     body || {};

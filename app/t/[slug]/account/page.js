@@ -15,6 +15,7 @@ import {
   getStoredCustomer,
   readPendingCouponCode,
   readStoredOrderSuccess,
+  customerAuthHeaders,
 } from "@/lib/customer-session";
 
 import {
@@ -186,7 +187,7 @@ export default function CustomerAccountPage() {
 
     try {
       const res = await fetch("/api/customer/me", {
-        headers: { Authorization: `Bearer ${stored.token}` },
+        headers: customerAuthHeaders(slug, stored.token),
       });
 
       if (!res.ok) return;

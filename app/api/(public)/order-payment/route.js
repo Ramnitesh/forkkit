@@ -1,7 +1,7 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { phoneLookupDigits } from "@/lib/phone";
 
-import { err, json } from "@/api/_lib/helpers";
+import { err, json, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import {
   getOrderAmountDue,
@@ -21,6 +21,7 @@ import {
   kindForMode,
   resolveOrderStatusSettings,
 } from "@/lib/order-status-config";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /*
  * Hosted checkout for storefront orders.
@@ -121,6 +122,8 @@ export async function POST(request) {
   if (error) return error;
 
   const body = await request.json().catch(() => ({}));
+  const invalid = refuseBody(publicBodies.orderPayment, body);
+  if (invalid) return invalid;
   const action = String(body.action || "start").toLowerCase();
   const orderId = String(body.orderId || "");
 

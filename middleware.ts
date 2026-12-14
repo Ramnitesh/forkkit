@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCorsOriginAllowed } from "./lib/cors.mjs";
+import { createRequestId } from "./lib/request-context.mjs";
 
 const BASE_DOMAIN = "indocia.in";
 
@@ -18,6 +20,57 @@ function readSlug(value: string) {
 export function middleware(request: NextRequest) {
   const hostname = request.headers.get("host") || "";
   const host = hostname.split(":")[0].toLowerCase();
+  const pathname = request.nextUrl.pathname;
+
+  if (pathname.startsWith("/api/")) {
+    const requestId = createRequestId(request);
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-request-id", requestId);
+    const origin = request.headers.get("origin");
+    const allowed =
+      !!origin &&
+      isCorsOriginAllowed(origin, process.env.CORS_ORIGINS);
+
+    if (request.method === "OPTIONS") {
+      if (!allowed) {
+        const denied = new NextResponse(null, { status: 403 });
+        denied.headers.set("X-Request-Id", requestId);
+        return denied;
+      }
+
+      const response = new NextResponse(null, { status: 204 });
+      response.headers.set("X-Request-Id", requestId);
+      response.headers.set("Access-Control-Allow-Origin", origin!);
+      response.headers.set(
+        "Access-Control-Allow-Methods",
+        "GET, POST, PUT, DELETE, OPTIONS",
+      );
+      response.headers.set(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization, Accept, X-Requested-With",
+      );
+      response.headers.set("Access-Control-Allow-Credentials", "true");
+      response.headers.set("Vary", "Origin");
+      return response;
+    }
+
+    if (allowed) {
+      const response = NextResponse.next({
+        request: { headers: requestHeaders },
+      });
+      response.headers.set("X-Request-Id", requestId);
+      response.headers.set("Access-Control-Allow-Origin", origin!);
+      response.headers.set("Access-Control-Allow-Credentials", "true");
+      response.headers.set("Vary", "Origin");
+      return response;
+    }
+
+    const response = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    response.headers.set("X-Request-Id", requestId);
+    return response;
+  }
 
   const isBaseDomain = host === BASE_DOMAIN || host === `www.${BASE_DOMAIN}`;
 
@@ -76,5 +129,8 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/api/:path*",
+    "/((?!_next/static|_next/image|favicon.ico).*)",
+  ],
 };

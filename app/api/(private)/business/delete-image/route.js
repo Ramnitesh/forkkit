@@ -1,8 +1,10 @@
+import { isStoreImage } from "@/lib/media-paths.mjs";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { deleteImage } from "@/api/_lib/media";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** DELETE /api/business/delete-image - delete one or more Cloudinary images. */
 export async function DELETE(request) {
@@ -16,6 +18,8 @@ export async function DELETE(request) {
 
   try {
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.deleteFiles, body);
+    if (invalid) return invalid;
 
     const storefrontId = body.storefrontId;
 
@@ -45,6 +49,16 @@ export async function DELETE(request) {
           imageUrl,
           success: false,
           error: "Invalid Cloudinary image URL",
+        });
+
+        continue;
+      }
+
+      if (!isStoreImage(imageUrl, user.tenantId)) {
+        results.push({
+          imageUrl,
+          success: false,
+          error: "This image does not belong to your store",
         });
 
         continue;

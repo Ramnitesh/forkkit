@@ -1,16 +1,17 @@
-import { json } from "@/api/_lib/helpers";
+import { json, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 import {
   listNotifications,
   markNotificationsRead,
 } from "@/lib/notifications";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET /api/business/notifications - the header bell's feed.
  *
  * Latest 30 for the signed-in tenant plus the unread count. Polled by the
- * header every half minute; cheap by design (two indexed queries).
+ * header when the page opens, a web push arrives or the bell is clicked.
  */
 export async function GET(request) {
   const { user, error } = await requirePermission(request, [
@@ -49,6 +50,8 @@ export async function PATCH(request) {
     await ensureSchema();
 
     const body = await request.json().catch(() => ({}));
+    const invalid = refuseBody(privateBodies.markRead, body);
+    if (invalid) return invalid;
     const staffUserId = user.role === "staff" ? user.userId : null;
 
     const updated = await markNotificationsRead(

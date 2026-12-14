@@ -1,103 +1,37 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-
 import {
-  BadgePercent,
-  Banknote,
   Bike,
-  CalendarClock,
   CheckCircle2,
-  ChevronDown,
-  CreditCard,
-  Crown,
   LayoutGrid,
-  Lock,
-  MapPin,
   Maximize2,
-  MessageCircle,
-  Minimize2,
-  Minus,
-  Package,
   PencilLine,
-  Plus,
   ReceiptText,
   RotateCcw,
   ShoppingBag,
-  Smartphone,
-  Split,
-  StickyNote,
-  Trash2,
-  UserRound,
   UtensilsCrossed,
   XCircle,
-  Wallet,
 } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
-import OrderItemOptions from "@/components/business/OrderItemOptions";
 import { resolveProductMessage } from "@/lib/product-message";
 import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
-import { featureDetailsHref } from "@/lib/feature-upgrade";
-
-const PAYMENT_METHODS = [
-  { id: "upi", label: "UPI", icon: Smartphone },
-  { id: "cash", label: "Cash", icon: Banknote },
-  { id: "card", label: "Card", icon: CreditCard },
-  { id: "membership", label: "Membership", icon: Crown },
-  { id: "wallet", label: "Wallet", icon: Wallet },
-];
-
-/* Payment rails whose feature must be enabled before they can be used. */
-const FEATURE_HELP = {
-  membership: { featureKey: "membership", label: "Membership" },
-  wallet: { featureKey: "customerWallet", label: "Customer Wallet" },
-};
+import FullScreenCart from "./parts/full-screen-cart";
+import CustomerCard from "./parts/customer-card";
+import ModeStrip from "./parts/mode-strip";
+import BillSummary from "./parts/bill-summary";
+import PaidActions from "./parts/paid-actions";
+import PaymentPanel from "./parts/payment-panel";
+import PaymentProofDialog from "./parts/payment-proof-dialog";
+import CartLine from "./parts/cart-line";
+import ItemPreviewDialog from "./parts/item-preview-dialog";
+import { buildCashSuggestions, modeLabel } from "./parts/cart-helpers";
 
 const FULFILLMENT = [
   { id: "dine-in", label: "Dine In", icon: UtensilsCrossed },
   { id: "pickup", label: "Pickup", icon: ShoppingBag },
   { id: "delivery", label: "Delivery", icon: Bike },
 ];
-
-/*
- * The collapsed schedule chip reads "Today 6:30 pm" rather than the raw
- * datetime-local value - a chip is a reminder, not a form.
- */
-const formatSchedule = (value) => {
-  const d = new Date(value);
-
-  if (Number.isNaN(d.getTime())) return value;
-
-  const today = new Date();
-  const sameDay =
-    d.getFullYear() === today.getFullYear() &&
-    d.getMonth() === today.getMonth() &&
-    d.getDate() === today.getDate();
-
-  const time = d.toLocaleTimeString("en-IN", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-
-  return sameDay
-    ? `Today ${time}`
-    : `${d.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-      })} ${time}`;
-};
 
 export default function PosCart({
   tenant,
@@ -353,90 +287,21 @@ export default function PosCart({
 
   if (itemsFullScreen) {
     return (
-      <aside className="fixed inset-0 z-50 flex min-h-0 flex-col overflow-hidden bg-card">
-        <div className="shrink-0 border-b border-border bg-card px-3 py-3 sm:px-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/5 text-primary">
-                <ReceiptText className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold leading-tight text-foreground">
-                  Current order
-                </p>
-                <p className="truncate text-[11px] text-muted-foreground">
-                  {cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)}{" "}
-                  items · {modeLabel(mode)}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-8 gap-1 rounded-lg px-2.5 text-[10px]"
-                onClick={() => setItemsFullScreen(false)}
-                aria-label="Exit full screen"
-                title="Exit full screen"
-              >
-                <Minimize2 className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-8 gap-1 rounded-lg px-2.5 text-[10px]"
-                onClick={onOpenProducts}
-                disabled={controlsDisabled || !onOpenProducts}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Add item
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
-          {cart.length === 0 ? (
-            <div className="flex h-full min-h-[200px] flex-col items-center justify-center px-6 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-300">
-                <ReceiptText className="h-6 w-6" />
-              </div>
-              <p className="mt-2 text-xs font-semibold text-muted-foreground">
-                Bill is empty
-              </p>
-              <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
-                Tap Add item to start a bill.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {cart.map((item, index) => (
-                <CartLine
-                  key={`${item.lineId}-${index}`}
-                  item={item}
-                  messageLabel={resolveProductMessage(tenant || {}).label}
-                  onQtyChange={onQtyChange}
-                  onRemove={onRemove}
-                  onNotes={onNotes}
-                  onSaveNotes={onSaveNotes}
-                  onPreview={setPreviewItem}
-                  disabled={controlsDisabled}
-                  payment={linePayments ? linePayments.get(item.lineId) : null}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <ItemPreviewDialog
-          item={previewItem}
-          messageLabel={resolveProductMessage(tenant || {}).label}
-          onClose={() => setPreviewItem(null)}
-        />
-      </aside>
+      <FullScreenCart
+        tenant={tenant}
+        cart={cart}
+        mode={mode}
+        linePayments={linePayments}
+        previewItem={previewItem}
+        setPreviewItem={setPreviewItem}
+        setItemsFullScreen={setItemsFullScreen}
+        onOpenProducts={onOpenProducts}
+        controlsDisabled={controlsDisabled}
+        onQtyChange={onQtyChange}
+        onRemove={onRemove}
+        onNotes={onNotes}
+        onSaveNotes={onSaveNotes}
+      />
     );
   }
 
@@ -462,139 +327,19 @@ export default function PosCart({
             </div>
           ) : null}
 
-          {customer ? (
-            <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2 transition-all">
-              <div className="flex items-center justify-between gap-2 sm:gap-3">
-                <div className="flex min-w-0 items-center gap-2.5 sm:shrink-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold tracking-wide text-primary-foreground">
-                    {(customer.name || customer.phone || "C")
-                      .slice(0, 2)
-                      .toUpperCase()}
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-xs font-semibold leading-tight text-foreground">
-                        {customer.name || "Customer"} {" · "}
-                        {customer.name &&
-                          walletInfo &&
-                          Number(walletInfo.points || 0) + " pts"}
-                      </p>
-
-                      {customer.points !== undefined && (
-                        <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
-                          {Number(customer.points || 0)} pts
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
-                      {customer.phone || "No phone"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1">
-                  {hasCustomerDetails && (
-                    <button
-                      type="button"
-                      onClick={() => setDetailsExpanded((prev) => !prev)}
-                      aria-label={
-                        detailsExpanded ? "Hide details" : "Show details"
-                      }
-                      aria-expanded={detailsExpanded}
-                      className={`flex h-7 w-7 items-center justify-center rounded-lg border transition active:scale-95 ${
-                        detailsExpanded
-                          ? "border-primary/30 bg-primary/10 text-primary"
-                          : "border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                      }`}
-                    >
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                          detailsExpanded ? "rotate-180" : ""
-                        }`}
-                      />
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={onPickCustomer}
-                    disabled={controlsDisabled}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-input bg-secondary text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-                    aria-label="Change customer"
-                  >
-                    <PencilLine className="h-3.5 w-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDetailsExpanded(false);
-                      onClearCustomer();
-                    }}
-                    disabled={controlsDisabled}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-input bg-secondary text-secondary-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
-                    aria-label="Remove customer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {hasCustomerDetails && detailsExpanded && (
-                <div className="mt-2 space-y-1.5 border-t border-primary/15 pt-2 text-[11px] leading-relaxed text-muted-foreground">
-                  {posAddress && (
-                    <p className="flex items-start gap-2">
-                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                      <span className="break-words">{posAddress}</span>
-                    </p>
-                  )}
-
-                  {posSchedule && (
-                    <p className="flex items-center gap-2">
-                      <CalendarClock className="h-3.5 w-3.5 shrink-0 text-primary" />
-                      <span>{formatSchedule(posSchedule)}</span>
-                    </p>
-                  )}
-
-                  {posNotes && (
-                    <p className="flex items-start gap-2">
-                      <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                      <span className="break-words">{posNotes}</span>
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onPickCustomer}
-              disabled={controlsDisabled}
-              className="group flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-input bg-secondary px-3 py-2 text-left text-secondary-foreground transition hover:border-primary/30 hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground/70 transition group-hover:text-primary">
-                  <UserRound className="h-4 w-4" />
-                </div>
-
-                <div className="flex min-w-0 items-center gap-2">
-                  <p className="truncate text-xs font-semibold text-foreground">
-                    Walk-in / Add customer
-                  </p>
-
-                  <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                    · optional
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground ring-1 ring-border transition group-hover:bg-primary group-hover:text-primary-foreground group-hover:ring-primary">
-                <Plus className="h-3.5 w-3.5" />
-              </div>
-            </button>
-          )}
+          <CustomerCard
+            customer={customer}
+            walletInfo={walletInfo}
+            posAddress={posAddress}
+            posSchedule={posSchedule}
+            posNotes={posNotes}
+            hasCustomerDetails={hasCustomerDetails}
+            detailsExpanded={detailsExpanded}
+            setDetailsExpanded={setDetailsExpanded}
+            onPickCustomer={onPickCustomer}
+            onClearCustomer={onClearCustomer}
+            controlsDisabled={controlsDisabled}
+          />
         </div>
 
         <div className="flex items-center justify-between border-t border-border pt-1 sm:pt-2.5">
@@ -641,41 +386,15 @@ export default function PosCart({
           </div>
         </div>
 
-        {posConfig?.showModes !== false && onModeChange && (
-          <div className="mt-1.5 flex h-8 items-center rounded-xl border border-border bg-muted p-0.5 sm:mt-2">
-            {bookingRecord ? (
-              <span className="flex h-full items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[10px] font-semibold text-primary-foreground shadow-none">
-                <CalendarClock className="h-3.5 w-3.5" />
-                Reservation
-              </span>
-            ) : (
-              availableModes.map((item) => {
-                const Icon = item.icon;
-                const active = mode === item.id;
-                const disabled =
-                  lockEdits ||
-                  (item.id === "delivery" && supportsDelivery === false);
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onModeChange(item.id)}
-                    disabled={disabled}
-                    className={`flex h-full flex-1 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 sm:gap-1.5 sm:px-2 ${
-                      active
-                        ? "bg-primary text-primary-foreground shadow-none"
-                        : "text-muted-foreground hover:text-muted-foreground"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        )}
+        <ModeStrip
+          posConfig={posConfig}
+          onModeChange={onModeChange}
+          bookingRecord={bookingRecord}
+          availableModes={availableModes}
+          mode={mode}
+          lockEdits={lockEdits}
+          supportsDelivery={supportsDelivery}
+        />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -716,461 +435,71 @@ export default function PosCart({
 
         {cart.length > 0 ? (
           <div className="shrink-0 border-t border-border bg-card sm:max-h-none sm:overflow-visible">
-            <div className="max-h-[56vh] overflow-y-auto overscroll-contain bg-muted/60 px-3 pb-1 pt-1 sm:max-h-none sm:overflow-visible sm:pb-1.5 sm:pt-1.5">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-none sm:text-[11px]">
-                <span className="inline-flex items-center gap-1">
-                  <span className="text-muted-foreground">Subtotal</span>
-                  <span className="font-semibold text-foreground">
-                    {inr(pricing.subtotal)}
-                  </span>
-                </span>
-
-                {pricing.deliveryFee > 0 && (
-                  <span className="inline-flex items-center gap-1">
-                    <span className="text-muted-foreground">Delivery</span>
-                    <span className="font-semibold text-foreground">
-                      {inr(pricing.deliveryFee)}
-                    </span>
-                  </span>
-                )}
-
-                {pricing.membershipDiscount > 0 && (
-                  <span className="inline-flex items-center gap-1 text-emerald-600">
-                    <span>Membership</span>
-                    <span className="font-semibold">
-                      -{inr(pricing.membershipDiscount)}
-                    </span>
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  onClick={onOpenDiscount}
-                  disabled={controlsDisabled}
-                  className="inline-flex items-center gap-1 rounded-md border border-input bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <BadgePercent className="h-3 w-3" />
-                  <span className="text-muted-foreground">Discount</span>
-                  <span
-                    className={
-                      pricing.manualDiscount > 0
-                        ? "font-semibold text-success"
-                        : "text-muted-foreground/60"
-                    }
-                  >
-                    {pricing.manualDiscount > 0
-                      ? `-${inr(pricing.manualDiscount)}`
-                      : "Add"}
-                  </span>
-                </button>
-
-                <span className="inline-flex items-center gap-1">
-                  <span className="text-muted-foreground">GST</span>
-                  <span className="font-medium text-muted-foreground">
-                    {inr(pricing.taxAmount)}
-                  </span>
-                  <span className="relative inline-flex h-4 items-center">
-                    <select
-                      value={taxRate}
-                      disabled={controlsDisabled}
-                      onChange={(event) =>
-                        onTaxRateChange(Number(event.target.value))
-                      }
-                      className="h-5 min-h-0 appearance-none rounded border border-border bg-card pl-1 pr-3 text-[9px] font-semibold leading-none text-muted-foreground outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
-                      aria-label="GST rate"
-                    >
-                      {[0, 5, 12, 18, 28].map((rate) => (
-                        <option key={rate} value={rate}>
-                          {rate}%
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute right-0.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 text-muted-foreground/60" />
-                  </span>
-                </span>
-              </div>
-
-              <div className="mt-0.5 flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1">
-                <div className="flex min-w-0 items-center gap-2.5 text-[9px]">
-                  <span className="shrink-0 font-bold uppercase tracking-wide text-muted-foreground">
-                    Total
-                  </span>
-
-                  {Number(collectedAmount || 0) > 0 && (
-                    <span className="shrink-0 text-success">
-                      Paid{" "}
-                      <span className="font-bold">{inr(collectedAmount)}</span>
-                    </span>
-                  )}
-
-                  <span className="shrink-0 text-primary">
-                    New payment{" "}
-                    <span className="font-bold">
-                      {inr(
-                        isTopUp ? topUpDue : alreadyPaid ? 0 : pricing.total,
-                      )}
-                    </span>
-                  </span>
-                </div>
-
-                <span className="shrink-0 text-sm font-bold leading-5 tracking-tight text-foreground">
-                  {inr(pricing.total)}
-                </span>
-              </div>
-            </div>
+            <BillSummary
+              pricing={pricing}
+              taxRate={taxRate}
+              onTaxRateChange={onTaxRateChange}
+              onOpenDiscount={onOpenDiscount}
+              controlsDisabled={controlsDisabled}
+              collectedAmount={collectedAmount}
+              alreadyPaid={alreadyPaid}
+              isTopUp={isTopUp}
+              topUpDue={topUpDue}
+            />
 
             <div
               className={`border-t border-border px-3 ${alreadyPaid && !isTopUp && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 sm:space-y-2 sm:pb-3"}`}
             >
               {alreadyPaid && !isTopUp && !isCancelledDraft ? (
-                <>
-                  {canShowProof ? (
-                    <button
-                      type="button"
-                      onClick={() => setProofOpen(true)}
-                      className="flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
-                      title="View UPI payment proof"
-                    >
-                      <CheckCircle2 className="h-3 w-3" />
-                      Bill collected
-                      {paidModeLabel ? ` • ${paidModeLabel}` : ""}
-                      <span className="ml-1 underline underline-offset-2">
-                        {paymentScreenshot ? "View proof" : "Add proof"}
-                      </span>
-                    </button>
-                  ) : (
-                    <p className="flex items-center justify-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-semibold text-emerald-700">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Bill collected
-                      {paidModeLabel ? ` • ${paidModeLabel}` : ""}
-                    </p>
-                  )}
-
-                  <div className="sticky bottom-0 z-10 -mx-3 mt-1 space-y-1 border-t border-border bg-card px-3 pb-1 pt-1.5 shadow-none sm:static sm:mx-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
-                    <Button
-                      type="button"
-                      className="h-9 w-full rounded-xl bg-whatsapp text-xs font-bold text-whatsapp-foreground hover:bg-whatsapp/90 disabled:opacity-50"
-                      onClick={onSendInvoice}
-                      disabled={!onSendInvoice}
-                    >
-                      <MessageCircle className="mr-1.5 h-4 w-4" />
-                      Send Invoice
-                    </Button>
-
-                    <div className="flex items-stretch gap-2">
-                      <button
-                        type="button"
-                        onClick={onOpenProducts}
-                        disabled={busy || charging || !onOpenProducts}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-input bg-secondary text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
-                        aria-label="Menu"
-                        title="Menu"
-                      >
-                        <LayoutGrid className="h-4 w-4" />
-                      </button>
-                      <div className="min-w-0 flex-1">{chargeButton}</div>
-                    </div>
-                  </div>
-                </>
+                <PaidActions
+                  canShowProof={canShowProof}
+                  paidModeLabel={paidModeLabel}
+                  paymentScreenshot={paymentScreenshot}
+                  setProofOpen={setProofOpen}
+                  onSendInvoice={onSendInvoice}
+                  onOpenProducts={onOpenProducts}
+                  busy={busy}
+                  charging={charging}
+                  chargeButton={chargeButton}
+                />
               ) : (
-                <>
-                  <div className="flex items-center justify-between">
-                    {splitPayments?.length > 0 &&
-                    (!alreadyPaid || isTopUp) &&
-                    !isCancelledDraft ? (
-                      <div className="flex items-center justify-between">
-                        <button
-                          type="button"
-                          onClick={onClearSplit}
-                          disabled={controlsDisabled}
-                          className="rounded-md border border-input bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          Clear split
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {splitPayments?.length > 0 ? (
-                    <div className="rounded-xl border border-border bg-muted p-2">
-                      <div className="space-y-1">
-                        {splitPayments.map((payment, index) => (
-                          <div
-                            key={`${payment.method}-${index}`}
-                            className="flex items-center justify-between text-[10px]"
-                          >
-                            <span className="font-medium text-muted-foreground">
-                              {paymentLabel(payment.method)}
-                            </span>
-                            <span className="font-bold text-foreground">
-                              {inr(payment.amount)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            className="h-8 rounded-lg text-[10px] font-semibold"
-                            onClick={onOpenInvoice}
-                            disabled={
-                              !cart.length || busy || charging || lockEdits
-                            }
-                            title="Open invoice preview (same as invoice page)"
-                          >
-                            <ReceiptText className="mr-1 h-3.5 w-3.5" />
-                            Invoice
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            className="h-8 rounded-lg text-[10px] font-semibold"
-                            onClick={onOpenSplit}
-                            disabled={
-                              !cart.length || busy || charging || lockEdits
-                            }
-                            title="Edit split payments"
-                          >
-                            Edit split
-                          </Button>
-                        </>
-                      ) : null}
-
-                      {splitMismatch &&
-                      (!alreadyPaid || isTopUp) &&
-                      !isCancelledDraft ? (
-                        <p className="mt-1.5 rounded-lg bg-danger-surface px-2 py-1 text-[9px] font-medium text-danger">
-                          Split totals {inr(splitTotal)}. Update it to{" "}
-                          {inr(chargeAmount)}.
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-5 gap-1">
-                        {PAYMENT_METHODS.map((method) => {
-                          const Icon = method.icon;
-                          const help = FEATURE_HELP[method.id] || null;
-
-                          const featureDisabled =
-                            Boolean(help) &&
-                            !(method.id === "membership"
-                              ? membershipFeatureEnabled
-                              : walletFeatureEnabled);
-
-                          if (featureDisabled) {
-                            return (
-                              <Link
-                                key={method.id}
-                                href={featureDetailsHref(help.featureKey)}
-                                title={`See how ${help.label} helps`}
-                                className="flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-amber-300 bg-amber-50 text-[8px] font-semibold text-amber-700 transition hover:border-amber-400 hover:bg-amber-100 sm:text-[9px]"
-                              >
-                                <span className="relative flex items-center justify-center">
-                                  <Icon className="h-3.5 w-3.5 opacity-50" />
-                                  <Lock className="absolute -bottom-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-amber-50" />
-                                </span>
-                                <span className="w-full truncate px-0.5 text-center">
-                                  {method.label}
-                                </span>
-                              </Link>
-                            );
-                          }
-
-                          const walletBalance = Number(
-                            walletInfo?.balance || 0,
-                          );
-
-                          const walletAvailable = walletBalance > 0;
-
-                          const stripLocked =
-                            (alreadyPaid && !isTopUp) ||
-                            isCancelledDraft ||
-                            lockEdits;
-
-                          const disabled =
-                            stripLocked ||
-                            (method.id === "membership"
-                              ? !membershipAvailable
-                              : method.id === "wallet"
-                                ? !walletAvailable
-                                : false);
-
-                          /*
-                           * For settled orders, highlight the method actually
-                           * recorded on the order. A top-up is unsettled again
-                           * (the operator is choosing how to collect the new
-                           * lines), so it follows the live selection just like
-                           * any other collectable bill.
-                           */
-                          const active =
-                            (alreadyPaid && !isTopUp) || isCancelledDraft
-                              ? chargedMode === method.id
-                              : paymentMode === method.id;
-
-                          return (
-                            <button
-                              key={method.id}
-                              type="button"
-                              disabled={disabled}
-                              onClick={() => onPaymentModeChange(method.id)}
-                              className={`flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg border text-[8px] font-semibold transition sm:text-[9px] ${
-                                active
-                                  ? isCancelledDraft
-                                    ? "border-info/20 bg-info-surface text-info"
-                                    : alreadyPaid
-                                      ? "border-success/20 bg-success-surface text-success"
-                                      : "border-primary/30 bg-primary/5 text-primary"
-                                  : "border-border bg-card text-muted-foreground hover:border-primary/20"
-                              } ${stripLocked ? "disabled:opacity-35" : ""} disabled:cursor-not-allowed`}
-                            >
-                              <Icon className="h-3.5 w-3.5" />
-                              <span className="w-full truncate px-0.5 text-center">
-                                {method.label}
-                              </span>
-                              {method.id === "membership" && membership
-                                ? inr(membership.remaining)
-                                : method.id === "wallet" && walletAvailable
-                                  ? inr(walletBalance)
-                                  : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {cancelledTookMoney ? (
-                        <p className="flex items-center justify-center gap-1 rounded-lg bg-info-surface px-2 py-1.5 text-[9px] font-semibold text-info">
-                          <RotateCcw className="h-3 w-3" />
-                          Payment refunded - money went back
-                        </p>
-                      ) : isCancelledDraft ? (
-                        <p className="flex items-center justify-center gap-1 rounded-lg bg-muted px-2 py-1.5 text-[9px] font-semibold text-muted-foreground">
-                          <XCircle className="h-3 w-3" />
-                          Nothing to pay - no payment was taken
-                        </p>
-                      ) : null}
-
-                      {(chargedMode === "upi" || paymentScreenshot) &&
-                      orderId ? (
-                        <button
-                          type="button"
-                          onClick={() => setProofOpen(true)}
-                          className="flex w-full items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-2 text-left transition hover:bg-emerald-50"
-                        >
-                          <span className="flex items-center gap-2 text-[10px] font-semibold text-emerald-800">
-                            <ReceiptText className="h-3.5 w-3.5" />
-                            UPI payment proof
-                          </span>
-
-                          <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700">
-                            {paymentScreenshot ? "View proof" : "Add proof"}
-                            <Maximize2 className="h-3 w-3" />
-                          </span>
-                        </button>
-                      ) : null}
-
-                      {paymentMode === "cash" && !isCancelledDraft ? (
-                        <div className="space-y-1 sm:space-y-1.5">
-                          <div className="hidden gap-1 sm:flex">
-                            {suggestions.map((amount) => (
-                              <button
-                                key={amount}
-                                type="button"
-                                onClick={() => onTenderChange(String(amount))}
-                                className={`flex-1 rounded-md border px-1 py-1 text-[9px] font-semibold transition ${
-                                  Number(tender) === amount ||
-                                  (tender === "" && amount === exactCash)
-                                    ? "border-primary/30 bg-primary/5 text-primary"
-                                    : "border-border bg-card text-muted-foreground hover:border-primary/20"
-                                }`}
-                              >
-                                {amount === exactCash ? "Exact" : `₹${amount}`}
-                              </button>
-                            ))}
-                          </div>
-
-                          <div className="flex items-center gap-1.5">
-                            <Input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              inputMode="decimal"
-                              value={tender}
-                              onChange={(event) =>
-                                onTenderChange(event.target.value)
-                              }
-                              className="h-8 rounded-lg text-xs"
-                              placeholder="Cash received"
-                            />
-                            {change > 0 && (
-                              <span className="whitespace-nowrap rounded-lg bg-success-surface px-2 py-1.5 text-[10px] font-bold text-success">
-                                Change {inr(change)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {paymentMode === "membership" && membershipShort ? (
-                        <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
-                          Membership credit is short by{" "}
-                          {inr(chargeAmount - membershipCredit)}. Use split
-                          payment or another method.
-                        </p>
-                      ) : null}
-
-                      {paymentMode === "wallet" && walletShort ? (
-                        <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
-                          Wallet balance is short by{" "}
-                          {inr(chargeAmount - Number(walletInfo?.balance || 0))}
-                          . Use split payment or another method.
-                        </p>
-                      ) : null}
-
-                      {paymentMode === "membership" && membership ? (
-                        <div className="rounded-lg border border-success/20 bg-success-surface px-2 py-1.5 text-[9px] text-success">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold">Membership</span>
-                            <span className="font-bold">
-                              {inr(membershipCredit)} credit
-                            </span>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {paymentMode === "wallet" && walletInfo ? (
-                        <div className="rounded-lg border border-info/20 bg-info-surface px-2 py-1.5 text-[9px] text-info">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold">Wallet</span>
-                            <span className="font-bold">
-                              {inr(walletInfo.balance || 0)} balance
-                            </span>
-                          </div>
-                          <div className="mt-0.5 text-[8px]">
-                            Points: {Number(walletInfo.points || 0)}
-                          </div>
-                        </div>
-                      ) : null}
-                    </>
-                  )}
-
-                  {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
-                    <button
-                      type="button"
-                      onClick={onOpenSplit}
-                      disabled={controlsDisabled}
-                      className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-input bg-secondary py-1.5 text-[9px] font-semibold text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Split className="h-3 w-3" />
-                      Split payment
-                    </button>
-                  ) : null}
-                </>
+                <PaymentPanel
+                  cart={cart}
+                  splitPayments={splitPayments}
+                  splitTotal={splitTotal}
+                  splitMismatch={splitMismatch}
+                  chargeAmount={chargeAmount}
+                  onOpenSplit={onOpenSplit}
+                  onClearSplit={onClearSplit}
+                  onOpenInvoice={onOpenInvoice}
+                  membershipFeatureEnabled={membershipFeatureEnabled}
+                  walletFeatureEnabled={walletFeatureEnabled}
+                  membership={membership}
+                  membershipAvailable={membershipAvailable}
+                  membershipCredit={membershipCredit}
+                  membershipShort={membershipShort}
+                  walletInfo={walletInfo}
+                  walletShort={walletShort}
+                  paymentMode={paymentMode}
+                  onPaymentModeChange={onPaymentModeChange}
+                  chargedMode={chargedMode}
+                  alreadyPaid={alreadyPaid}
+                  isTopUp={isTopUp}
+                  isCancelledDraft={isCancelledDraft}
+                  cancelledTookMoney={cancelledTookMoney}
+                  lockEdits={lockEdits}
+                  controlsDisabled={controlsDisabled}
+                  busy={busy}
+                  charging={charging}
+                  orderId={orderId}
+                  paymentScreenshot={paymentScreenshot}
+                  setProofOpen={setProofOpen}
+                  suggestions={suggestions}
+                  exactCash={exactCash}
+                  tender={tender}
+                  onTenderChange={onTenderChange}
+                  change={change}
+                />
               )}
 
               {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
@@ -1221,50 +550,14 @@ export default function PosCart({
         </div>
       ) : null}
 
-      <Dialog open={proofOpen} onOpenChange={setProofOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>UPI payment proof</DialogTitle>
-            <DialogDescription>
-              {orderId
-                ? `Order ${String(orderId).slice(0, 8).toUpperCase()}`
-                : "Payment screenshot"}
-            </DialogDescription>
-          </DialogHeader>
-
-          {paymentScreenshot ? (
-            <a
-              href={paymentScreenshot}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block overflow-hidden rounded-lg border border-emerald-200 bg-emerald-50"
-              title="Open payment screenshot"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={paymentScreenshot}
-                alt="UPI payment screenshot"
-                className="h-64 w-full object-contain"
-              />
-            </a>
-          ) : (
-            <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
-              No screenshot attached yet.
-            </p>
-          )}
-
-          {orderId ? (
-            <PaymentProofUpload
-              mode="business"
-              orderId={orderId}
-              value={paymentScreenshot}
-              onChange={onProofUploaded}
-              readOnly={readOnly}
-              compact
-            />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <PaymentProofDialog
+        proofOpen={proofOpen}
+        setProofOpen={setProofOpen}
+        orderId={orderId}
+        paymentScreenshot={paymentScreenshot}
+        onProofUploaded={onProofUploaded}
+        readOnly={readOnly}
+      />
 
       <ItemPreviewDialog
         item={previewItem}
@@ -1273,305 +566,4 @@ export default function PosCart({
       />
     </aside>
   );
-}
-
-function ItemPreviewDialog({ item, messageLabel = "Message", onClose }) {
-  const imageUrl =
-    typeof item?.image === "string"
-      ? item.image
-      : item?.image?.url || item?.image?.src || item?.image?.imageUrl || "";
-  const qty = Number(item?.qty || 0);
-  const unitPrice = Number(item?.unitPrice || 0);
-  const lineTotal = unitPrice * qty;
-
-  return (
-    <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onClose?.()}>
-      <DialogContent className="max-w-md overflow-hidden p-0">
-        {imageUrl ? (
-          <div className="bg-muted">
-            <img
-              src={imageUrl}
-              alt={item?.name || "Product"}
-              className="max-h-[340px] w-full object-contain"
-            />
-          </div>
-        ) : (
-          <div className="flex h-48 items-center justify-center bg-muted text-muted-foreground/40">
-            <Package className="h-10 w-10" />
-          </div>
-        )}
-
-        <div className="space-y-3 px-5 pb-5">
-          <DialogHeader className="space-y-1 text-left">
-            <DialogTitle className="pr-8 text-base leading-tight">
-              {item?.name || "Item"}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              {qty} × {inr(unitPrice)}
-              {qty > 0 ? ` · ${inr(lineTotal)}` : ""}
-            </DialogDescription>
-          </DialogHeader>
-
-          <OrderItemOptions
-            item={item || {}}
-            messageLabel={messageLabel}
-            includePrices
-            includeNotes
-            className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2"
-          />
-
-          {!item?.variantLabel &&
-          !(Array.isArray(item?.addons) && item.addons.length) &&
-          !item?.cakeMessage &&
-          !item?.notes ? (
-            <p className="text-xs text-muted-foreground">No extra item details.</p>
-          ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CartLine({
-  item,
-  messageLabel = "Message",
-  onQtyChange,
-  onRemove,
-  onNotes,
-  onSaveNotes,
-  onPreview,
-  disabled = false,
-  payment = null,
-}) {
-  const editingNotes = item._editingNotes || false;
-  const [savingNotes, setSavingNotes] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
-  const paidStatus = payment?.status || null;
-  const partialTitle =
-    paidStatus === "partial"
-      ? `${inr(payment.paid)} of ${inr(payment.due)} paid`
-      : undefined;
-  const imageUrl =
-    typeof item.image === "string"
-      ? item.image
-      : item.image?.url || item.image?.src || item.image?.imageUrl || "";
-  const showImage = Boolean(imageUrl) && !imgFailed;
-
-  useEffect(() => {
-    setImgFailed(false);
-  }, [imageUrl]);
-
-  const saveNotes = async () => {
-    if (savingNotes) return;
-
-    setSavingNotes(true);
-
-    try {
-      const saved = await onSaveNotes?.(item.lineId);
-
-      // Keep the editor open when the parent reports a failed save.
-      if (saved !== false) {
-        onNotes(item.lineId, { _editingNotes: false });
-      }
-    } finally {
-      setSavingNotes(false);
-    }
-  };
-
-  return (
-    <div className="rounded-xl border border-border bg-card p-2 shadow-none">
-      <div className="flex items-start gap-2">
-        <button
-          type="button"
-          onClick={() => onPreview?.(item)}
-          className="shrink-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30"
-          aria-label={`View ${item.name || "item"} details`}
-          title="View item details"
-        >
-          {showImage ? (
-            <img
-              src={imageUrl}
-              alt={item.name || "Product"}
-              className="h-11 w-11 rounded-lg border border-border/60 bg-muted object-cover transition hover:opacity-90"
-              loading="lazy"
-              onError={() => setImgFailed(true)}
-            />
-          ) : (
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border/60 bg-muted text-muted-foreground/40 transition hover:bg-muted/80">
-              <Package className="h-4 w-4" />
-            </div>
-          )}
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={() => onPreview?.(item)}
-                className="line-clamp-1 text-left text-[11px] font-semibold leading-tight text-foreground hover:underline"
-                title="View item details"
-              >
-                {item.name}
-              </button>
-              {paidStatus === "paid" ? (
-                <span className="shrink-0 rounded-full bg-success-surface px-1.5 py-0.5 text-[8px] font-bold uppercase leading-none text-success">
-                  Paid
-                </span>
-              ) : paidStatus === "partial" ? (
-                <span
-                  className="shrink-0 rounded-full bg-warning-surface px-1.5 py-0.5 text-[8px] font-bold uppercase leading-none text-warning-foreground"
-                  title={partialTitle}
-                >
-                  Partial
-                </span>
-              ) : paidStatus === "unpaid" ? (
-                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[8px] font-bold uppercase leading-none text-muted-foreground">
-                  Unpaid
-                </span>
-              ) : null}
-            </div>
-            <span className="shrink-0 text-[11px] font-black text-foreground">
-              {inr(Number(item.unitPrice || 0) * Number(item.qty || 0))}
-            </span>
-          </div>
-          <p className="mt-0.5 text-[9px] text-muted-foreground/60">
-            {inr(item.unitPrice)} each
-          </p>
-          <OrderItemOptions
-            item={item}
-            messageLabel={messageLabel}
-            includePrices
-            includeNotes={false}
-            inline
-            className="mt-0.5 w-full min-w-0"
-          />
-          {item.notes && !editingNotes && (
-            <button
-              type="button"
-              onClick={() => onNotes(item.lineId, { _editingNotes: true })}
-              className="mt-0.5 block w-full min-w-0 whitespace-normal break-words text-left text-[9px] italic leading-tight text-primary"
-              title="Edit item note"
-            >
-              {item.notes}
-            </button>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <div className="flex items-center rounded-lg border border-border bg-muted/80">
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() =>
-                onQtyChange(item.lineId, Math.max(0, Number(item.qty) - 1))
-              }
-              className="flex h-6 w-6 items-center justify-center rounded-l-lg text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Decrease quantity"
-            >
-              <Minus className="h-3 w-3" />
-            </button>
-            <span className="w-5 text-center text-[11px] font-bold text-foreground">
-              {item.qty}
-            </span>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onQtyChange(item.lineId, Number(item.qty) + 1)}
-              className="flex h-6 w-6 items-center justify-center rounded-r-lg text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Increase quantity"
-            >
-              <Plus className="h-3 w-3" />
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              onNotes(item.lineId, { _editingNotes: !editingNotes })
-            }
-            disabled={savingNotes || disabled}
-            className="rounded-md p-1 text-muted-foreground/60 hover:bg-muted hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label={item.notes ? "Edit note" : "Add note"}
-            title={item.notes ? "Edit note" : "Add note"}
-          >
-            <StickyNote className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => onRemove(item.lineId)}
-            className="rounded-md p-1 text-muted-foreground/60 hover:bg-danger-surface hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Remove item"
-            title="Remove item"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {editingNotes && (
-        <div className="mt-1.5 flex gap-1">
-          <Input
-            autoFocus
-            value={item.notes || ""}
-            onChange={(event) =>
-              onNotes(item.lineId, { notes: event.target.value })
-            }
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                saveNotes();
-              }
-
-              if (event.key === "Escape" && !savingNotes) {
-                onNotes(item.lineId, { _editingNotes: false });
-              }
-            }}
-            placeholder="Item note (e.g. no onion)"
-            className="h-7 rounded-lg text-[10px]"
-            disabled={savingNotes}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-7 min-w-[48px] px-2 text-[9px]"
-            onClick={saveNotes}
-            disabled={savingNotes}
-          >
-            {savingNotes ? (
-              <span className="flex items-center gap-1">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-border border-t-foreground" />
-                Saving
-              </span>
-            ) : (
-              <>
-                <CheckCircle2 className="mr-1 h-3 w-3" />
-                Done
-              </>
-            )}
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function buildCashSuggestions(total) {
-  if (total <= 0) return [];
-
-  const exact = Math.round(total * 100) / 100;
-  const values = new Set([exact]);
-
-  for (const step of [50, 100, 500, 1000]) {
-    const value = Math.ceil(total / step) * step;
-    if (value > 0 && value !== exact) values.add(value);
-  }
-
-  return [...values].sort((a, b) => a - b).slice(0, 4);
-}
-
-function modeLabel(mode) {
-  if (mode === "dine-in") return "Dine in";
-  if (mode === "delivery") return "Delivery";
-  return "Pickup";
 }

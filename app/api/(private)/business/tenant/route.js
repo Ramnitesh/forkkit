@@ -1,6 +1,6 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err, buildUpdate } from "@/api/_lib/helpers";
+import { json, err, buildUpdate, refuseBody } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
 import { checkSlug } from "@/api/_lib/slug";
 import { getTenantById } from "@/api/_lib/tenant";
@@ -21,6 +21,7 @@ import {
   normalizeDeliverySettings,
   normalizeTenantLocation,
 } from "@/lib/delivery";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** PUT /api/business/tenant - update the business's storefront settings. */
 export async function PUT(request) {
@@ -37,6 +38,8 @@ export async function PUT(request) {
   if (error) return error;
 
   const body = await request.json();
+  const invalid = refuseBody(privateBodies.tenant, body);
+  if (invalid) return invalid;
 
   if (Object.prototype.hasOwnProperty.call(body, "slug")) {
     const slugCheck = await checkSlug(db, body.slug, user.tenantId);

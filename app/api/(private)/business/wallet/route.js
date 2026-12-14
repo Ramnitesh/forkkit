@@ -1,8 +1,9 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { tenantHasWallet, getLoyaltySettings } from "@/lib/wallet";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * GET /api/business/wallet
@@ -16,8 +17,6 @@ export async function GET(request) {
   if (error) return error;
 
   try {
-    await ensureSchema();
-
     const db = getDb();
 
     const hasWallet = await tenantHasWallet(user.tenantId);
@@ -83,11 +82,11 @@ export async function PATCH(request) {
       return err("Upgrade your plan to use the customer wallet", 403);
     }
 
-    await ensureSchema();
-
     const db = getDb();
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.walletSettings, body);
+    if (invalid) return invalid;
 
     const pointsRate = Math.max(0, Math.floor(Number(body.pointsRate || 0)));
 

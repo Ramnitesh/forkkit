@@ -2,7 +2,6 @@
 
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import Link from "next/link";
-import QRCode from "qrcode";
 import { ArrowRight, Check, Copy, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -85,11 +84,14 @@ export default function UpiPaymentPanel({
     let active = true;
     setQr("");
 
-    QRCode.toDataURL(payment.link, {
-      width: 240,
-      margin: 1,
-      color: { dark: "#111827ff", light: "#ffffffff" },
-    })
+    import("qrcode")
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(payment.link, {
+          width: 240,
+          margin: 1,
+          color: { dark: "#111827ff", light: "#ffffffff" },
+        }),
+      )
       .then((url) => {
         if (active) {
           setQr(url);

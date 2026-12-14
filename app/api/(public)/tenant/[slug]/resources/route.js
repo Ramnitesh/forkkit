@@ -50,7 +50,7 @@ export async function GET(request, { params }) {
                  SELECT COUNT(*)::int
                  FROM orders o
                  WHERE o."resourceId" = r.id
-                   AND o.mode = 'booking'
+                   AND LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
                    AND o.status NOT IN ('cancelled')
                    AND DATE(o."scheduledAt") = $2::date
                ) AS "bookingsToday"

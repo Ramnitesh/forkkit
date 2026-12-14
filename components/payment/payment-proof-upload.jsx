@@ -6,7 +6,7 @@ import { Check, Loader2, RotateCcw, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { getStoredCustomer } from "@/lib/customer-session";
+import { customerAuthHeaders, getStoredCustomer } from "@/lib/customer-session";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 
@@ -55,9 +55,7 @@ export function PaymentProofUpload({
       if (isCustomer && slug) {
         const stored = getStoredCustomer(slug);
 
-        if (stored?.token) {
-          headers.Authorization = `Bearer ${stored.token}`;
-        }
+        Object.assign(headers, customerAuthHeaders(slug, stored?.token));
       }
 
       if (isCustomer) {

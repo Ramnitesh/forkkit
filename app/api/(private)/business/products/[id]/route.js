@@ -15,9 +15,10 @@ import {
   uniqueProductSlug,
 } from "@/lib/product-slug";
 
-import { json, err, buildUpdate } from "@/api/_lib/helpers";
+import { json, err, buildUpdate, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /** PUT/DELETE /api/business/products/:id */
 export async function PUT(request, { params }) {
@@ -32,6 +33,8 @@ export async function PUT(request, { params }) {
   const { id: productId } = await params;
 
   const body = await request.json();
+  const invalid = refuseBody(privateBodies.product, body);
+  if (invalid) return invalid;
   const hasBarcodeFields = ["barcode", "labelConfig"].some((field) =>
     Object.prototype.hasOwnProperty.call(body, field),
   );
@@ -125,6 +128,33 @@ export async function PUT(request, { params }) {
   }
 
   const current = existingRows[0];
+
+  /*
+   * The same price rules as creating a product, applied when an edit sends a
+   * price. A value that is not sent is compared as it is stored.
+   */
+  const sent = (field) => Object.prototype.hasOwnProperty.call(body, field);
+
+  if (sent("price") || sent("discountPrice")) {
+    if (body.discountPrice === "") body.discountPrice = null;
+
+    const price = Number(sent("price") ? body.price : current.price);
+
+    if (sent("price") && (body.price === null || body.price === "" || !Number.isFinite(price) || price < 0)) {
+      return err("Price must be zero or more.", 400);
+    }
+
+    const discount = sent("discountPrice") ? body.discountPrice : current.discountPrice;
+
+    if (
+      discount !== null &&
+      discount !== undefined &&
+      (!Number.isFinite(Number(discount)) || Number(discount) < 0 || Number(discount) > price)
+    ) {
+      return err("Discount price must be between zero and the product price.", 400);
+    }
+  }
+
   const nextVariants = body.variants ?? sanitizeVariants(current.variants);
 
   if (

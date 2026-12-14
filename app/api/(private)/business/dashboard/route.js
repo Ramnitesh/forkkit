@@ -1,4 +1,4 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
@@ -125,8 +125,6 @@ export async function GET(request) {
   const db = getDb();
 
   try {
-    await ensureSchema();
-
     /*
      * A staff account's dashboard is a view of their own assigned work, not
      * the whole business. Owners/managers (and every tenant with the teams

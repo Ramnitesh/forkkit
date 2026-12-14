@@ -4,12 +4,6 @@ export const PARTNER_TOKEN_KEY = "indocia-partner-token";
 export const PARTNER_USER_KEY = "indocia-partner-account";
 export const PARTNER_PLAN_KEY = "indocia-partner-plan-seen";
 
-export function getPartnerToken() {
-  if (typeof window === "undefined") return null;
-
-  return localStorage.getItem(PARTNER_TOKEN_KEY);
-}
-
 export function getStoredPartner() {
   if (typeof window === "undefined") return null;
 
@@ -22,31 +16,65 @@ export function getStoredPartner() {
   }
 }
 
-export function storePartnerSession(token, account) {
-  localStorage.setItem(PARTNER_TOKEN_KEY, token);
+/* The token itself is in an HttpOnly cookie; only the profile is kept here. */
+export function storePartnerSession(account) {
+  localStorage.removeItem(PARTNER_TOKEN_KEY);
   localStorage.setItem(PARTNER_USER_KEY, JSON.stringify(account));
 }
 
-export function clearPartnerSession() {
+/** Signs out. False if the server could not be told to drop the cookie. */
+export async function clearPartnerSession() {
+  let signedOut = false;
+
+  try {
+    signedOut = (await fetch("/api/partner/session", { method: "DELETE" })).ok;
+  } catch {
+    signedOut = false;
+  }
+
   localStorage.removeItem(PARTNER_TOKEN_KEY);
   localStorage.removeItem(PARTNER_USER_KEY);
 
   /* A fresh sign-in is a fresh session, so the "refer & earn" highlight is
    * due again on the next dashboard load. */
   localStorage.removeItem(PARTNER_PLAN_KEY);
+
+  return signedOut;
+}
+
+let moving = null;
+
+/*
+ * Sessions from before the cookie kept the token in localStorage. Move it once;
+ * returns the token only if that failed, so the call can still send it.
+ */
+function moveStoredToken() {
+  const token = localStorage.getItem(PARTNER_TOKEN_KEY);
+
+  if (!token) return Promise.resolve(null);
+
+  moving ??= fetch("/api/partner/session", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  })
+    .then((response) => {
+      if (!response.ok && response.status !== 401) return token;
+      localStorage.removeItem(PARTNER_TOKEN_KEY);
+      return null;
+    })
+    .catch(() => token)
+    .finally(() => {
+      moving = null;
+    });
+
+  return moving;
 }
 
 /**
  * Thin fetch wrapper for /api/partner/*, mirroring platformApi() but for
- * the partner-portal token.
+ * the partner-portal session.
  */
 export async function partnerApi(path, options = {}) {
-  const token = getPartnerToken();
-
-  if (!token) {
-    throw new Error("Please sign in to the partner portal.");
-  }
-
   const { method = "GET", body, query = {}, signal } = options;
 
   const params = new URLSearchParams();
@@ -61,7 +89,8 @@ export async function partnerApi(path, options = {}) {
 
   const url = `/api/partner/${path}${qs ? `?${qs}` : ""}`;
 
-  const headers = { Authorization: `Bearer ${token}` };
+  const storedToken = await moveStoredToken();
+  const headers = storedToken ? { Authorization: `Bearer ${storedToken}` } : {};
 
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -84,13 +113,13 @@ export async function partnerApi(path, options = {}) {
   }
 
   if (response.status === 401) {
-    clearPartnerSession();
+    await clearPartnerSession();
 
     if (typeof window !== "undefined") {
       window.location.href = "/partner/login";
     }
 
-    throw new Error("Session expired. Please sign in again.");
+    throw Object.assign(new Error("Session expired. Please sign in again."), { status: 401 });
   }
 
   if (!response.ok) {

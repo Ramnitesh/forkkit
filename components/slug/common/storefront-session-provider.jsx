@@ -13,6 +13,7 @@ import {
   clearCustomerSession,
   getStoredCustomer,
   storeCustomerSession,
+  moveStoredCustomerToken,
 } from "@/lib/customer-session";
 import { mergeWishlistOnLogin } from "@/lib/wishlist-store";
 
@@ -65,6 +66,9 @@ export function StorefrontSessionProvider({ slug, children }) {
 
   useEffect(() => {
     setSession(getStoredCustomer(slug));
+    moveStoredCustomerToken(slug).then((signedOut) => {
+      if (signedOut) setSession(null);
+    });
 
     /* A slug change is a different store, so any sheet left open for the
        previous one has to go rather than sit there naming another business. */

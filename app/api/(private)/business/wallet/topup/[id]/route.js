@@ -1,12 +1,13 @@
-import { ensureSchema, getDb } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import {
   applyWalletTransaction,
   syncCustomerMembershipTier,
   tenantHasWallet,
 } from "@/lib/wallet";
 
-import { json, err } from "@/api/_lib/helpers";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
+import { privateBodies } from "@/lib/private-body-schemas.mjs";
 
 /**
  * POST /api/business/wallet/topup/:id - approve or reject a customer
@@ -36,14 +37,14 @@ export async function POST(request, { params }) {
     }
 
     const body = await request.json();
+    const invalid = refuseBody(privateBodies.walletTopupReview, body);
+    if (invalid) return invalid;
 
     const action = String(body.action || "").trim().toLowerCase();
 
     if (!["approve", "reject"].includes(action)) {
       return err("action must be approve or reject", 400);
     }
-
-    await ensureSchema();
 
     const db = getDb();
 

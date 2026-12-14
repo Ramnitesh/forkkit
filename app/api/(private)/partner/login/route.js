@@ -1,7 +1,9 @@
-import { json, err } from "@/api/_lib/helpers";
+import { verifyToken } from "@/lib/auth";
+import { isSameOrigin, PARTNER_SESSION_COOKIE, setSessionCookie } from "@/lib/session-cookies.mjs";
+import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { signPartnerToken } from "@/api/_lib/partner-auth";
-import { getDb, ensureSchema } from "@/lib/mongodb";
+import { getDb } from "@/lib/mongodb";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 import {
   clearLoginPinFailures,
@@ -11,6 +13,7 @@ import {
   recordLoginPinFailure,
   verifyLoginPin,
 } from "@/lib/login-pin";
+import { publicBodies } from "@/lib/public-body-schemas.mjs";
 
 /**
  * POST /api/partner/login - OTP setup/reset or phone-and-PIN sign-in.
@@ -28,6 +31,9 @@ export async function POST(request) {
   } catch {
     return err("Invalid request body", 400);
   }
+
+  const invalid = refuseBody(publicBodies.partnerLogin, body || {});
+  if (invalid) return invalid;
 
   const { phone, accessToken, pin, setupPin = false } = body || {};
 
@@ -48,7 +54,6 @@ export async function POST(request) {
     return err("Enter your 4-digit PIN", 400);
   }
 
-  await ensureSchema();
   const db = getDb();
   const { rows } = await db.query(
     `SELECT * FROM partner_accounts WHERE phone = ANY($1::text[]) LIMIT 1`,
@@ -128,7 +133,7 @@ export async function POST(request) {
 
   const token = signPartnerToken(account);
 
-  return json({
+  const response = json({
     token,
     account: {
       id: account.id,
@@ -140,4 +145,11 @@ export async function POST(request) {
     },
     redirect: "/partner",
   });
+
+  /* Not for a sign-in posted by another site, which would plant its account. */
+  if (isSameOrigin(request)) {
+    setSessionCookie(response, PARTNER_SESSION_COOKIE, token, verifyToken(token).exp);
+  }
+
+  return response;
 }

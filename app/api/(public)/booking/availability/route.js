@@ -2,38 +2,18 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { getDayShifts } from "@/lib/business-hours";
 
 import { json, err } from "@/api/_lib/helpers";
+import { storeClock, storeInstant } from "@/lib/store-time.mjs";
 
 /*
- * Minutes-since-midnight for a stored `scheduledAt`.
- *
- * Bookings are normally written as naive-local text
- * ("YYYY-MM-DDTHH:mm:ss") by the storefront, where the digits already are
- * the wall clock. Older rows can carry an explicit UTC / offset suffix
- * ("...T11:33:00.000Z"), which must be converted to the server's local
- * wall clock to line up with the slots rendered on screen - same
- * treatment the previous `new Date(scheduledAt).getHours()` gave them.
+ * Minutes-since-midnight, on the store's clock, for a stored `scheduledAt`.
+ * Plain text already is that clock; a zoned value is converted to it.
  */
 function timeOfDay(value) {
   if (typeof value !== "string") return null;
 
-  if (/[Zz]$|[+-]\d{2}:?\d{2}$/.test(value)) {
-    const parsed = new Date(value);
+  const at = storeInstant(value);
 
-    if (Number.isNaN(parsed.getTime())) return null;
-
-    return parsed.getHours() * 60 + parsed.getMinutes();
-  }
-
-  const match = value.match(/^\d{4}-\d{2}-\d{2}[T ](\d{1,2}):(\d{2})/);
-
-  if (!match) return null;
-
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
-
-  return hours * 60 + minutes;
+  return Number.isNaN(at) ? null : storeClock(at).minutes;
 }
 
 function timeToMinutes(value) {
@@ -121,8 +101,9 @@ export async function GET(request) {
       `/booking` asks for a room across a date range rather than a
       time slot. Presence of `checkIn` + `checkOut` switches the
       response to a per-room remaining count, using the resource's
-      `stockQty` (number of identical rooms). A room is unavailable
-      when every night in [checkIn, checkOut) is already taken.
+      `stockQty` (number of identical rooms): what is free on the
+      busiest night in [checkIn, checkOut), as POST /api/booking
+      checks it.
 
       Kept above the slot engine so the two models never mix.
     ------------------------------------------------------- */
@@ -155,23 +136,26 @@ export async function GET(request) {
       );
 
       /*
-       * Existing stays that overlap the requested range. A row without
-       * an explicit `checkOut` is treated as a single night so legacy
-       * rows still occupy their date.
+       * Units taken on the busiest night, per room. Only stays overlapping
+       * the requested range count, and a row without an explicit `checkOut`
+       * is a single night so legacy rows still occupy their date. The count
+       * only rises on a check-in day, so those days (and ours) are the only
+       * ones to look at.
        */
       const { rows: stayRows } = await db.query(
         `
-          SELECT "resourceId", COALESCE(SUM(units), 0)::int AS count
-          FROM (
+          WITH booked AS (
             SELECT
               br."resourceId",
+              LEFT(o."scheduledAt", 10) AS first_night,
+              COALESCE(o."checkOut", (LEFT(o."scheduledAt", 10)::date + 1)::text) AS leaves,
               COALESCE(br.quantity, 1)::int AS units
             FROM orders o
             JOIN booking_resources br
               ON br."bookingId" = o."bookingId"
              AND br."tenantId" = o."tenantId"
             WHERE o."tenantId" = $1
-              AND o.mode = 'booking'
+              AND LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
               AND o.status NOT IN ('cancelled')
               AND LEFT(o."scheduledAt", 10) < $2
               AND COALESCE(
@@ -183,13 +167,12 @@ export async function GET(request) {
 
             SELECT
               o."resourceId",
-              COALESCE(
-                (o.customer->'resourceQuantities'->>o."resourceId")::int,
-                1
-              )::int AS units
+              LEFT(o."scheduledAt", 10),
+              COALESCE(o."checkOut", (LEFT(o."scheduledAt", 10)::date + 1)::text),
+              COALESCE((o.customer->'resourceQuantities'->>o."resourceId")::int, 1)
             FROM orders o
             WHERE o."tenantId" = $1
-              AND o.mode = 'booking'
+              AND LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
               AND o.status NOT IN ('cancelled')
               AND o."resourceId" IS NOT NULL
               AND LEFT(o."scheduledAt", 10) < $2
@@ -206,7 +189,19 @@ export async function GET(request) {
                     AND legacy_br."tenantId" = o."tenantId"
                 )
               )
-          ) booked
+          ),
+          nights AS (
+            SELECT $3::text AS night
+            UNION
+            SELECT first_night FROM booked WHERE first_night > $3
+          )
+          SELECT "resourceId", MAX(total)::int AS count
+          FROM (
+            SELECT b."resourceId", SUM(b.units) AS total
+            FROM nights n
+            JOIN booked b ON b.first_night <= n.night AND b.leaves > n.night
+            GROUP BY b."resourceId", n.night
+          ) per_night
           GROUP BY "resourceId"
         `,
         [tenant.id, stayCheckOut, stayCheckIn],
@@ -343,7 +338,7 @@ export async function GET(request) {
             ON br."bookingId" = o."bookingId"
            AND br."tenantId" = o."tenantId"
           WHERE o."tenantId" = $1
-            AND o.mode = 'booking'
+            AND LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
             AND o.status NOT IN ('cancelled')
             AND o."scheduledAt" IS NOT NULL
             AND o."scheduledAt" LIKE $2
@@ -361,7 +356,7 @@ export async function GET(request) {
             )::int AS units
           FROM orders o
           WHERE o."tenantId" = $1
-            AND o.mode = 'booking'
+            AND LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
             AND o.status NOT IN ('cancelled')
             AND o."resourceId" IS NOT NULL
             AND o."scheduledAt" IS NOT NULL
