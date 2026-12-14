@@ -119,7 +119,7 @@ export async function partnerApi(path, options = {}) {
       window.location.href = "/partner/login";
     }
 
-    throw new Error("Session expired. Please sign in again.");
+    throw Object.assign(new Error("Session expired. Please sign in again."), { status: 401 });
   }
 
   if (!response.ok) {

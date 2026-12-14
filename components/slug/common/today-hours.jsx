@@ -7,6 +7,7 @@ import {
   formatTimeShort,
   isDayOpenAllDay,
 } from "@/lib/business-hours";
+import { storeNow } from "@/lib/store-time.mjs";
 
 /**
  * Compact, color-coded summary of TODAY's schedule for hero areas:
@@ -26,12 +27,12 @@ export default function TodayHours({
   className = "",
 }) {
   const detail = useMemo(
-    () => getDayHoursDetail(businessHours, new Date()),
+    () => getDayHoursDetail(businessHours, storeNow()),
     [businessHours],
   );
 
   const allDay = useMemo(
-    () => isDayOpenAllDay(businessHours, new Date()),
+    () => isDayOpenAllDay(businessHours, storeNow()),
     [businessHours],
   );
 

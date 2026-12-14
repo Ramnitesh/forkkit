@@ -21,6 +21,7 @@ import CategorySections from "./classic/category-sections";
 import CartSummary from "./classic/cart-summary";
 import StoreFooter from "./classic/store-footer";
 import { detectServiceType } from "./classic/classic-helpers";
+import { storeNow } from "@/lib/store-time.mjs";
 
 export default function ClassicTemplate({
   data,
@@ -101,7 +102,7 @@ export default function ClassicTemplate({
    * explicitly configured 24-hour schedule is different: show the chip so the
    * customer sees "Open 24 hours" instead of no hours information at all.
    */
-  const allDayToday = isDayOpenAllDay(t.businessHours, new Date());
+  const allDayToday = isDayOpenAllDay(t.businessHours, storeNow());
 
   const hideHours =
     (isAlwaysOpenTemplate(t.template) ||

@@ -91,3 +91,7 @@ backups/
 
 # Claude Code (personal settings)
 .claude/settings.local.json
+
+# Browser test output
+/test-results/
+/playwright-report/

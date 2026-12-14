@@ -10,6 +10,7 @@
     "start": "next start",
     "test": "node --test \"tests/*.test.mjs\"",
     "test:integration": "node --test --test-concurrency=1 \"tests/integration/*.test.mjs\"",
+    "test:e2e": "node scripts/e2e.mjs",
     "migrate": "node scripts/migrate.mjs",
     "errors": "node scripts/errors.mjs",
     "platform:pin": "node --no-warnings scripts/set-platform-pin.mjs",
@@ -95,6 +96,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",
+    "@playwright/test": "^1.66.0",
     "autoprefixer": "10.4.19",
     "cross-env": "^10.1.0",
     "globals": "16.2.0",

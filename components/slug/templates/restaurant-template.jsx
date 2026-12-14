@@ -14,11 +14,12 @@ import PopularSection from "./restaurant/popular-section";
 import MenuFilters from "./restaurant/menu-filters";
 import RestaurantProductCard from "./restaurant/product-card";
 import RestaurantAbout from "./restaurant/restaurant-about";
+import { storeNow } from "@/lib/store-time.mjs";
 
 const formatTodayHours = (businessHours) => {
-  if (isDayOpenAllDay(businessHours, new Date())) return "Open 24 hours";
+  if (isDayOpenAllDay(businessHours, storeNow())) return "Open 24 hours";
 
-  const todayShifts = getDayShifts(businessHours, new Date());
+  const todayShifts = getDayShifts(businessHours, storeNow());
 
   if (!todayShifts.length) return "Closed today";
 
@@ -108,7 +109,7 @@ export default function RestaurantTemplate({
    * the three hours display spots below.
    */
   const todayDetail = useMemo(
-    () => getDayHoursDetail(t?.businessHours, new Date()),
+    () => getDayHoursDetail(t?.businessHours, storeNow()),
     [t?.businessHours],
   );
 
@@ -121,7 +122,7 @@ export default function RestaurantTemplate({
    * around breaks plus an optional second shift).
    */
   const isStoreOpenNow = useMemo(() => {
-    const now = new Date();
+    const now = storeNow();
 
     if (isDayOpenAllDay(t?.businessHours, now)) return true;
 

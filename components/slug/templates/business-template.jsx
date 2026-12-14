@@ -9,6 +9,7 @@ import { BUSINESS_CONFIGS } from "./business/configs";
 import { BusinessHero } from "./business/hero-section";
 import { BusinessCatalog } from "./business/catalog-sections";
 import { BusinessVisit } from "./business/visit-sections";
+import { storeNow } from "@/lib/store-time.mjs";
 
 export default function BusinessTemplate({
   data,
@@ -89,7 +90,7 @@ export default function BusinessTemplate({
    * ---------------------------------------------------------
    */
 
-  const businessStatus = getBusinessStatusLabel(t.businessHours, new Date());
+  const businessStatus = getBusinessStatusLabel(t.businessHours, storeNow());
 
   return (
     <main

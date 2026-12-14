@@ -9,6 +9,7 @@ import {
   getDayHoursDetail,
   isDayOpenAllDay,
 } from "@/lib/business-hours";
+import { storeNow } from "@/lib/store-time.mjs";
 
 export function useStoreHoursLabel({ businessHours, canBook, recordCapabilities }) {
   const [hoursLabel, setHoursLabel] = useState("");
@@ -21,9 +22,9 @@ export function useStoreHoursLabel({ businessHours, canBook, recordCapabilities 
     }
 
     const refresh = () => {
-      const now = new Date();
+      const now = storeNow();
 
-      if (isDayOpenAllDay(businessHours, new Date())) {
+      if (isDayOpenAllDay(businessHours, now)) {
         setHoursLabel("Open 24 hours");
 
         return;

@@ -15,10 +15,21 @@
   sessions, request limits, wallet, coupons, inventory, partner payouts, token
   audiences, staff permissions, cross-store order and product access, and the
   payment webhook, and what checkout and booking charge.
+- `npm run test:e2e` builds the app from a copy without `.env` files and runs the
+  Playwright tests in `tests/e2e/` against its own database (`forkkit_e2e`,
+  dropped afterwards) on ports 3998 and 3997, with sign-in codes answered by
+  `scripts/supabase-stub.mjs`. It needs local PostgreSQL (`E2E_POSTGRES` sets a
+  different server) and, once, `npx playwright install chromium`. It opens the
+  screens, signs in as each audience, places and handles an order, books a table,
+  signs up a business, adds a product and takes a partner from application to
+  sign-in. Add `-- --serve` to keep the app running for debugging. CI does not
+  run it.
 - `tests/rule-checks.test.mjs` runs the database-free `scripts/check-*.mjs` rule
   checks. Add a new one to its list.
 - Not covered: most checkout and booking rules, order status changes, membership, commission
-  accrual, most routes' tenant scoping, component and browser tests.
+  accrual, most routes' tenant scoping and component tests. In the browser:
+  online payments, real push delivery, membership, coupons, wallet and staff
+  accounts.
 
 ## Required Test Layers
 

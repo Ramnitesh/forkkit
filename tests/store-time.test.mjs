@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { storeClock, storeInstant } from "../lib/store-time.mjs";
+import { storeClock, storeInstant, storeNow } from "../lib/store-time.mjs";
 
 process.env.TZ = "UTC";
 delete process.env.STORE_UTC_OFFSET;
@@ -38,4 +38,9 @@ test("the offset can be changed", () => {
   process.env.STORE_UTC_OFFSET = "+00:00";
   assert.equal(storeInstant("2026-12-20T13:30"), sevenPm);
   delete process.env.STORE_UTC_OFFSET;
+});
+
+test("opening hours are read on the store clock", () => {
+  const now = storeNow(Date.parse("2026-12-20T20:00:00.000Z"));
+  assert.deepEqual([now.getDate(), now.getDay(), now.getHours(), now.getMinutes()], [21, 1, 1, 30]);
 });

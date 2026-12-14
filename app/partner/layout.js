@@ -79,7 +79,8 @@ export default function PartnerLayout({ children }) {
 
       setAccount(data.account);
     } catch (error) {
-      console.error("Partner auth check failed:", error);
+      /* Signed out is normal here: partnerApi already goes to sign-in. */
+      if (error.status !== 401) console.error("Partner auth check failed:", error);
     } finally {
       setCheckingAuth(false);
     }
