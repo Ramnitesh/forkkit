@@ -176,19 +176,7 @@ export default function PlatformFollowupsPage() {
 </div>
       ),
     },
-    {
-      key: "action",
-      header: "Action",
-      className: "text-right",
-      cell: (item) => (
-<>
-                    <Button type="button" size="sm" onClick={() => openDetail(item)}>
-                      <Plus className="h-3.5 w-3.5" /> Follow up
-                    </Button>
-                  
-</>
-      ),
-    },
+    { key: "action", header: "Action", className: "text-right" },
   ];
 
   return (

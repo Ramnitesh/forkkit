@@ -85,7 +85,7 @@ test("a product added in the dashboard is on sale in the storefront", async ({ p
   await dialog.getByRole("spinbutton").first().fill("7");
   await dialog.getByRole("button", { name: "Add product" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "Edit Cardamom Bun" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Actions for Cardamom Bun" })).toBeVisible();
 
   const shopper = await visitor();
   await shopper.goto(`/t/${slug}/order`);

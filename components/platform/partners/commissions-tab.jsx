@@ -5,7 +5,6 @@
 import DataList from "@/components/common/data-list";
 import SelectField from "@/components/common/select-field";
 import { useClientPagination } from "@/components/common/use-client-pagination";
-import { Button } from "@/components/ui/button";
 import { Pill, inr } from "./pills";
 import { Undo2 } from "lucide-react";
 
@@ -20,8 +19,7 @@ const STATUS_OPTIONS = [
 
 const canReverse = (row) => !["reversed", "rejected"].includes(row.status) && !row.reversalOfId;
 
-function columnsFor(reverseCommission) {
-  return [
+const COLUMNS = [
     { key: "date", header: "Date", cell: (row) => new Date(row.createdAt).toLocaleDateString("en-IN") },
     {
       key: "beneficiary",
@@ -48,19 +46,8 @@ function columnsFor(reverseCommission) {
       ),
     },
     { key: "status", header: "Status", cell: (row) => <Pill status={row.status} money /> },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      cell: (row) =>
-        canReverse(row) ? (
-          <Button type="button" size="sm" variant="outline" className="text-danger" onClick={() => reverseCommission(row)}>
-            Reverse
-          </Button>
-        ) : null,
-    },
-  ];
-}
+    { key: "actions", header: "Actions", className: "text-right" },
+];
 
 export function CommissionsTab({ commissionStatus, setCommissionStatus, commissions, reverseCommission }) {
   const { pageRows, pagination } = useClientPagination(commissions, commissionStatus);
@@ -70,7 +57,7 @@ export function CommissionsTab({ commissionStatus, setCommissionStatus, commissi
       <SelectField ariaLabel="Commission status" value={commissionStatus} onChange={setCommissionStatus} options={STATUS_OPTIONS} className="w-48" />
 
       <DataList
-        columns={columnsFor(reverseCommission)}
+        columns={COLUMNS}
         rows={pageRows}
         rowActions={(row) => [
           canReverse(row) && { label: "Reverse", icon: Undo2, onSelect: () => reverseCommission(row), destructive: true },

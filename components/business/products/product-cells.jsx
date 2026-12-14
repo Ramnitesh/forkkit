@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { Package, Barcode, Minus, Plus, Printer, Copy, Edit, Trash2 } from "lucide-react";
+import { Package, Barcode, Printer, Copy, Edit, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { skuFor, inr } from "./product-codes";
 
@@ -110,67 +110,23 @@ export function ProductPrice({ product }) {
   );
 }
 
-export function ProductStock({ product, stockMode, onAdjust, adjusting, compact = false }) {
+export function ProductStock({ product, stockMode }) {
   const stock = stockOf(product, stockMode);
   if (!stock.tracked) return <span className="text-xs text-muted-foreground">—</span>;
 
-  const step = cn(
-    "grid place-items-center text-muted-foreground transition hover:bg-muted disabled:opacity-40",
-    compact ? "h-6 w-6" : "h-7 w-7",
-  );
   return (
-    <div className="inline-flex items-center rounded-md border border-border bg-card" onClick={keepClick}>
-      <button
-        type="button"
-        disabled={adjusting}
-        onClick={() => onAdjust(product, Math.max(0, stock.qty - 1))}
-        className={step}
-        aria-label={`Decrease stock for ${product.name}`}
-      >
-        <Minus className="h-3.5 w-3.5" />
-      </button>
-      <span className={cn("min-w-[1.5rem] px-0.5 text-center text-xs font-semibold", stockTone(stock))}>
-        {stock.qty}
-      </span>
-      <button
-        type="button"
-        disabled={adjusting}
-        onClick={() => onAdjust(product, stock.qty + 1)}
-        className={step}
-        aria-label={`Increase stock for ${product.name}`}
-      >
-        <Plus className="h-3.5 w-3.5" />
-      </button>
-    </div>
+    <span className={cn("text-xs font-semibold", stockTone(stock))}>
+      {stock.out ? "Out of stock" : `${stock.qty} in stock`}
+    </span>
   );
 }
 
-export function ProductActions({ product, showPrint, onPrint, onCopy, onEdit, onDelete }) {
-  const actions = [
-    showPrint && { key: "print", Icon: Printer, label: `Print label for ${product.name}`, title: "Print label", run: onPrint },
-    { key: "copy", Icon: Copy, label: `Copy ${product.name}`, title: "Copy", run: onCopy },
-    { key: "edit", Icon: Edit, label: `Edit ${product.name}`, title: "Edit", run: onEdit },
-    { key: "delete", Icon: Trash2, label: `Delete ${product.name}`, title: "Delete", run: onDelete },
-  ].filter(Boolean);
-
-  return (
-    <div className="inline-flex items-center gap-0.5" onClick={keepClick}>
-      {actions.map(({ key, Icon, label, title, run }) => (
-        <button
-          key={key}
-          type="button"
-          onClick={() => run(product)}
-          className={cn(
-            "grid place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground",
-            "h-8 w-8",
-            key === "delete" && "hover:bg-rose-50 hover:text-rose-600",
-          )}
-          aria-label={label}
-          title={title}
-        >
-          <Icon className="h-4 w-4" />
-        </button>
-      ))}
-    </div>
-  );
+/* What can be done to one product, for the table row and the phone card. */
+export function productActions(product, { showPrint, onPrint, onCopy, onEdit, onDelete }) {
+  return [
+    showPrint && { label: "Print label", icon: Printer, onSelect: () => onPrint(product) },
+    { label: "Edit", icon: Edit, onSelect: () => onEdit(product) },
+    { label: "Copy", icon: Copy, onSelect: () => onCopy(product) },
+    { label: "Delete", icon: Trash2, onSelect: () => onDelete(product), destructive: true },
+  ];
 }

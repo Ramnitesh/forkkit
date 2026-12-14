@@ -1,12 +1,12 @@
 "use client";
 
-import { ChevronRight, CalendarClock, Receipt, Smartphone, Trash2 } from "lucide-react";
+import { ChevronRight, CalendarClock, } from "lucide-react";
 import { stageKeyForStatus } from "@/lib/orders/order-status-config";
 import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
-import { canAccess } from "@/lib/auth/permissions";
 import RowActions from "@/components/common/row-actions";
 import { getPaymentState, PAYMENT_STATE_STYLES } from "./stage-theme";
 import { inr, formatRowTime, formatRowDate } from "./format";
+import { orderRowActions } from "./order-row-actions";
 
 export function OrderCards({
   stageOrders,
@@ -71,122 +71,118 @@ export function OrderCards({
                 openOrder(o);
               }
             }}
-            className="w-full px-3 py-2.5 text-left transition hover:bg-muted/50"
+            className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition hover:bg-muted/50"
           >
-            {/* ROW 1: Customer + created time | Total + payment + chevron */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-[13px] font-bold text-foreground">
-                    {customer.name || "Unknown customer"}
-                  </span>
+            <div className="min-w-0 flex-1">
+              {/* ROW 1: Customer + created time | Total + payment */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-[13px] font-bold text-foreground">
+                      {customer.name || "Unknown customer"}
+                    </span>
 
-                  <span className="shrink-0 text-[10px] text-muted-foreground">
-                    · {createdTimeAgo}
-                  </span>
+                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                      · {createdTimeAgo}
+                    </span>
 
-                  {o.paymentScreenshot && (
-                    <a
-                      href={o.paymentScreenshot}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(event) => event.stopPropagation()}
-                      title="View payment proof"
-                      className="shrink-0 text-emerald-600"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={o.paymentScreenshot}
-                        alt="Payment proof"
-                        className="h-4 w-4 rounded object-cover"
-                      />
-                    </a>
-                  )}
+                    {o.paymentScreenshot && (
+                      <a
+                        href={o.paymentScreenshot}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(event) => event.stopPropagation()}
+                        title="View payment proof"
+                        className="shrink-0 text-emerald-600"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={o.paymentScreenshot}
+                          alt="Payment proof"
+                          className="h-4 w-4 rounded object-cover"
+                        />
+                      </a>
+                    )}
+                  </div>
+
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {customer.phone || "No phone"}
+                  </span>
                 </div>
 
-                <span className="block truncate text-[11px] text-muted-foreground">
-                  {customer.phone || "No phone"}
-                </span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span className="text-[13px] font-bold text-foreground">
+                      {inr(o.total)}
+                    </span>
+
+                    <span
+                      className={`inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold leading-none ${
+                        PAYMENT_STATE_STYLES[payment.key] ||
+                        PAYMENT_STATE_STYLES.unpaid
+                      }`}
+                    >
+                      {paymentLabel}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
-                <div className="flex flex-col items-end gap-0.5">
-                  <span className="text-[13px] font-bold text-foreground">
-                    {inr(o.total)}
-                  </span>
+              {/* ROW 2: Order ID + type + schedule + items */}
+              <div className="mt-2 flex items-center gap-1.5">
+                <span className="shrink-0 font-mono text-[10px] font-semibold text-muted-foreground">
+                  #{String(o.id).slice(0, 8).toUpperCase()}
+                </span>
 
+                <span
+                  className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-medium leading-none ${
+                    type === "booking"
+                      ? "border-info/30 bg-info-surface text-primary"
+                      : "border-info/30 bg-info-surface text-info-foreground"
+                  }`}
+                >
+                  {type === "booking"
+                    ? isSalon
+                      ? "Appointment"
+                      : "Booking"
+                    : isSalon
+                      ? "Service Order"
+                      : "Order"}
+                </span>
+
+                {/* Scheduled time ONLY for bookings */}
+                {isBookingRow && scheduledTime && (
                   <span
-                    className={`inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold leading-none ${
-                      PAYMENT_STATE_STYLES[payment.key] ||
-                      PAYMENT_STATE_STYLES.unpaid
-                    }`}
+                    className="inline-flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground"
+                    title={`Scheduled: ${formatRowTime(scheduledTime)} · ${formatRowDate(scheduledTime)}`}
                   >
-                    {paymentLabel}
+                    <CalendarClock className="h-3 w-3 shrink-0" />
+                    <span className="truncate">
+                      {formatRowTime(scheduledTime)} ·{" "}
+                      {formatRowDate(scheduledTime)}
+                    </span>
                   </span>
-                </div>
+                )}
 
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="shrink-0 text-[10px] text-muted-foreground">
+                  · {itemCount} {itemCount === 1 ? "item" : "items"}
+                </span>
               </div>
             </div>
 
-            {/* ROW 2: Order ID + type + schedule + items + actions */}
-            <div className="mt-2 flex items-center gap-1.5">
-              <span className="shrink-0 font-mono text-[10px] font-semibold text-muted-foreground">
-                #{String(o.id).slice(0, 8).toUpperCase()}
-              </span>
-
-              <span
-                className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-medium leading-none ${
-                  type === "booking"
-                    ? "border-info/30 bg-info-surface text-primary"
-                    : "border-info/30 bg-info-surface text-info-foreground"
-                }`}
-              >
-                {type === "booking"
-                  ? isSalon
-                    ? "Appointment"
-                    : "Booking"
-                  : isSalon
-                    ? "Service Order"
-                    : "Order"}
-              </span>
-
-              {/* Scheduled time ONLY for bookings */}
-              {isBookingRow && scheduledTime && (
-                <span
-                  className="inline-flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground"
-                  title={`Scheduled: ${formatRowTime(scheduledTime)} · ${formatRowDate(scheduledTime)}`}
-                >
-                  <CalendarClock className="h-3 w-3 shrink-0" />
-                  <span className="truncate">
-                    {formatRowTime(scheduledTime)} ·{" "}
-                    {formatRowDate(scheduledTime)}
-                  </span>
-                </span>
-              )}
-
-              <span className="shrink-0 text-[10px] text-muted-foreground">
-                · {itemCount} {itemCount === 1 ? "item" : "items"}
-              </span>
-
-              <div className="ml-auto flex shrink-0 items-center">
-                <RowActions
-                  actions={[
-                    upiPayment && { label: "Pay Now", icon: Smartphone, onSelect: () => onPay(o) },
-                    (rowStageKey === "completed" || (o.invoiceId && o.invoiceStatus === "issued")) && {
-                      label: "View invoice",
-                      icon: Receipt,
-                      onSelect: () => openInvoice(o),
-                    },
-                    canAccess(me?.permissions, "orders", "delete") && {
-                      label: "Delete record",
-                      icon: Trash2,
-                      onSelect: () => setConfirmDelete({ open: true, order: o }),
-                      destructive: true,
-                    },
-                  ]}
-                />
-              </div>
+            <div className="flex shrink-0 items-center">
+              <RowActions
+                actions={orderRowActions({
+                  order: o,
+                  upiPayment,
+                  completed: rowStageKey === "completed",
+                  me,
+                  onPay,
+                  openInvoice,
+                  setConfirmDelete,
+                })}
+              />
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
             </div>
           </div>
         );

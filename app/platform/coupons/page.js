@@ -136,27 +136,7 @@ export default function CouponCodesPage() {
       header: "Status",
       cell: (code) => <StatusBadge tone={code.active ? "success" : "neutral"}>{code.active ? "Active" : "Inactive"}</StatusBadge>,
     },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      cell: (code) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button type="button" variant="outline" size="icon" onClick={() => setViewing(code)} title="View" aria-label={`View ${code.code}`}>
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button type="button" variant="outline" size="icon" onClick={() => setEditing(code)} title="Edit" aria-label={`Edit ${code.code}`}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button type="button" variant="outline" size="icon" onClick={() => setPendingDelete(code)} title="Delete" aria-label={`Delete ${code.code}`}>
-            <Trash2 className="h-4 w-4" />
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => toggleCode(code)}>
-            {code.active ? "Deactivate" : "Activate"}
-          </Button>
-        </div>
-      ),
-    },
+    { key: "actions", header: "Actions", className: "text-right" },
   ];
 
   if (loading && !codes.length) return <PageSkeleton cards={3} />;

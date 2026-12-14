@@ -13,8 +13,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import AppPagination from "@/components/ui/app-pagination";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 
-import EnrolledMemberRow from "../components/EnrolledMemberRow";
+import MemberList from "../components/MemberList";
 import SharedRunCard from "../components/SharedRunCard";
 import { inr } from "../utils";
 
@@ -103,6 +105,11 @@ export default function MembershipPlanDetailScreen({
       members: run.members.filter(matchesMemberFilters),
     }))
     .filter((run) => run.members.length > 0);
+
+  const filterKey = `${plan.id}|${query}|${memberStatus}`;
+  const enrolledPage = useClientPagination(visibleEnrolled, filterKey);
+  /* A shared group is kept whole, so these pages count groups. */
+  const sharedPage = useClientPagination(visibleSharedRuns, filterKey);
 
   return (
     <div className="mb-8 flex flex-col">
@@ -269,26 +276,19 @@ export default function MembershipPlanDetailScreen({
             </div>
 
             {activeTab === "enrolled" ? (
-              visibleEnrolled.length ? (
-                <div className="mt-3 w-full divide-y border-y bg-white">
-                  {visibleEnrolled.map((membership) => (
-                    <EnrolledMemberRow
-                      key={membership.id}
-                      membership={membership}
-                      orderDetailsHref={orderDetailsHref}
-                      onOpenUsage={onOpenUsage}
-                      onAction={onAction}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">
-                  No enrolled members match this plan and filter.
-                </p>
-              )
+              <div className="mt-3">
+                <MemberList
+                  memberships={enrolledPage.pageRows}
+                  pagination={enrolledPage.pagination}
+                  orderDetailsHref={orderDetailsHref}
+                  onOpenUsage={onOpenUsage}
+                  onAction={onAction}
+                  empty={{ icon: Users, title: "No enrolled members match this plan and filter." }}
+                />
+              </div>
             ) : visibleSharedRuns.length ? (
               <div className="mt-3 space-y-2.5">
-                {visibleSharedRuns.map((run) => {
+                {sharedPage.pageRows.map((run) => {
                   const groupName = groups.find(
                     (group) => group.id === run.members[0]?.groupId,
                   )?.name;
@@ -307,6 +307,7 @@ export default function MembershipPlanDetailScreen({
                     />
                   );
                 })}
+                <AppPagination {...sharedPage.pagination} itemLabel="groups" className="rounded-xl border border-border bg-card" />
               </div>
             ) : (
               <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">

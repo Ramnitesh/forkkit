@@ -266,30 +266,7 @@ export default function BusinessOutletsPage() {
         </div>
       ),
     },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      cell: (outlet) => (
-        <div className="flex items-center justify-end gap-1.5">
-          <Button size="sm" variant="ghost" onClick={() => openEdit(outlet)} title="Edit" aria-label={`Edit ${outlet.name}`}>
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => toggleActive(outlet)}>
-            {outlet.isActive ? "Disable" : "Enable"}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => deleteOutlet(outlet)}
-            className="text-danger hover:bg-danger-surface"
-            aria-label={`Delete ${outlet.name}`}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      ),
-    },
+    { key: "actions", header: "Actions", className: "text-right" },
   ];
 
   return (

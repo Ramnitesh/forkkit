@@ -2,12 +2,13 @@
 
 import { Fragment } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ProductIdentity, ProductPrice, ProductStock, ProductActions } from "./product-cells";
+import { ProductIdentity, ProductPrice, ProductStock, productActions } from "./product-cells";
 import { CategoryHeading, EmptyCategory } from "./category-heading";
+import RowActions from "@/components/common/row-actions";
 
 const HEAD = "px-4 text-[11px] font-semibold uppercase tracking-wide";
 
-export function ProductTable({ groups, identity, stockProps, actionProps, openEdit, openNewInCat, addDisabled, labels }) {
+export function ProductTable({ groups, identity, actionProps, openEdit, openNewInCat, addDisabled, labels }) {
   const { salonMode, stockMode } = identity;
   const span = stockMode ? 4 : 3;
 
@@ -50,14 +51,14 @@ export function ProductTable({ groups, identity, stockProps, actionProps, openEd
                   </TableCell>
                   {stockMode && (
                     <TableCell className="px-4 py-3">
-                      <ProductStock product={product} {...stockProps(product)} />
+                      <ProductStock product={product} stockMode={stockMode} />
                     </TableCell>
                   )}
                   <TableCell className="px-4 py-3 text-right">
                     <ProductPrice product={product} />
                   </TableCell>
                   <TableCell className="px-4 py-3 text-right">
-                    <ProductActions product={product} {...actionProps} />
+                    <RowActions label={`Actions for ${product.name}`} actions={productActions(product, actionProps)} />
                   </TableCell>
                 </TableRow>
               ))}

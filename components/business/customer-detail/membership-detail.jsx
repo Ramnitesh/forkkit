@@ -3,11 +3,11 @@
 /* One membership with its credit, usage and actions. */
 
 import Link from "next/link";
-import { Plus, RefreshCw, Trash2, UserRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Plus, RefreshCw, Trash2, UserRound, XCircle } from "lucide-react";
 import { withReturnTo } from "@/lib/orders/invoice-share";
 import { date, inr, statusOf } from "./format";
 import StatusBadge from "@/components/common/status-badge";
+import RowActions from "@/components/common/row-actions";
 
 export function Empty({ text }) {
   return (
@@ -146,45 +146,23 @@ export function MembershipDetail({
       )}
 
       {active && showActions && (
-        <div
-          className="mt-3 flex flex-wrap gap-2"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <Button size="sm" variant="outline" disabled={busy} onClick={onRenew}>
-            <RefreshCw className="mr-1 h-3.5 w-3.5" />
-            Renew
-          </Button>
-          {m.sharedRunId && topupAvailable > 0 && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={onTopup}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5" />
-              Top up
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
-          {Number(m.usesCount || 0) === 0 && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={onDelete}
-              className="text-red-600 hover:bg-red-50 hover:text-red-700"
-            >
-              <Trash2 className="mr-1 h-3.5 w-3.5" />
-              Delete duplicate
-            </Button>
-          )}
+        <div className="mt-3 flex justify-end" onClick={(event) => event.stopPropagation()}>
+          <RowActions
+            showLabel
+            label="Membership actions"
+            actions={[
+              { label: "Renew", icon: RefreshCw, onSelect: onRenew, disabled: busy },
+              m.sharedRunId && topupAvailable > 0 && { label: "Top up", icon: Plus, onSelect: onTopup, disabled: busy },
+              { label: "Cancel", icon: XCircle, onSelect: onCancel, disabled: busy },
+              Number(m.usesCount || 0) === 0 && {
+                label: "Delete duplicate",
+                icon: Trash2,
+                onSelect: onDelete,
+                disabled: busy,
+                destructive: true,
+              },
+            ]}
+          />
         </div>
       )}
       {active && showActions && m.sharedRunId && topupAvailable <= 0 && (

@@ -29,8 +29,6 @@ export function ProductList({
   openEdit,
   openCopy,
   del,
-  adjustStock,
-  adjustingId,
   openLabelCustomizer,
 }) {
   if (loading && !rows.length) return <ListSkeleton />;
@@ -66,7 +64,6 @@ export function ProductList({
     openNewInCat,
     addDisabled,
     identity: { cats, salonMode, stockMode, hasProductBarcode },
-    stockProps: (product) => ({ stockMode, onAdjust: adjustStock, adjusting: adjustingId === product.id }),
     actionProps: {
       showPrint: !salonMode && hasProductBarcode,
       onPrint: openLabelCustomizer,

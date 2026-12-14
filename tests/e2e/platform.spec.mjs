@@ -69,7 +69,8 @@ test("platform dialogs and tabs", async ({ page }) => {
   await page.getByRole("textbox", { name: "Code", exact: true }).fill("E2ECODE");
   await page.getByRole("spinbutton", { name: "Discount value" }).fill("10");
   await page.getByRole("button", { name: /Create/ }).click();
-  await page.getByRole("button", { name: "Edit E2ECODE" }).click();
+  await page.getByRole("row", { name: /E2ECODE/ }).first().getByRole("button", { name: /actions/i }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await expect(dialog).toBeVisible();
   await closed();
 

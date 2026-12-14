@@ -44,14 +44,16 @@ test("business dialogs and tabs", async ({ page, db }) => {
   await expect(page.getByRole("cell", { name: /Flour/ }).first()).toBeVisible();
   await page.getByRole("button", { name: "New Item" }).click();
   await closed();
-  await page.getByRole("button", { name: "Adjust", exact: true }).first().click();
+  await page.getByRole("row", { name: /Flour/ }).first().getByRole("button", { name: /actions/i }).click();
+  await page.getByRole("menuitem", { name: "Adjust" }).click();
   await closed();
 
   await page.goto("/business/outlets", { waitUntil: "networkidle" });
   await expect(page.getByRole("cell", { name: /Station Road/ }).first()).toBeVisible();
   await page.getByRole("button", { name: "Add outlet" }).click();
   await closed();
-  await page.getByRole("button", { name: "Edit Station Road" }).click();
+  await page.getByRole("row", { name: /Station Road/ }).first().getByRole("button", { name: /actions/i }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
   await closed();
 
   await page.goto("/business/wallet", { waitUntil: "networkidle" });

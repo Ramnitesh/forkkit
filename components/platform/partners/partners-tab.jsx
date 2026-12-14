@@ -23,35 +23,15 @@ const STATUS_OPTIONS = [
   ["rejected", "Rejected"],
 ];
 
-function columnsFor({ approve, reject, changeStatus }) {
-  return [
+const COLUMNS = [
     { key: "name", header: "Name", cell: (account) => <span className="font-medium text-foreground">{account.name || "-"}</span> },
     { key: "role", header: "Role", cell: (account) => <span className="capitalize">{account.accountType}</span> },
     { key: "phone", header: "Phone", cell: (account) => account.phone },
     { key: "code", header: "Code", cell: (account) => <span className="font-mono text-xs">{account.referralCode}</span> },
     { key: "store", header: "Store", cell: (account) => account.linkedTenantName || "-" },
     { key: "status", header: "Status", cell: (account) => <Pill status={account.status} /> },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      cell: (account) => (
-        <div className="flex flex-wrap justify-end gap-2">
-          {account.status === "pending_approval" ? (
-            <>
-              <Button type="button" size="sm" onClick={() => approve(account)}>Approve</Button>
-              <Button type="button" size="sm" variant="outline" className="text-danger" onClick={() => reject(account)}>Reject</Button>
-            </>
-          ) : account.status === "active" ? (
-            <Button type="button" size="sm" variant="outline" className="text-danger" onClick={() => changeStatus(account, "suspended")}>Suspend</Button>
-          ) : (
-            <Button type="button" size="sm" variant="outline" onClick={() => changeStatus(account, "active")}>Reactivate</Button>
-          )}
-        </div>
-      ),
-    },
-  ];
-}
+    { key: "actions", header: "Actions", className: "text-right" },
+];
 
 function actionsFor(account, { approve, reject, changeStatus }) {
   if (account.status === "pending_approval") {
@@ -114,7 +94,7 @@ export function PartnersTab({
       )}
 
       <DataList
-        columns={columnsFor({ approve, reject, changeStatus })}
+        columns={COLUMNS}
         rows={pageRows}
         rowActions={(account) => actionsFor(account, { approve, reject, changeStatus })}
         loading={!overview}

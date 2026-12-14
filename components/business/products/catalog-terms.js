@@ -118,7 +118,7 @@ export function getCatalogTerms({ salonMode, t, items }) {
 
   const productCountLabel = Number.isFinite(productLimit)
     ? `${items.length}/${productLimit}`
-    : `${items.length} · unlimited`;
+    : `${items.length}/∞`;
 
   const imageLimit = getImageLimit(t);
 

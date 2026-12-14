@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Wallet, Users, RefreshCcw, Loader2, Check, X, Crown, Search, Plus, Minus, SlidersHorizontal } from "lucide-react";
+import { Wallet, Users, RefreshCcw, Loader2, Check, X, Crown, Plus, Minus, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -256,16 +256,7 @@ export default function WalletPanel({ embedded = false }) {
     { key: "points", header: "Points", cell: (c) => c.points || 0 },
     { key: "spend", header: "Lifetime spend", cell: (c) => inr(c.lifetimeSpend) },
     { key: "wallet", header: "Wallet", cell: (c) => <span className="font-semibold">{inr(c.walletBalance)}</span> },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      cell: (c) => (
-        <Button size="sm" variant="outline" onClick={() => setAdjustCustomer(c)}>
-          Adjust
-        </Button>
-      ),
-    },
+    { key: "actions", header: "Actions", className: "text-right" },
   ];
 
   return (

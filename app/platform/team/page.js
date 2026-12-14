@@ -174,16 +174,7 @@ export default function PlatformTeamPage() {
         <StatusBadge tone={user.isActive === false ? "danger" : "success"}>{user.isActive === false ? "Disabled" : "Active"}</StatusBadge>
       ),
     },
-    {
-      key: "action",
-      header: "Action",
-      className: "text-right",
-      cell: (user) => (
-        <Button type="button" variant="secondary" size="sm" onClick={() => openEdit(user)}>
-          <Pencil className="h-3.5 w-3.5" /> Edit
-        </Button>
-      ),
-    },
+    { key: "action", header: "Action", className: "text-right" },
   ];
 
   return (

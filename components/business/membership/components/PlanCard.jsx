@@ -5,6 +5,7 @@ import { ChevronRight, Crown, Pencil, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 import { inr } from "../utils";
+import RowActions from "@/components/common/row-actions";
 
 export default function PlanCard({ plan, onEdit, onDelete, onMoreDetails }) {
   const scoped =
@@ -34,22 +35,14 @@ export default function PlanCard({ plan, onEdit, onDelete, onMoreDetails }) {
               </p>
             )}
           </div>
-          <div className="ml-auto flex gap-1">
-            <button
-              onClick={() => onEdit?.(plan)}
-              aria-label={`Edit ${plan.name}`}
-              className="rounded-lg p-1.5 hover:bg-neutral-100"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => onDelete?.(plan.id)}
-              aria-label={`Delete ${plan.name}`}
-              className="rounded-lg p-1.5 hover:bg-red-50"
-            >
-              <Trash2 className="h-3.5 w-3.5 text-red-500" />
-            </button>
-          </div>
+          <RowActions
+            className="ml-auto"
+            label={`Actions for ${plan.name}`}
+            actions={[
+              { label: "Edit", icon: Pencil, onSelect: () => onEdit?.(plan) },
+              { label: "Delete", icon: Trash2, onSelect: () => onDelete?.(plan.id), destructive: true },
+            ]}
+          />
         </div>
 
         <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">

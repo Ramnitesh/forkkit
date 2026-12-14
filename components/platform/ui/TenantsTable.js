@@ -4,7 +4,6 @@ import { Eye, MapPin, MessageCircle, Phone, Store } from "lucide-react";
 
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
 import StoreSlugLink from "@/components/ui/store-slug-link";
 import { getGoogleMapsUrl } from "@/lib/business/navigation";
 import { getTemplateLabel } from "@/lib/storefront/templates";
@@ -89,7 +88,7 @@ const STATUS_TONES = {
   pending: "warning",
 };
 
-function columnsFor(onView) {
+function columnsFor() {
   return [
     {
       key: "store",
@@ -192,24 +191,14 @@ function columnsFor(onView) {
         );
       },
     },
-    {
-      key: "action",
-      header: "Action",
-      className: "text-right",
-      cell: (tenant) => (
-        <Button type="button" variant="ghost" size="sm" onClick={() => onView(tenant)}>
-          <Eye className="h-4 w-4" />
-          View
-        </Button>
-      ),
-    },
+    { key: "action", header: "Action", className: "text-right" },
   ];
 }
 
 export default function TenantsTable({ tenants, onView, loading, pagination, searching }) {
   return (
     <DataList
-      columns={columnsFor(onView)}
+      columns={columnsFor()}
       rows={tenants}
       rowActions={(tenant) => [{ label: "View", icon: Eye, onSelect: () => onView(tenant) }]}
       loading={loading}

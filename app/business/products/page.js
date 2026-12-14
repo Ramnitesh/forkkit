@@ -22,7 +22,6 @@ import { createLabelActions } from "@/components/business/products/label-actions
 import { getVariantEditing } from "@/components/business/products/variant-editing";
 import { DeleteProductDialog } from "@/components/business/products/delete-product-dialog";
 import { StockStats } from "@/components/business/products/stock-stats";
-import { StockFilterBar } from "@/components/business/products/stock-filter-bar";
 import { LimitBanner } from "@/components/business/products/limit-banner";
 import { CatalogActions } from "@/components/business/products/catalog-actions";
 import { SearchFilters } from "@/components/business/products/search-filters";
@@ -135,8 +134,6 @@ function ProductsInner() {
 
   const [bulkPickerQuery, setBulkPickerQuery] = useState("");
 
-  const [adjustingId, setAdjustingId] = useState(null);
-
   const [f, setF] = useState(BLANK);
 
   const combinationPricingSelected =
@@ -242,7 +239,6 @@ function ProductsInner() {
     setBulkPickerOpen,
     bulkPickerQuery,
     setBulkPickerQuery,
-    setAdjustingId,
     f,
     setF,
     setUploadingImage,
@@ -304,7 +300,6 @@ function ProductsInner() {
     barcodeProductCount,
     bulkProducts,
     bulkPickerProducts,
-    adjustStock,
     openBulkStock,
     addBulkProduct,
     removeBulkProduct,
@@ -343,30 +338,18 @@ function ProductsInner() {
       />
 
       {!salonMode && (
-        <>
-          <StockStats
-            setStockFilter={setStockFilter}
-            stockFilter={stockFilter}
-            inStockProducts={inStockProducts}
-            lowStockProducts={lowStockProducts}
-            outOfStockProducts={outOfStockProducts}
-            items={items}
-            hasProductBarcode={hasProductBarcode}
-            setBarcodeFilter={setBarcodeFilter}
-            barcodeFilter={barcodeFilter}
-            barcodeProductCount={barcodeProductCount}
-          />
-
-          <StockFilterBar
-            inStockProducts={inStockProducts}
-            lowStockProducts={lowStockProducts}
-            outOfStockProducts={outOfStockProducts}
-            setStockFilter={setStockFilter}
-            setBarcodeFilter={setBarcodeFilter}
-            stockFilter={stockFilter}
-            openBulkStock={openBulkStock}
-          />
-        </>
+        <StockStats
+          setStockFilter={setStockFilter}
+          stockFilter={stockFilter}
+          inStockProducts={inStockProducts}
+          lowStockProducts={lowStockProducts}
+          outOfStockProducts={outOfStockProducts}
+          items={items}
+          hasProductBarcode={hasProductBarcode}
+          setBarcodeFilter={setBarcodeFilter}
+          barcodeFilter={barcodeFilter}
+          barcodeProductCount={barcodeProductCount}
+        />
       )}
 
       {/* =====================================================
@@ -386,12 +369,11 @@ function ProductsInner() {
       <CatalogActions
         salonMode={salonMode}
         hasProductBarcode={hasProductBarcode}
-        setScanInput={setScanInput}
-        setScannerOpen={setScannerOpen}
         setPrintMenuOpen={setPrintMenuOpen}
         printMenuOpen={printMenuOpen}
         openLabelCustomizer={openLabelCustomizer}
         setLabelCustomizerOpen={setLabelCustomizerOpen}
+        openBulkStock={openBulkStock}
       />
 
       {/* =====================================================
@@ -448,8 +430,6 @@ function ProductsInner() {
           openEdit={openEdit}
           openCopy={openCopy}
           del={del}
-          adjustStock={adjustStock}
-          adjustingId={adjustingId}
           openLabelCustomizer={openLabelCustomizer}
         />
       )}

@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ReceiptText, Search, RefreshCcw, MessageCircle, ExternalLink, XCircle, Crown, Printer } from "lucide-react";
+import { ReceiptText, RefreshCcw, MessageCircle, ExternalLink, XCircle, Crown, Printer } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import PrintInvoiceButton, { printInvoice } from "@/components/print/print-invoice-button";
+import { printInvoice } from "@/components/print/print-invoice-button";
 
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
@@ -180,23 +180,7 @@ export default function BusinessInvoicesPage() {
         </>
       ),
     },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      cell: (invoice) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button size="sm" variant="outline" onClick={() => shareInvoice(invoice)}>
-            <MessageCircle className="h-3.5 w-3.5" />
-            Share
-          </Button>
-          <PrintInvoiceButton invoiceId={invoice.id} />
-          <Button size="sm" variant="ghost" onClick={() => openInvoice(invoice)} aria-label="Open invoice view">
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      ),
-    },
+    { key: "actions", header: "Actions", className: "text-right" },
   ];
 
   return (

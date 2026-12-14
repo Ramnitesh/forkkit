@@ -4,10 +4,9 @@ import { Pencil, Users } from "lucide-react";
 
 import RoleBadge from "./RoleBadge";
 import DataList from "@/components/common/data-list";
-import { Button } from "@/components/ui/button";
 import StoreSlugLink from "@/components/ui/store-slug-link";
 
-function columnsFor(onEdit) {
+function columnsFor() {
   return [
     {
       key: "user",
@@ -35,24 +34,14 @@ function columnsFor(onEdit) {
         ),
     },
     { key: "role", header: "Role", cell: (user) => <RoleBadge role={user.role} /> },
-    {
-      key: "action",
-      header: "Action",
-      className: "text-right",
-      cell: (user) => (
-        <Button type="button" variant="secondary" size="sm" onClick={() => onEdit?.(user)}>
-          <Pencil className="h-3.5 w-3.5" />
-          Edit
-        </Button>
-      ),
-    },
+    { key: "action", header: "Action", className: "text-right" },
   ];
 }
 
 export default function UsersTable({ users, onEdit, loading, pagination, searching }) {
   return (
     <DataList
-      columns={columnsFor(onEdit)}
+      columns={columnsFor()}
       rows={users}
       rowActions={(user) => [{ label: "Edit", icon: Pencil, onSelect: () => onEdit?.(user) }]}
       loading={loading}

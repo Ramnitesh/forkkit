@@ -1,16 +1,16 @@
 "use client";
 
 import AppPagination from "@/components/ui/app-pagination";
-import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import EmptyState from "@/components/common/empty-state";
 import ErrorAlert from "@/components/common/error-alert";
 import ListSkeleton from "@/components/common/list-skeleton";
 import { cn } from "@/lib/utils";
+import { ChevronRight } from "lucide-react";
 import RowActions from "@/components/common/row-actions";
 
-const CARD = "rounded-xl border border-border bg-card p-3";
-const CLICKABLE = "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const ROW = "px-3 py-2.5 transition-colors";
+const CLICKABLE = "cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
 
 /* Click, Enter and Space open the row; keys typed inside it are left alone. */
 function openOn(row, onRowClick) {
@@ -32,7 +32,7 @@ function DefaultCard({ columns, row }) {
   return (
     <>
       {first.cell(row)}
-      <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+      <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
         {rest.map((column) => (
           <div key={column.key} className="min-w-0">
             <dt className="text-muted-foreground">{column.header}</dt>
@@ -46,25 +46,45 @@ function DefaultCard({ columns, row }) {
 
 const ACTION_KEYS = new Set(["action", "actions"]);
 
-/* A card with its actions in one menu. A column that only holds a note (no actions) stays. */
-function ActionCard({ columns, row, renderCard, actions }) {
+const Arrow = () => <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />;
+
+/* The action column of the table. With no actions it shows the column's own note, if it has one. */
+function TableActions({ column, row, actions, opens }) {
   const items = (actions || []).filter(Boolean);
-  const shown = columns.filter((column) => !ACTION_KEYS.has(column.key) || (!items.length && column.cell(row)));
+  const content = items.length ? <RowActions actions={items} showLabel /> : (column.cell?.(row) ?? null);
+  if (!opens) return content;
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex items-center justify-end gap-1">
+      {content}
+      <Arrow />
+    </div>
+  );
+}
+
+/* A card with its actions in one menu. A column that only holds a note (no actions) stays. */
+function ActionCard({ columns, row, renderCard, actions, opens }) {
+  const items = (actions || []).filter(Boolean);
+  const shown = columns.filter((column) => !ACTION_KEYS.has(column.key) || (!items.length && column.cell?.(row)));
+  return (
+    <div className="flex items-center gap-2">
       <div className="min-w-0 flex-1">{renderCard ? renderCard(row) : <DefaultCard columns={shown} row={row} />}</div>
-      <RowActions actions={items} />
+      {(items.length > 0 || opens) && (
+        <div className="flex shrink-0 items-center">
+          <RowActions actions={items} />
+          {opens && <Arrow />}
+        </div>
+      )}
     </div>
   );
 }
 
 /*
- * The standard list: a table on wide screens, cards on phones, with loading,
- * error, empty state and pagination.
+ * The standard list: a table on wide screens, compact divided rows on phones (the
+ * same as orders), with loading, error, empty state and pagination.
  *
  * columns: [{ key, header, cell(row), className }]
- * rowActions: (row) => actions for <RowActions>; phone cards show them in a menu
- *             in place of the "action"/"actions" column.
+ * rowActions: (row) => actions for <RowActions>. They fill the "action"/"actions"
+ *             column, which then needs no cell, and sit beside the phone card.
  * empty:   props for <EmptyState>
  * pagination: props for <AppPagination>; leave out for a list shown in full.
  * bare:    for a list that already sits inside a card.
@@ -93,57 +113,59 @@ export default function DataList({
     <>
       <ErrorAlert>{error}</ErrorAlert>
 
-      <ul className="space-y-3 md:hidden">
-        {rows.map((row) => (
-          <li
-            key={row[rowKey]}
-            className={cn(CARD, onRowClick && CLICKABLE)}
-            {...openOn(row, onRowClick)}
-          >
-            {rowActions ? (
-              <ActionCard columns={columns} row={row} renderCard={renderCard} actions={rowActions(row)} />
-            ) : renderCard ? (
-              renderCard(row)
-            ) : (
-              <DefaultCard columns={columns} row={row} />
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className={cn("overflow-hidden rounded-xl border border-border bg-card", bare && "rounded-none border-0 bg-transparent")}>
+        <ul className="divide-y divide-border lg:hidden">
+          {rows.map((row) => (
+            <li
+              key={row[rowKey]}
+              className={cn(ROW, onRowClick && CLICKABLE)}
+              {...openOn(row, onRowClick)}
+            >
+              {rowActions ? (
+                <ActionCard columns={columns} row={row} renderCard={renderCard} actions={rowActions(row)} opens={Boolean(onRowClick)} />
+              ) : renderCard ? (
+                renderCard(row)
+              ) : (
+                <DefaultCard columns={columns} row={row} />
+              )}
+            </li>
+          ))}
+        </ul>
 
-      <Card className={cn("hidden overflow-hidden shadow-none md:block", bare && "rounded-none border-0 bg-transparent")}>
-        <Table>
-          <TableHeader className="bg-muted">
-            <TableRow>
-              {columns.map((column) => (
-                <TableHead
-                  key={column.key}
-                  className={cn("px-4 text-[11px] font-semibold uppercase tracking-wide", column.className)}
-                >
-                  {column.header}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row[rowKey]} className={cn(onRowClick && CLICKABLE)} {...openOn(row, onRowClick)}>
+        <div className="hidden lg:block">
+          <Table>
+            <TableHeader className="bg-muted">
+              <TableRow>
                 {columns.map((column) => (
-                  <TableCell key={column.key} className={cn("px-4 py-3", column.className)}>
-                    {column.cell(row)}
-                  </TableCell>
+                  <TableHead
+                    key={column.key}
+                    className={cn("px-4 text-[11px] font-semibold uppercase tracking-wide", column.className)}
+                  >
+                    {column.header}
+                  </TableHead>
                 ))}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row[rowKey]} className={cn(onRowClick && CLICKABLE)} {...openOn(row, onRowClick)}>
+                  {columns.map((column) => (
+                    <TableCell key={column.key} className={cn("px-4 py-3", column.className)}>
+                      {rowActions && ACTION_KEYS.has(column.key) ? (
+                        <TableActions column={column} row={row} actions={rowActions(row)} opens={Boolean(onRowClick)} />
+                      ) : (
+                        column.cell(row)
+                      )}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
 
-      {pagination && pagination.totalItems > 0 && (
-        <Card className="mt-4 overflow-hidden shadow-none">
-          <AppPagination {...pagination} itemLabel={itemLabel} className="border-t-0" />
-        </Card>
-      )}
+        {pagination && pagination.totalItems > 0 && <AppPagination {...pagination} itemLabel={itemLabel} className="bg-muted/50" />}
+      </div>
     </>
   );
 }

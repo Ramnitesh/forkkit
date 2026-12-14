@@ -62,16 +62,16 @@ export function ResourceList({
             return (
               <div
                 key={resource.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
+                className="flex items-center justify-between gap-3 py-3 sm:flex-wrap"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3 sm:flex-none">
                   <div
-                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${ resource.isActive ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground" }`}
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${ resource.isActive ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground" }`}
                   >
                     <Icon className="h-4 w-4" />
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-sm font-bold">
                       {resource.name}
                       {resource.zone && (
@@ -122,7 +122,6 @@ export function ResourceList({
                 </div>
 
                 <RowActions
-                  className="sm:hidden"
                   label={`Actions for ${resource.name}`}
                   actions={[
                     { label: "Edit", icon: Pencil, onSelect: () => openEdit(resource) },
@@ -131,34 +130,6 @@ export function ResourceList({
                   ]}
                 />
 
-                <div className="hidden gap-1.5 sm:flex">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => toggleActive(resource)}
-                  >
-                    {resource.isActive ? "Disable" : "Enable"}
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => openEdit(resource)}
-                    aria-label={`Edit ${resource.name}`}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => deleteResource(resource)}
-                    className="text-danger hover:bg-danger-surface"
-                    aria-label={`Delete ${resource.name}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
               </div>
             );
           })}

@@ -5,12 +5,11 @@ import { CheckCircle2, Clock3, Eye, XCircle, Sparkles } from "lucide-react";
 import DataList from "@/components/common/data-list";
 import StatusBadge, { statusTone } from "@/components/common/status-badge";
 import { useClientPagination } from "@/components/common/use-client-pagination";
-import { Button } from "@/components/ui/button";
 import StoreSlugLink from "@/components/ui/store-slug-link";
 
 const statusOf = (request) => String(request.status || "pending").toLowerCase();
 
-function columnsFor(onView) {
+function columnsFor() {
   return [
     {
       key: "store",
@@ -129,19 +128,7 @@ function columnsFor(onView) {
 </>
       ),
     },
-    {
-      key: "action",
-      header: "Action",
-      className: "text-right",
-      cell: (request) => (
-<>
-<Button type="button" size="sm" variant={statusOf(request) === "pending" ? "default" : "secondary"} onClick={() => onView(request)}>
-  <Eye className="h-4 w-4" />
-  {statusOf(request) === "pending" ? "Review" : "Details"}
-</Button>
-</>
-      ),
-    },
+    { key: "action", header: "Action", className: "text-right" },
   ];
 }
 
@@ -150,7 +137,7 @@ export default function FeaturePaymentRequests({ requests = [], loading, onView 
 
   return (
     <DataList
-      columns={columnsFor(onView)}
+      columns={columnsFor()}
       rows={pageRows}
       rowActions={(request) => [
         { label: statusOf(request) === "pending" ? "Review" : "Details", icon: Eye, onSelect: () => onView(request) },

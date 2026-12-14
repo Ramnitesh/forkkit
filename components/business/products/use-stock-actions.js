@@ -6,7 +6,6 @@ import { normalizeCode, skuFor } from "./product-codes";
 
 /* Stock changes, one at a time or in bulk, and barcode matches. */
 export function useStockActions({
-  setAdjustingId,
   setItems,
   trackedProducts,
   setBulkDraft,
@@ -21,13 +20,11 @@ export function useStockActions({
   items,
   cats,
 }) {
-  /* Quickly persist a single stock change without opening the full dialog. */
+  /* Saves one product's stock; the bulk update goes through this. */
   const adjustStock = async (product, nextQty) => {
     const qty = Math.max(0, Math.floor(Number(nextQty) || 0));
 
     const previous = product.stockQty;
-
-    setAdjustingId(product.id);
 
     setItems((current) =>
       current.map((p) => (p.id === product.id ? { ...p, stockQty: qty } : p)),
@@ -57,8 +54,6 @@ export function useStockActions({
       );
 
       toast.error(error?.message || "Failed to update stock");
-    } finally {
-      setAdjustingId(null);
     }
   };
 

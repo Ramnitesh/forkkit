@@ -9,8 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Pill, inr } from "./pills";
 import { Check, X, IndianRupee } from "lucide-react";
 
-function columnsFor(payoutAction) {
-  return [
+const COLUMNS = [
     { key: "period", header: "Period", cell: (payout) => <span className="font-medium text-foreground">{payout.periodMonth}</span> },
     {
       key: "partner",
@@ -25,27 +24,8 @@ function columnsFor(payoutAction) {
     { key: "amount", header: "Amount", className: "text-right", cell: (payout) => <span className="font-semibold text-foreground">{inr(payout.amount)}</span> },
     { key: "method", header: "Method", cell: (payout) => <span className="uppercase">{payout.method || "-"}</span> },
     { key: "status", header: "Status", cell: (payout) => <Pill status={payout.status} money /> },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      cell: (payout) => (
-        <div className="flex flex-wrap justify-end gap-2">
-          {payout.status === "pending" && (
-            <>
-              <Button type="button" size="sm" onClick={() => payoutAction(payout, "approve")}>Approve</Button>
-              <Button type="button" size="sm" variant="outline" className="text-danger" onClick={() => payoutAction(payout, "reject")}>Reject</Button>
-            </>
-          )}
-          {payout.status === "approved" && (
-            <Button type="button" size="sm" onClick={() => payoutAction(payout, "paid")}>Mark paid</Button>
-          )}
-          {payout.status === "paid" && <span className="text-xs text-muted-foreground">{payout.reference || "settled"}</span>}
-        </div>
-      ),
-    },
-  ];
-}
+    { key: "actions", header: "Actions", className: "text-right", cell: (payout) => (payout.status === "paid" ? <span className="text-xs text-muted-foreground">{payout.reference || "settled"}</span> : null) },
+];
 
 function actionsFor(payout, payoutAction) {
   if (payout.status === "pending") {
@@ -77,7 +57,7 @@ export function PayoutsTab({ periodMonth, setPeriodMonth, generateBatch, payouts
       </div>
 
       <DataList
-        columns={columnsFor(payoutAction)}
+        columns={COLUMNS}
         rows={pageRows}
         rowActions={(payout) => actionsFor(payout, payoutAction)}
         pagination={pagination}

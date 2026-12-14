@@ -1,14 +1,14 @@
 "use client";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Clock, CalendarClock, Receipt, Smartphone, Trash2 } from "lucide-react";
+import { Clock, CalendarClock, } from "lucide-react";
 import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
 import { stageKeyForStatus } from "@/lib/orders/order-status-config";
-import { Button } from "@/components/ui/button";
-import { canAccess } from "@/lib/auth/permissions";
 import { STAGE_THEMES, DEFAULT_STAGE_THEME, getPaymentState } from "./stage-theme";
 import { formatRowTime, formatRowDate, inr } from "./format";
 import { getDurationMinutes } from "./booking-time";
+import RowActions from "@/components/common/row-actions";
+import { orderRowActions } from "./order-row-actions";
 
 export function OrderTable({
   stageOrders,
@@ -250,51 +250,18 @@ export function OrderTable({
                 </TableCell>
                 <TableCell className="py-4 px-3 text-right">
                   <div className="inline-flex items-center justify-end gap-1">
-                    {upiPayment && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8 px-2 text-[11px]"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onPay(o);
-                        }}
-                      >
-                        <Smartphone className="h-4 w-4" />
-                        Pay Now
-                      </Button>
-                    )}
-                    {(rowIsCompleted ||
-                      (o.invoiceId &&
-                        o.invoiceStatus === "issued")) && (
-                      <button
-                        type="button"
-                        title="View invoice"
-                        aria-label="View invoice"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          openInvoice(o);
-                        }}
-                        className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground transition hover:border-primary hover:text-primary"
-                      >
-                        <Receipt className="w-4 h-4" />
-                      </button>
-                    )}
-                    {canAccess(me?.permissions, "orders", "delete") && (
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setConfirmDelete({ open: true, order: o });
-                        }}
-                        className="p-1 rounded-lg transition bg-red-500 text-white hover:bg-red-600"
-                        title="Delete record"
-                        aria-label="Delete record"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
+                    <RowActions
+                      showLabel
+                      actions={orderRowActions({
+                        order: o,
+                        upiPayment,
+                        completed: rowIsCompleted,
+                        me,
+                        onPay,
+                        openInvoice,
+                        setConfirmDelete,
+                      })}
+                    />
                     <button className="p-1 rounded-lg transition bg-primary text-primary-foreground hover:bg-primary/90">
                       <svg
                         className="w-5 h-5"

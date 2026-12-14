@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Plus,
   Edit,
@@ -26,6 +27,11 @@ export default function CategoryCard({
   openEdit,
   del,
 }) {
+  const router = useRouter();
+  const canReorder = !isFiltering && reorderingId === null;
+  const canMoveUp = canReorder && cats[0]?.id !== c.id;
+  const canMoveDown = canReorder && cats[cats.length - 1]?.id !== c.id;
+
   const hasTemplate =
     (c.customVariants?.length || 0) +
       (c.customAddons?.length || 0) +
@@ -43,45 +49,6 @@ export default function CategoryCard({
 
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            {/* REORDER BUTTONS - LEFT SIDE */}
-            <div className="flex shrink-0 flex-col gap-0.5">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-6 w-6"
-                onClick={() => moveCategory(c.id, -1)}
-                disabled={
-                  isFiltering ||
-                  reorderingId !== null ||
-                  cats[0]?.id === c.id
-                }
-                title={
-                  isFiltering ? "Clear filters to reorder" : "Move up"
-                }
-              >
-                <ChevronUp className="h-3.5 w-3.5" />
-              </Button>
-
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-6 w-6"
-                onClick={() => moveCategory(c.id, 1)}
-                disabled={
-                  isFiltering ||
-                  reorderingId !== null ||
-                  cats[cats.length - 1]?.id === c.id
-                }
-                title={
-                  isFiltering
-                    ? "Clear filters to reorder"
-                    : "Move down"
-                }
-              >
-                <ChevronDown className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-
             {/* CATEGORY ICON AND NAME */}
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-muted text-2xl">
@@ -107,34 +74,20 @@ export default function CategoryCard({
           </div>
 
           <RowActions
-            className="sm:hidden"
+            className="self-center"
             label={`Actions for ${c.name}`}
             actions={[
+              {
+                label: labels.addProductButton,
+                icon: Plus,
+                onSelect: () => router.push(`/business/products?new=1&category=${c.id}`),
+              },
+              { label: "Move up", icon: ChevronUp, onSelect: () => moveCategory(c.id, -1), disabled: !canMoveUp },
+              { label: "Move down", icon: ChevronDown, onSelect: () => moveCategory(c.id, 1), disabled: !canMoveDown },
               { label: "Edit category", icon: Edit, onSelect: () => openEdit(c) },
               { label: "Delete category", icon: Trash2, onSelect: () => del(c), destructive: true },
             ]}
           />
-
-          {/* EDIT AND DELETE - RIGHT SIDE */}
-          <div className="hidden shrink-0 gap-1 opacity-70 transition group-hover:opacity-100 sm:flex">
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => openEdit(c)}
-              title="Edit category"
-            >
-              <Edit className="h-3.5 w-3.5" />
-            </Button>
-
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => del(c)}
-              title="Delete category"
-            >
-              <Trash2 className="h-3.5 w-3.5 text-danger" />
-            </Button>
-          </div>
         </div>
 
         {/* =================================================
@@ -197,20 +150,6 @@ export default function CategoryCard({
             </Button>
           </Link>
 
-          <Link
-            href={`/business/products?new=1&category=${c.id}`}
-            className="flex-1"
-          >
-            <Button
-              size="sm"
-              variant="secondary"
-              className="h-8 w-full"
-            >
-              <Plus className="mr-1.5 h-3 w-3" />
-
-              {labels.addProductButton}
-            </Button>
-          </Link>
         </div>
       </Card>
     </div>

@@ -425,36 +425,7 @@ export default function BusinessInventoryPage() {
         </div>
       ),
     },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      cell: (item) => (
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          <Button size="sm" variant="outline" onClick={() => openAdjust(item)}>
-            Adjust
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => openHistory(item)} title="Stock history" aria-label={`Stock history of ${item.name}`}>
-            <History className="h-3.5 w-3.5" />
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => openEdit(item)} title="Edit" aria-label={`Edit ${item.name}`}>
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => toggleActive(item)}>
-            {item.isActive ? "Disable" : "Enable"}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => deleteItem(item)}
-            className="text-danger hover:bg-danger-surface"
-            aria-label={`Delete ${item.name}`}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      ),
-    },
+    { key: "actions", header: "Actions", className: "text-right" },
   ];
 
   return (

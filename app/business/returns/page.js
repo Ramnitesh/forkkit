@@ -22,6 +22,7 @@ import FilterChips from "@/components/common/filter-chips";
 import ListSkeleton from "@/components/common/list-skeleton";
 import EmptyState from "@/components/common/empty-state";
 import StatusBadge from "@/components/common/status-badge";
+import RowActions from "@/components/common/row-actions";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -288,42 +289,26 @@ export default function BusinessReturnsPage() {
 
                 {request.status === "requested" && (
                   <div className="mt-4 space-y-3 border-t pt-3">
-                    <Input
-                      value={noteDraft[request.id] || ""}
-                      maxLength={1000}
-                      disabled={busy}
-                      onChange={(e) =>
-                        setNoteDraft((prev) => ({
-                          ...prev,
-                          [request.id]: e.target.value,
-                        }))
-                      }
-                      placeholder="Optional note shown to the customer"
-                    />
-
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={noteDraft[request.id] || ""}
+                        maxLength={1000}
                         disabled={busy}
-                        onClick={() => resolve(request, "approved")}
-                      >
-                        {busy ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <Check className="mr-2 h-4 w-4" />
-                        )}
-                        Approve
-                      </Button>
-
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => resolve(request, "rejected")}
-                      >
-                        <X className="mr-2 h-4 w-4" />
-                        Reject
-                      </Button>
+                        onChange={(e) =>
+                          setNoteDraft((prev) => ({
+                            ...prev,
+                            [request.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Optional note shown to the customer"
+                      />
+                      <RowActions
+                        label="Answer this request"
+                        actions={[
+                          { label: "Approve", icon: Check, onSelect: () => resolve(request, "approved"), disabled: busy },
+                          { label: "Reject", icon: X, onSelect: () => resolve(request, "rejected"), disabled: busy, destructive: true },
+                        ]}
+                      />
                     </div>
                   </div>
                 )}

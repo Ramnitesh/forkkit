@@ -100,68 +100,68 @@ export default function MembershipUsageScreen({
 
   function renderUsageEntry(entry) {
     const content = (
-      <>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
-              {entry.type === "booking" ? (
-                <CalendarDays className="h-4 w-4" />
-              ) : (
-                <ShoppingBag className="h-4 w-4" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">
-                {usage.isShared && entry.customerName
-                  ? `${entry.customerName} · `
-                  : ""}
-                {entry.type === "booking" ? "Booking" : "Order"}
-              </p>
-              <p className="mt-0.5 text-sm font-bold text-blue-600">
-                #
-                {String(entry.orderId || "—")
-                  .slice(-8)
-                  .toUpperCase()}
-              </p>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+                {entry.type === "booking" ? (
+                  <CalendarDays className="h-4 w-4" />
+                ) : (
+                  <ShoppingBag className="h-4 w-4" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">
+                  {usage.isShared && entry.customerName
+                    ? `${entry.customerName} · `
+                    : ""}
+                  {entry.type === "booking" ? "Booking" : "Order"}
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-blue-600">
+                  #
+                  {String(entry.orderId || "—")
+                    .slice(-8)
+                    .toUpperCase()}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">
+                {formatMembershipDate(entry.createdAt)}
+              </span>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              {formatMembershipDate(entry.createdAt)}
+          {Array.isArray(entry.itemsUsed) && entry.itemsUsed.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {entry.itemsUsed
+                .map((item) =>
+                  item.qty > 1
+                    ? `${item.qty}× ${item.name || "item"}`
+                    : item.name || "item",
+                )
+                .join(", ")}
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <span className="text-muted-foreground">
+              {inr(entry.balanceDraw)} deducted
             </span>
-            {entry.orderId && (
-              <ChevronRight className="h-4 w-4 shrink-0 text-rose-600" />
+            <span className="font-semibold text-green-700">
+              {inr(entry.discountAmount)} discount
+            </span>
+            {Number(entry.walletUsed) > 0 && (
+              <span className="text-muted-foreground">
+                {inr(entry.walletUsed)} wallet
+              </span>
             )}
+            <span className="text-muted-foreground">
+              {inr(entry.totalAmount)} bill
+            </span>
           </div>
         </div>
-        {Array.isArray(entry.itemsUsed) && entry.itemsUsed.length > 0 && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {entry.itemsUsed
-              .map((item) =>
-                item.qty > 1
-                  ? `${item.qty}× ${item.name || "item"}`
-                  : item.name || "item",
-              )
-              .join(", ")}
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <span className="text-muted-foreground">
-            {inr(entry.balanceDraw)} deducted
-          </span>
-          <span className="font-semibold text-green-700">
-            {inr(entry.discountAmount)} discount
-          </span>
-          {Number(entry.walletUsed) > 0 && (
-            <span className="text-muted-foreground">
-              {inr(entry.walletUsed)} wallet
-            </span>
-          )}
-          <span className="text-muted-foreground">
-            {inr(entry.totalAmount)} bill
-          </span>
-        </div>
-      </>
+        {entry.orderId && <ChevronRight className="h-4 w-4 shrink-0 text-rose-600" />}
+      </div>
     );
 
     const className =

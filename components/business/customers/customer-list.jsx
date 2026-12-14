@@ -145,18 +145,18 @@ export const customerColumns = [
 
 export function CustomerCard({ customer }) {
   return (
-    <>
-      <Profile customer={customer} />
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-        <span className="text-muted-foreground">Last seen {formatTimeAgo(lastSeenOf(customer))}</span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <Profile customer={customer} />
+        <p className="mt-2 text-xs text-muted-foreground">Last seen {formatTimeAgo(lastSeenOf(customer))}</p>
+        <p className="mt-1 text-xs font-semibold text-foreground">
+          {customer.ordersCount || 0} orders · {inr(customer.lifetimeSpend)} spent
+        </p>
+        <p className="mt-1 text-xs font-semibold text-primary">
+          {inr(customer.walletBalance)} wallet · {customer.points || 0} pts
+        </p>
       </div>
-      <p className="mt-1 text-xs font-semibold text-foreground">
-        {customer.ordersCount || 0} orders · {inr(customer.lifetimeSpend)} spent
-      </p>
-      <p className="mt-1 text-xs font-semibold text-primary">
-        {inr(customer.walletBalance)} wallet · {customer.points || 0} pts
-      </p>
-    </>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+    </div>
   );
 }
