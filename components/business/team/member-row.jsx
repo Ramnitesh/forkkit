@@ -11,7 +11,7 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ProfileCircle } from "@/components/business/ProfileCircle";
+import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import { normalizePhone } from "@/lib/core/phone";
 
 export default function MemberRow({

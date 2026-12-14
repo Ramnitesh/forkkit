@@ -7,7 +7,7 @@ import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Modal from "@/components/ui/modal";
-import { ProfileCircle } from "@/components/business/ProfileCircle";
+import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 
 import { inr } from "../utils";
 

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { normalizeAddresses } from "@/lib/core/addresses";
 import { getReadableColor } from "@/lib/utils";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
   getStoredCustomer,

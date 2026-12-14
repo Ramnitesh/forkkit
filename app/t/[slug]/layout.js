@@ -1,10 +1,10 @@
 import { headers } from "next/headers";
 
-import CouponCapture from "@/components/slug/coupon-capture";
-import StorefrontVisitTracker from "@/components/slug/storefront-visit-tracker";
+import CouponCapture from "@/components/slug/common/coupon-capture";
+import StorefrontVisitTracker from "@/components/slug/common/storefront-visit-tracker";
 import StorefrontChrome from "@/components/slug/common/storefront-chrome";
 import { StorefrontSessionProvider } from "@/components/slug/common/storefront-session-provider";
-import { TenantThemeProvider } from "@/components/slug/tenant-theme-provider";
+import { TenantThemeProvider } from "@/components/slug/common/tenant-theme-provider";
 import VisitorTracker from "@/components/analytics/VisitorTracker";
 import brandTheme from "@/lib/storefront/brand-theme";
 import { BOOKINGS_KEY, PREMIUM_STOREFRONT_KEY } from "@/lib/business/modules";

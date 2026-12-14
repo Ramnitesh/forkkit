@@ -28,7 +28,7 @@ import { FeatureGrid } from "@/components/business/features/feature-grid";
 import { EmptyFeatures } from "@/components/business/features/empty-features";
 import { isFeatureActive, inr } from "@/components/business/features/feature-utils";
 import { ConfigPanel } from "@/components/business/features/config-panel";
-import FeatureCheckout from "@/components/business/FeatureCheckout";
+import FeatureCheckout from "@/components/business/features/FeatureCheckout";
 import { RequestStatus } from "@/components/business/features/request-status";
 import { EmptyCheckout } from "@/components/business/features/empty-checkout";
 import { DetailsDialog } from "@/components/business/features/details-dialog";

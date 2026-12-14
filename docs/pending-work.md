@@ -66,8 +66,8 @@ Found by reading checkout:
 
 9. **Split large files.** Only `lib/core/mongodb.js` is over 1,000 lines; it waits for
    item 1. CI fails if it grows or a new one appears
-   (`scripts/file-size-baseline.json`; after a split, run
-   `node scripts/audit-file-size.mjs --update-baseline`).
+   (`scripts/audit/file-size-baseline.json`; after a split, run
+   `node scripts/audit/audit-file-size.mjs --update-baseline`).
 10. **Move business, customer and partner tokens out of `localStorage`.** See the
     [plan](security/session-cookie-plan.md). Done: the
     phone-verification session is no longer saved, and partners, shoppers and

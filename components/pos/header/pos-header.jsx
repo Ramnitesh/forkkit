@@ -20,7 +20,7 @@ import {
 import {
   FALLBACK_STYLE,
   STATUS_STYLES,
-} from "@/components/business/OrderStatusBadge";
+} from "@/components/business/orders/OrderStatusBadge";
 
 export default function PosHeader({
   orderId,

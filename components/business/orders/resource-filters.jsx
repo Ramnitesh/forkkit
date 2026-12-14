@@ -3,7 +3,7 @@
 import { Search, Plus } from "lucide-react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
-import { FilterButton } from "@/components/business/filter-button";
+import { FilterButton } from "@/components/business/shared/filter-button";
 import {
   Select,
   SelectTrigger,

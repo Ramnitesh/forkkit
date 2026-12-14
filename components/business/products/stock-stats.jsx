@@ -9,7 +9,7 @@ import {
   Lock,
 } from "lucide-react";
 import Link from "next/link";
-import StatCard from "@/components/business/stat-card";
+import StatCard from "@/components/business/shared/stat-card";
 import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
 import { inr } from "./product-codes";
 

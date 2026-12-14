@@ -17,7 +17,7 @@ import {
   supportsDelivery,
   supportsWishlist,
 } from "@/lib/business/business-capabilities";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import StorefrontAccountButton from "./storefront-account-button";
 import { useStorefrontSession } from "./storefront-session-provider";
 import { NotificationMenu } from "./notification-menu";

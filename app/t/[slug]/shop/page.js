@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/sheet";
 import { ChevronLeft, ChevronRight, Filter, Search, X } from "lucide-react";
 
-import IndociaFooter from "@/components/slug/indocia-footer";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import IndociaFooter from "@/components/slug/common/indocia-footer";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import { useWishlistStore } from "@/lib/storefront/wishlist-store";
 import { getTenantUrl } from "@/lib/business/navigation";
 import { productRef } from "@/lib/catalog/product-slug";

@@ -46,7 +46,7 @@ import {
   X,
 } from "lucide-react";
 
-import IndociaFooter from "@/components/slug/indocia-footer";
+import IndociaFooter from "@/components/slug/common/indocia-footer";
 import { useWishlistStore } from "@/lib/storefront/wishlist-store";
 import { getTenantUrl } from "@/lib/business/navigation";
 import { productRef } from "@/lib/catalog/product-slug";

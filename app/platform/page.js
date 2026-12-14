@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import LoadingState from "@/components/platform/ui/LoadingState";
-import DashboardView from "@/components/platform/DashboardView";
+import DashboardView from "@/components/platform/dashboard/DashboardView";
 import { platformApi } from "@/components/platform/ui/platformApi";
 
 export default function PlatformPage() {

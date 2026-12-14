@@ -254,7 +254,7 @@ redeemer customer completes a qualifying order or booking and it is paid.
 **Gating**: a Features-catalog add-on (`coupons`, `requires:
 "customerWallet"`), *not* a plan module. Paid for through the existing
 feature-payment flow and configured on `/business/features` via
-`components/business/CouponPanel.jsx`, alongside `WalletPanel` and
+`components/business/coupons/CouponPanel.jsx`, alongside `WalletPanel` and
 `MembershipPanel`. `getRequiredFeatureKeys` is transitive, so naming the
 wallet alone pulls the customer directory in too.
 
@@ -431,15 +431,15 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
     code around, and it is the same open question as whether a guest-checkout
     customer may bind a code at all.
 
-**Verification**: `scripts/check-coupons.mjs` (93 pure-rule checks, no DB,
+**Verification**: `scripts/checks/check-coupons.mjs` (93 pure-rule checks, no DB,
 including the clawback, the restore gates and `availableRedeemerBonus`),
-`scripts/verify-coupons.mjs` (24 live payout checks, asserting a re-completed
-order does not double-credit), `scripts/verify-coupon-immediate.mjs` (75 live
+`scripts/verify/verify-coupons.mjs` (24 live payout checks, asserting a re-completed
+order does not double-credit), `scripts/verify/verify-coupon-immediate.mjs` (75 live
 checks: the immediate credit, the clawback including the overdraw case, the
 restore-on-qualify edge, both entry paths reaching the same guards, and
 auto-apply on both checkout and booking - including the clamp, the opt-out, a
 partly spent bonus, a spent bonus not eating a later top-up, and no coupon at
-all), and `scripts/verify-coupon-entry.mjs` (28 checks on the customer-facing
+all), and `scripts/verify/verify-coupon-entry.mjs` (28 checks on the customer-facing
 entry point: code validation, canonical share links, capture, and the login
 field).
 

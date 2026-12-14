@@ -6,7 +6,7 @@ import { Loader2, Crown, Users, BadgeCheck, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getTenantUrl } from "@/lib/business/navigation";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import {
   getStoredCustomer,
   customerAuthHeaders,

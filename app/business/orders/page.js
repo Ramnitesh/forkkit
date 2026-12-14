@@ -35,7 +35,7 @@ import { ResourceDirectory } from "@/components/business/orders/resource-directo
 import { OrderList } from "@/components/business/orders/order-list";
 import { ResourceBookings } from "@/components/business/orders/resource-bookings";
 import { CreateOrderDialog } from "@/components/business/orders/create-order-dialog";
-import ServiceProductPicker from "@/components/business/ServiceProductPicker";
+import ServiceProductPicker from "@/components/business/orders/ServiceProductPicker";
 import { resolveProductMessage } from "@/lib/messaging/product-message";
 import { CustomerPickerDialog } from "@/components/business/orders/customer-picker-dialog";
 

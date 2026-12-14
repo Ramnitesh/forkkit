@@ -27,7 +27,7 @@ const { signToken } = await import("../../../lib/auth/jwt.mjs");
 const { requireAuth, requirePermission, requireModule } = await import("../../../app/api/_lib/auth.js");
 const orderRoute = await import("../../../app/api/(private)/business/orders/[id]/route.js");
 const productRoute = await import("../../../app/api/(private)/business/products/[id]/route.js");
-const webhook = await import("../../../app/api/cashfree/webhook/route.js");
+const webhook = await import("../../../app/api/(public)/cashfree/webhook/route.js");
 
 let db;
 

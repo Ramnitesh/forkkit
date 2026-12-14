@@ -1,4 +1,4 @@
-import StorefrontPageClient from "@/components/slug/storefront-page-client";
+import StorefrontPageClient from "@/components/slug/pages/storefront-page-client";
 import { getStorefrontData } from "@/lib/storefront/storefront-data";
 
 /*

@@ -1,6 +1,6 @@
 "use client";
 
-import IndociaFooter from "@/components/slug/indocia-footer";
+import IndociaFooter from "@/components/slug/common/indocia-footer";
 import {
   Clock,
   MapPin,

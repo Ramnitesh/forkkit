@@ -33,7 +33,7 @@ import {
   BedDouble,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import LoadingScreen from "@/components/loading-screen";
+import LoadingScreen from "@/components/common/loading-screen";
 import { getTenantUrl } from "@/lib/business/navigation";
 import { toDisplayName } from "@/lib/core/display-name";
 import { useTenantStore } from "@/lib/business/tenant-store";
@@ -52,7 +52,7 @@ import { canAccessBusinessRoute } from "@/lib/auth/business-route-access";
 import { resolveReturnSettings } from "@/lib/business/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
 import BusinessErrorTracker from "@/components/analytics/BusinessErrorTracker";
-import AppHeader from "@/components/business/app-header";
+import AppHeader from "@/components/business/header/app-header";
 
 const BUSINESS_PAGE_NAMES = {
   activity: "Activity",

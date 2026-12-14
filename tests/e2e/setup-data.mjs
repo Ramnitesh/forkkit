@@ -1,6 +1,6 @@
 /*
  * Test stores for the browser tests, on top of the demo seed. Run by
- * scripts/e2e.mjs against its throwaway database.
+ * scripts/testing/e2e.mjs against its throwaway database.
  */
 import "../integration/resolve-aliases.mjs";
 import { ACCOUNTS } from "./accounts.mjs";

@@ -1,4 +1,4 @@
-import ProductDetail from "@/components/slug/product-page-client";
+import ProductDetail from "@/components/slug/pages/product-page-client";
 import { getStorefrontProduct } from "@/lib/storefront/storefront-data";
 
 /*

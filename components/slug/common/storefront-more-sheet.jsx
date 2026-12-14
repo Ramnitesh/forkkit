@@ -14,7 +14,7 @@ import { getTenantUrl } from "@/lib/business/navigation";
 import { normalizePhone } from "@/lib/core/phone";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { supportsWishlist } from "@/lib/business/business-capabilities";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 import { getMenuSections } from "./account-sections";

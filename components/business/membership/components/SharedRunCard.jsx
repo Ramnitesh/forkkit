@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ProfileCircle } from "@/components/business/ProfileCircle";
+import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 
 import { formatMembershipDate, inr } from "../utils";
 

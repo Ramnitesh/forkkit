@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { ProfileCircle } from "@/components/business/ProfileCircle";
+import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import Modal from "@/components/ui/modal";
 import { DAY_LABELS, inr } from "@/components/business/team/constants";
 

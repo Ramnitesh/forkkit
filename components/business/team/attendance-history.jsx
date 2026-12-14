@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { ProfileCircle } from "@/components/business/ProfileCircle";
+import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import { hoursBetween, statusChip } from "@/components/business/team/helpers";
 
 export default function AttendanceHistory({

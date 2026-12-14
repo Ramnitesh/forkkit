@@ -39,4 +39,4 @@ npm run test:map -- lib/growth/coupons   # only files whose path contains this
 - One source file: put it at the same path under `unit/`, with the same name.
 - Several files: name it after the main one, or put it in the matching `integration/` folder.
 - `unit/lib/business-login-boundary` and `unit/lib/platform-auth` cover several `lib/` files each.
-- `unit/scripts/rule-checks` runs the `scripts/check-*.mjs` rule checks.
+- `unit/scripts/rule-checks` runs the `scripts/checks/*.mjs` rule checks.

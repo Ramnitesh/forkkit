@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import OrderStatusStepper from "@/components/business/OrderStatusStepper";
+import OrderStatusStepper from "@/components/business/orders/OrderStatusStepper";
 import {
   Select,
   SelectTrigger,
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select";
 import { canonicalStatusKey } from "@/lib/orders/order-status-config";
 import { cn } from "@/lib/utils";
-import { STATUS_DOT_STYLES } from "@/components/business/OrderStatusBadge";
+import { STATUS_DOT_STYLES } from "@/components/business/orders/OrderStatusBadge";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 

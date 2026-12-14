@@ -13,7 +13,7 @@ const scripts = [
 
 for (const name of scripts) {
   test(name, () => {
-    const path = fileURLToPath(new URL(`../../../scripts/${name}.mjs`, import.meta.url));
+    const path = fileURLToPath(new URL(`../../../scripts/checks/${name}.mjs`, import.meta.url));
     const result = spawnSync(process.execPath, [path], { encoding: "utf8" });
     assert.equal(result.status, 0, `${result.stdout}${result.stderr}`.slice(-2000));
   });

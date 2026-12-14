@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import { getTenantUrl } from "@/lib/business/navigation";
 import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import {
@@ -43,7 +43,7 @@ import {
 } from "@/lib/payments/payment-settings";
 import { canRequestReturn, resolveReturnSettings } from "@/lib/business/return-settings";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
-import OrderItemOptions from "@/components/business/OrderItemOptions";
+import OrderItemOptions from "@/components/business/orders/OrderItemOptions";
 import { resolveProductMessage } from "@/lib/messaging/product-message";
 import {
   formatStaySummary,

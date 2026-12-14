@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import LoadingScreen from "@/components/loading-screen";
+import LoadingScreen from "@/components/common/loading-screen";
 import { toast } from "sonner";
 import { ArrowLeft, Check, Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/auth/phone-auth";

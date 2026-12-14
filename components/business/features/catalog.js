@@ -1,6 +1,6 @@
-import WalletPanel from "@/components/business/WalletPanel";
-import MembershipPanel from "@/components/business/MembershipPanel";
-import CouponPanel from "@/components/business/CouponPanel";
+import WalletPanel from "@/components/business/wallet/WalletPanel";
+import MembershipPanel from "@/components/business/membership/MembershipPanel";
+import CouponPanel from "@/components/business/coupons/CouponPanel";
 
 export const CHECKOUT_FEATURES_PARAM = "checkoutFeatures";
 

@@ -1,8 +1,8 @@
 import "./globals.css";
 import { Providers } from "./providers";
 import { Toaster } from "sonner";
-import { PWARegister } from "@/components/pwa-register";
-import { BrandTheme } from "@/components/brand-theme";
+import { PWARegister } from "@/components/common/pwa-register";
+import { BrandTheme } from "@/components/common/brand-theme";
 import MicrosoftClarity from "@/components/analytics/microsoft-clarity";
 import brandTheme from "@/lib/storefront/brand-theme";
 import { ROOT_DOMAIN, SITE_NAME, ogImageUrl } from "@/lib/marketing/seo";

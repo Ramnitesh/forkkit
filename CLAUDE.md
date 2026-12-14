@@ -11,15 +11,15 @@ Next.js App Router (JavaScript, not TypeScript, except `middleware.ts`), Tailwin
 - `.mjs` files in `lib/` run under bare Node (tests/scripts): keep explicit `.js`/`.mjs` extensions in their imports.
 
 ## Layout
-- `app/(marketing)/`: public SEO/landing pages (industry pages, pricing, blog)
+- `app/(marketing)/`: public SEO/landing pages: `(industries)/`, `(features)/`, `(directory)/` (stores, products, search); pricing, blog, legal, signup. Bracketed folders don't change the URL
 - `app/t/[slug]/`: tenant storefronts (subdomain → `/t/<slug>` rewrite in `middleware.ts`)
 - `app/business/`: merchant dashboard · `app/platform/`: platform admin · `app/partner/`: partner portal
 - `app/api/(public)/`: unauthenticated APIs · `app/api/(private)/{business,customer,partner,platform}/`: authenticated APIs
 - `app/api/_lib/`: route helpers: `helpers.js` (`json`, `err`, `parseJsonRequest`, `buildUpdate`), `auth.js` (`requireAuth`, `requirePermission`, `requireModule`), `customer-auth.js`, `partner-auth.js`, `tenant-guard.js`
 - `lib/`: domain logic, one folder per area. New files go in the matching folder, never loose in `lib/` (only `utils.js` sits there, for shadcn):
   `core/` (database, rate limits, errors, config, time) · `auth/` · `business/` (merchant setup, outlets, customers) · `orders/` · `bookings/` · `catalog/` (products) · `growth/` (coupons, membership, wallet, features) · `payments/` · `partner/` · `platform/` · `storefront/` · `marketing/` (SEO, landing) · `messaging/` · `printing/` · `seed/` · `pos/` · `signup/`
-- `components/ui/`: shadcn primitives, reuse before writing new ones · `components/<area>/`: feature components
-- `migrations/`: SQL up/down files, run with `npm run migrate` · `scripts/`: one-off verify/backfill scripts
+- `components/ui/`: shadcn primitives, reuse before writing new ones · `components/<area>/<feature>/`: feature components (`common/` for app-wide ones). Put a new file in a feature folder, not loose in the area
+- `migrations/`: SQL up/down files, run with `npm run migrate` · `scripts/`: `checks/` (rule checks run by tests), `verify/`, `data/` (backfills, repairs), `audit/`, `testing/`
 - `tests/`: `unit/` mirrors the source tree, `integration/<feature>/`, `e2e/` (see `tests/README.md`)
 
 ## API route pattern
