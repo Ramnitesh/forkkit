@@ -294,6 +294,8 @@ export async function PATCH(request, { params }) {
       link: `/business/orders?view=pos&orderId=${id}`,
       meta: {
         customer: customerName,
+        orderRef,
+        recordType,
         total: Number(order.total || 0),
         status: "cancelled",
       },

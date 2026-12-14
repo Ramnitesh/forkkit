@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { notificationTitle } from "@/lib/messaging/notification-message";
 import {
   detailedNotificationSummary,
   notificationBody,
@@ -37,20 +38,13 @@ export default function useNotificationFeed({
         return;
       }
 
-      const titles = {
-        order: "New order",
-        payment: "Payment received",
-        booking: "New booking",
-        cancellation: "Order cancelled",
-      };
-      const popup = new Notification(
-        titles[notification.type] || notification.title,
-        {
-          body: detailedNotificationSummary(notification).join("\n").slice(0, 420),
-          tag: notification.id,
-          silent: true,
-        },
-      );
+      const popup = new Notification(notificationTitle(notification), {
+        body: detailedNotificationSummary(notification)
+          .join("\n")
+          .slice(0, 420),
+        tag: notification.id,
+        silent: true,
+      });
 
       popup.onclick = () => {
         stopRing();

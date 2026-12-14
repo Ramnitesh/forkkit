@@ -25,29 +25,7 @@ export default function NotificationList({ feed, openNotification }) {
           </p>
         </div>
       ) : (
-        feed.notifications
-          .filter((notification, index, notifications) => {
-            const signature = [
-              notification.orderId || "",
-              notification.type,
-              notification.title,
-              notification.body,
-            ].join("|");
-
-            return !notifications
-              .slice(0, index)
-              .some(
-                (previous) =>
-                  [
-                    previous.orderId || "",
-                    previous.type,
-                    previous.title,
-                    previous.body,
-                  ].join("|") === signature,
-              );
-          })
-          .slice(0, 12)
-          .map((notification) => (
+        feed.notifications.map((notification) => (
             <button
               key={notification.id}
               type="button"

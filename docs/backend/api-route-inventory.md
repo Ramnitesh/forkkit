@@ -41,7 +41,7 @@ route handlers.
 | /api/business/membership | business | GET, POST | requireModule | yes | no | `app/api/(private)/business/membership/route.js` |
 | /api/business/membership/usage | business | GET | requireModule | no | no | `app/api/(private)/business/membership/usage/route.js` |
 | /api/business/notifications | business | GET, PATCH | requirePermission | yes | yes | `app/api/(private)/business/notifications/route.js` |
-| /api/business/notifications/push | business | GET, POST, PATCH, DELETE | requireAuth, requirePermission | yes | no | `app/api/(private)/business/notifications/push/route.js` |
+| /api/business/notifications/push | business | GET, POST, DELETE | requireAuth, requirePermission | yes | no | `app/api/(private)/business/notifications/push/route.js` |
 | /api/business/notifications/push/test | business | POST | requirePermission | no | no | `app/api/(private)/business/notifications/push/test/route.js` |
 | /api/business/orders | business | GET, POST | requirePermission | yes | no | `app/api/(private)/business/orders/route.js` |
 | /api/business/orders/[id] | business | GET, PATCH, DELETE | requirePermission | yes | no | `app/api/(private)/business/orders/[id]/route.js` |

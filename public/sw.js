@@ -60,9 +60,7 @@ self.addEventListener("push", (event) => {
           icon: "/indocia_logo.webp",
           badge: "/favicon.webp",
           tag: String(payload.tag || "indocia-notification"),
-          silent:
-            Boolean(payload.silent) ||
-            (pageIsVisible && !payload.testNotification),
+          silent: pageIsVisible && !payload.testNotification,
           renotify: true,
           data: { link },
         },

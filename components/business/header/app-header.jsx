@@ -58,10 +58,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       canAccess(user?.permissions, "orders", "edit") &&
       canAccess(user?.permissions, "products", "read"));
 
-  const { ding, stopRing } = useRingtone({
-    isDashboard,
-    userId: user?.userId || user?.id,
-  });
+  const { ding, stopRing } = useRingtone({ isDashboard });
   const { feed, openNotification, markAllRead } = useNotificationFeed({
     canViewNotifications,
     title,

@@ -1,4 +1,4 @@
-import { formatNotificationDetails } from "@/lib/notification-message";
+import { formatNotificationDetails } from "@/lib/messaging/notification-message";
 
 export function timeAgo(iso) {
   const then = new Date(iso).getTime();
@@ -44,7 +44,8 @@ export function compactNotificationSummary(notification) {
     details.push(String(meta.mode).replace("-", " "));
   }
   if (meta.bookingType) details.push(meta.bookingType);
-  if (meta.bookingRef) details.push(`#${meta.bookingRef}`);
+  const ref = meta.orderRef || meta.bookingRef;
+  if (ref) details.push(`#${ref}`);
   if (meta.total !== undefined) details.push(inr(meta.total));
   if (meta.amount !== undefined) details.push(`${inr(meta.amount)} received`);
 

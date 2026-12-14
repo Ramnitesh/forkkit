@@ -1,24 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  DEFAULT_NOTIFICATION_SOUND,
-  NOTIFICATION_SOUND_EVENT,
-  isNotificationSound,
-  playNotificationSound,
-  readNotificationSound,
-  rememberNotificationSound,
-} from "@/lib/notification-sounds";
+import { useCallback, useEffect, useRef } from "react";
 
-export default function useRingtone({ isDashboard, userId }) {
+const RING_PATTERN = [
+  { frequency: 1046, start: 0, duration: 0.22 },
+  { frequency: 1318, start: 0.28, duration: 0.22 },
+  { frequency: 1568, start: 0.56, duration: 0.35 },
+  { frequency: 1318, start: 1.15, duration: 0.48 },
+  { frequency: 1046, start: 1.75, duration: 0.48 },
+];
+
+export default function useRingtone({ isDashboard }) {
   const audioCtxRef = useRef(null);
-  const [soundPreference, setSoundPreference] = useState(
-    DEFAULT_NOTIFICATION_SOUND,
-  );
 
   // Ringtone timers and active sounds.
   const ringTimerRef = useRef(null);
   const ringTimeoutRef = useRef(null);
+  const chimeTimerRef = useRef(null);
   const activeOscillatorsRef = useRef(new Set());
 
   /*
@@ -61,6 +59,11 @@ export default function useRingtone({ isDashboard, userId }) {
       ringTimeoutRef.current = null;
     }
 
+    if (chimeTimerRef.current) {
+      clearTimeout(chimeTimerRef.current);
+      chimeTimerRef.current = null;
+    }
+
     activeOscillatorsRef.current.forEach((oscillator) => {
       try {
         oscillator.stop();
@@ -75,65 +78,11 @@ export default function useRingtone({ isDashboard, userId }) {
 
   useEffect(() => {
     const wake = () => ensureAudio();
-    const onSoundChange = (event) => {
-      if (
-        event.detail?.userId !== (userId || "current") ||
-        !isNotificationSound(event.detail.soundId)
-      ) {
-        return;
-      }
-
-      setSoundPreference(event.detail.soundId);
-      stopRing();
-    };
-    const onStorageChange = (event) => {
-      if (event.key !== `indocia-notification-sound:${userId || "current"}`) {
-        return;
-      }
-
-      const nextPreference = readNotificationSound(userId);
-      setSoundPreference(nextPreference);
-      stopRing();
-    };
 
     window.addEventListener("pointerdown", wake, { once: true });
-    window.addEventListener(NOTIFICATION_SOUND_EVENT, onSoundChange);
-    window.addEventListener("storage", onStorageChange);
 
-    setSoundPreference(readNotificationSound(userId));
-
-    const token = localStorage.getItem("indocia-token");
-    let cancelled = false;
-    if (token) {
-      fetch("/api/business/notifications/push", {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      })
-        .then(async (response) => {
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            throw new Error(data.error || "Could not load notification sound");
-          }
-          if (cancelled || !isNotificationSound(data.soundPreference)) return;
-
-          setSoundPreference(data.soundPreference);
-          rememberNotificationSound(userId, data.soundPreference);
-        })
-        .catch((error) => {
-          if (!cancelled) {
-            console.error("Notification sound preference could not load:", error);
-          }
-        });
-    }
-
-    return () => {
-      cancelled = true;
-      stopRing();
-      window.removeEventListener("pointerdown", wake);
-      window.removeEventListener(NOTIFICATION_SOUND_EVENT, onSoundChange);
-      window.removeEventListener("storage", onStorageChange);
-    };
-  }, [stopRing, userId]);
+    return () => window.removeEventListener("pointerdown", wake);
+  }, []);
 
   /*
    * DING
@@ -146,54 +95,76 @@ export default function useRingtone({ isDashboard, userId }) {
    */
   const ding = useCallback(({ urgent = false } = {}) => {
     try {
-      if (soundPreference === "off") return;
-
       const context = ensureAudio();
 
       if (!context) return;
 
-      if (urgent && (ringTimerRef.current || ringTimeoutRef.current)) return;
+      const play = (volume) => {
+        RING_PATTERN.forEach(({ frequency, start, duration }) => {
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          const playAt = context.currentTime + start;
 
-      const ringAgainIn = (delay) => {
-        ringTimerRef.current = setTimeout(() => {
-          ringTimerRef.current = null;
-          playRingBurst();
-        }, delay);
+          oscillator.type = "triangle";
+          oscillator.frequency.value = frequency;
+          gain.gain.setValueAtTime(0.0001, playAt);
+          gain.gain.exponentialRampToValueAtTime(volume, playAt + 0.025);
+          gain.gain.setValueAtTime(volume, playAt + duration - 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.0001, playAt + duration);
+
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+          activeOscillatorsRef.current.add(oscillator);
+          oscillator.onended = () => {
+            activeOscillatorsRef.current.delete(oscillator);
+            oscillator.disconnect();
+            gain.disconnect();
+          };
+
+          oscillator.start(playAt);
+          oscillator.stop(playAt + duration);
+        });
       };
+
+      // The browser may not allow sound until the page is clicked, so both
+      // kinds of alert keep checking and sound as soon as it is allowed.
+      if (!urgent) {
+        if (chimeTimerRef.current) return;
+
+        const giveUpAt = Date.now() + 60000;
+        const chime = () => {
+          chimeTimerRef.current = null;
+          if (context.state === "running") {
+            play(0.16);
+          } else if (Date.now() < giveUpAt) {
+            chimeTimerRef.current = setTimeout(chime, 500);
+          }
+        };
+        chime();
+        return;
+      }
+
+      if (ringTimerRef.current || ringTimeoutRef.current) return;
 
       const playRingBurst = () => {
-        // The browser may not allow sound until the page is clicked. Keep
-        // checking, so the waiting alert rings as soon as it is allowed.
-        if (context.state !== "running") {
-          if (urgent) ringAgainIn(500);
-          return;
-        }
+        const running = context.state === "running";
+        if (running) play(0.22);
 
-        playNotificationSound(
-          context,
-          urgent ? soundPreference : "classic",
-          urgent ? 0.22 : 0.16,
-          (oscillator, gain) => {
-            activeOscillatorsRef.current.add(oscillator);
-            oscillator.onended = () => {
-              activeOscillatorsRef.current.delete(oscillator);
-              oscillator.disconnect();
-              gain.disconnect();
-            };
+        ringTimerRef.current = setTimeout(
+          () => {
+            ringTimerRef.current = null;
+            playRingBurst();
           },
+          running ? 2500 : 500,
         );
-
-        if (urgent) ringAgainIn(2500);
       };
 
-      if (urgent) {
-        ringTimeoutRef.current = setTimeout(stopRing, 60000);
-      }
+      ringTimeoutRef.current = setTimeout(stopRing, 60000);
       playRingBurst();
     } catch {
       // Silence is an acceptable fallback.
     }
-  }, [soundPreference, stopRing]);
+  }, [stopRing]);
 
   /*
    * Stop ringtone when dashboard opens.
