@@ -195,6 +195,70 @@ export function useStorefrontNotifications({ slug, session }) {
     return undefined;
   }, [session?.token, loadNotifications]);
 
+  /*
+   * Live updates: the server sends a signal only when this customer gets a
+   * notification, and the inbox is loaded then and not otherwise. A fetch
+   * stream (not EventSource) so the auth headers can be sent. On a dropped
+   * stream it reconnects and loads once in case a signal was missed.
+   */
+  const loadRef = useRef(loadNotifications);
+  loadRef.current = loadNotifications;
+
+  useEffect(() => {
+    if (!session?.token) return undefined;
+
+    const controller = new AbortController();
+    let retryTimer = null;
+    let reconnected = false;
+
+    const connect = async () => {
+      try {
+        const res = await fetch("/api/customer/notifications/stream", {
+          headers: {
+            ...customerAuthHeaders(slug, session.token),
+            Accept: "text/event-stream",
+          },
+          signal: controller.signal,
+        });
+
+        if (!res.ok || !res.body) throw new Error("stream refused");
+
+        if (reconnected) loadRef.current();
+        reconnected = true;
+
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          buffer += value;
+          const events = buffer.split("\n\n");
+          buffer = events.pop();
+
+          if (events.some((event) => event.includes("event: notification"))) {
+            loadRef.current();
+          }
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+
+      if (!controller.signal.aborted) {
+        reconnected = true;
+        retryTimer = setTimeout(connect, 5000);
+      }
+    };
+
+    connect();
+
+    return () => {
+      controller.abort();
+      clearTimeout(retryTimer);
+    };
+  }, [session?.token, slug]);
+
   usePushRefresh(loadNotifications, {
     enabled: Boolean(session?.token),
     forCustomer: true,

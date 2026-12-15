@@ -201,6 +201,73 @@ export default function useNotificationFeed({
 
   usePushRefresh(load, { enabled: canViewNotifications });
 
+  /*
+   * Live updates. The server keeps one stream open and sends a signal only
+   * when a notification is created; the feed is fetched then and not otherwise.
+   * It is a fetch rather than an EventSource so the auth header can be sent.
+   * If the stream drops it reconnects, and loads once on reconnect in case a
+   * signal was missed meanwhile.
+   */
+  const loadRef = useRef(load);
+  loadRef.current = load;
+
+  useEffect(() => {
+    if (!canViewNotifications) return undefined;
+
+    const controller = new AbortController();
+    let retryTimer = null;
+    let attempt = 0;
+
+    const connect = async () => {
+      const token = localStorage.getItem("indocia-token");
+
+      try {
+        const res = await fetch("/api/business/notifications/stream", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "text/event-stream",
+          },
+          signal: controller.signal,
+        });
+
+        if (!res.ok || !res.body) throw new Error("stream refused");
+
+        if (attempt > 0) loadRef.current();
+        attempt = 1;
+
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          buffer += value;
+          const events = buffer.split("\n\n");
+          buffer = events.pop();
+
+          if (events.some((event) => event.includes("event: notification"))) {
+            loadRef.current();
+          }
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+
+      if (!controller.signal.aborted) {
+        attempt = Math.max(attempt, 1);
+        retryTimer = setTimeout(connect, 5000);
+      }
+    };
+
+    connect();
+
+    return () => {
+      controller.abort();
+      clearTimeout(retryTimer);
+    };
+  }, [canViewNotifications]);
+
   useEffect(() => {
     if (bellOpen) load();
   }, [bellOpen]);
