@@ -191,9 +191,9 @@ export default function FeatureCheckout({
                 What happens next?
               </p>
               <p className="mt-1.5 text-xs leading-5 text-blue-800">
-                Once Cashfree confirms your payment, we submit your request and
-                activate the features after a quick review. You can track it on
-                this page.
+                Once Cashfree confirms your payment, your features switch on
+                straight away. If anything needs a second look, we keep your
+                request on this page until it is sorted.
               </p>
             </div>
 

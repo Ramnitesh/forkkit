@@ -195,7 +195,7 @@ export function createFeatureActions({
    * against Cashfree's API. The Cashfree order / payment id becomes the payment
    * reference on the feature request so an admin can match it during review.
    */
-  async function handleCashfreeSuccess({ orderId, paymentRef }) {
+  async function handleCashfreeSuccess({ orderId }) {
     if (!selected.length) {
       setFormError("Choose at least one feature.");
       return;
@@ -216,7 +216,8 @@ export function createFeatureActions({
         body: JSON.stringify({
           action: "request-feature",
           featureKeys: selected,
-          upiTransactionId: `Cashfree:${paymentRef || orderId}`,
+          /* The server confirms this order with Cashfree and approves it. */
+          cashfreeOrderId: orderId,
           couponCode: couponCode.trim(),
         }),
       });
@@ -225,14 +226,18 @@ export function createFeatureActions({
 
       if (!res.ok) throw new Error(payload.error || "Could not submit payment");
 
+      const count = `${selected.length} feature${selected.length === 1 ? "" : "s"}`;
+
       toast.success(
-        `Payment confirmed for ${selected.length} feature${selected.length === 1 ? "" : "s"} - waiting for activation`,
+        payload.approved
+          ? `Payment confirmed - ${count} now active`
+          : `Payment confirmed for ${count} - waiting for activation`,
       );
 
       setSelected([]);
       setCouponCode("");
       setCoupon(null);
-      setFeatureTab("awaiting");
+      setFeatureTab(payload.approved ? "manage" : "awaiting");
       await load();
       closeCheckout();
     } catch (error) {

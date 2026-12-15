@@ -9,6 +9,7 @@ import {
   getTenantPendingFeatureRequests,
   getFeatureBundlePrice,
 } from "@/lib/growth/feature-payments";
+import { purchaseFeaturesWithCashfree } from "@/lib/growth/feature-online-payment";
 import { getCouponDiscount } from "@/lib/growth/coupon-codes";
 import { logTenantActivity } from "@/lib/platform/platform-analytics";
 import { addFreeFeature } from "@/lib/growth/feature-free";
@@ -159,18 +160,33 @@ export async function POST(request) {
        * inside createFeatureRequest against the catalog total -
        * a stale or forged client discount cannot survive it.
        */
-      const result = await createFeatureRequest({
-        tenantId,
-        featureKeys: body.featureKeys,
-        upiTransactionId: body.upiTransactionId,
-        paymentScreenshot: body.paymentScreenshot,
-        couponCode: body.couponCode,
-      });
+      /*
+       * Paid online: the system checks the payment with Cashfree and
+       * approves it on the spot. UPI proof still waits for an admin.
+       */
+      const online = body.cashfreeOrderId
+        ? await purchaseFeaturesWithCashfree({
+            tenantId,
+            featureKeys: body.featureKeys,
+            couponCode: body.couponCode,
+            cashfreeOrderId: body.cashfreeOrderId,
+          })
+        : null;
+
+      const result =
+        online ||
+        (await createFeatureRequest({
+          tenantId,
+          featureKeys: body.featureKeys,
+          upiTransactionId: body.upiTransactionId,
+          paymentScreenshot: body.paymentScreenshot,
+          couponCode: body.couponCode,
+        }));
 
       if (!result.ok) {
         return json(
           { error: result.error, request: result.request || null },
-          400,
+          online ? result.status : 400,
         );
       }
 
@@ -189,8 +205,11 @@ export async function POST(request) {
 
       return json({
         success: true,
+        approved: result.approved === true,
         message:
-          "Payment submitted. Your features switch on as soon as our team confirms it.",
+          result.approved === true
+            ? "Payment confirmed. Your features are now active."
+            : "Payment submitted. Your features switch on as soon as our team confirms it.",
         request: result.request,
       });
     }

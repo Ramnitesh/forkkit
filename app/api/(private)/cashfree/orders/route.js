@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/api/_lib/auth";
+import { cashfreeCustomerId } from "@/lib/growth/feature-online-payment";
 
 /*
  * Cashfree order API for the business features checkout.
@@ -57,7 +58,7 @@ function configError() {
 
 /* Create an order for the selected feature bundle. */
 export async function POST(request) {
-  const { error: refused } = await requireAuth(request, BILLING_ROLES);
+  const { user, error: refused } = await requireAuth(request, BILLING_ROLES);
   if (refused) return refused;
 
   const missing = configError();
@@ -87,7 +88,8 @@ export async function POST(request) {
       order_amount: amount,
       order_currency: body.orderCurrency || "INR",
       customer_details: {
-        customer_id: String(customer.id || `indocia_${Date.now()}`),
+        /* Set here, not by the browser: the features purchase checks it. */
+        customer_id: cashfreeCustomerId(user.tenantId),
         customer_name: String(customer.name || "Indocia Customer"),
         customer_email: String(customer.email || "customer@example.com"),
         customer_phone: String(customer.phone || "9999999999"),
