@@ -55,7 +55,11 @@ export default function FeaturesPage() {
 
   const [detailsConsumed, setDetailsConsumed] = useState(false);
 
-  const [activeCategory, setActiveCategory] = useState("all");
+  /* The chosen category keys; empty means every feature. "all" is accepted to reset. */
+  const [activeCategory, setCategories] = useState([]);
+
+  const setActiveCategory = (value) =>
+    setCategories(Array.isArray(value) ? value : value === "all" ? [] : [value]);
 
   const [searchQuery, setSearchQuery] = useState("");
 

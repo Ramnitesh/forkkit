@@ -62,8 +62,8 @@ export function useFeatureSections({
    * requests, and Manage shows the tenant's purchased features.
    */
   const sections = useMemo(() => {
-    const category = FEATURE_CATEGORIES.find(
-      (item) => item.key === activeCategory,
+    const chosen = FEATURE_CATEGORIES.filter((item) =>
+      activeCategory.includes(item.key),
     );
     const query = searchQuery.trim().toLowerCase();
     const byRank = (a, b) => featureSortRank(a) - featureSortRank(b);
@@ -107,7 +107,8 @@ export function useFeatureSections({
     }
 
     const matchesFilters = (feature) =>
-      (!category?.featureKeys || category.featureKeys.includes(feature.key)) &&
+      (!chosen.length ||
+        chosen.some((item) => item.featureKeys?.includes(feature.key))) &&
       featureMatchesQuery(feature, query);
     const available = features.filter(
       (feature) => isDiscoverableFeature(feature) && matchesFilters(feature),

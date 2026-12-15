@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { FEATURE_CATEGORIES } from "./catalog";
 import { isDiscoverableFeature } from "./feature-utils";
 import SearchInput from "@/components/common/search-input";
+import MultiSelectDropdown from "@/components/common/multi-select-dropdown";
 
 export function DiscoverToolbar({
   searchQuery,
@@ -12,52 +13,33 @@ export function DiscoverToolbar({
   activeCategory,
   setActiveCategory,
 }) {
+  const countFor = (category) =>
+    features.filter(
+      (feature) =>
+        isDiscoverableFeature(feature) &&
+        (!category.featureKeys || category.featureKeys.includes(feature.key)),
+    ).length;
+
   return (
-    <section aria-labelledby="feature-finder-title">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <h2
-            id="feature-finder-title"
-            className="text-base font-bold sm:text-lg"
-          >
-            Browse by goal
-          </h2>
-        </div>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="What would you like to improve?" label="Search features" className="w-full sm:w-64 sm:flex-none" />
-        </div>
-      </div>
-
-      <div className="-mx-1 mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 lg:grid-cols-5">
-        {FEATURE_CATEGORIES.map((category) => {
-          const count = features.filter(
-            (feature) =>
-              isDiscoverableFeature(feature) &&
-              (!category.featureKeys ||
-                category.featureKeys.includes(feature.key)),
-          ).length;
-          const isActive = activeCategory === category.key;
-
-          return (
-            <button
-              key={category.key}
-              type="button"
-              aria-pressed={isActive}
-              onClick={() => setActiveCategory(category.key)}
-              className={`flex shrink-0 snap-start items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition sm:shrink ${isActive ? "border-primary/40 bg-primary/5 shadow-sm ring-1 ring-primary/20" : "bg-card hover:border-primary/20 hover:bg-primary/5/40"}`}
-            >
-              <span className="whitespace-nowrap text-xs font-bold sm:text-sm">
-                {category.label}
-              </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isActive ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+    <section aria-label="Find a feature" className="flex items-center gap-2">
+      <SearchInput
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder="What would you like to improve?"
+        label="Search features"
+        className="w-full sm:w-64 sm:flex-none"
+      />
+      <MultiSelectDropdown
+        label="Categories"
+        allLabel="All features"
+        selected={activeCategory}
+        onChange={setActiveCategory}
+        options={FEATURE_CATEGORIES.filter((category) => category.featureKeys).map((category) => ({
+          id: category.key,
+          name: category.label,
+          count: countFor(category),
+        }))}
+      />
     </section>
   );
 }
