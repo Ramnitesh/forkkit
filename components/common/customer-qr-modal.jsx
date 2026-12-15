@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { Crown, Download, Loader2, ScanLine } from "lucide-react";
 import Modal from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { getReadableColor } from "@/lib/utils";
 import { toTitleCase } from "@/lib/core/title-case.mjs";
 import { buildCustomerQrCode } from "@/lib/pos/customer-qr.mjs";
 
@@ -27,7 +28,12 @@ export function CustomerQrModal({
   textColor,
 }) {
   const [image, setImage] = useState("");
+  const [layout, setLayout] = useState("horizontal");
+  const vertical = layout === "vertical";
   const code = givenCode || buildCustomerQrCode(customer?.id);
+  /* The hero is always the business's own colour, wherever the card opens. */
+  const heroColor = color || business?.primaryColor || "#111827";
+  const heroText = color && textColor ? textColor : getReadableColor(heroColor);
 
   useEffect(() => {
     if (!open || !code) return undefined;
@@ -43,7 +49,6 @@ export function CustomerQrModal({
     };
   }, [open, code]);
 
-  const initials = (customer?.name || customer?.phone || "?").slice(0, 1).toUpperCase();
   const fileName = `${(customer?.name || "customer").replace(/\s+/g, "-")}-qr.png`;
 
   return (
@@ -53,6 +58,8 @@ export function CustomerQrModal({
       title="Customer QR"
       description="Scan at the POS to add this customer to a bill."
       maxWidth="max-w-sm"
+      /* Opens from the storefront menu drawer (z-[200]); sit above it. */
+      layerClass="z-[250]"
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -66,56 +73,78 @@ export function CustomerQrModal({
         </>
       }
     >
-      <div className="mx-auto w-full max-w-64 overflow-hidden rounded-3xl border border-border bg-card shadow-lg">
-        <div
-          className="flex flex-col items-center gap-2 bg-primary px-5 pb-10 pt-5 text-primary-foreground"
-          style={color ? { backgroundColor: color, color: textColor } : undefined}
-        >
+      <div className="mx-auto mb-3 flex w-fit rounded-lg border border-border p-0.5 text-xs font-medium">
+        {[
+          ["horizontal", "Horizontal"],
+          ["vertical", "Vertical"],
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={layout === value}
+            onClick={() => setLayout(value)}
+            className={`rounded-md px-3 py-1 ${layout === value ? "bg-foreground text-background" : "text-muted-foreground"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* A standard bank-card shape: 85.6 x 54 mm, landscape or portrait. */}
+      <div
+        className={`mx-auto flex w-full flex-col justify-between overflow-hidden rounded-2xl p-4 shadow-lg ${vertical ? "max-w-[14rem]" : "max-w-[22rem]"}`}
+        style={{
+          aspectRatio: vertical ? "54 / 85.6" : "85.6 / 54",
+          backgroundColor: heroColor,
+          color: heroText,
+        }}
+      >
+        <div className={`flex items-center gap-2 ${vertical ? "flex-col text-center" : ""}`}>
           {business?.logo ? (
             <img
               src={business.logo}
               alt=""
-              className="h-10 w-10 rounded-xl bg-white object-cover"
+              className={`shrink-0 rounded-lg bg-white object-cover ${vertical ? "h-10 w-10" : "h-8 w-8"}`}
             />
           ) : null}
-          <div className="max-w-full truncate text-sm font-bold tracking-wide">
+          <div className="max-w-full min-w-0 truncate text-sm font-bold tracking-wide">
             {toTitleCase(business?.name) || "Your Business"}
           </div>
         </div>
 
-        <div className="-mt-7 flex flex-col items-center px-5 pb-5">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full border-4 border-card bg-muted text-xl font-bold text-foreground">
-            {initials}
+        <div className={`flex gap-3 ${vertical ? "flex-col items-center text-center" : "items-end justify-between"}`}>
+          <div className={`min-w-0 ${vertical ? "w-full" : "flex-1"} order-2 ${vertical ? "" : "order-1"}`}>
+            <h3 className="truncate text-base font-bold leading-tight">
+              {toTitleCase(customer?.name) || "Unnamed Customer"}
+            </h3>
+
+            {membership ? (
+              <div className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 px-2.5 py-0.5 text-[10px] font-bold text-amber-950 shadow-sm">
+                <Crown className="h-3 w-3 shrink-0" />
+                <span className="truncate">{toTitleCase(membership.planName)} Member</span>
+              </div>
+            ) : null}
+
+            {membership?.expiresAt ? (
+              <p className="mt-1 text-[10px] opacity-80">
+                Valid Until {formatDate(membership.expiresAt)}
+              </p>
+            ) : null}
+
+            <p className={`mt-1.5 flex items-center gap-1 text-[10px] opacity-80 ${vertical ? "justify-center" : ""}`}>
+              <ScanLine className="h-3 w-3" /> Scan At The Counter
+            </p>
           </div>
 
-          <h3 className="mt-2 max-w-full truncate text-base font-bold text-foreground">
-            {toTitleCase(customer?.name) || "Unnamed Customer"}
-          </h3>
-
-          {membership ? (
-            <div className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 px-3 py-1 text-[11px] font-bold text-amber-950 shadow-sm">
-              <Crown className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{toTitleCase(membership.planName)} Member</span>
-            </div>
-          ) : null}
-
-          <div className="mt-4 flex h-44 w-44 items-center justify-center rounded-2xl border border-border bg-white p-2">
+          <div
+            className={`order-1 flex shrink-0 items-center justify-center rounded-xl bg-white p-1.5 ${vertical ? "h-32 w-32" : "order-2 h-24 w-24"}`}
+          >
             {image ? (
               <img src={image} alt={`QR code of ${customer?.name || "customer"}`} className="h-full w-full" />
             ) : (
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <Loader2 className="h-5 w-5 animate-spin text-neutral-500" />
             )}
           </div>
-
-          <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <ScanLine className="h-3.5 w-3.5" /> Scan At The Counter
-          </p>
-
-          {membership?.expiresAt ? (
-            <p className="mt-1 text-[10px] text-muted-foreground">
-              Valid Until {formatDate(membership.expiresAt)}
-            </p>
-          ) : null}
         </div>
       </div>
     </Modal>

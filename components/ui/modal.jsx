@@ -26,6 +26,7 @@ export default function Modal({
   footer,
   maxWidth = "max-w-2xl",
   className,
+  layerClass = "z-[100]",
   bodyClassName,
   headerClassName,
   footerClassName,
@@ -115,14 +116,15 @@ export default function Modal({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
           onClick={handleBackdropClick}
-          className="fixed inset-0 z-[100] bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+          className={cn("fixed inset-0 bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0", layerClass)}
         />
 
         <DialogPrimitive.Content
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
           className={cn(
-            "fixed left-1/2 top-1/2 z-[100] flex max-h-[90dvh] w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-background p-0 shadow-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:w-full",
+            "fixed left-1/2 top-1/2 flex max-h-[90dvh] w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-background p-0 shadow-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:w-full",
+            layerClass,
             maxWidth,
             className,
           )}
