@@ -44,7 +44,7 @@ export const FEATURE_CATEGORIES = [
     key: "customers",
     label: "Customer growth",
     description: "Build loyalty, offer memberships, and encourage referrals.",
-    featureKeys: ["customers", "customerWallet", "membership", "coupons"],
+    featureKeys: ["customers", "customerWallet", "membership", "coupons", "customerQr"],
   },
   {
     key: "sales",

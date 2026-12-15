@@ -17,6 +17,8 @@ import { CustomerOrders } from "@/components/business/customer-detail/orders-car
 import { WalletHistory } from "@/components/business/customer-detail/wallet-history";
 import { MembershipDialogs } from "@/components/business/customer-detail/membership-dialogs";
 import { statusOf } from "@/components/business/customer-detail/format";
+import { CustomerQrCard } from "@/components/common/customer-qr-card";
+import { buildCustomerQrCode } from "@/lib/pos/customer-qr.mjs";
 import ListSkeleton from "@/components/common/list-skeleton";
 import StatusBadge from "@/components/common/status-badge";
 
@@ -45,6 +47,8 @@ export default function CustomerDetailsPage() {
   const walletEnabled = enabledModules
     ? enabledModules.includes("customerWallet")
     : true;
+
+  const qrEnabled = enabledModules?.includes("customerQr") === true;
 
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -342,6 +346,14 @@ export default function CustomerDetailsPage() {
         startEditing={startEditing}
         toggleActive={toggleActive}
       />
+
+      {qrEnabled && (
+        <CustomerQrCard
+          code={buildCustomerQrCode(customer.id)}
+          name={customer.name}
+          hint="Scan this at the POS to add this customer to a bill."
+        />
+      )}
 
       <CustomerMetrics
         customer={customer}

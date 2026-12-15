@@ -71,6 +71,11 @@ export const FEATURE_MESSAGING = {
     benefit:
       "Reward customers with wallet credit when friends they refer complete an order or booking.",
   },
+  customerQr: {
+    title: "Find Customers with One Scan",
+    benefit:
+      "Add a customer to a POS bill with one scan. No need to say a phone number out loud at the counter.",
+  },
   seo: {
     title: "Get Found on Google",
     benefit:

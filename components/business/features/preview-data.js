@@ -305,6 +305,20 @@ export const FEATURE_PREVIEWS = {
       ],
     ],
   },
+  customerQr: {
+    section: "Customer QR",
+    title: "Find a customer with one scan",
+    stats: [
+      ["1 scan", "To add a customer"],
+      ["Every", "Customer has a QR"],
+      ["Private", "No number said aloud"],
+    ],
+    rows: [
+      ["Asha Rao", "QR profile ready to scan", "Ready", "QrCode"],
+      ["POS scan", "Customer added to the bill", "Added", "Check"],
+      ["Store account", "Customer shows their QR", "Shown", "Package"],
+    ],
+  },
   seo: {
     section: "Search listing",
     title: "Show up when people search for you",

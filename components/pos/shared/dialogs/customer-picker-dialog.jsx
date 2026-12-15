@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/dialog";
 import { inr } from "@/components/pos/shared/pos-utils";
 import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
+import { parseCustomerQrCode } from "@/lib/pos/customer-qr.mjs";
+import { CustomerQrScanner } from "./customer-qr-scanner";
 import { useDiscardGuard } from "./use-discard-guard";
 import { ConfirmDialog } from "./confirm-dialog";
 
@@ -34,6 +36,8 @@ export function CustomerPickerDialog({
   customersEnabled,
   onSelect,
   searchCustomers,
+  qrEnabled = false,
+  findCustomerById = null,
   /*
    * The optional order details this bill can carry - where it happens,
    * when, and any note. They live on the WORKSPACE's order state (the same
@@ -94,6 +98,27 @@ export function CustomerPickerDialog({
     };
   }, [open, query, customersEnabled, searchCustomers]);
 
+  /* Resolve a scanned customer QR and put that customer on the bill. */
+  const pickScannedCode = async (code) => {
+    const id = parseCustomerQrCode(code);
+
+    if (!id) {
+      toast.error("That is not a customer QR code");
+      return;
+    }
+
+    const customer = await findCustomerById?.(id);
+
+    if (!customer) {
+      toast.error("No customer matches that QR code");
+      return;
+    }
+
+    onSelect(customer);
+    onOpenChange(false);
+    toast.success(`Added ${customer.name || customer.phone || "customer"}`);
+  };
+
   const addManual = () => {
     if (!name.trim() && !phone.trim()) {
       toast.error("Enter a name or phone number");
@@ -133,11 +158,27 @@ export function CustomerPickerDialog({
               <Input
                 autoFocus
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search name, phone or email"
+                onChange={(event) => {
+                  const value = event.target.value;
+
+                  /* A hardware scanner types the code and presses Enter. */
+                  if (qrEnabled && parseCustomerQrCode(value)) {
+                    pickScannedCode(value);
+                    return;
+                  }
+
+                  setQuery(value);
+                }}
+                placeholder={
+                  qrEnabled
+                    ? "Search name, phone or email, or scan a QR"
+                    : "Search name, phone or email"
+                }
                 className="h-10 pl-9"
               />
             </div>
+
+            {qrEnabled && <CustomerQrScanner onCode={pickScannedCode} />}
 
             <div className="max-h-[280px] space-y-1 overflow-y-auto">
               {loading ? (

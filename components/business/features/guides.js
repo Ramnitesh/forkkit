@@ -163,6 +163,21 @@ export const FEATURE_GUIDES = {
       "Wallet credits when a referred customer completes an order or booking",
     ],
   },
+  customerQr: {
+    bestFor:
+      "Choose this if you want to find a returning customer at the counter quickly, without anyone saying their phone number out loud.",
+    helps:
+      "Every customer gets a QR profile. Scan it in the POS to add them to the bill in a second. Customers no longer have to call out their name or phone number at a busy counter.",
+    example:
+      "A regular shows the QR from their store account. You scan it and their wallet and membership load at once, and nobody nearby hears their number.",
+    includes: [
+      "Privacy at the counter: no need to say or write a phone number or name",
+      "The QR holds only a customer reference, not their phone, name or balance",
+      "QR profile on each customer's page in your dashboard",
+      "QR profile in the customer's store account",
+      "Scan to add the customer in the POS, with a camera or a barcode scanner",
+    ],
+  },
   seo: {
     bestFor:
       "Choose this if you want new customers to find your store and products on Google.",

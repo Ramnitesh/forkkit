@@ -201,9 +201,11 @@ export default function CustomerAccountPage() {
          * an order, and the avatar in the corner is drawn from the same copy
          * - two writers to one key is how those two start disagreeing.
          */
-        adoptSession({ accessToken: stored.token, customer: data.customer });
+        const withQr = { ...data.customer, qrCode: data.customerQr || null };
 
-        setCustomer({ ...data.customer, _slug: slug });
+        adoptSession({ accessToken: stored.token, customer: withQr });
+
+        setCustomer({ ...withQr, _slug: slug });
       }
     } catch {
       /* offline - keep cached copy */

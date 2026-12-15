@@ -46,6 +46,9 @@ export async function GET(request) {
 
     const source = String(url.searchParams.get("source") || "");
 
+    /* The POS resolves a scanned customer QR to one customer by id. */
+    const idFilter = String(url.searchParams.get("id") || "").trim();
+
     const conditions = [
       `c."tenantId" = $1`,
       `(
@@ -57,6 +60,12 @@ export async function GET(request) {
     ];
 
     const params = [user.tenantId, q, like];
+
+    if (idFilter) {
+      params.push(idFilter);
+
+      conditions.push(`c.id = $${params.length}`);
+    }
 
     if (status === "active" || status === "inactive") {
       conditions.push(

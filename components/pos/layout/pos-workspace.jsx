@@ -47,8 +47,7 @@ import {
   PaymentSuccessDialog,
   ConfirmDialog,
 } from "@/components/pos/shared/pos-dialogs";
-import { searchCustomers } from "@/lib/pos/api";
-import PosProductOptionsDialog from "@/components/pos/catalog/pos-product-options-dialog";
+import { findCustomerById, searchCustomers } from "@/lib/pos/api";import PosProductOptionsDialog from "@/components/pos/catalog/pos-product-options-dialog";
 import { resolvePaymentSettings } from "@/lib/payments/payment-settings";
 import { StatusDialog } from "@/components/pos/workspace/status-dialog";
 import { UnsavedPill } from "@/components/pos/workspace/unsaved-pill";
@@ -621,6 +620,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         customersEnabled={modules.includes("customers")}
         onSelect={selectCustomer}
         searchCustomers={searchCustomers}
+        qrEnabled={modules.includes("customerQr")}
+        findCustomerById={findCustomerById}
         posAddress={posAddress}
         onPosAddressChange={setPosAddress}
         posSchedule={posSchedule}

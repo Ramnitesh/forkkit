@@ -17,6 +17,7 @@ import {
   Check,
   Clock3,
   Search,
+  QrCode,
 } from "lucide-react";
 
 export const ICONS = {
@@ -38,4 +39,5 @@ export const ICONS = {
   Check,
   Clock3,
   Search,
+  QrCode,
 };
