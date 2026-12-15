@@ -142,7 +142,7 @@ export async function messagingPost(context) {
       return json(
         {
           error:
-            "WhatsApp messaging is not configured. Set HEXATECH_PLATFORM_URL and MESSAGING_API_KEY.",
+            "WhatsApp messaging is not configured. Set HEXATECH_PLATFORM_URL and HEXATECH_PLATFORM_API_KEY.",
         },
         503,
       );
