@@ -14,6 +14,7 @@ import Modal from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import FormField from "@/components/common/form-field";
 import DataList from "@/components/common/data-list";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import { InventoryStats, filterInventory } from "@/components/business/inventory/inventory-stats";
 import StatusBadge from "@/components/common/status-badge";
 import SelectField from "@/components/common/select-field";
@@ -137,6 +138,8 @@ export default function BusinessInventoryPage() {
       );
     };
   }, [canAddInventoryItem]);
+
+  const itemPages = useClientPagination(filterInventory(data?.items || [], statFilter), statFilter);
 
   if (loading || !data) {
     return (
@@ -437,7 +440,9 @@ export default function BusinessInventoryPage() {
 
       <DataList
         columns={columns}
-        rows={filterInventory(items, statFilter)}
+        rows={itemPages.pageRows}
+        pagination={itemPages.pagination}
+        itemLabel="items"
         rowActions={(item) => [
           { label: "Adjust", icon: SlidersHorizontal, onSelect: () => openAdjust(item) },
           { label: "Stock history", icon: History, onSelect: () => openHistory(item) },

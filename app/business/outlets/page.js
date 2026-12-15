@@ -13,6 +13,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 import DataList from "@/components/common/data-list";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import StatusBadge from "@/components/common/status-badge";
 import Modal from "@/components/ui/modal";
 import FormField from "@/components/common/form-field";
@@ -62,6 +63,8 @@ export default function BusinessOutletsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const outletPages = useClientPagination(data?.outlets || []);
 
   if (loading || !data) {
     return (
@@ -290,7 +293,9 @@ export default function BusinessOutletsPage() {
 
       <DataList
         columns={columns}
-        rows={outlets}
+        rows={outletPages.pageRows}
+        pagination={outletPages.pagination}
+        itemLabel="outlets"
         rowActions={(outlet) => [
           { label: "Edit", icon: Pencil, onSelect: () => openEdit(outlet) },
           { label: outlet.isActive ? "Disable" : "Enable", icon: Power, onSelect: () => toggleActive(outlet) },

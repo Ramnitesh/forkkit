@@ -105,9 +105,11 @@ export function MemberCard({ member, me, outlets }) {
     <div className="flex items-start gap-2.5">
       <Avatar member={member} />
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-start justify-between gap-2">
           <Name member={member} me={me} />
-          <Role member={member} />
+          <div className="shrink-0">
+            <Role member={member} />
+          </div>
         </div>
         <Contact member={member} />
         <div>

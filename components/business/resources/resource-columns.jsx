@@ -83,14 +83,17 @@ export const RESOURCE_COLUMNS = [
 export function ResourceCard({ resource }) {
   return (
     <div className="space-y-1">
-      <Identity resource={resource} />
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-[2.875rem] text-xs text-muted-foreground">
-        <span className="capitalize">
-          {[resource.type, capacityText(resource), priceText(resource), bookingsText(resource)]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-        {!resource.isActive && <Status resource={resource} />}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <Identity resource={resource} />
+        </div>
+        <div className="shrink-0">
+          <Status resource={resource} />
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-3 pl-[2.875rem] text-xs text-muted-foreground">
+        <span className="min-w-0 capitalize">{[resource.type, capacityText(resource)].filter(Boolean).join(" · ")}</span>
+        <span className="shrink-0 text-right">{[priceText(resource), bookingsText(resource)].filter(Boolean).join(" · ")}</span>
       </div>
     </div>
   );

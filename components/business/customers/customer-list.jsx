@@ -147,14 +147,21 @@ export function CustomerCard({ customer }) {
   return (
     <div className="flex items-center gap-2">
       <div className="min-w-0 flex-1">
-        <Profile customer={customer} />
-        <p className="mt-2 text-xs text-muted-foreground">Last seen {formatTimeAgo(lastSeenOf(customer))}</p>
-        <p className="mt-1 text-xs font-semibold text-foreground">
-          {customer.ordersCount || 0} orders · {inr(customer.lifetimeSpend)} spent
-        </p>
-        <p className="mt-1 text-xs font-semibold text-primary">
-          {inr(customer.walletBalance)} wallet · {customer.points || 0} pts
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <Profile customer={customer} />
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="text-sm font-semibold text-primary">{inr(customer.walletBalance)}</p>
+            <p className="text-xs text-muted-foreground">{customer.points || 0} pts</p>
+          </div>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+          <p className="text-muted-foreground">Last seen {formatTimeAgo(lastSeenOf(customer))}</p>
+          <p className="text-right font-semibold text-foreground">
+            {customer.ordersCount || 0} orders · {inr(customer.lifetimeSpend)}
+          </p>
+        </div>
       </div>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
     </div>

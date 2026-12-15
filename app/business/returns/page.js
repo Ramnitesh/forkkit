@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -73,10 +73,28 @@ export default function BusinessReturnsPage() {
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  // Open requests across every page, for the "Requested" chip.
+  const [pendingCount, setPendingCount] = useState(0);
 
   // The request currently being resolved, and the note typed for it.
   const [resolving, setResolving] = useState("");
   const [noteDraft, setNoteDraft] = useState({});
+
+  const loadPending = useCallback(async () => {
+    const token = localStorage.getItem("indocia-token");
+    if (!token) return;
+
+    try {
+      const res = await fetch("/api/business/returns?status=requested&limit=1", {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) setPendingCount(Number(data.total || 0));
+    } catch {
+      // The chip just shows no count.
+    }
+  }, []);
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
@@ -119,6 +137,10 @@ export default function BusinessReturnsPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    loadPending();
+  }, [loadPending]);
+
   const resolve = async (request, status) => {
     const token = localStorage.getItem("indocia-token");
 
@@ -160,17 +182,13 @@ export default function BusinessReturnsPage() {
             : row,
         ),
       );
+      loadPending();
     } catch (e) {
       toast.error(e.message || "Could not update the request");
     } finally {
       setResolving("");
     }
   };
-
-  const pendingCount = useMemo(
-    () => returns.filter((row) => row.status === "requested").length,
-    [returns],
-  );
 
   return (
     <div className="mx-auto max-w-4xl pb-10">

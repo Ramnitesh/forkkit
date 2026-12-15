@@ -26,20 +26,39 @@ function openOn(row, onRowClick) {
   };
 }
 
-/* What a phone shows when a list has no card of its own: the first column, then label and value pairs. */
+const isRight = (column) => /\btext-right\b/.test(column.className || "");
+
+/*
+ * What a phone shows when a list has no card of its own, laid out like the product and
+ * order rows and kept balanced: the first column on the left, one column on the right
+ * (the right-aligned one, else the last), and the rest spread evenly across a second
+ * row, the first at the left edge and the last at the right edge.
+ */
 function DefaultCard({ columns, row }) {
-  const [first, ...rest] = columns;
+  const usable = columns.filter((column) => column.cell && !ACTION_KEYS.has(column.key));
+  const [first, ...rest] = usable;
+  if (!first) return null;
+  const end = rest.find(isRight) || (rest.length > 1 ? rest[rest.length - 1] : null);
+  const details = rest.filter((column) => column !== end);
   return (
     <>
-      {first.cell(row)}
-      <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
-        {rest.map((column) => (
-          <div key={column.key} className="min-w-0">
-            <dt className="text-muted-foreground">{column.header}</dt>
-            <dd className="mt-0.5 break-words text-foreground">{column.cell(row)}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">{first.cell(row)}</div>
+        {end && <div className="max-w-[45%] shrink-0 text-right">{end.cell(row)}</div>}
+      </div>
+      {details.length > 0 && (
+        <dl className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5 text-xs">
+          {details.map((column, index) => (
+            <div
+              key={column.key}
+              className={cn("min-w-0", index === details.length - 1 && details.length > 1 && "text-right")}
+            >
+              <dt className="text-muted-foreground">{column.header}</dt>
+              <dd className="mt-0.5 break-words text-foreground">{column.cell(row)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </>
   );
 }
