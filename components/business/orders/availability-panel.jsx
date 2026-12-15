@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft, Plus, Pencil, CalendarDays, CalendarClock } from "lucide-react";
-import Link from "next/link";
+import { ArrowLeft, Plus, CalendarDays, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function AvailabilityPanel({
@@ -23,8 +22,8 @@ export function AvailabilityPanel({
     <div className="relative overflow-hidden border-b border-border bg-gradient-to-br from-slate-50 via-white to-orange-50/60 px-5 pb-5 pt-4 sm:px-6">
       <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-rose-500 to-orange-400" />
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
           {/* BACK - return to the all-resources directory */}
           <button
             type="button"
@@ -117,7 +116,7 @@ export function AvailabilityPanel({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {canCreateResourceBookings && selectedResource && (
             <Button
               type="button"
@@ -126,23 +125,13 @@ export function AvailabilityPanel({
               onClick={() =>
                 openCreateBookingForResource(selectedResource)
               }
-              className="h-9 rounded-xl bg-primary text-primary-foreground px-3 text-xs text-primary-foreground shadow-none hover:bg-primary/90"
+              aria-label="New booking"
+              title="New booking"
+              className="h-9 w-9 rounded-xl bg-primary p-0 text-xs text-primary-foreground shadow-none hover:bg-primary/90 sm:w-auto sm:px-3"
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              New booking
+              <Plus className="h-4 w-4 sm:mr-1.5 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">New booking</span>
             </Button>
-          )}
-
-          {canEditResources && selectedResource && (
-            <Link
-              href={`/business/resources?edit=${encodeURIComponent(
-                selectedResource.id,
-              )}`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-none transition bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              Edit resource
-            </Link>
           )}
         </div>
       </div>

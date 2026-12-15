@@ -12,6 +12,10 @@ export function useRegisterControls({
   loadOrderId,
   loading,
   beginNewPos,
+  startNewPos,
+  bookingMode,
+  resources,
+  addResource,
   searchParams,
   router,
   charging,
@@ -52,17 +56,44 @@ export function useRegisterControls({
 
     if (freshEntryHandled.current || loadOrderId || loading) return;
     freshEntryHandled.current = true;
-    beginNewPos();
+
+    /*
+     * Arriving from a resource's + button: open a booking register with that
+     * resource already on the bill instead of asking which kind of POS.
+     */
+    const resourceId = searchParams.get("resourceId");
+    const resource = resourceId
+      ? (resources || []).find((item) => item.id === resourceId)
+      : null;
+
+    if (resource) {
+      startNewPos(bookingMode);
+      addResource(resource);
+    } else {
+      beginNewPos();
+    }
 
     const params = new URLSearchParams(searchParams.toString());
     params.delete("newOrder");
+    params.delete("resourceId");
 
     const query = params.toString();
 
     router.replace(query ? `/business/orders?${query}` : "/business/orders", {
       scroll: false,
     });
-  }, [beginNewPos, freshEntry, loadOrderId, loading, router, searchParams]);
+  }, [
+    addResource,
+    beginNewPos,
+    bookingMode,
+    freshEntry,
+    loadOrderId,
+    loading,
+    resources,
+    router,
+    searchParams,
+    startNewPos,
+  ]);
 
   const handleClearCart = useCallback(() => {
     if (charging) return;

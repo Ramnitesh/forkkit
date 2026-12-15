@@ -1,4 +1,4 @@
-import { Utensils, BedDouble, Armchair, Car, Monitor, CalendarClock } from "lucide-react";
+import { Utensils, BedDouble, Bed, Armchair, Car, Monitor, CalendarClock, Box } from "lucide-react";
 import { stayDetailsFromOrder } from "@/lib/bookings/stay-details";
 import { formatTimeShort } from "@/lib/business/business-hours";
 import { parseBookingMoment, getBookingEndMoment } from "./booking-time";
@@ -7,12 +7,12 @@ import { formatCalendarDate, formatTime, sameDay } from "./format";
 export const RESOURCE_TYPE_META = {
   table: { label: "Table", icon: Utensils },
   room: { label: "Room", icon: BedDouble },
-  bed: { label: "Bed", icon: BedDouble },
+  bed: { label: "Bed", icon: Bed },
   seat: { label: "Seat", icon: Armchair },
   chair: { label: "Chair", icon: Armchair },
   parking: { label: "Parking", icon: Car },
   workstation: { label: "Workstation", icon: Monitor },
-  other: { label: "Other", icon: Armchair },
+  other: { label: "Other", icon: Box },
   appointment: { label: "Appointment", icon: CalendarClock },
 };
 

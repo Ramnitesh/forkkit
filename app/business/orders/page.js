@@ -7,23 +7,18 @@ import PosWorkspace from "@/components/pos/layout/pos-workspace";
 import { useOrdersState } from "@/components/business/orders/use-orders-state";
 import { useOrderQuery } from "@/components/business/orders/use-order-query";
 import { useFilterActions } from "@/components/business/orders/use-filter-actions";
-import { useCreateFormState } from "@/components/business/orders/use-create-form-state";
 import { useTeamState } from "@/components/business/orders/use-team-state";
 import { useResourceViewState } from "@/components/business/orders/use-resource-view-state";
 import { useResourceBrowseState } from "@/components/business/orders/use-resource-browse-state";
-import { useCreateChoices } from "@/components/business/orders/use-create-choices";
 import { useCreateData } from "@/components/business/orders/use-create-data";
 import { useResourceData } from "@/components/business/orders/use-resource-data";
 import { usePermissions } from "@/components/business/orders/use-permissions";
-import { useCreateEffects } from "@/components/business/orders/use-create-effects";
 import { useDeleteDialogState } from "@/components/business/orders/use-delete-dialog-state";
 import { useOrderLoading } from "@/components/business/orders/use-order-loading";
 import { useStageSummary } from "@/components/business/orders/use-stage-summary";
-import { createDialogActions } from "@/components/business/orders/create-dialog-actions";
 import { useVisibleOrders } from "@/components/business/orders/use-visible-orders";
 import { useResourceRecords } from "@/components/business/orders/use-resource-records";
 import { createRecordDelete } from "@/components/business/orders/delete-record";
-import { createOrderActions } from "@/components/business/orders/create-order-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { TypeTabs } from "@/components/business/orders/type-tabs";
@@ -34,10 +29,7 @@ import { FilterToolbar } from "@/components/business/orders/filter-toolbar";
 import { ResourceDirectory } from "@/components/business/orders/resource-directory";
 import { OrderList } from "@/components/business/orders/order-list";
 import { ResourceBookings } from "@/components/business/orders/resource-bookings";
-import { CreateOrderDialog } from "@/components/business/orders/create-order-dialog";
-import ServiceProductPicker from "@/components/business/orders/ServiceProductPicker";
 import { resolveProductMessage } from "@/lib/messaging/product-message";
-import { CustomerPickerDialog } from "@/components/business/orders/customer-picker-dialog";
 
 export default function BusinessOrders() {
   const router = useRouter();
@@ -76,23 +68,27 @@ function OrdersWorkspace() {
   Object.assign(workspace, useOrdersState());
   Object.assign(workspace, useOrderQuery(workspace));
   Object.assign(workspace, useFilterActions(workspace));
-  Object.assign(workspace, useCreateFormState());
   Object.assign(workspace, useTeamState());
   Object.assign(workspace, useResourceViewState(workspace));
   Object.assign(workspace, useResourceBrowseState());
-  Object.assign(workspace, useCreateChoices());
   useCreateData(workspace);
   Object.assign(workspace, useResourceData(workspace));
   Object.assign(workspace, usePermissions(workspace));
-  useCreateEffects(workspace);
   Object.assign(workspace, useDeleteDialogState());
   Object.assign(workspace, useOrderLoading(workspace));
   Object.assign(workspace, useStageSummary(workspace));
-  Object.assign(workspace, createDialogActions(workspace));
   Object.assign(workspace, useVisibleOrders(workspace));
   Object.assign(workspace, useResourceRecords(workspace));
   Object.assign(workspace, createRecordDelete(workspace));
-  Object.assign(workspace, createOrderActions(workspace));
+
+  /* The + on a resource opens the POS register with that resource on the bill. */
+  const openCreateBookingForResource = (resource) => {
+    if (!resource?.id) return;
+
+    router.push(
+      `/business/orders?view=pos&newOrder=1&resourceId=${encodeURIComponent(resource.id)}`,
+    );
+  };
 
   const {
     tenantInfo,
@@ -133,20 +129,8 @@ function OrdersWorkspace() {
     setPage,
     setPageSize,
     clearFilters,
-    catalogProducts,
-    catalogCategories,
-    pickerOpen,
-    setPickerOpen,
-    pickerTarget,
-    setPickerTarget,
-    createOpen,
-    setCreateOpen,
-    creating,
-    createForm,
-    setCreateForm,
     me,
     resourcesEnabled,
-    staffList,
     resourceList,
     unmappedResource,
     selectedResource,
@@ -194,27 +178,6 @@ function OrdersWorkspace() {
     setResourceSort,
     resourceDetailRef,
     resourceNow,
-    customerQuery,
-    setCustomerQuery,
-    customerResults,
-    customerSearching,
-    customerPickerFor,
-    setCustomerPickerFor,
-    customerPickerOpen,
-    setCustomerPickerOpen,
-    createStaffId,
-    setCreateStaffId,
-    createResourceIds,
-    setCreateResourceIds,
-    createCustomerId,
-    setCreateCustomerId,
-    createAvailability,
-    availabilityChecking,
-    useCreateMembership,
-    setUseCreateMembership,
-    createCustomerMembership,
-    setCreateCustomerMembership,
-    canAssignStaff,
     canEditResources,
     statusConfig,
     staffNameById,
@@ -226,16 +189,9 @@ function OrdersWorkspace() {
     stageCounts,
     workflowStages,
     isSalon,
-    recordCaps,
     canCreateResourceBookings,
     access,
     orderLabel,
-    bookingModes,
-    orderModes,
-    resourceNamesForIds,
-    openCreateBookingForResource,
-    applyCustomerPick,
-    removeCreateItem,
     activeStageDef,
     stageOrders,
     openOrder,
@@ -250,8 +206,6 @@ function OrdersWorkspace() {
     getTimeAgo,
     closeConfirmDelete,
     handleConfirmDelete,
-    addCreateItemFromCatalog,
-    submitCreateOrder,
   } = workspace;
 
   // ============================================================
@@ -478,68 +432,6 @@ function OrdersWorkspace() {
           staffNameById={staffNameById}
         />
       )}
-
-      {/* CREATE ORDER / APPOINTMENT DIALOG */}
-
-      <CreateOrderDialog
-        createOpen={createOpen}
-        setCreateOpen={setCreateOpen}
-        createForm={createForm}
-        recordCaps={recordCaps}
-        setCreateForm={setCreateForm}
-        resourcesEnabled={resourcesEnabled}
-        canAssignStaff={canAssignStaff}
-        staffList={staffList}
-        createStaffId={createStaffId}
-        setCreateStaffId={setCreateStaffId}
-        createAvailability={createAvailability}
-        availabilityChecking={availabilityChecking}
-        creating={creating}
-        submitCreateOrder={submitCreateOrder}
-        setCustomerPickerFor={setCustomerPickerFor}
-        setCustomerPickerOpen={setCustomerPickerOpen}
-        createCustomerId={createCustomerId}
-        setCreateCustomerId={setCreateCustomerId}
-        setCreateCustomerMembership={setCreateCustomerMembership}
-        setUseCreateMembership={setUseCreateMembership}
-        createCustomerMembership={createCustomerMembership}
-        useCreateMembership={useCreateMembership}
-        orderModes={orderModes}
-        bookingModes={bookingModes}
-        resourceList={resourceList}
-        createResourceIds={createResourceIds}
-        setCreateResourceIds={setCreateResourceIds}
-        resourceNamesForIds={resourceNamesForIds}
-        tenantInfo={tenantInfo}
-        removeCreateItem={removeCreateItem}
-        setPickerTarget={setPickerTarget}
-        setPickerOpen={setPickerOpen}
-      />
-
-      {/* SEARCHABLE CATALOG PICKER (create view) */}
-
-      <ServiceProductPicker
-        open={pickerOpen && pickerTarget === "create"}
-        onOpenChange={setPickerOpen}
-        products={catalogProducts}
-        categories={catalogCategories}
-        title={`Add ${recordCaps.isService ? "service" : "product"}`}
-        messageLabel={resolveProductMessage(tenantInfo || {}).label}
-        onSelect={addCreateItemFromCatalog}
-      />
-
-      <CustomerPickerDialog
-        open={customerPickerOpen && customerPickerFor === "create"}
-        onOpenChange={(next) => {
-          setCustomerPickerOpen(next);
-          if (!next) setCustomerPickerFor(null);
-        }}
-        query={customerQuery}
-        onQueryChange={setCustomerQuery}
-        results={customerResults}
-        searching={customerSearching}
-        onSelect={applyCustomerPick}
-      />
     </div>
   );
 }

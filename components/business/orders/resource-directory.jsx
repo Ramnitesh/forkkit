@@ -1,8 +1,7 @@
 "use client";
 
-import { Armchair, CheckCircle2, Clock, CalendarDays } from "lucide-react";
+import { Armchair } from "lucide-react";
 import { getResourceLiveState } from "./resource-state";
-import { inr } from "./format";
 import { ResourceFilters } from "./resource-filters";
 import { ResourceGrid } from "./resource-grid";
 
@@ -30,26 +29,7 @@ export function ResourceDirectory({
   openCreateBookingForResource,
 }) {
   return (
-    <section className="bg-card rounded-xl border border-border shadow-none overflow-hidden">
-      <div className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
-            <Armchair className="h-4 w-4 text-muted-foreground" />
-            Resources
-          </h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs">
-            <span className="sm:hidden">
-              Tap a resource to see bookings.
-            </span>
-            <span className="hidden sm:inline">
-              Live availability. Click a resource to see every booking,
-              appointment price and linked order. Bookings without a
-              resource sit under Other / Unmapped.
-            </span>
-          </p>
-        </div>
-      </div>
-
+    <section>
       {(() => {
         const directoryResources =
           Number(unmappedResource?.bookingsTotal || 0) > 0
@@ -86,18 +66,6 @@ export function ResourceDirectory({
         const inactiveResources = resourcesWithLiveState.filter(
           ({ resource, live }) =>
             !resource.isUnmapped && live.key === "inactive",
-        );
-        const occupiedPercent = activeResources.length
-          ? Math.round(
-              (inUseResources.length / activeResources.length) * 100,
-            )
-          : 0;
-        const dailyPotential = activeResources.reduce(
-          (total, { resource }) =>
-            total +
-            Math.max(0, Number(resource.price) || 0) *
-              Math.max(1, Number(resource.stockQty) || 1),
-          0,
         );
         const floors = [
           ...new Set(
@@ -153,11 +121,6 @@ export function ResourceDirectory({
                 ),
           );
 
-        const vacatedSummary = vacatedResources[0];
-        const vacatedTime = vacatedSummary?.live.detail?.replace(
-          /^Vacated\s+/,
-          "",
-        );
         const statusCounts = {
           available: availableCount,
           "in-use": inUseResources.length,
@@ -167,157 +130,6 @@ export function ResourceDirectory({
 
         return (
           <>
-            <div className="flex snap-x gap-2 overflow-x-auto border-b border-border bg-muted/50 p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>div]:w-[136px] [&>div]:min-w-[136px] [&>div]:shrink-0 [&>div]:snap-start [&>div]:p-2.5 [&>div>div>span]:hidden md:grid md:grid-cols-2 md:gap-2.5 md:overflow-visible md:p-3 md:[&>div]:w-auto md:[&>div]:min-w-0 md:[&>div]:p-3 md:[&>div>div>span]:flex xl:grid-cols-5">
-              <div className="rounded-xl border border-border bg-card p-3 shadow-none">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Total resources
-                    </p>
-                    <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
-                      {resourceList.length}
-                    </p>
-                    <p className="mt-1 hidden text-[10px] text-muted-foreground md:block">
-                      {floors.length
-                        ? floors.length === 1
-                          ? `Across ${floors[0]}`
-                          : `Across ${floors.length} floors`
-                        : "All locations"}
-                    </p>
-                  </div>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                    <Armchair className="h-4 w-4" />
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-success/30 bg-success-surface/60 p-3 shadow-none">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-success">
-                      Available now
-                    </p>
-                    <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
-                      {availableCount}
-                    </p>
-                    <p className="mt-1 hidden text-[10px] text-success md:block">
-                      Ready to book
-                    </p>
-                  </div>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-success-surface text-success">
-                    <CheckCircle2 className="h-4 w-4" />
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-info/30 bg-info-surface/70 p-3 shadow-none">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-info">
-                      In use
-                    </p>
-                    <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
-                      {inUseResources.length}
-                    </p>
-                    <p className="mt-1 hidden text-[10px] text-info md:block">
-                      Currently occupied
-                    </p>
-                  </div>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-info-surface text-info">
-                    <Clock className="h-4 w-4" />
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-primary/20 bg-primary/5/70 p-3 shadow-none">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">
-                      Vacated
-                    </p>
-                    <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
-                      {vacatedResources.length}
-                    </p>
-                    <p className="mt-1 hidden truncate text-[10px] text-warning-foreground md:block">
-                      {vacatedSummary
-                        ? `${vacatedSummary.resource.name} · ${vacatedTime}`
-                        : "None recently"}
-                    </p>
-                  </div>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Clock className="h-4 w-4" />
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-border bg-muted p-3 shadow-none">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Inactive
-                    </p>
-                    <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
-                      {inactiveResources.length}
-                    </p>
-                    <p className="mt-1 hidden text-[10px] text-muted-foreground md:block">
-                      Not taking bookings
-                    </p>
-                  </div>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                    <Armchair className="h-4 w-4" />
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 border-b border-border bg-muted/30 p-2.5 sm:gap-2.5 sm:p-3">
-              <div className="rounded-lg border border-info/30 bg-info-surface/50 p-2.5 sm:p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="w-full min-w-0">
-                    <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-info-foreground sm:text-[10px]">
-                      Today&apos;s occupancy
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-                      <span className="text-base font-bold leading-none text-foreground sm:text-lg">
-                        {occupiedPercent}%
-                      </span>
-                      <span className="text-[9px] font-medium text-muted-foreground sm:text-[10px]">
-                        {inUseResources.length}/{activeResources.length} in
-                        use
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-info-surface">
-                      <div
-                        className="h-full rounded-full bg-info-surface0 transition-all"
-                        style={{ width: `${occupiedPercent}%` }}
-                      />
-                    </div>
-                  </div>
-                  <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-info-surface text-info-foreground sm:flex">
-                    <CalendarDays className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </div>
-              <div className="rounded-lg border border-danger/30 bg-danger-surface/50 p-2.5 sm:p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-danger sm:text-[10px]">
-                      Est. revenue
-                    </p>
-                    <p className="mt-1 truncate text-base font-bold leading-none text-foreground sm:text-lg">
-                      {inr(dailyPotential)}
-                    </p>
-                    <p className="mt-1 text-[9px] text-muted-foreground sm:text-[10px]">
-                      Daily potential
-                    </p>
-                  </div>
-                  <span className="hidden h-7 w-7 items-center justify-center rounded-lg bg-danger-surface text-danger sm:flex">
-                    <span className="text-base font-semibold">₹</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
             <ResourceFilters
               resourceQuery={resourceQuery}
               setResourceQuery={setResourceQuery}
@@ -335,11 +147,10 @@ export function ResourceDirectory({
               resourceList={resourceList}
               statusCounts={statusCounts}
               setResourceSort={setResourceSort}
-              canEditResources={canEditResources}
             />
 
             {visibleResources.length === 0 && (
-              <div className="px-6 py-12 text-center">
+              <div className="mt-3 rounded-xl border border-dashed border-border px-6 py-12 text-center">
                 <Armchair className="mx-auto h-8 w-8 text-muted-foreground/60" />
                 <p className="mt-2 text-sm font-semibold text-foreground">
                   No resources found
@@ -359,7 +170,6 @@ export function ResourceDirectory({
                 openResourceBookings={openResourceBookings}
                 canCreateResourceBookings={canCreateResourceBookings}
                 openCreateBookingForResource={openCreateBookingForResource}
-                canEditResources={canEditResources}
               />
             )}
           </>

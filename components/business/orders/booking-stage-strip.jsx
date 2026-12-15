@@ -12,15 +12,7 @@ export function BookingStageStrip({
   setResourceStageFilter,
 }) {
   return (
-    <section className="rounded-xl border border-border bg-card p-3 shadow-none">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1 px-0.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Booking pipeline
-        </span>
-        <span className="text-[11px] text-muted-foreground/60">
-          Click a stage to filter
-        </span>
-      </div>
+    <section>
       <div
         ref={resourceStageStripRef}
         className="flex w-full gap-1 overflow-x-auto pb-1 pr-8 sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

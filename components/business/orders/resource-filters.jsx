@@ -1,7 +1,6 @@
 "use client";
 
-import { Search, Plus } from "lucide-react";
-import Link from "next/link";
+import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { FilterButton } from "@/components/common/filter-button";
 import {
@@ -31,10 +30,18 @@ export function ResourceFilters({
   resourceList,
   statusCounts,
   setResourceSort,
-  canEditResources,
 }) {
+  const chips = [
+    ["all", "All", resourceList.length],
+    ["available", "Available", statusCounts.available],
+    ["in-use", "In use", statusCounts["in-use"]],
+    ["vacated", "Vacated", statusCounts.vacated],
+  ];
+  const hasExtraFilters = floors.length > 1 || resourceTypes.length > 1;
+
   return (
-    <div className="flex items-center gap-2 border-b border-border p-3">
+    <div className="space-y-2.5">
+    <div className="flex items-center gap-2">
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/60" />
         <Input
@@ -46,6 +53,7 @@ export function ResourceFilters({
         />
       </div>
 
+      {hasExtraFilters && (
       <FilterButton
         open={resourceFiltersOpen}
         onOpenChange={setResourceFiltersOpen}
@@ -53,8 +61,6 @@ export function ResourceFilters({
           [
             resourceFloorFilter !== "all",
             resourceTypeFilter !== "all",
-            resourceStatusFilter !== "all",
-            resourceSort !== "name",
           ].filter(Boolean).length
         }
         contentClassName="space-y-3 p-3"
@@ -103,84 +109,39 @@ export function ResourceFilters({
           </Select>
         </div>
 
-        <div className="space-y-1.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Status
-          </div>
-          <Select
-            value={resourceStatusFilter}
-            onValueChange={setResourceStatusFilter}
-          >
-            <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
-              <SelectValue placeholder="All statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">
-                All ({resourceList.length})
-              </SelectItem>
-              <SelectItem value="available">
-                Available ({statusCounts.available})
-              </SelectItem>
-              <SelectItem value="in-use">
-                In use ({statusCounts["in-use"]})
-              </SelectItem>
-              <SelectItem value="vacated">
-                Vacated ({statusCounts.vacated})
-              </SelectItem>
-              <SelectItem value="inactive">
-                Inactive ({statusCounts.inactive})
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Sort
-          </div>
-          <Select
-            value={resourceSort}
-            onValueChange={setResourceSort}
-          >
-            <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
-              <SelectValue placeholder="Sort resources" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="name">Resource name</SelectItem>
-              <SelectItem value="price">
-                Price (high to low)
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
         <Button
           type="button"
           variant="outline"
           onClick={() => {
             setResourceFloorFilter("all");
             setResourceTypeFilter("all");
-            setResourceStatusFilter("all");
-            setResourceSort("name");
           }}
           className="h-9 w-full rounded-lg border-border text-xs text-muted-foreground"
         >
           Reset filters
         </Button>
       </FilterButton>
-
-      {canEditResources && (
-        <Button
-          asChild
-          variant="outline"
-          className="h-9 shrink-0 rounded-lg px-2.5 text-xs sm:px-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-        >
-          <Link href="/business/resources">
-            <Plus className="h-3.5 w-3.5 sm:mr-1.5" />
-            <span className="hidden sm:inline">Add resource</span>
-          </Link>
-        </Button>
       )}
+
+    </div>
+
+    <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {chips.map(([value, label, count]) => (
+        <button
+          key={value}
+          type="button"
+          onClick={() => setResourceStatusFilter(value)}
+          aria-pressed={resourceStatusFilter === value}
+          className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+            resourceStatusFilter === value
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-card text-muted-foreground hover:bg-muted"
+          }`}
+        >
+          {label} <span className="tabular-nums opacity-80">{count}</span>
+        </button>
+      ))}
+    </div>
     </div>
   );
 }
