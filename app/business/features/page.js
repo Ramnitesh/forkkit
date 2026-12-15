@@ -18,7 +18,7 @@ import { useCheckoutSummary } from "@/components/business/features/use-checkout-
 import { useFeatureSections } from "@/components/business/features/use-feature-sections";
 import { useSelectionCleanup } from "@/components/business/features/use-selection-cleanup";
 import { createFeatureActions } from "@/components/business/features/feature-actions";
-import { PageHeader } from "@/components/business/features/page-header";
+import { FeatureStats } from "@/components/business/features/feature-stats";
 import { FeatureTabs } from "@/components/business/features/feature-tabs";
 import { DiscoverToolbar } from "@/components/business/features/discover-toolbar";
 import { AwaitingToolbar } from "@/components/business/features/awaiting-toolbar";
@@ -218,8 +218,8 @@ export default function FeaturesPage() {
     <div
       className={`space-y-4 ${selected.length > 0 && !checkoutMode ? "pb-32" : "pb-8"}`}
     >
-      {!checkoutMode && (
-        <PageHeader />
+      {!checkoutMode && !loading && (
+        <FeatureStats features={features} purchasedFeatures={purchasedFeatures} pendingFeatures={pendingFeatures} />
       )}
 
       {/* Keep awaiting, discover, and purchased features in separate views. */}
