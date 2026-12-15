@@ -1,3 +1,4 @@
+import { derivedSkuSql } from "@/lib/catalog/sku-sql";
 import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
@@ -117,9 +118,18 @@ export async function GET(request, { params }) {
 
     if (term) {
       values.push(`%${term}%`);
-      conditions.push(
-        `(p.name ILIKE $${values.length} OR p.description ILIKE $${values.length} OR p.sku ILIKE $${values.length})`,
-      );
+      const like = `$${values.length}`;
+      const alternatives = [`p.name ILIKE ${like}`, `p.description ILIKE ${like}`, `p.sku ILIKE ${like}`];
+
+      /* The code printed on labels (CLO-CLAS-12) when the product has no SKU of its own. */
+      const code = term.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+      if (code.length >= 3) {
+        values.push(`%${code}%`);
+        alternatives.push(`(COALESCE(p.sku, '') = '' AND ${derivedSkuSql("p")} LIKE $${values.length})`);
+      }
+
+      conditions.push(`(${alternatives.join(" OR ")})`);
     }
 
     if (minPrice !== null) {
