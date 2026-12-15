@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Contact, Crown, Download, UserRound, Wallet } from "lucide-react";
+import { Contact, Crown, FileUp, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -395,7 +395,7 @@ export default function BusinessCustomersPage() {
           aria-label="Export customers"
           className="h-11 w-11 shrink-0 gap-0 p-0 sm:w-auto sm:gap-1.5 sm:px-3"
         >
-          <Download className="h-4 w-4" />
+          <FileUp className="h-4 w-4" />
           <span className="hidden sm:inline">Export</span>
         </Button>
       </div>
