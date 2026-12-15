@@ -20,7 +20,6 @@ import { MembershipDialogs } from "@/components/business/customer-detail/members
 import { statusOf } from "@/components/business/customer-detail/format";
 import { CustomerQrModal } from "@/components/common/customer-qr-modal";
 import ListSkeleton from "@/components/common/list-skeleton";
-import StatusBadge from "@/components/common/status-badge";
 
 function makeRequestKey() {
   return createId();
@@ -329,9 +328,6 @@ export default function CustomerDetailsPage() {
         >
           <ArrowLeft className="h-4 w-4" /> Customers
         </Link>
-        <StatusBadge tone={customer.isActive === false ? "danger" : "success"}>
-          {customer.isActive === false ? "Inactive" : "Active"}
-        </StatusBadge>
       </div>
 
       <CustomerProfileCard

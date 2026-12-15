@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Clock3, CreditCard, Crown } from "lucide-react";
+import { ChevronRight, Clock3, Crown, Wallet } from "lucide-react";
 
 import StatusBadge from "@/components/common/status-badge";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
@@ -102,29 +102,85 @@ function Profile({ customer }) {
   );
 }
 
+/* The table splits what the phone card keeps together, one fact per column. */
+function Person({ customer }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <ProfileCircle
+        name={customer.name}
+        phone={customer.phone}
+        className="h-10 w-10 shrink-0 rounded-2xl text-base"
+      />
+      <div className="min-w-0">
+        <p className="max-w-full truncate text-sm font-bold text-foreground">{customer.name || "Unnamed"}</p>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">{customer.phone || "No phone"}</p>
+      </div>
+    </div>
+  );
+}
+
 export const customerColumns = [
-  { key: "profile", header: "Customer profile", cell: (customer) => <Profile customer={customer} /> },
+  { key: "profile", header: "Customer", cell: (customer) => <Person customer={customer} /> },
+  {
+    key: "added",
+    header: "Added",
+    cell: (customer) => (
+      <>
+        <p className="text-sm font-semibold text-foreground">{formatDate(customer.createdAt)}</p>
+        <div className="mt-1">
+          <StatusBadge tone={SOURCE_TONES[customer.source]}>
+            {SOURCE_LABELS[customer.source] || "Customer"}
+          </StatusBadge>
+        </div>
+      </>
+    ),
+  },
+  {
+    key: "membership",
+    header: "Membership",
+    cell: (customer) =>
+      customer.membershipName ? (
+        <>
+          <StatusBadge tone="success" className="max-w-full">
+            <Crown className="h-3 w-3 shrink-0" />
+            <span className="truncate">{customer.membershipName}</span>
+          </StatusBadge>
+          {customer.membershipExpiresAt && (
+            <p className="mt-1 text-xs text-muted-foreground">Till {formatDate(customer.membershipExpiresAt)}</p>
+          )}
+        </>
+      ) : (
+        <span className="text-xs text-muted-foreground">None</span>
+      ),
+  },
+  {
+    key: "orders",
+    header: "Orders",
+    cell: (customer) => (
+      <>
+        <p className="text-sm font-semibold text-foreground">{customer.ordersCount || 0} orders</p>
+        <p className="text-xs text-muted-foreground">
+          {customer.lastOrderAt ? `Last ${formatDate(customer.lastOrderAt)}` : "No orders yet"}
+        </p>
+      </>
+    ),
+  },
+  {
+    key: "spend",
+    header: "Total spent",
+    cell: (customer) => <p className="text-sm font-semibold text-foreground">{inr(customer.lifetimeSpend)}</p>,
+  },
   {
     key: "activity",
-    header: "Activity & timeline",
+    header: "Last activity",
     cell: (customer) => (
       <div className="text-xs text-muted-foreground">
         <p className="inline-flex items-center gap-1">
           <Clock3 className="h-3 w-3 shrink-0" />
-          Last seen {formatTimeAgo(lastSeenOf(customer))}
+          Seen {formatTimeAgo(lastSeenOf(customer))}
         </p>
-        {customer.lastLoginAt && <p className="mt-1 pl-4">Logged in {formatDate(customer.lastLoginAt)}</p>}
+        {customer.lastLoginAt && <p className="mt-1">Logged in {formatDate(customer.lastLoginAt)}</p>}
       </div>
-    ),
-  },
-  {
-    key: "orders",
-    header: "Orders & spend",
-    cell: (customer) => (
-      <>
-        <p className="text-sm font-semibold text-foreground">{customer.ordersCount || 0} orders</p>
-        <p className="text-xs text-muted-foreground">{inr(customer.lifetimeSpend)} spent</p>
-      </>
     ),
   },
   {
@@ -132,12 +188,12 @@ export const customerColumns = [
     header: "Wallet & loyalty",
     className: "text-right",
     cell: (customer) => (
-      <div className="inline-flex items-center gap-2 text-xs text-primary">
-        <CreditCard className="h-3.5 w-3.5 shrink-0" />
-        <div>
-          <p className="font-semibold">{inr(customer.walletBalance)}</p>
-          <p>{customer.points || 0} pts</p>
-        </div>
+      <div className="text-xs text-foreground">
+        <p className="inline-flex items-center gap-1.5 text-sm font-semibold">
+          <Wallet className="h-4 w-4 shrink-0" />
+          {inr(customer.walletBalance)}
+        </p>
+        <p className="text-muted-foreground">{customer.points || 0} pts</p>
       </div>
     ),
   },
@@ -152,7 +208,7 @@ export function CustomerCard({ customer }) {
             <Profile customer={customer} />
           </div>
           <div className="shrink-0 text-right">
-            <p className="text-sm font-semibold text-primary">{inr(customer.walletBalance)}</p>
+            <p className="text-sm font-semibold text-foreground">{inr(customer.walletBalance)}</p>
             <p className="text-xs text-muted-foreground">{customer.points || 0} pts</p>
           </div>
         </div>

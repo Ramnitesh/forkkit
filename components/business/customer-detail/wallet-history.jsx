@@ -4,7 +4,6 @@
 
 import { Wallet } from "lucide-react";
 import DataList from "@/components/common/data-list";
-import StatusBadge from "@/components/common/status-badge";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import { date, inr } from "./format";
 
@@ -16,7 +15,7 @@ export function WalletHistory({ detail }) {
   const { pageRows, pagination } = useClientPagination(transactions);
 
   const amount = (txn) => (
-    <span className={`font-semibold tabular-nums ${txn.type === "credit" ? "text-success" : "text-danger"}`}>
+    <span className="font-semibold tabular-nums text-foreground">
       {txn.type === "credit" ? "+" : "−"}
       {inr(txn.amount)}
     </span>
@@ -25,16 +24,13 @@ export function WalletHistory({ detail }) {
   const columns = [
     { key: "date", header: "Date", cell: (txn) => <span className="text-muted-foreground">{date(txn.createdAt)}</span> },
     { key: "reason", header: "Description", cell: (txn) => <span className="font-medium text-foreground">{txn.reason || txn.type}</span> },
-    {
-      key: "type",
-      header: "Type",
-      cell: (txn) => (
-        <StatusBadge tone={txn.type === "credit" ? "success" : "danger"} className="capitalize">
-          {txn.type}
-        </StatusBadge>
-      ),
-    },
     { key: "amount", header: "Amount", className: "text-right", cell: amount },
+    {
+      key: "balance",
+      header: "Balance",
+      className: "text-right",
+      cell: (txn) => <span className="tabular-nums text-foreground">{inr(txn.balanceAfter)}</span>,
+    },
   ];
 
   return (
@@ -51,7 +47,10 @@ export function WalletHistory({ detail }) {
             <p className="truncate text-sm font-medium text-foreground">{txn.reason || txn.type}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">{date(txn.createdAt)}</p>
           </div>
-          <span className="shrink-0 text-sm">{amount(txn)}</span>
+          <div className="shrink-0 text-right">
+            <p className="text-sm">{amount(txn)}</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">Bal {inr(txn.balanceAfter)}</p>
+          </div>
         </div>
       )}
     />

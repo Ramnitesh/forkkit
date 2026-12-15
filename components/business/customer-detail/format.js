@@ -53,3 +53,22 @@ export const getTimeAgo = (date) => {
   const years = Math.floor(days / 365);
   return `${years} yr${years > 1 ? "s" : ""} ago`;
 };
+
+/*
+ * Where a paid order's money came from: the wallet, the membership allowance,
+ * or an outside method (UPI, Cash, Card...). A wallet part plus an outside
+ * remainder reads "Wallet + UPI". Empty when the order is not paid.
+ */
+export const paymentSourceLabel = (order) => {
+  if (String(order.paymentStatus || "").toLowerCase() !== "paid") return "";
+
+  const source = String(order.paymentSource || "").toLowerCase();
+  const method = String(order.paymentType || "").trim();
+  const wallet = Number(order.walletApplied) > 0;
+
+  if (source === "membership") return "Membership";
+  if (source === "wallet") return method && !wallet ? `Wallet · ${method}` : "Wallet";
+  if (wallet) return method ? `Wallet + ${method}` : "Wallet";
+
+  return method;
+};

@@ -7,13 +7,12 @@ import { ReceiptText } from "lucide-react";
 import DataList from "@/components/common/data-list";
 import FilterChips from "@/components/common/filter-chips";
 import SearchInput from "@/components/common/search-input";
-import StatusBadge from "@/components/common/status-badge";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import { normalizePhone } from "@/lib/core/phone";
 import { inr, shortDate } from "./wallet-format";
 
 const amountText = (txn) => (
-  <span className={`font-semibold tabular-nums ${txn.type === "credit" ? "text-success" : "text-danger"}`}>
+  <span className="font-semibold tabular-nums text-foreground">
     {txn.type === "credit" ? "+" : "−"}
     {inr(txn.amount)}
   </span>
@@ -49,15 +48,6 @@ export function WalletTransactions({ transactions, loading, error }) {
       ),
     },
     { key: "reason", header: "Reason", cell: (txn) => <span className="text-foreground">{txn.reason || txn.type}</span> },
-    {
-      key: "type",
-      header: "Type",
-      cell: (txn) => (
-        <StatusBadge tone={txn.type === "credit" ? "success" : "danger"} className="capitalize">
-          {txn.type}
-        </StatusBadge>
-      ),
-    },
     { key: "amount", header: "Amount", className: "text-right", cell: amountText },
     { key: "balance", header: "Balance after", className: "text-right", cell: (txn) => <span className="tabular-nums">{inr(txn.balanceAfter)}</span> },
   ];

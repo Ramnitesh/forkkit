@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { withReturnTo } from "@/lib/orders/invoice-share";
-import { date, inr, orderStatusTone } from "./format";
+import { date, inr, orderStatusTone, paymentSourceLabel } from "./format";
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
 
@@ -55,9 +55,14 @@ export function CustomerOrders({
       header: "Payment",
       cell: (o) =>
         o.paymentStatus ? (
-          <StatusBadge tone={paymentTone(o)} className="capitalize">
-            {o.paymentStatus}
-          </StatusBadge>
+          <div className="inline-flex flex-col items-center text-center">
+            <StatusBadge tone={paymentTone(o)} className="capitalize">
+              {o.paymentStatus}
+            </StatusBadge>
+            {paymentSourceLabel(o) && (
+              <p className="mt-1 text-xs text-muted-foreground">{paymentSourceLabel(o)}</p>
+            )}
+          </div>
         ) : (
           "-"
         ),
@@ -95,9 +100,14 @@ export function CustomerOrders({
               <div className="flex flex-col items-end text-right">
                 <p className="text-sm font-bold tabular-nums text-foreground">{inr(order.total)}</p>
                 {order.paymentStatus && (
-                  <StatusBadge tone={paymentTone(order)} className="mt-1 capitalize">
-                    {order.paymentStatus}
-                  </StatusBadge>
+                  <div className="mt-1 inline-flex flex-col items-center text-center">
+                    <StatusBadge tone={paymentTone(order)} className="capitalize">
+                      {order.paymentStatus}
+                    </StatusBadge>
+                    {paymentSourceLabel(order) && (
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">{paymentSourceLabel(order)}</p>
+                    )}
+                  </div>
                 )}
               </div>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
