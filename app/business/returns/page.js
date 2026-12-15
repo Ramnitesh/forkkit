@@ -204,7 +204,7 @@ export default function BusinessReturnsPage() {
           description="When a customer asks to return an order it will show up here."
           action={
             <Button asChild variant="secondary">
-              <Link href="/business/settings">Return settings</Link>
+              <Link href="/business/settings?tab=orders">Return settings</Link>
             </Button>
           }
         />

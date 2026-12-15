@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { WEEK_DAYS, isAllDayHours } from "@/lib/business/business-hours";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -8,8 +7,6 @@ import { Switch } from "@/components/ui/switch";
 import { SettingsTimeInput } from "./settings-fields";
 
 export function StoreWeeklyHours({
-  weeklyHoursOpen,
-  setWeeklyHoursOpen,
   normalizedHours,
   activeDay,
   isBusy,
@@ -19,36 +16,9 @@ export function StoreWeeklyHours({
   setDayAllDay,
 }) {
   return (
-    <div className="md:col-span-2 mt-2 border-t border-border pt-4">
-      <button
-        type="button"
-        aria-expanded={weeklyHoursOpen}
-        aria-controls="weekly-hours-settings"
-        className="flex w-full items-center justify-between gap-3 text-left"
-        onClick={() => setWeeklyHoursOpen((open) => !open)}
-      >
-        <span>
-          <span className="block text-sm font-semibold">
-            Weekly hours
-          </span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            Pick a day to edit its shifts and breaks, or set it open
-            24 hours.
-          </span>
-        </span>
-
-        <ChevronDown
-          aria-hidden="true"
-          className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
-            weeklyHoursOpen ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-
-      {weeklyHoursOpen && (
-        <div id="weekly-hours-settings" className="mt-3 pt-3">
+    <div>
           {/* DAY TABS */}
-          <div className="mt-3 grid grid-cols-7 gap-1 rounded-xl bg-muted p-1">
+          <div className="grid grid-cols-7 gap-1 rounded-xl bg-muted p-1">
             {WEEK_DAYS.map(({ key, short }) => {
               const day = normalizedHours[key] || {};
 
@@ -299,8 +269,6 @@ export function StoreWeeklyHours({
               </div>
             );
           })()}
-        </div>
-      )}
     </div>
   );
 }

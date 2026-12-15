@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { resolveDeliverySettings } from "@/lib/orders/delivery";
 import { useStoreOptions } from "@/components/business/settings/use-store-options";
 import { createPaymentActions } from "@/components/business/settings/payment-actions";
 import { createStatusWorkflowActions } from "@/components/business/settings/status-workflow-actions";
@@ -15,10 +16,17 @@ import { createSettingsValidation } from "@/components/business/settings/setting
 import { createBusinessSave } from "@/components/business/settings/save-business";
 import { createProfileActions } from "@/components/business/settings/profile-actions";
 import { Button } from "@/components/ui/button";
-import { SettingsTabs } from "@/components/business/settings/settings-tabs";
+import { SECTION_DETAILS, SettingsNav } from "@/components/business/settings/settings-nav";
+import { SettingsSaveBar } from "@/components/business/settings/settings-save-bar";
+import { useLeaveWarning } from "@/components/business/settings/use-leave-warning";
 import { BusinessTab } from "@/components/business/settings/business-tab";
-import { StoreTab } from "@/components/business/settings/store-tab";
+import { LookSection } from "@/components/business/settings/look-section";
+import { OrdersSection } from "@/components/business/settings/orders-section";
+import { CheckoutSection } from "@/components/business/settings/checkout-section";
+import { HoursSection } from "@/components/business/settings/hours-section";
 import { PaymentsTab } from "@/components/business/settings/payments-tab";
+import { TaxSection } from "@/components/business/settings/tax-section";
+import { MessagesSection } from "@/components/business/settings/messages-section";
 import { StatusesTab } from "@/components/business/settings/statuses-tab";
 import { ProfileTab } from "@/components/business/settings/profile-tab";
 
@@ -55,7 +63,7 @@ export default function BusinessSettings() {
 
   const checkStorefrontSlugRef = useRef(null);
 
-  const [activeTab, setActiveTab] = useState("business");
+  const [activeTab, setActiveTab] = useState("");
 
   /* OTP-backed mobile change in the Profile tab. The normal profile save no
    * longer writes `phone`; it can only be changed through this flow. */
@@ -79,17 +87,8 @@ export default function BusinessSettings() {
   /* Raw text for the optional serviceable-PIN-code list, so commas survive. */
   const [deliveryPincodeDraft, setDeliveryPincodeDraft] = useState("");
 
-  /* Compact collapsible areas on the Payments tab. */
+  /* The advanced payment setting on Cart & checkout is folded away. */
   const [paymentsAdvancedOpen, setPaymentsAdvancedOpen] = useState(false);
-
-  const [invoiceMessageOpen, setInvoiceMessageOpen] = useState(false);
-
-  const [orderTypesOpen, setOrderTypesOpen] = useState(true);
-
-  const [productConfigurationOpen, setProductConfigurationOpen] =
-    useState(true);
-
-  const [weeklyHoursOpen, setWeeklyHoursOpen] = useState(true);
 
   // Weekday currently selected in the compact hours tab bar.
   const [activeDay, setActiveDay] = useState("monday");
@@ -194,72 +193,9 @@ export default function BusinessSettings() {
   Object.assign(form, createBusinessSave(form));
   Object.assign(form, createProfileActions(form));
 
-  const {
-    isStay,
-    productLabel,
-    posModeOptions,
-    showPrepTime,
-    statusConfig,
-    selectedPosModes,
-    statusOnPayment,
-    paymentStatusOptions,
-    savePosSettings,
-    togglePosMode,
-    setProductLabel,
-    setStorefrontSetting,
-    paymentSettings,
-    upiReadyForPayment,
-    upiIdMissing,
-    upiIdInvalid,
-    setCod,
-    setUpi,
-    setOnline,
-    setInvoiceMessage,
-    whatsappSettings,
-    setEnquirySettings,
-    setAfterOrderSettings,
-    workflows,
-    renameStep,
-    statusLabelValue,
-    updateStatusLabelDraft,
-    clearStatusLabelDraft,
-    setSteps,
-    toggleStep,
-    addStep,
-    removeStep,
-    resetWorkflow,
-    returnSettings,
-    setReturnSettings,
-    deliverySettings,
-    resolvedVerificationMode,
-    setDeliverySettings,
-    storeCoordinates,
-    storeLocationAddress,
-    storeLocationPickerOpen,
-    setStoreLocationPickerOpen,
-    addressLocationPickerOpen,
-    setAddressLocationPickerOpen,
-    setStoreSelectedLocation,
-    setStoreAddress,
-    setStoreCoordinates,
-    captureStoreLocation,
-    normalizedHours,
-    stayTimes,
-    samePhoneAndWhatsapp,
-    updateDayHours,
-    updateStayTime,
-    setDayAllDay,
-    applyHoursToAllDays,
-    setSocialField,
-    setUserField,
-    uploadImage,
-    saveBusiness,
-    openPhoneChange,
-    closePhoneChange,
-    sendPhoneOtp,
-    verifyPhoneOtp,
-    saveProfile,
-  } = form;
+  const { saveBusiness, saveProfile } = form;
+
+  useLeaveWarning(isBusinessDirty || isProfileDirty);
 
   // =========================================================
   // LOADING
@@ -293,7 +229,11 @@ export default function BusinessSettings() {
     if (isBusy || !savedTenant) return;
 
     setT(savedTenant);
+    setDeliveryPincodeDraft(
+      resolveDeliverySettings(savedTenant).servicePincodes.join(", "),
+    );
     setSlugAvailable(null);
+    setSlugError("");
     toast.success("Changes discarded");
   };
 
@@ -312,292 +252,141 @@ export default function BusinessSettings() {
     String(user?.role || "").toLowerCase(),
   );
 
-  const canSaveBusiness =
-    canManageBusiness &&
-    ["business", "store", "payments", "statuses"].includes(activeTab);
+  /* Desktops show the first section until one is picked; phones the list. */
+  const section = activeTab || (canManageBusiness ? "business" : "profile");
 
-  /*
-   * Discard sits to the left of Save. On desktop both sit in the tab title
-   * row; on phones the fixed bottom bar reuses the same pair.
-   */
-  const renderBusinessActions = (mobile = false) => (
-    <div
-      className={`items-center gap-2 ${mobile ? "flex w-full" : "hidden shrink-0 sm:flex"}`}
-    >
-      <Button
-        type="button"
-        variant="secondary"
-        className={mobile ? "h-11 flex-1" : "sm:min-w-[120px]"}
-        disabled={!isBusinessDirty || isBusy}
-        onClick={discardBusiness}
-      >
-        Discard
-      </Button>
+  /* A step into a section gets a history entry, so Back returns to the list. */
+  const openSection = (value) => {
+    if (!activeTab) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", value);
+      window.history.pushState(null, "", `${url.pathname}${url.search}`);
+    }
 
-      <Button
-        type="button"
-        variant="primary"
-        className={mobile ? "h-11 flex-1" : "sm:min-w-[180px]"}
-        disabled={!isBusinessDirty || isBusy}
-        onClick={saveBusiness}
-      >
-        {savingBusiness ? (
-          <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Saving...
-          </>
-        ) : uploading ? (
-          <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Uploading...
-          </>
-        ) : (
-          "Save business settings"
-        )}
-      </Button>
-    </div>
-  );
+    setActiveTab(value);
+    window.scrollTo({ top: 0 });
+  };
 
-  const renderProfileActions = (mobile = false) => (
-    <div
-      className={`items-center gap-2 ${mobile ? "flex w-full" : "hidden shrink-0 sm:flex"}`}
-    >
-      <Button
-        type="button"
-        variant="secondary"
-        className={mobile ? "h-11 flex-1" : "sm:min-w-[120px]"}
-        disabled={!isProfileDirty || isBusy}
-        onClick={discardProfile}
-      >
-        Discard
-      </Button>
+  /* One bar for the business settings, one for the profile. */
+  const businessPending = canManageBusiness && isBusinessDirty;
+  const showProfileBar =
+    isProfileDirty && (section === "profile" || !businessPending);
 
-      <Button
-        type="button"
-        variant="primary"
-        className={mobile ? "h-11 flex-1" : "sm:min-w-[120px]"}
-        disabled={!isProfileDirty || isBusy}
-        onClick={saveProfile}
-      >
-        {savingProfile ? (
-          <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Saving...
-          </>
-        ) : uploading ? (
-          <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Uploading...
-          </>
-        ) : (
-          "Save profile"
-        )}
-      </Button>
-    </div>
-  );
+  const sectionProps = {
+    ...form,
+    isBusy,
+    slugChecking,
+    slugAvailable,
+    slugError,
+    slugLocked,
+    slugStatusLabel,
+    slugInputRef,
+    locatingStore,
+    deliveryPincodeDraft,
+    phoneChangeOpen,
+    sendingPhoneOtp,
+    verifyingPhoneOtp,
+    paymentsAdvancedOpen,
+    setPaymentsAdvancedOpen,
+  };
 
   // =========================================================
   // UI
   // =========================================================
 
   return (
-    <div className="w-full pb-24 sm:pb-10">
-      {/* ================================================= */}
-      {/* HEADER */}
-      {/* ================================================= */}
-
-      {/* ================================================= */}
-      {/* TABS */}
-      {/* ================================================= */}
-
-      <SettingsTabs
-        canManageBusiness={canManageBusiness}
-        isBusy={isBusy}
-        setActiveTab={setActiveTab}
-        activeTab={activeTab}
-      />
-
-      <div>
-        {/* ================================================= */}
-        {/* BUSINESS TAB */}
-        {/* ================================================= */}
-
-        {canManageBusiness && activeTab === "business" && (
-          <BusinessTab
-            canSaveBusiness={canSaveBusiness}
-            renderBusinessActions={renderBusinessActions}
-            t={t}
+    <div className="w-full pb-40 sm:pb-28 lg:pb-10">
+      <div
+        className={
+          canManageBusiness
+            ? "lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-6"
+            : ""
+        }
+      >
+        {canManageBusiness && (
+          <SettingsNav
+            section={section}
             isBusy={isBusy}
-            setBusinessField={setBusinessField}
-            samePhoneAndWhatsapp={samePhoneAndWhatsapp}
-            setSocialField={setSocialField}
-            locatingStore={locatingStore}
-            captureStoreLocation={captureStoreLocation}
-            setAddressLocationPickerOpen={setAddressLocationPickerOpen}
-            setStoreAddress={setStoreAddress}
-            storeCoordinates={storeCoordinates}
-            addressLocationPickerOpen={addressLocationPickerOpen}
-            setStoreCoordinates={setStoreCoordinates}
-            uploading={uploading}
-            uploadImage={uploadImage}
+            onSelect={openSection}
+            className={`lg:sticky lg:top-20 lg:block ${activeTab ? "hidden" : ""}`}
           />
         )}
 
-        {/* ================================================= */}
-        {/* STORE SETTINGS */}
-        {/* ================================================= */}
+        <div
+          className={`min-w-0 ${canManageBusiness && !activeTab ? "hidden lg:block" : ""}`}
+        >
+          {canManageBusiness && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-ml-2 mb-3 lg:hidden"
+              onClick={() => setActiveTab("")}
+            >
+              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              All settings
+            </Button>
+          )}
 
-        {canManageBusiness && activeTab === "store" && (
-          <StoreTab
-            canSaveBusiness={canSaveBusiness}
-            renderBusinessActions={renderBusinessActions}
-            t={t}
-            isBusy={isBusy}
-            setBusinessField={setBusinessField}
-            posModeOptions={posModeOptions}
-            isStay={isStay}
-            setSlugAvailable={setSlugAvailable}
-            setSlugError={setSlugError}
-            slugLocked={slugLocked}
-            slugStatusLabel={slugStatusLabel}
-            setSlugLocked={setSlugLocked}
-            slugInputRef={slugInputRef}
-            slugAvailable={slugAvailable}
-            slugError={slugError}
-            slugCheckSeqRef={slugCheckSeqRef}
-            setSlugChecking={setSlugChecking}
-            slugChecking={slugChecking}
-            orderTypesOpen={orderTypesOpen}
-            setOrderTypesOpen={setOrderTypesOpen}
-            showPrepTime={showPrepTime}
-            selectedPosModes={selectedPosModes}
-            togglePosMode={togglePosMode}
-            deliverySettings={deliverySettings}
-            setDeliverySettings={setDeliverySettings}
-            resolvedVerificationMode={resolvedVerificationMode}
-            storeCoordinates={storeCoordinates}
-            storeLocationAddress={storeLocationAddress}
-            locatingStore={locatingStore}
-            captureStoreLocation={captureStoreLocation}
-            setStoreLocationPickerOpen={setStoreLocationPickerOpen}
-            storeLocationPickerOpen={storeLocationPickerOpen}
-            setStoreCoordinates={setStoreCoordinates}
-            setStoreSelectedLocation={setStoreSelectedLocation}
-            deliveryPincodeDraft={deliveryPincodeDraft}
-            setDeliveryPincodeDraft={setDeliveryPincodeDraft}
-            stayTimes={stayTimes}
-            updateStayTime={updateStayTime}
-            weeklyHoursOpen={weeklyHoursOpen}
-            setWeeklyHoursOpen={setWeeklyHoursOpen}
-            normalizedHours={normalizedHours}
-            activeDay={activeDay}
-            setActiveDay={setActiveDay}
-            updateDayHours={updateDayHours}
-            applyHoursToAllDays={applyHoursToAllDays}
-            setDayAllDay={setDayAllDay}
-            productConfigurationOpen={productConfigurationOpen}
-            setProductConfigurationOpen={setProductConfigurationOpen}
-            setStorefrontSetting={setStorefrontSetting}
-            productLabel={productLabel}
-            setProductLabel={setProductLabel}
-            returnSettings={returnSettings}
-            setReturnSettings={setReturnSettings}
-          />
-        )}
-        {/* ================================================= */}
-        {/* PAYMENTS */}
-        {/* ================================================= */}
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold">
+              {SECTION_DETAILS[section].label}
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {SECTION_DETAILS[section].description}
+            </p>
+          </div>
 
-        {canManageBusiness && activeTab === "payments" && (
-          <PaymentsTab
-            canSaveBusiness={canSaveBusiness}
-            renderBusinessActions={renderBusinessActions}
-            paymentSettings={paymentSettings}
-            isBusy={isBusy}
-            setCod={setCod}
-            setUpi={setUpi}
-            setOnline={setOnline}
-            upiIdMissing={upiIdMissing}
-            upiIdInvalid={upiIdInvalid}
-            t={t}
-            uploading={uploading}
-            uploadImage={uploadImage}
-            upiReadyForPayment={upiReadyForPayment}
-            paymentsAdvancedOpen={paymentsAdvancedOpen}
-            setPaymentsAdvancedOpen={setPaymentsAdvancedOpen}
-            statusOnPayment={statusOnPayment}
-            savePosSettings={savePosSettings}
-            paymentStatusOptions={paymentStatusOptions}
-            whatsappSettings={whatsappSettings}
-            setEnquirySettings={setEnquirySettings}
-            setAfterOrderSettings={setAfterOrderSettings}
-            invoiceMessageOpen={invoiceMessageOpen}
-            setInvoiceMessageOpen={setInvoiceMessageOpen}
-            setInvoiceMessage={setInvoiceMessage}
-          />
-        )}
+          {canManageBusiness && section === "business" && (
+            <BusinessTab {...sectionProps} />
+          )}
+          {canManageBusiness && section === "look" && (
+            <LookSection {...sectionProps} />
+          )}
+          {canManageBusiness && section === "orders" && (
+            <OrdersSection {...sectionProps} />
+          )}
+          {canManageBusiness && section === "checkout" && (
+            <CheckoutSection {...sectionProps} />
+          )}
+          {canManageBusiness && section === "hours" && (
+            <HoursSection {...sectionProps} />
+          )}
+          {canManageBusiness && section === "payments" && (
+            <PaymentsTab {...sectionProps} />
+          )}
+          {canManageBusiness && section === "tax" && <TaxSection />}
+          {canManageBusiness && section === "messages" && (
+            <MessagesSection {...sectionProps} />
+          )}
+          {canManageBusiness && section === "statuses" && (
+            <StatusesTab {...sectionProps} />
+          )}
+          {section === "profile" && <ProfileTab {...sectionProps} />}
 
-        {/* ================================================= */}
-        {/* MY PROFILE */}
-        {/* ================================================= */}
-
-        {/* ================================================= */}
-        {/* STATUSES */}
-        {/* ================================================= */}
-
-        {canManageBusiness && activeTab === "statuses" && (
-          <StatusesTab
-            canSaveBusiness={canSaveBusiness}
-            renderBusinessActions={renderBusinessActions}
-            workflows={workflows}
-            isBusy={isBusy}
-            addStep={addStep}
-            resetWorkflow={resetWorkflow}
-            statusConfig={statusConfig}
-            setSteps={setSteps}
-            statusLabelValue={statusLabelValue}
-            updateStatusLabelDraft={updateStatusLabelDraft}
-            renameStep={renameStep}
-            clearStatusLabelDraft={clearStatusLabelDraft}
-            toggleStep={toggleStep}
-            removeStep={removeStep}
-          />
-        )}
-
-        {activeTab === "profile" && (
-          <ProfileTab
-            renderProfileActions={renderProfileActions}
-            user={user}
-            isBusy={isBusy}
-            setUserField={setUserField}
-            openPhoneChange={openPhoneChange}
-            phoneChangeOpen={phoneChangeOpen}
-            phoneOtpSent={phoneOtpSent}
-            sendingPhoneOtp={sendingPhoneOtp}
-            verifyingPhoneOtp={verifyingPhoneOtp}
-            phoneDraft={phoneDraft}
-            setPhoneDraft={setPhoneDraft}
-            sendPhoneOtp={sendPhoneOtp}
-            phoneOtp={phoneOtp}
-            setPhoneOtp={setPhoneOtp}
-            verifyPhoneOtp={verifyPhoneOtp}
-            phoneOtpSeconds={phoneOtpSeconds}
-            closePhoneChange={closePhoneChange}
-          />
-        )}
+          {showProfileBar ? (
+            <SettingsSaveBar
+              message="Unsaved profile changes"
+              saveLabel="Save profile"
+              saving={savingProfile}
+              uploading={uploading !== null}
+              disabled={isBusy}
+              onSave={saveProfile}
+              onDiscard={discardProfile}
+            />
+          ) : businessPending ? (
+            <SettingsSaveBar
+              message="Unsaved changes"
+              saveLabel="Save settings"
+              saving={savingBusiness}
+              uploading={uploading !== null}
+              disabled={isBusy}
+              onSave={saveBusiness}
+              onDiscard={discardBusiness}
+            />
+          ) : null}
+        </div>
       </div>
-
-      {canSaveBusiness && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 p-3 pb-[calc(env(safe-area-inset-bottom,0px)_+_12px)] shadow-[0_-8px_24px_rgba(15,23,42,0.10)] backdrop-blur sm:hidden">
-          {renderBusinessActions(true)}
-        </div>
-      )}
-
-      {activeTab === "profile" && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 p-3 pb-[calc(env(safe-area-inset-bottom,0px)_+_12px)] shadow-[0_-8px_24px_rgba(15,23,42,0.10)] backdrop-blur sm:hidden">
-          {renderProfileActions(true)}
-        </div>
-      )}
     </div>
   );
 }

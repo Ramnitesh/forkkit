@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -11,39 +10,18 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 export function InvoiceMessage({
-  invoiceMessageOpen,
-  setInvoiceMessageOpen,
   isBusy,
   paymentSettings,
   setInvoiceMessage,
 }) {
   return (
-    <section className="mt-6">
+    <section>
       <Card className="p-3.5 shadow-none">
-        <button
-          type="button"
-          aria-expanded={invoiceMessageOpen}
-          className="flex w-full items-center justify-between gap-2 text-left"
-          onClick={() => setInvoiceMessageOpen((open) => !open)}
-        >
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold">
-              Invoice WhatsApp message
-            </span>
+        <h3 className="text-sm font-semibold">Invoice WhatsApp message</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Used by POS “Send Invoice”.
+        </p>
 
-            <span className="mt-0.5 block text-xs text-muted-foreground">
-              Used by POS “Send Invoice”.
-            </span>
-          </span>
-
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
-              invoiceMessageOpen ? "rotate-180" : ""
-            }`}
-          />
-        </button>
-
-        {invoiceMessageOpen && (
           <div className="mt-3 border-t pt-3">
             <Label className="text-xs">Message</Label>
 
@@ -89,7 +67,6 @@ export function InvoiceMessage({
               </Button>
             </div>
           </div>
-        )}
       </Card>
     </section>
   );

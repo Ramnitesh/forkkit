@@ -1,13 +1,9 @@
 "use client";
 
+import { ComingSoonCard } from "./coming-soon-card";
 import { PaymentMethods } from "./payment-methods";
-import { CheckoutBehaviour } from "./checkout-behaviour";
-import { WhatsappSection } from "./whatsapp-section";
-import { InvoiceMessage } from "./invoice-message";
 
 export function PaymentsTab({
-  canSaveBusiness,
-  renderBusinessActions,
   paymentSettings,
   isBusy,
   setCod,
@@ -18,33 +14,9 @@ export function PaymentsTab({
   t,
   uploading,
   uploadImage,
-  upiReadyForPayment,
-  paymentsAdvancedOpen,
-  setPaymentsAdvancedOpen,
-  statusOnPayment,
-  savePosSettings,
-  paymentStatusOptions,
-  whatsappSettings,
-  setEnquirySettings,
-  setAfterOrderSettings,
-  invoiceMessageOpen,
-  setInvoiceMessageOpen,
-  setInvoiceMessage,
 }) {
   return (
     <div>
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Payments</h2>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            Choose how customers pay and what happens after checkout.
-          </p>
-        </div>
-
-        {canSaveBusiness && renderBusinessActions()}
-      </div>
-
       {/* PAYMENT METHODS */}
 
       <PaymentMethods
@@ -60,39 +32,23 @@ export function PaymentsTab({
         uploadImage={uploadImage}
       />
 
-      {/* CHECKOUT BEHAVIOUR */}
-
-      <CheckoutBehaviour
-        paymentSettings={paymentSettings}
-        isBusy={isBusy}
-        upiReadyForPayment={upiReadyForPayment}
-        setOnline={setOnline}
-        paymentsAdvancedOpen={paymentsAdvancedOpen}
-        setPaymentsAdvancedOpen={setPaymentsAdvancedOpen}
-        statusOnPayment={statusOnPayment}
-        savePosSettings={savePosSettings}
-        paymentStatusOptions={paymentStatusOptions}
-      />
-
-      {/* WHATSAPP */}
-
-      <WhatsappSection
-        whatsappSettings={whatsappSettings}
-        isBusy={isBusy}
-        setEnquirySettings={setEnquirySettings}
-        t={t}
-        setAfterOrderSettings={setAfterOrderSettings}
-      />
-
-      {/* INVOICE MESSAGE */}
-
-      <InvoiceMessage
-        invoiceMessageOpen={invoiceMessageOpen}
-        setInvoiceMessageOpen={setInvoiceMessageOpen}
-        isBusy={isBusy}
-        paymentSettings={paymentSettings}
-        setInvoiceMessage={setInvoiceMessage}
-      />
+      <div className="mt-6">
+        <ComingSoonCard
+          icon={
+            /* The Cashfree wordmark is white, so it needs a dark backdrop. */
+            <span className="rounded-md bg-neutral-800 px-2 py-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="https://cashfreelogo.cashfree.com/cashfreepayments/logopng4x/Cashfree_Payments_Logo.png"
+                alt="Cashfree Payments"
+                className="h-5 w-auto"
+              />
+            </span>
+          }
+          title="Online payments"
+          description="Accept cards, UPI and net banking at checkout, with payments confirmed automatically."
+        />
+      </div>
     </div>
   );
 }

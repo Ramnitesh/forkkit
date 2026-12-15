@@ -175,7 +175,7 @@ function ProductsInner() {
 
   /*
    * Product label (Diet / Gender / custom): driven by the store's
-   * resolved label from Settings → Store, so every business type gets
+   * resolved label from Settings → Storefront look, so every business type gets
    * the field exactly when the label is enabled. See
    * lib/storefront/storefront-settings.js.
    */

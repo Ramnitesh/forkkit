@@ -84,7 +84,7 @@ export function useCartStoreConfig({ setMode, slug, setForm }) {
   };
 
   /*
-   * Cart WhatsApp options from Settings -> Payments. The enquiry button is a
+   * Cart WhatsApp options from Settings -> Cart & checkout. The enquiry button is a
    * separate, order-free action; `redirectToWhatsApp` only controls whether
    * the order flow also opens WhatsApp once the order exists.
    */
@@ -104,7 +104,7 @@ export function useCartStoreConfig({ setMode, slug, setForm }) {
 
   /*
    * Storefront checkout follows the same order types the tenant selected in
-   * Settings -> Store. Businesses that have never opened that setting keep
+   * Settings -> Orders & delivery. Businesses that have never opened that setting keep
    * the long-standing pickup/delivery checkout; once a subset is saved the
    * cart only offers those modes.
    */

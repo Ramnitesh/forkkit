@@ -44,7 +44,7 @@ export function useStoreLocation({ t, setBusinessField, setT, setLocatingStore }
 
   /*
    * The business address and the store pinpoint describe the same place.
-   * Keep the human-readable address on both so the Business and Store tabs
+   * Keep the human-readable address on both so the Business details and Orders sections
    * never disagree; coordinates are only added when the owner captures a
    * location or picks one on the map.
    */

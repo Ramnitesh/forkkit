@@ -7,13 +7,10 @@ import { getTemplateLabel } from "@/lib/storefront/templates";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Required } from "./settings-fields";
+import { SettingsCard } from "./settings-card";
 import { BusinessAddress } from "./business-address";
-import { BusinessLogo } from "./business-logo";
-import { BusinessBanner } from "./business-banner";
 
 export function BusinessTab({
-  canSaveBusiness,
-  renderBusinessActions,
   t,
   isBusy,
   setBusinessField,
@@ -26,24 +23,14 @@ export function BusinessTab({
   storeCoordinates,
   addressLocationPickerOpen,
   setStoreCoordinates,
-  uploading,
-  uploadImage,
 }) {
   return (
-    <div>
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Business information</h2>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            Information your customers will see on your storefront.
-          </p>
-        </div>
-
-        {canSaveBusiness && renderBusinessActions()}
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+    <div className="space-y-4">
+      <SettingsCard
+        title="About your business"
+        description="What customers see on your storefront."
+      >
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* BUSINESS TYPE (read-only) */}
 
         <div className="md:col-span-2">
@@ -94,7 +81,14 @@ export function BusinessTab({
             className="mt-1.5"
           />
         </div>
+        </div>
+      </SettingsCard>
 
+      <SettingsCard
+        title="Contact and location"
+        description="How customers reach and find you."
+      >
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* WHATSAPP */}
 
         <div>
@@ -189,7 +183,14 @@ export function BusinessTab({
           addressLocationPickerOpen={addressLocationPickerOpen}
           setStoreCoordinates={setStoreCoordinates}
         />
+        </div>
+      </SettingsCard>
 
+      <SettingsCard
+        title="Social links"
+        description="Optional."
+      >
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* INSTAGRAM */}
 
         <div>
@@ -219,31 +220,8 @@ export function BusinessTab({
             className="mt-1.5"
           />
         </div>
-
-        {/* ================================================= */}
-        {/* LOGO */}
-        {/* ================================================= */}
-
-        <BusinessLogo
-          t={t}
-          isBusy={isBusy}
-          uploading={uploading}
-          uploadImage={uploadImage}
-          setBusinessField={setBusinessField}
-        />
-
-        {/* ================================================= */}
-        {/* BANNER */}
-        {/* ================================================= */}
-
-        <BusinessBanner
-          t={t}
-          isBusy={isBusy}
-          uploading={uploading}
-          uploadImage={uploadImage}
-          setBusinessField={setBusinessField}
-        />
-      </div>
+        </div>
+      </SettingsCard>
     </div>
   );
 }

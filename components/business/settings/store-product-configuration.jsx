@@ -1,14 +1,11 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { storefrontShowsVariantPriceDelta } from "@/lib/storefront/storefront-settings";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 
 export function StoreProductConfiguration({
-  productConfigurationOpen,
-  setProductConfigurationOpen,
   t,
   isBusy,
   setStorefrontSetting,
@@ -16,40 +13,10 @@ export function StoreProductConfiguration({
   setProductLabel,
 }) {
   return (
-    <div className="md:col-span-2 border-t pt-4">
-      <button
-        type="button"
-        aria-expanded={productConfigurationOpen}
-        aria-controls="product-configuration-settings"
-        className="flex w-full items-center justify-between gap-3 text-left"
-        onClick={() => setProductConfigurationOpen((open) => !open)}
-      >
-        <span>
-          <span className="block text-sm font-semibold">
-            Product label &amp; variants
-          </span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            Manage product labels and variant price display across
-            your storefront.
-          </span>
-        </span>
-
-        <ChevronDown
-          aria-hidden="true"
-          className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
-            productConfigurationOpen ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-
-      {productConfigurationOpen && (
-        <div
-          id="product-configuration-settings"
-          className="mt-3 pt-3"
-        >
+    <div>
           <div className="grid gap-4">
             <div>
-              <div className="mt-3 rounded-lg border">
+              <div className="rounded-lg border">
                 <label className="flex cursor-pointer items-center justify-between gap-3 p-3 border-b hover:bg-muted">
                   <div>
                     <div className="text-sm font-medium">
@@ -146,8 +113,6 @@ export function StoreProductConfiguration({
               </div>
             </div>
           </div>
-        </div>
-      )}
     </div>
   );
 }

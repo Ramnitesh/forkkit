@@ -1,5 +1,8 @@
 "use client";
-import { endBusinessSession, moveStoredBusinessToken } from "@/lib/auth/business-session";
+import {
+  endBusinessSession,
+  moveStoredBusinessToken,
+} from "@/lib/auth/business-session";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -31,8 +34,8 @@ import {
   Scissors,
   HeartPulse,
   BedDouble,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronsLeftRight,
+  ChevronsRightLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/common/loading-screen";
@@ -498,7 +501,9 @@ export default function BusinessLayout({ children }) {
         }`}
       >
         <Icon className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate lg:group-data-[compact=true]/shell:sr-only">{children}</span>
+        <span className="min-w-0 flex-1 truncate lg:group-data-[compact=true]/shell:sr-only">
+          {children}
+        </span>
         <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60 lg:group-data-[compact=true]/shell:hidden" />
       </Link>
     );
@@ -525,6 +530,20 @@ export default function BusinessLayout({ children }) {
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col transform transition-[transform,width] duration-200 ease-out lg:group-data-[compact=true]/shell:w-16 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
+        {/* Sits half over the menu's edge, just below the page header. */}
+        <button
+          type="button"
+          onClick={toggleCompact}
+          className="absolute right-0 top-14 z-10 hidden h-7 w-7 translate-x-1/2 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-md transition hover:bg-muted hover:text-foreground lg:flex"
+          aria-label={compact ? "Expand menu" : "Compact menu"}
+          title={compact ? "Expand menu" : "Compact menu"}
+        >
+          {compact ? (
+            <ChevronsLeftRight className="h-4 w-4" />
+          ) : (
+            <ChevronsRightLeft className="h-4 w-4" />
+          )}
+        </button>
         <div className="border-b border-neutral-200 px-4 py-3 lg:group-data-[compact=true]/shell:px-2">
           <div className="mb-4 flex items-center justify-between gap-2 lg:group-data-[compact=true]/shell:flex-col">
             <button
@@ -537,25 +556,32 @@ export default function BusinessLayout({ children }) {
               aria-label={`See ${highlights.length} Indocia features`}
               title="See Indocia features"
             >
-              <StoryRing count={highlights.length} width={136} height={48} radius={15} className="lg:group-data-[compact=true]/shell:hidden" />
-              <StoryRing count={highlights.length} width={40} height={40} radius={12} className="hidden lg:group-data-[compact=true]/shell:block" />
+              <StoryRing
+                count={highlights.length}
+                width={136}
+                height={48}
+                radius={15}
+                className="lg:group-data-[compact=true]/shell:hidden"
+              />
+              <StoryRing
+                count={highlights.length}
+                width={40}
+                height={40}
+                radius={12}
+                className="hidden lg:group-data-[compact=true]/shell:block"
+              />
               <span className="flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary shadow-lg lg:group-data-[compact=true]/shell:hidden">
-                <img src="/indocia.webp?v=2" alt="" className="h-12 w-28 rounded-xl object-cover" />
+                <img
+                  src="/indocia.webp?v=2"
+                  alt=""
+                  className="h-12 w-28 rounded-xl object-cover"
+                />
               </span>
               <img
                 src="/indocia_logo.webp"
                 alt=""
                 className="hidden h-8 w-8 rounded-lg object-cover lg:group-data-[compact=true]/shell:block"
               />
-            </button>
-            <button
-              type="button"
-              onClick={toggleCompact}
-              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground lg:flex"
-              aria-label={compact ? "Expand menu" : "Compact menu"}
-              title={compact ? "Expand menu" : "Compact menu"}
-            >
-              {compact ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
           </div>
           <div className="flex items-start justify-between gap-2">
@@ -844,10 +870,17 @@ export default function BusinessLayout({ children }) {
         open={storyOpen}
         onOpenChange={setStoryOpen}
         features={highlights}
-        title={industryLabel ? `Indocia for ${industryLabel.toLowerCase()}` : "Indocia features"}
+        title={
+          industryLabel
+            ? `Indocia for ${industryLabel.toLowerCase()}`
+            : "Indocia features"
+        }
       />
 
-      <div data-app-header className="sticky top-0 z-30 lg:ml-64 lg:group-data-[compact=true]/shell:ml-16">
+      <div
+        data-app-header
+        className="sticky top-0 z-30 lg:ml-64 lg:group-data-[compact=true]/shell:ml-16"
+      >
         <AppHeader
           user={user}
           tenant={tenant}

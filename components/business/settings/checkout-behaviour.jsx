@@ -24,11 +24,18 @@ export function CheckoutBehaviour({
   paymentStatusOptions,
 }) {
   return (
-    <section className="mt-6">
-      <h3 className="text-sm font-semibold">Checkout behaviour</h3>
+    <section>
+      <h3 className="text-sm font-semibold">After the order is placed</h3>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        Control what opens when an order is placed.
+        Payment at checkout and the status a paid order gets.
       </p>
+
+      {!paymentSettings.upi.enabled && (
+        <p className="mt-3 rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">
+          To collect payment at checkout, first turn on UPI payments under
+          Payments.
+        </p>
+      )}
 
       {paymentSettings.upi.enabled && (
         <Card className="mt-3 p-3.5 shadow-none">

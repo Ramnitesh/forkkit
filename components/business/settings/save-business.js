@@ -47,7 +47,7 @@ export function createBusinessSave({
       String(t.slug || "").trim() !== String(savedSlug || "").trim();
 
     if (slugChanged && !(await checkStorefrontSlug({ silent: true }))) {
-      setActiveTab("store");
+      setActiveTab("look");
       return;
     }
 

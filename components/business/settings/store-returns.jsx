@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 export function StoreReturns({ returnSettings, isBusy, setReturnSettings }) {
   return (
-    <div className="border-t pt-4 md:col-span-2">
+    <div>
       <div className="flex items-start justify-between gap-4">
         <div>
           <Label className="text-sm font-semibold">

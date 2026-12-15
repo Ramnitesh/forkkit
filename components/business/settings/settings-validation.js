@@ -69,27 +69,27 @@ export function createSettingsValidation({
     // LOGO
     if (!t.logo?.trim()) {
       toast.error("Business logo is required");
-      setActiveTab("business");
+      setActiveTab("look");
       return false;
     }
 
     // BANNER
     if (!t.banner?.trim()) {
       toast.error("Business banner is required");
-      setActiveTab("business");
+      setActiveTab("look");
       return false;
     }
 
     // STORE SETTINGS
     if (!t.primaryColor?.trim()) {
       toast.error("Primary color is required");
-      setActiveTab("store");
+      setActiveTab("look");
       return false;
     }
 
     if (!t.accentColor?.trim()) {
       toast.error("Accent color is required");
-      setActiveTab("store");
+      setActiveTab("look");
       return false;
     }
 
@@ -104,13 +104,13 @@ export function createSettingsValidation({
 
     if (!hasAnyOpenDay) {
       toast.error("Opening time is required for at least one weekday");
-      setActiveTab("store");
+      setActiveTab("hours");
       return false;
     }
 
     if (isStay && (!stayTimes.checkIn || !stayTimes.checkOut)) {
       toast.error("Please set the property check-in and check-out times");
-      setActiveTab("store");
+      setActiveTab("hours");
       return false;
     }
 
@@ -123,14 +123,14 @@ export function createSettingsValidation({
       if (!day.open || !day.close) {
         toast.error(`Please set both opening and closing time for ${label}`);
         setActiveDay(key);
-        setActiveTab("store");
+        setActiveTab("hours");
         return false;
       }
 
       if (toMinutesOfDay(day.close) <= toMinutesOfDay(day.open)) {
         toast.error(`${label}: Closing time must be after opening time`);
         setActiveDay(key);
-        setActiveTab("store");
+        setActiveTab("hours");
         return false;
       }
 
@@ -143,7 +143,7 @@ export function createSettingsValidation({
           `${label}: Please set both second shift start and end time`,
         );
         setActiveDay(key);
-        setActiveTab("store");
+        setActiveTab("hours");
         return false;
       }
 
@@ -151,7 +151,7 @@ export function createSettingsValidation({
         if (toMinutesOfDay(secondClose) <= toMinutesOfDay(secondOpen)) {
           toast.error(`${label}: Second shift end must be after its start`);
           setActiveDay(key);
-          setActiveTab("store");
+          setActiveTab("hours");
           return false;
         }
 
@@ -160,7 +160,7 @@ export function createSettingsValidation({
             `${label}: Second shift must start after the first shift ends`,
           );
           setActiveDay(key);
-          setActiveTab("store");
+          setActiveTab("hours");
           return false;
         }
       }
@@ -172,7 +172,7 @@ export function createSettingsValidation({
       if ((breakStart && !breakEnd) || (!breakStart && breakEnd)) {
         toast.error(`${label}: Please set both break start and end time`);
         setActiveDay(key);
-        setActiveTab("store");
+        setActiveTab("hours");
         return false;
       }
 
@@ -180,7 +180,7 @@ export function createSettingsValidation({
         if (toMinutesOfDay(breakEnd) <= toMinutesOfDay(breakStart)) {
           toast.error(`${label}: Break end must be after break start`);
           setActiveDay(key);
-          setActiveTab("store");
+          setActiveTab("hours");
           return false;
         }
 
@@ -197,7 +197,7 @@ export function createSettingsValidation({
             `${label}: Break must be between ${formatTimeShort(day.open)} and ${formatTimeShort(latestClose)} (the final closing time)`,
           );
           setActiveDay(key);
-          setActiveTab("store");
+          setActiveTab("hours");
           return false;
         }
       }

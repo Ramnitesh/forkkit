@@ -12,10 +12,10 @@ import { Textarea } from "@/components/ui/textarea";
 
 export function WhatsappSection({ whatsappSettings, isBusy, setEnquirySettings, t, setAfterOrderSettings }) {
   return (
-    <section className="mt-6">
-      <h3 className="text-sm font-semibold">WhatsApp</h3>
+    <section>
+      <h3 className="text-sm font-semibold">Enquiry and WhatsApp</h3>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        Keep customers connected without extra steps.
+        Buttons and messages that take the customer from the cart to WhatsApp.
       </p>
 
       <div className="mt-3 space-y-3">

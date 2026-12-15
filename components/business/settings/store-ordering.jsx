@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -16,8 +16,6 @@ import DeliveryLocationPicker from "@/components/slug/common/delivery-location-p
 import { Textarea } from "@/components/ui/textarea";
 
 export function StoreOrdering({
-  orderTypesOpen,
-  setOrderTypesOpen,
   showPrepTime,
   t,
   isBusy,
@@ -40,34 +38,7 @@ export function StoreOrdering({
   setDeliveryPincodeDraft,
 }) {
   return (
-    <div className="md:col-span-2 mt-2 border-t border-border pt-4">
-      <button
-        type="button"
-        aria-expanded={orderTypesOpen}
-        aria-controls="order-types-settings"
-        className="flex w-full items-center justify-between gap-3 text-left"
-        onClick={() => setOrderTypesOpen((open) => !open)}
-      >
-        <span>
-          <span className="block text-sm font-semibold">
-            Order types
-          </span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            Choose which order types appear in the Point of Sale and
-            the customer cart. At least one stays enabled.
-          </span>
-        </span>
-
-        <ChevronDown
-          aria-hidden="true"
-          className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
-            orderTypesOpen ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-
-      {orderTypesOpen && (
-        <div id="order-types-settings" className="mt-3 pt-3">
+    <div>
           {/* Avg time for preparation and service */}
           {showPrepTime && (
             <div>
@@ -511,8 +482,6 @@ export function StoreOrdering({
               </div>
             )}
           </div>
-        </div>
-      )}
     </div>
   );
 }

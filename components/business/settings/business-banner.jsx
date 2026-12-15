@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Required } from "./settings-fields";
 
-export function BusinessBanner({ t, isBusy, uploading, uploadImage, setBusinessField }) {
+export function BusinessBanner({ t, isBusy, uploading, uploadImage }) {
   return (
     <div className="md:col-span-2">
       <Label>
@@ -33,14 +33,6 @@ export function BusinessBanner({ t, isBusy, uploading, uploadImage, setBusinessF
           accept="image/*"
           disabled={isBusy || uploading === "banner"}
           onChange={(e) => uploadImage(e, "banner")}
-        />
-
-        <Input
-          value={t.banner || ""}
-          maxLength={250}
-          disabled={isBusy}
-          onChange={(e) => setBusinessField("banner", e.target.value)}
-          placeholder="Paste business banner URL"
         />
 
         {uploading === "banner" && (

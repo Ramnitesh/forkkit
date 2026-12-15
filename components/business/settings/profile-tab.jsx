@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsCard } from "./settings-card";
 import { Loader2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,6 @@ import { normalizePhone } from "@/lib/core/phone";
 import { Required } from "./settings-fields";
 
 export function ProfileTab({
-  renderProfileActions,
   user,
   isBusy,
   setUserField,
@@ -28,19 +28,7 @@ export function ProfileTab({
   closePhoneChange,
 }) {
   return (
-    <div>
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold">My profile</h2>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage your personal details and login information.
-          </p>
-        </div>
-
-        {renderProfileActions()}
-      </div>
-
+    <SettingsCard title="Personal details" description="Used to sign you in.">
       {user ? (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {/* OWNER NAME */}
@@ -211,6 +199,6 @@ export function ProfileTab({
           Unable to load your profile.
         </div>
       )}
-    </div>
+    </SettingsCard>
   );
 }

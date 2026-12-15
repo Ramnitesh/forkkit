@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { resolveDeliverySettings } from "@/lib/orders/delivery";
+import { resolveSettingsSection } from "@/lib/business/settings-sections.mjs";
 
 /* Loads the business and user, and keeps the open tab in the URL. */
 export function useSettingsLoading({
@@ -69,24 +70,15 @@ export function useSettingsLoading({
 
         /*
          * Only the owner manages tenant-wide settings. Every other role
-         * (manager, staff) lands on the profile tab, which is all they
-         * may edit here. A `?tab=` value restores the last selected tab on
-         * refresh when that role is allowed to open it.
+         * (manager, staff) lands on the profile section, which is all they
+         * may edit here.
          */
         const canManage = ["owner", "super_admin"].includes(
           String(data.user?.role || "").toLowerCase(),
         );
-        const allowedTabs = canManage
-          ? ["business", "store", "payments", "statuses", "profile"]
-          : ["profile"];
-        const requestedTab = initialTabRef.current;
 
         setActiveTab(
-          allowedTabs.includes(requestedTab)
-            ? requestedTab
-            : canManage
-              ? "business"
-              : "profile",
+          resolveSettingsSection(initialTabRef.current, canManage),
         );
       } catch (error) {
         console.error("Load settings error:", error);
@@ -117,14 +109,16 @@ export function useSettingsLoading({
     return () => clearTimeout(timer);
   }, [phoneOtpSent, phoneOtpSeconds]);
 
-  /* Keep the selected tab in the URL so a refresh reopens the same tab. */
+  /* Keep the open section in the URL so a refresh reopens it. */
   useEffect(() => {
     if (!t || typeof window === "undefined") return;
 
     const url = new URL(window.location.href);
 
-    if (url.searchParams.get("tab") !== activeTab) {
-      url.searchParams.set("tab", activeTab);
+    if ((url.searchParams.get("tab") || "") !== activeTab) {
+      if (activeTab) url.searchParams.set("tab", activeTab);
+      else url.searchParams.delete("tab");
+
       window.history.replaceState(
         null,
         "",
@@ -132,4 +126,17 @@ export function useSettingsLoading({
       );
     }
   }, [t, activeTab]);
+
+  /* The browser's Back button returns a phone to the list of sections. */
+  useEffect(() => {
+    const onPopState = () => {
+      const requested = new URLSearchParams(window.location.search).get("tab");
+
+      setActiveTab(requested || "");
+    };
+
+    window.addEventListener("popstate", onPopState);
+
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 }

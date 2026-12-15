@@ -342,7 +342,7 @@ export function ProductForm({
               DIET / GENDER / CUSTOM PRODUCT LABEL
 
               Shown for every business type - options, labels and
-              visibility all come from Settings → Store.
+              visibility all come from Settings → Storefront look.
           ================================================= */}
 
         {productLabel.enabled && (

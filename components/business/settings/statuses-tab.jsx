@@ -1,12 +1,11 @@
 "use client";
 
+import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { StatusStepList } from "@/components/business/settings/status-step-list";
 
 export function StatusesTab({
-  canSaveBusiness,
-  renderBusinessActions,
   workflows,
   isBusy,
   addStep,
@@ -21,29 +20,17 @@ export function StatusesTab({
   removeStep,
 }) {
   return (
-    <div>
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold">
-            Order & booking statuses
-          </h2>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            The workflow your team follows on each record type, set up for
-            your business type. Rename a step, hide one you don't use,
-            drag to reorder them, or add a status of your own. Added statuses
-            appear in the POS status picker, order steppers and payment
-            status choice too. "Completed" and "Cancelled" are always the
-            final steps.
-          </p>
-        </div>
-
-        {canSaveBusiness && renderBusinessActions()}
-      </div>
+    <div className="space-y-4">
+      <p className="text-xs text-muted-foreground">
+        Rename a step, hide one you don't use, drag to reorder them, or add a
+        status of your own. Added statuses appear in the POS status picker,
+        order steppers and payment status choice too. "Completed" and
+        "Cancelled" are always the final steps.
+      </p>
 
       {workflows.map(({ kind, title, note }) => (
-        <div key={kind} className="mb-6">
-          <div className="flex items-center justify-between gap-3">
+        <Card key={kind} className="p-4 shadow-none sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <Label className="text-sm font-semibold">{title}</Label>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -84,10 +71,10 @@ export function StatusesTab({
             toggleStep={toggleStep}
             removeStep={removeStep}
           />
-        </div>
+        </Card>
       ))}
 
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Hidden steps no longer appear on new records, but older records
         saved with them stay intact and readable.
       </p>

@@ -101,7 +101,7 @@ function returnUrlFor(value, order) {
 
 /*
  * Collecting money may also advance the order, but only when the owner opted
- * in under Settings -> Store. resolveStatusOnPayment keeps terminal records
+ * in under Settings -> Orders & delivery. resolveStatusOnPayment keeps terminal records
  * untouched and ignores delivery-only steps on pickup/dine-in orders.
  */
 function configuredStatusMove(tenant, order) {
