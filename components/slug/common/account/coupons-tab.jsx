@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import { AccountPager } from "./account-pager";
 import { Loader2, Users, Gift, Copy, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -48,6 +50,9 @@ export function CouponsTab({ slug }) {
   /* Guards a double-tap on Share. Two taps would mint the code twice and
      open two share sheets. */
   const [sharing, setSharing] = useState(false);
+
+  const { pageRows: couponRows, pagination: couponPagination } =
+    useClientPagination(data?.coupons || [], "", 8);
 
   const load = useCallback(async () => {
     const stored = getStoredCustomer(slug);
@@ -321,7 +326,7 @@ export function CouponsTab({ slug }) {
           <h2 className="mb-2 text-sm font-bold">Your coupons</h2>
 
           <div className="divide-y">
-            {coupons.map((coupon) => (
+            {couponRows.map((coupon) => (
               <div key={coupon.id} className="py-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -354,6 +359,8 @@ export function CouponsTab({ slug }) {
               </div>
             ))}
           </div>
+
+          <AccountPager pagination={couponPagination} itemLabel="coupons" />
         </Card>
       )}
 

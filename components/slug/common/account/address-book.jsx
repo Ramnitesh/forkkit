@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import { AccountPager } from "./account-pager";
 import { Pencil, Plus, MapPin, Trash2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,9 @@ export function AddressBook({ value, onChange }) {
 
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({ label: "", line: "" });
+
+  const { pageRows: addressRows, pagination: addressPagination } =
+    useClientPagination(value, "", 5);
 
   const beginAdd = () => {
     setEditingId("new");
@@ -179,7 +184,7 @@ export function AddressBook({ value, onChange }) {
         </p>
       )}
 
-      {value.map((address) =>
+      {addressRows.map((address) =>
         editingId === address.id ? (
           <div key={address.id}>{draftFields}</div>
         ) : (
@@ -239,6 +244,8 @@ export function AddressBook({ value, onChange }) {
           </div>
         ),
       )}
+
+      <AccountPager pagination={addressPagination} itemLabel="addresses" />
 
       {editingId === "new" && draftFields}
     </div>

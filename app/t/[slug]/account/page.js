@@ -247,7 +247,7 @@ export default function CustomerAccountPage() {
 
   return (
     <main className="min-h-screen pb-10" style={{ background: tint }}>
-      <div className="mx-auto max-w-md px-4 py-6">
+      <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
         {!customer ? (
           <LoginView
             slug={slug}
@@ -294,7 +294,7 @@ export default function CustomerAccountPage() {
               customer switches between them; the heading just names the
               section they are reading so the page still feels oriented.
             */}
-            <h2 className="mb-3 text-sm font-bold">
+            <h2 className="mb-4 text-lg font-bold tracking-tight sm:text-xl">
               {getAccountSectionLabel(tab, template)}
             </h2>
 

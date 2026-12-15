@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { normalizeAddresses } from "@/lib/core/addresses";
 import { getReadableColor } from "@/lib/utils";
 import { normalizePhone } from "@/lib/core/phone";
 import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
@@ -17,7 +16,6 @@ import {
   customerAuthHeaders,
 } from "@/lib/auth/customer-session";
 import { CustomerQrAction } from "./customer-qr-action";
-import { AddressBook } from "./address-book";
 
 /* =========================================================
    PROFILE TAB
@@ -34,24 +32,19 @@ export function ProfileTab({ customer, onSaved, onBack, backLabel }) {
 
   const [name, setName] = useState(customer.name || "");
   const [email, setEmail] = useState(customer.email || "");
-  const [addresses, setAddresses] = useState(() =>
-    normalizeAddresses(customer.addresses),
-  );
   const [saving, setSaving] = useState(false);
 
   /*
    * The account page mounts with the cached session and then refreshes the
    * profile from the server, which replaces the `customer` prop. `useState`
    * only reads its initializer once, so without this the fields would keep the
-   * cached values - most visibly the address list, which arrives empty in a
-   * session saved before the first address was added and never appeared.
+   * cached values.
    */
   useEffect(() => {
     setName(customer.name || "");
     setEmail(customer.email || "");
-    setAddresses(normalizeAddresses(customer.addresses));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customer.id, customer.name, customer.email, customer.addresses]);
+  }, [customer.id, customer.name, customer.email]);
 
   const save = async () => {
     setSaving(true);
@@ -68,7 +61,6 @@ export function ProfileTab({ customer, onSaved, onBack, backLabel }) {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
-          addresses,
         }),
       });
 
@@ -139,10 +131,6 @@ export function ProfileTab({ customer, onSaved, onBack, backLabel }) {
             <Phone className="h-4 w-4" />
             {normalizePhone(customer.phone)}
           </div>
-        </div>
-
-        <div className="border-t pt-4">
-          <AddressBook value={addresses} onChange={setAddresses} />
         </div>
 
         <Button

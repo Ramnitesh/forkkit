@@ -15,23 +15,20 @@ import { normalizePhone } from "@/lib/core/phone";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { supportsWishlist } from "@/lib/business/business-capabilities";
 import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
-import { useIsMobile } from "@/hooks/use-mobile";
 
 import { CustomerQrAction } from "./account/customer-qr-action";
 import { getMenuSections } from "./account-sections";
 import { useStorefrontSession } from "./storefront-session-provider";
 
 /**
- * The profile menu - the parent navigation layer.
+ * The profile menu.
  *
- * Opened by the top-right profile button and nothing else. It is a right-side
- * sheet on every screen; on a phone it grows to fill the viewport rather than
- * a narrow drawer, because there is no room to show it beside the page.
+ * Opened by the top-right profile button and nothing else. A right-side drawer
+ * about half the screen wide (never narrower than 240px or wider than 24rem), so
+ * the page stays visible beside it.
  *
- * The signed-in rows switch sections. On a phone each row opens that section in
- * the bottom sheet owned by the chrome, which keeps this menu mounted
- * underneath so closing the section returns here. On desktop the rows are plain
- * links into `/account?tab=…`, which is where the sections have always lived.
+ * The signed-in rows are links into `/account?tab=…`: choosing one closes the
+ * menu and shows the section in the main account page.
  *
  * Signed out, the only row is Sign in; the chrome raises the OTP sheet instead
  * of ever showing an empty menu.
@@ -40,13 +37,10 @@ export default function StorefrontMoreSheet({
   slug,
   open,
   onOpenChange,
-  onSelect,
 }) {
   const { primary, template, industry, storefrontPro } = useTenantTheme();
 
   const { session, signOut } = useStorefrontSession();
-
-  const isMobile = useIsMobile();
 
   const customer = session?.customer || null;
 
@@ -69,18 +63,12 @@ export default function StorefrontMoreSheet({
     "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-neutral-100";
 
   /*
-   * One row of the menu. On a phone it asks the chrome to open the section's
-   * bottom sheet and leaves this menu open; on desktop it follows the deep
-   * link, dispatching the tab event so the account screen switches in place
-   * when it is already mounted.
+   * One row of the menu. Every screen size does the same thing: close the menu
+   * and show the section in the main account page. The tab event switches the
+   * section in place when the account page is already mounted; the link's
+   * `?tab=` handles arriving from any other page.
    */
   const openSection = (key) => {
-    if (isMobile) {
-      onSelect?.(key);
-
-      return;
-    }
-
     window.dispatchEvent(
       new CustomEvent("storefront:account-tab", { detail: key }),
     );
@@ -102,18 +90,6 @@ export default function StorefrontMoreSheet({
       </>
     );
 
-    if (isMobile) {
-      return (
-        <button
-          type="button"
-          onClick={() => openSection(sectionKey)}
-          className={itemClass}
-        >
-          {content}
-        </button>
-      );
-    }
-
     return (
       <Link
         href={getTenantUrl(slug, `/account?tab=${sectionKey}`)}
@@ -129,7 +105,7 @@ export default function StorefrontMoreSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full max-w-none flex-col gap-0 p-0 sm:max-w-none md:max-w-sm"
+        className="flex w-1/2 min-w-[240px] max-w-none flex-col gap-0 p-0 sm:max-w-sm md:max-w-sm"
       >
         <div className="shrink-0 border-b px-4 pb-3 pt-4">
           <SheetTitle className="text-base font-bold">Profile</SheetTitle>
@@ -179,25 +155,14 @@ export default function StorefrontMoreSheet({
                 />
               </div>
 
-              {isMobile ? (
-                <button
-                  type="button"
-                  onClick={() => openSection("profile")}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition hover:bg-neutral-100"
-                >
-                  <Pencil className="h-4 w-4 shrink-0" />
-                  Edit profile
-                </button>
-              ) : (
-                <Link
-                  href={getTenantUrl(slug, "/account?tab=profile")}
-                  onClick={() => openSection("profile")}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition hover:bg-neutral-100"
-                >
-                  <Pencil className="h-4 w-4 shrink-0" />
-                  Edit profile
-                </Link>
-              )}
+              <Link
+                href={getTenantUrl(slug, "/account?tab=profile")}
+                onClick={() => openSection("profile")}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition hover:bg-neutral-100"
+              >
+                <Pencil className="h-4 w-4 shrink-0" />
+                Edit profile
+              </Link>
             </div>
           ) : (
             <>

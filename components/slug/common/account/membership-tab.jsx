@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import { AccountPager } from "./account-pager";
 import Link from "next/link";
 import { Loader2, Crown, Users, BadgeCheck, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +29,14 @@ export function MembershipTab({ slug }) {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const sharedRun = data?.myMembership?.sharedRun;
+
+  const { pageRows: memberRows, pagination: memberPagination } =
+    useClientPagination(sharedRun?.members || [], "", 6);
+
+  const { pageRows: activityRows, pagination: activityPagination } =
+    useClientPagination(sharedRun?.activity || [], "", 6);
 
   const load = useCallback(async () => {
     const stored = getStoredCustomer(slug);
@@ -234,7 +244,7 @@ export function MembershipTab({ slug }) {
             <h2 className="text-sm font-bold">Members</h2>
 
             <div className="mt-3 divide-y rounded-xl border">
-              {shared.members.map((member) => (
+              {memberRows.map((member) => (
                 <div
                   key={member.customerId}
                   className={`p-3 ${ member.isSelf ? "rounded-lg bg-amber-50 ring-1 ring-amber-200" : "" }`}
@@ -273,6 +283,8 @@ export function MembershipTab({ slug }) {
                 </div>
               ))}
             </div>
+
+            <AccountPager pagination={memberPagination} itemLabel="members" />
           </Card>
 
           <Card className="p-5">
@@ -289,7 +301,7 @@ export function MembershipTab({ slug }) {
               </p>
             ) : (
               <div className="mt-3 space-y-2.5">
-                {shared.activity.map((entry) => (
+                {activityRows.map((entry) => (
                   <div key={entry.id} className="rounded-xl bg-neutral-50 p-3">
                     <div className="flex items-start justify-between gap-2">
                       <p className="min-w-0 truncate text-sm font-medium">
@@ -335,6 +347,11 @@ export function MembershipTab({ slug }) {
                     </p>
                   </div>
                 ))}
+
+                <AccountPager
+                  pagination={activityPagination}
+                  itemLabel="entries"
+                />
               </div>
             )}
           </Card>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import { AccountPager } from "./account-pager";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Package, Loader2, XCircle, Receipt, ChevronRight } from "lucide-react";
@@ -203,6 +205,26 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
     };
   }, [slug]);
 
+  const recentCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+
+  /*
+   * An order with no usable timestamp is kept in Recent rather than hidden -
+   * dropping a row because its date could not be parsed is worse than showing
+   * a slightly old one.
+   */
+  const recentOrders = (orders || []).filter((order) => {
+    if (!order.createdAt) return true;
+
+    const created = new Date(order.createdAt).getTime();
+
+    return Number.isNaN(created) || created >= recentCutoff;
+  });
+
+  const visibleOrders = scope === "all" ? orders || [] : recentOrders;
+
+  const { pageRows: pagedOrders, pagination: orderPagination } =
+    useClientPagination(visibleOrders, scope, 6);
+
   if (loadError) {
     return (
       <Card className="p-8 text-center">
@@ -245,22 +267,6 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
     );
   }
 
-  const recentCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
-
-  /*
-   * An order with no usable timestamp is kept in Recent rather than hidden -
-   * dropping a row because its date could not be parsed is worse than showing
-   * a slightly old one.
-   */
-  const recentOrders = orders.filter((order) => {
-    if (!order.createdAt) return true;
-
-    const created = new Date(order.createdAt).getTime();
-
-    return Number.isNaN(created) || created >= recentCutoff;
-  });
-
-  const visibleOrders = scope === "all" ? orders : recentOrders;
 
   return (
     <div className="space-y-3">
@@ -296,7 +302,7 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
         </Card>
       )}
 
-      {visibleOrders.map((order) => {
+      {pagedOrders.map((order) => {
         /*
          * `qty || 1` rather than `qty || 0`: a line with no quantity is
          * one of something, not none - the shape the booking route used
@@ -653,6 +659,8 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
           </Card>
         );
       })}
+
+      <AccountPager pagination={orderPagination} itemLabel="orders" />
     </div>
   );
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import { AccountPager } from "./account-pager";
 import { Wallet, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -38,6 +40,9 @@ export function WalletTab({ customer, slug }) {
   const [topupAmount, setTopupAmount] = useState("");
   const [topupNote, setTopupNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const { pageRows: txRows, pagination: txPagination } =
+    useClientPagination(transactions, "", 8);
 
   const loadWallet = useCallback(async () => {
     const stored = getStoredCustomer(slug);
@@ -244,7 +249,7 @@ export function WalletTab({ customer, slug }) {
           </p>
         ) : (
           <div className="divide-y">
-            {transactions.map((tx) => (
+            {txRows.map((tx) => (
               <div
                 key={tx.id}
                 className="flex items-center justify-between py-2.5"
@@ -272,6 +277,8 @@ export function WalletTab({ customer, slug }) {
             ))}
           </div>
         )}
+
+        <AccountPager pagination={txPagination} itemLabel="transactions" />
       </Card>
 
       <p className="text-center text-xs text-muted-foreground">
