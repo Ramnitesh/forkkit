@@ -45,7 +45,9 @@ export default function FeaturesPage() {
 
   const tenant = useTenantStore((state) => state.tenant);
 
-  const [featureTab, setFeatureTab] = useState("discover");
+  const [featureTab, setFeatureTab] = useState(
+    searchParams.get("tab") === "manage" ? "manage" : "discover",
+  );
 
   const [busyKey, setBusyKey] = useState("");
 
@@ -408,8 +410,8 @@ export default function FeaturesPage() {
         formatMoney={inr}
         onClose={() => {
           setCelebration(null);
-          /* A full reload so the menus and modules pick up the new features. */
-          window.location.reload();
+          /* A full reload so the menus and modules pick up the new features, landing on Manage. */
+          window.location.assign("/business/features?tab=manage");
         }}
       />
     </div>

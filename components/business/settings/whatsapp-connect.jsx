@@ -7,6 +7,8 @@ import { WhatsAppIcon } from "@/components/landing/whatsapp-support-button";
 import StatusBadge from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const FB_ORIGINS = ["https://www.facebook.com", "https://web.facebook.com"];
 const FINISH_EVENTS = ["FINISH", "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"];
@@ -60,6 +62,15 @@ function loadFacebookSdk({ appId, graphApiVersion }) {
   });
 }
 
+const TEMPLATE_TONES = {
+  approved: "success",
+  pending: "warning",
+  rejected: "danger",
+  sync_failed: "danger",
+  paused: "warning",
+  disabled: "danger",
+};
+
 const RECONCILE_TRIES = 4;
 const RECONCILE_WAIT_MS = 3000;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -68,6 +79,8 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export function WhatsappConnect() {
   const [state, setState] = useState({ loading: true });
   const [busy, setBusy] = useState(false);
+  const [templates, setTemplates] = useState(null);
+  const [testPhone, setTestPhone] = useState("");
   const mountedRef = useRef(true);
   const sessionRef = useRef(null);
   const codeRef = useRef(null);
@@ -210,6 +223,36 @@ export function WhatsappConnect() {
     }
   };
 
+  /* Sync with Meta, then show where each template stands. */
+  const checkTemplates = async () => {
+    setBusy(true);
+
+    try {
+      const { data } = await whatsappRequest("/sync", { method: "POST" });
+      setTemplates(Array.isArray(data) ? data : []);
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendTest = async () => {
+    setBusy(true);
+
+    try {
+      await whatsappRequest("/test", {
+        method: "POST",
+        body: JSON.stringify({ to: testPhone }),
+      });
+      toast.success("Test message sent. Check that phone's WhatsApp.");
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const act = async (path, options, done) => {
     setBusy(true);
 
@@ -292,6 +335,54 @@ export function WhatsappConnect() {
             </p>
           )}
 
+          {status === "connected" && (
+            <div className="space-y-1.5">
+              <Label className="text-xs">Send a test message</Label>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  className="h-9 max-w-[220px]"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="+91 98765 43210"
+                  value={testPhone}
+                  disabled={busy}
+                  onChange={(e) => setTestPhone(e.target.value)}
+                />
+                <Button
+                  size="sm"
+                  disabled={busy || testPhone.trim().length < 5}
+                  onClick={sendTest}
+                >
+                  Send test message
+                </Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Sends the order update template from your number. It must be approved first.
+              </p>
+            </div>
+          )}
+
+          {templates && (
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {templates.length === 0 && (
+                <li className="px-3 py-2 text-xs text-muted-foreground">No templates found.</li>
+              )}
+              {templates.map((template) => (
+                <li
+                  key={`${template.name}-${template.language}`}
+                  className="flex items-center justify-between gap-2 px-3 py-2"
+                >
+                  <span className="min-w-0 truncate text-xs">
+                    {template.name} <span className="text-muted-foreground">({template.language})</span>
+                  </span>
+                  <StatusBadge tone={TEMPLATE_TONES[template.status] || "neutral"}>
+                    {String(template.status || "unknown").replace(/_/g, " ")}
+                  </StatusBadge>
+                </li>
+              ))}
+            </ul>
+          )}
+
           {state.stale && (
             <p className="text-xs text-muted-foreground">Showing the last known status.</p>
           )}
@@ -324,25 +415,9 @@ export function WhatsappConnect() {
               </Button>
             )}
 
-            {status === "connected" && connection.readiness === "templates_pending" && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => act("/sync", { method: "POST" }, "Templates refreshed")}
-              >
+            {status === "connected" && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={checkTemplates}>
                 Check templates
-              </Button>
-            )}
-
-            {pending && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => act("", { method: "DELETE" }, "Cancelled")}
-              >
-                Cancel and start over
               </Button>
             )}
 

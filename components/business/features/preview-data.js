@@ -319,6 +319,20 @@ export const FEATURE_PREVIEWS = {
       ["Store account", "Customer shows their QR", "Shown", "Package"],
     ],
   },
+  whatsappConnect: {
+    section: "WhatsApp Connect",
+    title: "Message customers from your own number",
+    stats: [
+      ["Your", "WhatsApp number"],
+      ["Auto", "Order updates"],
+      ["Approved", "Message templates"],
+    ],
+    rows: [
+      ["Order confirmed", "Sent from your number", "Sent", "Check"],
+      ["Invoice #1042", "Delivered on WhatsApp", "Delivered", "ReceiptText"],
+      ["Your WhatsApp number", "Connected with Meta", "Connected", "MessageCircle"],
+    ],
+  },
   seo: {
     section: "Search listing",
     title: "Show up when people search for you",
