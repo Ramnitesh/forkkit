@@ -305,4 +305,18 @@ export const FEATURE_PREVIEWS = {
       ],
     ],
   },
+  seo: {
+    section: "Search listing",
+    title: "Show up when people search for you",
+    stats: [
+      ["Listed", "Store on Google"],
+      ["Yours", "Title and text"],
+      ["Sitemap", "Ready to submit"],
+    ],
+    rows: [
+      ["Sunrise Bakery", "Fresh cakes and bread in Indiranagar", "In search", "Search"],
+      ["Chocolate truffle cake", "Product page with price", "In search", "Package"],
+      ["Store sitemap", "Updated as you add products", "Ready", "Check"],
+    ],
+  },
 };

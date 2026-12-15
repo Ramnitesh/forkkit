@@ -68,6 +68,7 @@ test("saving the store's catalog and settings is accepted, however long the list
     location: null,
     paymentSettings: { cod: { enabled: true } },
   });
+  accepts("seoSettings", { slug: "shop", name: "Shop", seoTitle: "Shop", seoDesc: "Cakes", googleVerification: "<meta name=\"google-site-verification\" content=\"abc123def456\" />" });
   accepts("markRead", { ids: Array.from({ length: 1000 }, (_, i) => "n" + i) });
   accepts("teamMember", { name: "Sam", phone: "+919876543210", role: "staff", permissions: ["orders:read"] });
   accepts("inventory", { adjust: { type: "add", qty: "5", note: "" } });

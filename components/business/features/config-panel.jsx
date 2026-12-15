@@ -1,12 +1,20 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CONFIGURABLE } from "./catalog";
 
 export function ConfigPanel({ configKey, byKey, closeConfig }) {
+  const panelRef = useRef(null);
+
+  /* It opens below the grid, often off screen. */
+  useEffect(() => {
+    panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [configKey]);
+
   return (
-    <Card className="mt-6 p-5">
+    <Card ref={panelRef} className="mt-6 scroll-mt-24 p-5">
       <div className="mb-5 flex items-center justify-between gap-3">
         <div>
           <h2 className="font-bold">

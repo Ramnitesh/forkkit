@@ -1,6 +1,7 @@
 import WalletPanel from "@/components/business/wallet/WalletPanel";
 import MembershipPanel from "@/components/business/membership/MembershipPanel";
 import CouponPanel from "@/components/business/coupons/CouponPanel";
+import SeoPanel from "@/components/business/seo/SeoPanel";
 
 export const CHECKOUT_FEATURES_PARAM = "checkoutFeatures";
 
@@ -17,6 +18,7 @@ export const POPULAR_FEATURE_KEYS = [
   "bookings",
   "premiumStorefront",
   "catalog250",
+  "seo",
 ];
 
 export const FEATURE_CATEGORIES = [
@@ -35,6 +37,7 @@ export const FEATURE_CATEGORIES = [
       "catalog250",
       "unlimitedCatalog",
       "customerLogin",
+      "seo",
     ],
   },
   {
@@ -77,5 +80,9 @@ export const CONFIGURABLE = {
   coupons: {
     label: "Referral Rewards",
     Component: CouponPanel,
+  },
+  seo: {
+    label: "Search settings",
+    Component: SeoPanel,
   },
 };

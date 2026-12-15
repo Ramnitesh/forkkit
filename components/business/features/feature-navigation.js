@@ -1,4 +1,8 @@
-import { pushBackLayer, goBackWithinPage } from "@/lib/business/navigation";
+import {
+  pushBackLayer,
+  goBackWithinPage,
+  replaceTopBackLayer,
+} from "@/lib/business/navigation";
 import { CHECKOUT_FEATURES_PARAM } from "./catalog";
 
 /* Opening and closing the panels, each with its own back-button layer. */
@@ -54,8 +58,17 @@ export function createFeatureNavigation({
   function openConfig(key) {
     if (configKey === key) return;
 
-    if (!configKey) {
-      pushBackLayer(() => setConfigKey(""), "features-config");
+    const close = () => setConfigKey("");
+
+    /*
+     * Opened from the Manage box: take over its back-button step. Closing it
+     * with history.back() first would race the step added for the settings.
+     */
+    if (manageKey) {
+      replaceTopBackLayer(close, "features-config");
+      setManageKey("");
+    } else if (!configKey) {
+      pushBackLayer(close, "features-config");
     }
 
     setConfigKey(key);

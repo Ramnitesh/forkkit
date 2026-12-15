@@ -71,6 +71,11 @@ export const FEATURE_MESSAGING = {
     benefit:
       "Reward customers with wallet credit when friends they refer complete an order or booking.",
   },
+  seo: {
+    title: "Get Found on Google",
+    benefit:
+      "Put your store and products in front of people searching for what you sell.",
+  },
 };
 
 export function getFeatureMessaging(feature) {

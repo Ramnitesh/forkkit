@@ -9,7 +9,6 @@ export const FEATURE_GUIDES = {
     includes: [
       "Premium storefront layouts and industry templates",
       "Wishlist tools for shoppers",
-      "Premium SEO presentation",
     ],
   },
   catalog250: {
@@ -162,6 +161,20 @@ export const FEATURE_GUIDES = {
     includes: [
       "Customer referral rewards",
       "Wallet credits when a referred customer completes an order or booking",
+    ],
+  },
+  seo: {
+    bestFor:
+      "Choose this if you want new customers to find your store and products on Google.",
+    helps:
+      "Add your store and products to the sitemap, let search engines index them, and control how your store appears in results.",
+    example:
+      "Someone searching for your shop name or a product you sell can land straight on your storefront.",
+    includes: [
+      "Store and product pages listed for search engines",
+      "Your own sitemap to submit to Google Search Console",
+      "Custom search title and description",
+      "Rich result data for your business and products",
     ],
   },
 };

@@ -10,6 +10,9 @@ import VisitorTracker from "@/components/analytics/VisitorTracker";
 import brandTheme from "@/lib/storefront/brand-theme";
 import { BOOKINGS_KEY, PREMIUM_STOREFRONT_KEY } from "@/lib/business/modules";
 import { getPublicTenant } from "@/lib/storefront/storefront-data";
+import { isPublicTenantSlug } from "@/lib/storefront/public-tenants";
+import { hasSeoAccess } from "@/lib/storefront/seo-access.mjs";
+import { getGoogleVerification } from "@/lib/storefront/seo-settings";
 
 const iconVersion = "v=20260918";
 const ROOT_DOMAIN = "indocia.in";
@@ -294,9 +297,19 @@ export async function generateMetadata({ params }) {
 
     const tagline = tenant.tagline || "Made with love";
 
-    const seoTitle = tenant.seoTitle?.trim() || null;
+    /*
+     * Without the SEO feature the store still works and shares nicely on
+     * WhatsApp, but search engines are told not to list it.
+     */
+    const seoEnabled = hasSeoAccess(tenant, isPublicTenantSlug(slug));
 
-    const seoDescription = tenant.seoDesc?.trim() || tagline;
+    const seoTitle = (seoEnabled && tenant.seoTitle?.trim()) || null;
+
+    const seoDescription = (seoEnabled && tenant.seoDesc?.trim()) || tagline;
+
+    const googleVerification = seoEnabled
+      ? await getGoogleVerification(tenant.id)
+      : null;
 
     const hostname = host.split(":")[0].toLowerCase();
 
@@ -386,9 +399,13 @@ export async function generateMetadata({ params }) {
       },
 
       robots: {
-        index: true,
+        index: seoEnabled,
         follow: true,
       },
+
+      ...(googleVerification
+        ? { verification: { google: googleVerification } }
+        : {}),
     };
   } catch (error) {
     /*
@@ -417,7 +434,9 @@ export default async function TenantLayout({ children, params }) {
     console.error("Tenant structured data error:", error);
   }
 
-  const structuredData = buildStructuredData(tenant, canonicalUrl);
+  const structuredData = hasSeoAccess(tenant, isPublicTenantSlug(slug))
+    ? buildStructuredData(tenant, canonicalUrl)
+    : null;
 
   return (
     <>

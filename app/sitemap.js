@@ -7,7 +7,14 @@ import {
 import { INDUSTRIES_WITH_CITIES } from "@/lib/business/industries";
 import { CITIES } from "@/lib/marketing/cities";
 import { getAllPosts } from "@/lib/marketing/blog";
-import { isPublicTenantSlug } from "@/lib/storefront/public-tenants";
+import {
+  isPublicTenantSlug,
+  PUBLIC_TENANT_SLUGS,
+} from "@/lib/storefront/public-tenants";
+import { seoEnabledSql } from "@/lib/storefront/seo-access.mjs";
+
+/* Rebuilt hourly, so turning the SEO feature on or off needs no deploy. */
+export const revalidate = 3600;
 
 function pathEntry(path, priority = 0.7, changeFrequency = "monthly") {
   return {
@@ -65,21 +72,25 @@ export default async function sitemap() {
     const db = getDb();
 
     /*
-     * Get all tenants that have a valid public slug.
+     * Only stores with the SEO feature (and the demo stores) are listed.
      *
      * We intentionally do not call ensureSchema() here.
      * Sitemap requests can happen frequently from search engines,
      * so we should keep this lightweight.
      */
-    const result = await db.query(`
-      SELECT
-        slug
-      FROM tenants
-      WHERE slug IS NOT NULL
-        AND TRIM(slug) <> ''
-        AND COALESCE(status, 'active') <> 'suspended'
-      ORDER BY slug ASC
-    `);
+    const result = await db.query(
+      `
+        SELECT
+          t.slug
+        FROM tenants t
+        WHERE t.slug IS NOT NULL
+          AND TRIM(t.slug) <> ''
+          AND COALESCE(t.status, 'active') <> 'suspended'
+          AND ${seoEnabledSql("t", "$1", "$2")}
+        ORDER BY t.slug ASC
+      `,
+      [PUBLIC_TENANT_SLUGS, new Date().toISOString()],
+    );
 
     /*
      * Tenant storefront URLs.
@@ -129,7 +140,8 @@ export default async function sitemap() {
   try {
     const db = getDb();
 
-    const result = await db.query(`
+    const result = await db.query(
+      `
       SELECT
         t.slug AS "tenantSlug",
         p.slug,
@@ -142,9 +154,12 @@ export default async function sitemap() {
         AND p."available" IS NOT false
         AND p.slug IS NOT NULL
         AND TRIM(p.slug) <> ''
+        AND ${seoEnabledSql("t", "$1", "$2")}
       ORDER BY t.slug ASC, p.slug ASC
       LIMIT 20000
-    `);
+    `,
+      [PUBLIC_TENANT_SLUGS, new Date().toISOString()],
+    );
 
     for (const product of result.rows) {
       const tenantSlug = String(product.tenantSlug || "")

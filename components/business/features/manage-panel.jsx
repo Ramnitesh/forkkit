@@ -89,11 +89,6 @@ export function ManagePanel({
                 return;
               }
 
-              if (manageKey) {
-                closeManage();
-                return;
-              }
-
               openConfig(feature.key);
             }}
           >
