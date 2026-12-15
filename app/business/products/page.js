@@ -24,6 +24,7 @@ import { DeleteProductDialog } from "@/components/business/products/delete-produ
 import { StockStats, AddedStat } from "@/components/business/products/stock-stats";
 import { LimitBanner } from "@/components/business/products/limit-banner";
 import { CatalogActions } from "@/components/business/products/catalog-actions";
+import { ImportDialog } from "@/components/business/products/import/import-dialog";
 import { SearchFilters } from "@/components/business/products/search-filters";
 import { NoCategories } from "@/components/business/products/no-categories";
 import { ProductList } from "@/components/business/products/product-list";
@@ -79,6 +80,8 @@ function ProductsInner() {
   const [editing, setEditing] = useState(null);
 
   const [matrixUndoSnapshot, setMatrixUndoSnapshot] = useState(null);
+
+  const [importOpen, setImportOpen] = useState(false);
 
   const [printMenuOpen, setPrintMenuOpen] = useState(false);
 
@@ -380,6 +383,20 @@ function ProductsInner() {
         openLabelCustomizer={openLabelCustomizer}
         setLabelCustomizerOpen={setLabelCustomizerOpen}
         openBulkStock={openBulkStock}
+        openImport={() => setImportOpen(true)}
+      />
+
+      <ImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title={`Import ${labels.items.toLowerCase()}`}
+        items={items}
+        outletId={form.outletId}
+        onImported={form.load}
+        productLimit={productLimit}
+        stockMode={stockMode}
+        hasProductBarcode={hasProductBarcode}
+        productLabel={productLabel}
       />
 
       {/* =====================================================

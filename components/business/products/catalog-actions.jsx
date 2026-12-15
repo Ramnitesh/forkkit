@@ -1,6 +1,6 @@
 "use client";
 
-import { ScanLine, Printer, QrCode, Tag, Package, Settings, RefreshCw } from "lucide-react";
+import { ScanLine, Printer, QrCode, Tag, Package, Settings, RefreshCw, ImportIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function CatalogActions({
@@ -11,12 +11,23 @@ export function CatalogActions({
   openLabelCustomizer,
   setLabelCustomizerOpen,
   openBulkStock,
+  openImport,
 }) {
   return (
     <div className="mb-4 flex justify-end sm:mb-5">
-      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="relative flex w-full items-center gap-2 sm:static sm:w-auto sm:flex-wrap">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-10 flex-1 rounded-xl px-2 sm:h-9 sm:flex-none sm:px-3"
+          onClick={openImport}
+        >
+          <ImportIcon className="mr-1.5 h-4 w-4 text-primary" />
+          Import
+        </Button>
         {!salonMode && (
-          <div className={`relative grid gap-2 sm:static sm:flex sm:gap-2 ${hasProductBarcode ? "grid-cols-2" : "grid-cols-1"}`}>
+          <div className={`grid gap-2 sm:flex sm:flex-none ${hasProductBarcode ? "flex-[2] grid-cols-2" : "flex-1 grid-cols-1"}`}>
             {hasProductBarcode && (
               <>
                 <div className="sm:relative">
