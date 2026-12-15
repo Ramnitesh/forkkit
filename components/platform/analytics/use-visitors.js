@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
 
@@ -10,11 +10,15 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
   const [visitorOffset, setVisitorOffset] = useState(0);
   const [visitorQuery, setVisitorQuery] = useState("");
   const [visitorTerm, setVisitorTerm] = useState("");
+  const [visitorPageSize, setVisitorPageSize] = useState(10);
+  const visitorSize = useRef(10);
   const [visitorLoading, setVisitorLoading] = useState(false);
   const [selectedVisitor, setSelectedVisitor] = useState(null);
   const [visitorViews, setVisitorViews] = useState([]);
   const [visitorViewsTotal, setVisitorViewsTotal] = useState(0);
   const [visitorViewsOffset, setVisitorViewsOffset] = useState(0);
+  const [viewsPageSize, setViewsPageSize] = useState(10);
+  const viewsSize = useRef(10);
   const [visitorViewsLoading, setVisitorViewsLoading] = useState(false);
   const typed = useDebouncedValue(visitorQuery);
   const latest = useLatestRequest();
@@ -24,7 +28,7 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
   }, [typed]);
 
   const loadVisitors = useCallback(
-    async (term, useOffset) => {
+    async (term, useOffset, size = visitorSize.current) => {
       const isCurrent = latest();
       setVisitorLoading(true);
 
@@ -34,18 +38,14 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
             from: dateFrom,
             to: dateTo,
             query: term || undefined,
-            limit: 50,
+            limit: size,
             offset: useOffset || 0,
           },
         });
 
         if (!isCurrent()) return;
 
-        setVisitors((prev) =>
-          useOffset
-            ? [...prev, ...(result.visitors || [])]
-            : result.visitors || [],
-        );
+        setVisitors(result.visitors || []);
 
         setVisitorTotal(Number(result.total || 0));
 
@@ -62,7 +62,7 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
   );
 
   const loadVisitorViews = useCallback(
-    async (visitorId, useOffset) => {
+    async (visitorId, useOffset, size = viewsSize.current) => {
       setVisitorViewsLoading(true);
 
       try {
@@ -71,16 +71,12 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
             visitorId,
             from: dateFrom,
             to: dateTo,
-            limit: 50,
+            limit: size,
             offset: useOffset || 0,
           },
         });
 
-        setVisitorViews((prev) =>
-          useOffset
-            ? [...prev, ...(result.entries || [])]
-            : result.entries || [],
-        );
+        setVisitorViews(result.entries || []);
 
         setVisitorViewsTotal(Number(result.total || 0));
 
@@ -123,20 +119,43 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
     setVisitorViews([]);
   };
 
-  const loadMoreVisitors = () => {
-    loadVisitors(visitorTerm, visitorOffset + 50);
-  };
+  const pagingFor = ({ offset, size, total, goTo, setSize }) => ({
+    page: Math.floor(offset / size) + 1,
+    pageSize: size,
+    totalItems: total,
+    totalPages: Math.max(1, Math.ceil(total / size)),
+    onPageChange: (page) => goTo((Math.max(1, page) - 1) * size),
+    onPageSizeChange: setSize,
+  });
 
-  const loadMoreVisitorViews = () => {
-    if (!selectedVisitor) return;
+  const visitorPagination = pagingFor({
+    offset: visitorOffset,
+    size: visitorPageSize,
+    total: visitorTotal,
+    goTo: (offset) => loadVisitors(visitorTerm, offset),
+    setSize: (size) => {
+      visitorSize.current = size;
+      setVisitorPageSize(size);
+      loadVisitors(visitorTerm, 0, size);
+    },
+  });
 
-    loadVisitorViews(selectedVisitor.visitorId, visitorViewsOffset + 50);
-  };
+  const viewsPagination = pagingFor({
+    offset: visitorViewsOffset,
+    size: viewsPageSize,
+    total: visitorViewsTotal,
+    goTo: (offset) => selectedVisitor && loadVisitorViews(selectedVisitor.visitorId, offset),
+    setSize: (size) => {
+      viewsSize.current = size;
+      setViewsPageSize(size);
+      if (selectedVisitor) loadVisitorViews(selectedVisitor.visitorId, 0, size);
+    },
+  });
 
   return {
     visitors,
     visitorTotal,
-    visitorOffset,
+    visitorPagination,
     visitorQuery,
     setVisitorQuery,
     visitorTerm,
@@ -146,13 +165,11 @@ export default function useVisitors({ dateFrom, dateTo, setError }) {
     visitorViews,
     setVisitorViews,
     visitorViewsTotal,
-    visitorViewsOffset,
+    viewsPagination,
     visitorViewsLoading,
     loadVisitors,
     handleVisitorSearch,
     openVisitor,
     closeVisitor,
-    loadMoreVisitors,
-    loadMoreVisitorViews,
   };
 }

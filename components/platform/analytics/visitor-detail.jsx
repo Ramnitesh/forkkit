@@ -13,8 +13,7 @@ export default function VisitorDetail({
   visitorViewsTotal,
   visitorViewsLoading,
   visitorViews,
-  visitorViewsOffset,
-  loadMoreVisitorViews,
+  viewsPagination,
 }) {
   return (
     <>
@@ -88,9 +87,8 @@ export default function VisitorDetail({
       <VisitorTimeline
         visitorViewsLoading={visitorViewsLoading}
         visitorViews={visitorViews}
-        visitorViewsOffset={visitorViewsOffset}
+        viewsPagination={viewsPagination}
         visitorViewsTotal={visitorViewsTotal}
-        loadMoreVisitorViews={loadMoreVisitorViews}
       />
     </>
   );

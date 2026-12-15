@@ -19,8 +19,7 @@ export default function VisitorList({
   visitorLoading,
   visitors,
   openVisitor,
-  visitorOffset,
-  loadMoreVisitors,
+  visitorPagination,
 }) {
   const columns = [
     {
@@ -105,16 +104,10 @@ export default function VisitorList({
         rowKey="visitorId"
         loading={visitorLoading}
         onRowClick={openVisitor}
+        pagination={visitorPagination}
+        itemLabel="visitors"
         empty={{ icon: Users, title: "No visitors yet", description: "No visitors or signup journeys were recorded in this window yet." }}
       />
-
-      {visitors.length > 0 && visitorOffset + 50 < visitorTotal && (
-        <div className="text-center">
-          <Button type="button" variant="outline" size="sm" onClick={loadMoreVisitors} disabled={visitorLoading}>
-            {visitorLoading ? "Loading…" : "Load more visitors"}
-          </Button>
-        </div>
-      )}
     </>
   );
 }

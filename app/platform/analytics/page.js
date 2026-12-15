@@ -36,7 +36,7 @@ export default function PlatformAnalyticsPage() {
   const {
     visitors,
     visitorTotal,
-    visitorOffset,
+    visitorPagination,
     visitorQuery,
     setVisitorQuery,
     visitorTerm,
@@ -46,14 +46,12 @@ export default function PlatformAnalyticsPage() {
     visitorViews,
     setVisitorViews,
     visitorViewsTotal,
-    visitorViewsOffset,
+    viewsPagination,
     visitorViewsLoading,
     loadVisitors,
     handleVisitorSearch,
     openVisitor,
     closeVisitor,
-    loadMoreVisitors,
-    loadMoreVisitorViews,
   } = useVisitors({ dateFrom, dateTo, setError });
   const {
     searchTerm,
@@ -268,8 +266,7 @@ export default function PlatformAnalyticsPage() {
                     visitorViewsTotal={visitorViewsTotal}
                     visitorViewsLoading={visitorViewsLoading}
                     visitorViews={visitorViews}
-                    visitorViewsOffset={visitorViewsOffset}
-                    loadMoreVisitorViews={loadMoreVisitorViews}
+                    viewsPagination={viewsPagination}
                   />
                 </>
               ) : (
@@ -284,8 +281,7 @@ export default function PlatformAnalyticsPage() {
                     visitorLoading={visitorLoading}
                     visitors={visitors}
                     openVisitor={openVisitor}
-                    visitorOffset={visitorOffset}
-                    loadMoreVisitors={loadMoreVisitors}
+                    visitorPagination={visitorPagination}
                   />
                 </>
               )}

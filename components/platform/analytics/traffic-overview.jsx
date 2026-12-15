@@ -4,16 +4,8 @@ import OverviewKpis from "@/components/platform/analytics/overview-kpis";
 import SignupFunnel from "@/components/platform/analytics/signup-funnel";
 import FocusCard from "@/components/platform/analytics/focus-card";
 import NeedsAttention from "@/components/platform/analytics/needs-attention";
-import SourceConversion from "@/components/platform/analytics/source-conversion";
-import FeatureInterest from "@/components/platform/analytics/feature-interest";
+import TrafficTabs from "@/components/platform/analytics/traffic-tabs";
 import DailyChart from "@/components/platform/analytics/daily-chart";
-import DailyTable from "@/components/platform/analytics/daily-table";
-import TopStores from "@/components/platform/analytics/top-stores";
-import TopPages from "@/components/platform/analytics/top-pages";
-import StorefrontTypes from "@/components/platform/analytics/storefront-types";
-import TopCountries from "@/components/platform/analytics/top-countries";
-import VisitorSources from "@/components/platform/analytics/visitor-sources";
-import VisitorSearches from "@/components/platform/analytics/visitor-searches";
 
 export default function TrafficOverview({
   kpis,
@@ -73,12 +65,6 @@ export default function TrafficOverview({
         signupFailed={signupFailed}
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <SourceConversion sourceConversion={sourceConversion} />
-
-        <FeatureInterest attention={attention} />
-      </div>
-
       {/* Chart */}
       <DailyChart
         chartData={chartData}
@@ -86,29 +72,15 @@ export default function TrafficOverview({
         maxViews={maxViews}
       />
 
-      <DailyTable traffic={traffic} />
-
-      {/* Top stores + pages */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <TopStores topStores={topStores} />
-
-        <div className="space-y-6">
-          <TopPages topPages={topPages} />
-
-          <StorefrontTypes templates={templates} />
-        </div>
-      </div>
-
-      {/* Top countries - where the traffic comes from */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <TopCountries topCountries={topCountries} />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <VisitorSources traffic={traffic} />
-
-        <VisitorSearches traffic={traffic} />
-      </div>
+      <TrafficTabs
+        traffic={traffic}
+        topStores={topStores}
+        topPages={topPages}
+        templates={templates}
+        topCountries={topCountries}
+        sourceConversion={sourceConversion}
+        attention={attention}
+      />
     </>
   );
 }

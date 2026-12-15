@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import AppPagination from "@/components/ui/app-pagination";
 
 import StoreSlugLink from "@/components/ui/store-slug-link";
 import { VISITOR_EVENT_LABELS } from "@/components/platform/analytics/constants";
@@ -9,9 +9,7 @@ import { formatLastActivity, maskIp, referrerHost } from "@/components/platform/
 export default function VisitorTimeline({
   visitorViewsLoading,
   visitorViews,
-  visitorViewsOffset,
-  visitorViewsTotal,
-  loadMoreVisitorViews,
+  viewsPagination,
 }) {
   return (
     <div className="rounded-2xl border border-border bg-card">
@@ -86,13 +84,7 @@ export default function VisitorTimeline({
             ))}
           </div>
 
-          {visitorViewsOffset + 50 < visitorViewsTotal && (
-            <div className="border-t border-border p-3 text-center">
-              <Button type="button" variant="outline" size="sm" onClick={loadMoreVisitorViews} disabled={visitorViewsLoading}>
-                {visitorViewsLoading ? "Loading…" : "Load more views"}
-              </Button>
-            </div>
-          )}
+          <AppPagination {...viewsPagination} itemLabel="events" className="border-t border-border bg-muted/50" />
         </>
       )}
     </div>

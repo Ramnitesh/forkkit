@@ -1,11 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import DataList from "@/components/common/data-list";
 import SearchInput from "@/components/common/search-input";
 import StatusBadge from "@/components/common/status-badge";
 
-import { ArrowUpToLine, Store } from "lucide-react";
+import { Activity, ArrowUpToLine, Store } from "lucide-react";
 import StoreSlugLink from "@/components/ui/store-slug-link";
 import { templateLabel } from "@/components/platform/analytics/constants";
 import { formatLastActivity } from "@/components/platform/analytics/format";
@@ -23,6 +25,8 @@ export default function TenantList({
   loading,
   setSelectedTenant,
 }) {
+  const { pageRows, pagination } = useClientPagination(tenants, searchTerm);
+
   const columns = [
     {
       key: "store",
@@ -58,50 +62,60 @@ export default function TenantList({
   ];
 
   return (
-    <>
-      {recent.length > 0 && (
-        <RecentActivity recent={recent} />
-      )}
+    <Tabs defaultValue="stores">
+      <TabsList aria-label="Tenant activity" className="flex h-auto w-full justify-start overflow-x-auto sm:inline-flex sm:w-auto">
+        <TabsTrigger value="stores" className="shrink-0 gap-1.5 text-xs sm:text-sm">
+          <Store className="h-4 w-4" />
+          Stores
+        </TabsTrigger>
+        <TabsTrigger value="latest" className="shrink-0 gap-1.5 text-xs sm:text-sm">
+          <Activity className="h-4 w-4" />
+          Latest activity
+        </TabsTrigger>
+      </TabsList>
 
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          handleSearch();
-        }}
-      >
-        <SearchInput
-          value={searchTerm}
-          onChange={setSearchTerm}
-          placeholder="Search stores by name or slug…"
-          label="Search stores"
-          className="max-w-sm"
+      <TabsContent value="stores" className="mt-3 space-y-3">
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleSearch();
+          }}
+        >
+          <SearchInput
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Search stores by name or slug…"
+            label="Search stores"
+            className="max-w-sm"
+          />
+          <Button type="submit">Search</Button>
+          <Button type="button" variant="outline" onClick={exportTenantActivity} disabled={exportingActivity}>
+            <ArrowUpToLine className="h-3.5 w-3.5" />
+            {exportingActivity ? "Exporting…" : "Export activity CSV"}
+          </Button>
+        </form>
+
+        {exportNotice && <p className="text-xs text-muted-foreground">{exportNotice}</p>}
+
+        <DataList
+          columns={columns}
+          rows={pageRows}
+          loading={loading}
+          onRowClick={setSelectedTenant}
+          itemLabel="stores"
+          pagination={pagination}
+          empty={{
+            icon: Store,
+            title: "No stores found",
+            description: "Once tenants sign in and explore their dashboard, their activity shows up here.",
+          }}
         />
-        <Button type="submit">Search</Button>
-        <Button type="button" variant="outline" onClick={exportTenantActivity} disabled={exportingActivity}>
-          <ArrowUpToLine className="h-3.5 w-3.5" />
-          {exportingActivity ? "Exporting…" : "Export activity CSV"}
-        </Button>
-        <span className="ml-auto text-xs text-muted-foreground">
-          {tenants.length} {tenants.length === 1 ? "store" : "stores"}
-        </span>
-      </form>
+      </TabsContent>
 
-      {exportNotice && (
-        <p className="-mt-3 text-xs text-muted-foreground">{exportNotice}</p>
-      )}
-
-      <DataList
-        columns={columns}
-        rows={tenants}
-        loading={loading}
-        onRowClick={setSelectedTenant}
-        empty={{
-          icon: Store,
-          title: "No stores found",
-          description: "Once tenants sign in and explore their dashboard, their activity shows up here.",
-        }}
-      />
-    </>
+      <TabsContent value="latest" className="mt-3">
+        <RecentActivity recent={recent} />
+      </TabsContent>
+    </Tabs>
   );
 }

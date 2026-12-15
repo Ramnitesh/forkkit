@@ -6,25 +6,23 @@ import {
   Activity as ActivityIcon,
   Loader2,
   LogIn,
-  RefreshCcw,
   ShieldAlert,
   Users,
   Eye,
   MousePointerClick,
   Crown,
-  Monitor,
-  Smartphone,
-  Tablet,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 import StatCard from "@/components/common/stat-card";
 import FilterChips from "@/components/common/filter-chips";
 import ListSkeleton from "@/components/common/list-skeleton";
+import { FailedTable, LoginsTable, PagesTable, SourcesTable, VisitorsTable } from "@/components/business/activity/activity-tables";
 
 const RANGES = [
   { value: 7, label: "7 days" },
@@ -32,50 +30,10 @@ const RANGES = [
   { value: 90, label: "90 days" },
 ];
 
-function fmt(value) {
-  if (!value) return "-";
-
-  try {
-    return new Date(value).toLocaleString("en-IN", {
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return "-";
-  }
-}
-
-function shortHost(value) {
-  if (!value) return "Direct / none";
-
-  try {
-    return new URL(value).hostname.replace(/^www\./, "");
-  } catch {
-    return String(value).slice(0, 40);
-  }
-}
-
-function DeviceIcon({ device }) {
-  const cls = "h-3.5 w-3.5";
-
-  if (device === "mobile") return <Smartphone className={cls} />;
-  if (device === "tablet") return <Tablet className={cls} />;
-
-  return <Monitor className={cls} />;
-}
-
 const TONE_BORDERS = { warn: "border-warning/40 bg-warning-surface" };
 
 function Kpi({ icon, label, value, sub, tone }) {
   return <StatCard large icon={icon} label={label} value={value} hint={sub} className={TONE_BORDERS[tone]} />;
-}
-
-function EmptyRow({ children }) {
-  return (
-    <p className="py-6 text-center text-sm text-muted-foreground">{children}</p>
-  );
 }
 
 export default function BusinessActivityPage() {
@@ -168,19 +126,6 @@ export default function BusinessActivityPage() {
             options={RANGES.map((range) => [range.value, range.label])}
             className="flex-1 sm:flex-none"
           />
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-10 w-10 shrink-0 p-0 sm:h-9 sm:w-9"
-            onClick={() => load(days)}
-            disabled={loading}
-            aria-label="Refresh activity"
-          >
-            <RefreshCcw
-              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-            />
-          </Button>
         </div>
       </div>
 
@@ -225,184 +170,38 @@ export default function BusinessActivityPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            {/* LOGINS */}
-            <Card className="p-4 sm:p-5">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
-                <LogIn className="h-4 w-4 text-success" />
-                Recent logins
-              </h2>
+          <Tabs defaultValue="logins">
+            <TabsList aria-label="Activity" className="flex h-auto w-full justify-start overflow-x-auto sm:inline-flex sm:w-auto">
+              {[
+                ["logins", "Logins", LogIn],
+                ["failed", "Failed attempts", ShieldAlert],
+                ["visitors", "Visitors", Eye],
+                ["pages", "Top pages", MousePointerClick],
+                ["sources", "Top sources", ActivityIcon],
+              ].map(([value, label, Icon]) => (
+                <TabsTrigger key={value} value={value} className="shrink-0 gap-1.5 text-xs sm:text-sm">
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-              {recentLogins.length === 0 ? (
-                <EmptyRow>No logins in this range.</EmptyRow>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {recentLogins.map((login) => (
-                    <li
-                      key={login.id}
-                      className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">
-                          {login.customerName || "Unnamed customer"}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {login.phone || "-"}
-                        </p>
-                      </div>
-
-                      <span className="shrink-0 text-[11px] text-muted-foreground sm:text-xs">
-                        {fmt(login.createdAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            {/* FAILED ATTEMPTS */}
-            <Card className="p-4 sm:p-5">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
-                <ShieldAlert className="h-4 w-4 text-warning" />
-                Failed attempts
-              </h2>
-
-              {failedAttempts.length === 0 ? (
-                <EmptyRow>No failed attempts in this range.</EmptyRow>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {failedAttempts.map((attempt) => (
-                    <li
-                      key={attempt.id}
-                      className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">
-                          {attempt.phone || "Unknown number"}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {attempt.reason || "Verification failed"}
-                        </p>
-                      </div>
-
-                      <span className="shrink-0 text-[11px] text-muted-foreground sm:text-xs">
-                        {fmt(attempt.createdAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-
-          {/* VISITORS */}
-          <Card className="p-4 sm:p-5">
-            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
-              <Eye className="h-4 w-4" />
-              Recent visitors
-            </h2>
-
-            {recentVisitors.length === 0 ? (
-              <EmptyRow>No storefront visits yet.</EmptyRow>
-            ) : (
-              <ul className="divide-y divide-border">
-                {recentVisitors.map((visitor) => {
-                  const named = Boolean(visitor.customerId);
-
-                  return (
-                    <li
-                      key={visitor.visitorId}
-                      className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                    >
-                      <div className="flex min-w-0 items-start gap-2 sm:items-center">
-                        <span className="mt-0.5 text-muted-foreground sm:mt-0">
-                          <DeviceIcon device={visitor.device} />
-                        </span>
-
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">
-                            {named
-                              ? visitor.customerName ||
-                                visitor.customerPhone ||
-                                "Logged-in customer"
-                              : "Anonymous visitor"}
-                          </p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {visitor.path || "/"}
-                            {named && visitor.customerPhone
-                              ? ` • ${visitor.customerPhone}`
-                              : ""}
-                          </p>
-                        </div>
-                      </div>
-
-                      <span className="shrink-0 pl-6 text-[11px] text-muted-foreground sm:pl-0 sm:text-xs">
-                        {fmt(visitor.createdAt)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            {/* TOP PAGES */}
-            <Card className="p-4 sm:p-5">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
-                <MousePointerClick className="h-4 w-4" />
-                Top pages
-              </h2>
-
-              {topPages.length === 0 ? (
-                <EmptyRow>No page data yet.</EmptyRow>
-              ) : (
-                <ul className="space-y-2.5">
-                  {topPages.map((page) => (
-                    <li
-                      key={page.path}
-                      className="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                    >
-                      <span className="min-w-0 break-all font-medium sm:truncate sm:break-normal">
-                        {page.path}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-muted-foreground sm:text-xs">
-                        {page.views} views • {page.visitors} visitors
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            {/* REFERRERS */}
-            <Card className="p-4 sm:p-5">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
-                <ActivityIcon className="h-4 w-4" />
-                Top sources
-              </h2>
-
-              {topReferrers.length === 0 ? (
-                <EmptyRow>No referrer data yet.</EmptyRow>
-              ) : (
-                <ul className="space-y-2.5">
-                  {topReferrers.map((ref) => (
-                    <li
-                      key={ref.referrer}
-                      className="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                    >
-                      <span className="min-w-0 break-all font-medium sm:truncate sm:break-normal">
-                        {shortHost(ref.referrer)}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-muted-foreground sm:text-xs">
-                        {ref.hits} visits
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
+            <TabsContent value="logins" className="mt-3">
+              <LoginsTable rows={recentLogins} />
+            </TabsContent>
+            <TabsContent value="failed" className="mt-3">
+              <FailedTable rows={failedAttempts} />
+            </TabsContent>
+            <TabsContent value="visitors" className="mt-3">
+              <VisitorsTable rows={recentVisitors} />
+            </TabsContent>
+            <TabsContent value="pages" className="mt-3">
+              <PagesTable rows={topPages} />
+            </TabsContent>
+            <TabsContent value="sources" className="mt-3">
+              <SourcesTable rows={topReferrers} />
+            </TabsContent>
+          </Tabs>
 
           <p className="text-center text-xs text-muted-foreground">
             Login and visit logs are kept for 90 days.
