@@ -223,6 +223,23 @@ export function ProductForm({
           </div>
         )}
 
+        {stockMode && (
+          <div>
+            <Label>SKU</Label>
+
+            <Input
+              maxLength={64}
+              placeholder="Optional, e.g. TSH-BLK-M"
+              value={f.sku || ""}
+              onChange={(e) => setF({ ...f, sku: e.target.value })}
+            />
+
+            <p className="mt-1 text-xs text-muted-foreground">
+              Your own code for this item. You can search by it on the products page and at the register.
+            </p>
+          </div>
+        )}
+
         {schema.showExpiryDates && (
           <ExpiryDates
             hasProductBarcode={hasProductBarcode}

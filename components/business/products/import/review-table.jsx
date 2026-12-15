@@ -55,6 +55,7 @@ function ReviewRow({ row, changeRow, removeRow, stockMode, hasProductBarcode, pr
           </Field>
         )}
         {hasProductBarcode && input("barcode", "Barcode", "sm:col-span-2")}
+        {input("sku", "SKU", "sm:col-span-2")}
         {input("description", "Description", "col-span-2 sm:col-span-6")}
       </div>
 

@@ -23,6 +23,7 @@ export const BLANK = {
    */
   stockQty: "",
   barcode: "",
+  sku: "",
   manufacturingDate: "",
   expiryDate: "",
   labelConfig: {

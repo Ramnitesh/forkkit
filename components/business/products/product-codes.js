@@ -16,6 +16,9 @@ export const normalizeCode = (value = "") =>
 export const skuFor = (product, categories = []) => {
   if (!product) return "SKU-0000";
 
+  /* A SKU the business entered wins over the derived one. */
+  if (product.sku) return product.sku;
+
   const cat = categories.find((c) => c.id === product.categoryId);
 
   const prefix =

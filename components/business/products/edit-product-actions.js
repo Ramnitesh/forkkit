@@ -74,6 +74,7 @@ export function createEditProductActions({
           ? ""
           : String(p.stockQty),
       barcode: p.barcode || "",
+      sku: p.sku || "",
       manufacturingDate: p.manufacturingDate
         ? String(p.manufacturingDate).slice(0, 10)
         : "",
@@ -116,6 +117,7 @@ export function createEditProductActions({
           : String(p.stockQty),
       // Barcodes identify a physical item; a copied product should get its own.
       barcode: "",
+      sku: "",
       manufacturingDate: p.manufacturingDate
         ? String(p.manufacturingDate).slice(0, 10)
         : "",

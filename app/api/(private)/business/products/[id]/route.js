@@ -108,6 +108,19 @@ export async function PUT(request, { params }) {
     body.barcode = String(body.barcode || "").trim().slice(0, 64) || null;
   }
 
+  if (Object.prototype.hasOwnProperty.call(body, "sku")) {
+    body.sku = String(body.sku || "").trim().slice(0, 64) || null;
+
+    if (body.sku) {
+      const { rows: taken } = await db.query(
+        `SELECT 1 FROM products WHERE "tenantId" = $1 AND LOWER(sku) = LOWER($2) AND id <> $3 LIMIT 1`,
+        [user.tenantId, body.sku, productId],
+      );
+
+      if (taken.length) return err("Another product already uses this SKU", 400);
+    }
+  }
+
   if (body.manufacturingDate && body.expiryDate && body.expiryDate < body.manufacturingDate) {
     return err("Expiry date cannot be before manufacturing date", 400);
   }
@@ -267,6 +280,7 @@ export async function PUT(request, { params }) {
     "addons",
     "stockQty",
     "barcode",
+    "sku",
     "manufacturingDate",
     "expiryDate",
     "labelConfig",

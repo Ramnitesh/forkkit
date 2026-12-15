@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
+import { normalizeCode, skuFor } from "@/components/business/products/product-codes";
 import {
   inr,
   parseArray,
@@ -123,7 +124,12 @@ export default function PosCatalog({
       }
       if (!query) return true;
 
+      /* The SKU on labels and the products list is derived, so match it here too. */
+      const code = normalizeCode(query);
+      const skuMatches = code.length >= 3 && normalizeCode(skuFor(product, categories)).includes(code);
+
       return (
+        skuMatches ||
         String(product.name || "")
           .toLowerCase()
           .includes(query) ||
@@ -133,7 +139,7 @@ export default function PosCatalog({
         String(product.barcode || "").includes(query)
       );
     });
-  }, [products, selectedCategories, search]);
+  }, [products, categories, selectedCategories, search]);
 
   /*
    * Resources are a separate catalog: product categories do not apply to
@@ -433,7 +439,10 @@ export default function PosCatalog({
               onKeyDown={(event) => {
                 if (event.key !== "Enter") return;
 
-                const match = findProductByCode(products, search);
+                const code = normalizeCode(search);
+                const match =
+                  findProductByCode(products, search) ||
+                  (code && products.find((product) => normalizeCode(skuFor(product, categories)) === code));
 
                 if (!match) return;
 

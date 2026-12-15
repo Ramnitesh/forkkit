@@ -70,7 +70,7 @@ export async function GET(request) {
 
     if (search) {
       params.push(`%${search}%`);
-      where.push(`(name ILIKE $${params.length} OR COALESCE(description, '') ILIKE $${params.length} OR COALESCE(barcode, '') ILIKE $${params.length})`);
+      where.push(`(name ILIKE $${params.length} OR COALESCE(description, '') ILIKE $${params.length} OR COALESCE(barcode, '') ILIKE $${params.length} OR COALESCE(sku, '') ILIKE $${params.length})`);
     }
 
     const whereSql = where.join(" AND ");
@@ -126,6 +126,7 @@ export async function GET(request) {
                 addons,
                 "stockQty",
                 barcode,
+                sku,
                 "manufacturingDate",
                 "expiryDate",
                 "labelConfig"
@@ -163,6 +164,7 @@ export async function GET(request) {
                 addons,
                 "stockQty",
                 barcode,
+                sku,
                 "manufacturingDate",
                 "expiryDate",
                 "labelConfig"
@@ -353,6 +355,16 @@ export async function POST(request) {
     }
 
     const barcode = String(body.barcode || "").trim().slice(0, 64);
+    const sku = String(body.sku || "").trim().slice(0, 64);
+
+    if (sku) {
+      const { rows: taken } = await db.query(
+        `SELECT 1 FROM products WHERE "tenantId" = $1 AND LOWER(sku) = LOWER($2) LIMIT 1`,
+        [user.tenantId, sku],
+      );
+
+      if (taken.length) return json({ error: "Another product already uses this SKU." }, 400);
+    }
     const manufacturingDate = body.manufacturingDate || null;
     const expiryDate = body.expiryDate || null;
 
@@ -453,11 +465,12 @@ export async function POST(request) {
           addons,
           "stockQty",
           barcode,
+          sku,
           "manufacturingDate",
           "expiryDate",
           "labelConfig"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, NULL, $11::jsonb, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18::jsonb, $19, $20, $21::date, $22::date, $23::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, NULL, $11::jsonb, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18::jsonb, $19, $20, $21, $22::date, $23::date, $24::jsonb)
         RETURNING
           id,
           "tenantId",
@@ -480,6 +493,7 @@ export async function POST(request) {
           addons,
           "stockQty",
           barcode,
+          sku,
           "manufacturingDate",
           "expiryDate",
           "labelConfig"
@@ -505,6 +519,7 @@ export async function POST(request) {
         jsonValue(sanitizeAddons(body.addons)),
         stockQty,
         barcode || null,
+        sku || null,
         manufacturingDate,
         expiryDate,
         labelConfig ? JSON.stringify(labelConfig) : null,

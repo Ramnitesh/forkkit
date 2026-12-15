@@ -206,6 +206,8 @@ export function createProductSave({
           }
         : {}),
 
+      sku: (f.sku || "").trim(),
+
       /* Every new product receives a real, unique EAN if staff leave the
          field blank; this prevents labels from sharing a placeholder code. */
       ...(hasProductBarcode
