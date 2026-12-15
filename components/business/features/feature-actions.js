@@ -23,6 +23,7 @@ export function createFeatureActions({
   confirm,
   setBusyKey,
   closeManage,
+  setCelebration,
 }) {
   /* =====================================================
      COUPON CODE
@@ -228,11 +229,15 @@ export function createFeatureActions({
 
       const count = `${selected.length} feature${selected.length === 1 ? "" : "s"}`;
 
-      toast.success(
-        payload.approved
-          ? `Payment confirmed - ${count} now active`
-          : `Payment confirmed for ${count} - waiting for activation`,
-      );
+      if (payload.approved) {
+        /* Paid and already switched on: celebrate instead of a passing toast. */
+        setCelebration?.({
+          features: selected.map((key) => byKey[key]?.label || key),
+          amount: Number(payload.request?.amount) || 0,
+        });
+      } else {
+        toast.success(`Payment confirmed for ${count} - waiting for activation`);
+      }
 
       setSelected([]);
       setCouponCode("");

@@ -32,6 +32,7 @@ import { RequestStatus } from "@/components/business/features/request-status";
 import { EmptyCheckout } from "@/components/business/features/empty-checkout";
 import { DetailsDialog } from "@/components/business/features/details-dialog";
 import { BillingHistoryDialog } from "@/components/business/features/billing-history-dialog";
+import { PaymentSuccessDialog } from "@/components/business/features/payment-success-dialog";
 import { SelectionBar } from "@/components/business/features/selection-bar";
 import ListSkeleton from "@/components/common/list-skeleton";
 
@@ -97,6 +98,9 @@ export default function FeaturesPage() {
   });
 
   const [submitting, setSubmitting] = useState(false);
+
+  /* The congratulation screen after a payment that switched features on. */
+  const [celebration, setCelebration] = useState(null);
 
   const [formError, setFormError] = useState("");
 
@@ -207,6 +211,7 @@ export default function FeaturesPage() {
     confirm,
     setBusyKey,
     closeManage,
+    setCelebration,
   });
 
   return (
@@ -393,6 +398,16 @@ export default function FeaturesPage() {
         Prices are per year. Need help with payments? Contact support.
       </p>
       {confirmDialog}
+
+      <PaymentSuccessDialog
+        celebration={celebration}
+        formatMoney={inr}
+        onClose={() => {
+          setCelebration(null);
+          /* A full reload so the menus and modules pick up the new features. */
+          window.location.reload();
+        }}
+      />
     </div>
   );
 }
