@@ -19,6 +19,7 @@ import {
   variantCombinationCount,
 } from "@/lib/catalog/variant-combinations";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
+import { catalogName, withDisplayName, withDisplayNames } from "@/lib/catalog/display-names";
 
 /** PUT/DELETE /api/business/categories/:id */
 export async function PUT(request, { params }) {
@@ -41,7 +42,7 @@ export async function PUT(request, { params }) {
 
   if (body.name !== undefined) {
     setParts.push(`"name"=$${index++}`);
-    values.push(String(body.name).trim());
+    values.push(catalogName(body.name));
   }
 
   if (body.icon !== undefined) {
@@ -210,7 +211,7 @@ export async function PUT(request, { params }) {
 
   return json({
     success: true,
-    category,
+    category: withDisplayName(category),
   });
 }
 

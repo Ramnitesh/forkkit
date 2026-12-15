@@ -13,6 +13,7 @@ import {
   topUpShare,
 } from "@/lib/growth/membership";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
+import { withDisplayName, withDisplayNames } from "@/lib/catalog/display-names";
 
 /**
  * Normalize a plan's applicable-scope arrays from the request body:
@@ -240,16 +241,18 @@ export async function GET(request) {
       customers: walletRows.rows,
       products: catalogRows.rows.map((row) => ({
         id: row.id,
-        name: row.name,
+        name: withDisplayName({ name: row.name }).name,
         price: row.price,
         categoryId: row.categoryId,
-        categoryName: row.categoryName,
+        categoryName: row.categoryName
+          ? withDisplayName({ name: row.categoryName }).name
+          : row.categoryName,
       })),
       categories: catalogRows.rows.reduce((acc, row) => {
         if (row.categoryId && !acc.some((c) => c.id === row.categoryId)) {
           acc.push({
             id: row.categoryId,
-            name: row.categoryName,
+            name: withDisplayName({ name: row.categoryName }).name,
           });
         }
 

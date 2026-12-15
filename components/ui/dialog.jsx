@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { titleChildren } from "@/lib/core/title-case.mjs";
 
 const Dialog = DialogPrimitive.Root
 
@@ -70,7 +71,8 @@ const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
     className={cn("text-lg font-semibold leading-none tracking-tight", className)}
-    {...props} />
+    {...props}
+    children={titleChildren(props.children)} />
 ))
 DialogTitle.displayName = DialogPrimitive.Title.displayName
 

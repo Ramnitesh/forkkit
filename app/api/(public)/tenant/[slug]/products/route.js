@@ -5,6 +5,7 @@ import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
 import { sanitizeVariants } from "@/lib/catalog/product-sync";
 import { sanitizeVariantCombinations } from "@/lib/catalog/variant-combinations";
+import { withDisplayName, withDisplayNames } from "@/lib/catalog/display-names";
 
 /**
  * GET /api/tenant/:slug/products - the paginated public catalogue.
@@ -219,7 +220,7 @@ export async function GET(request, { params }) {
     );
 
     return json({
-      products: products.map((product) => {
+      products: withDisplayNames(products.map((product) => {
         const variants = sanitizeVariants(product.variants);
 
         return {
@@ -230,8 +231,8 @@ export async function GET(request, { params }) {
             variants,
           ),
         };
-      }),
-      categories,
+      })),
+      categories: withDisplayNames(categories),
       total,
       page,
       pages: Math.max(1, Math.ceil(total / limit)),

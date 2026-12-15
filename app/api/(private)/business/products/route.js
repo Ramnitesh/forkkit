@@ -21,6 +21,8 @@ import { normalizeProductValue } from "@/lib/catalog/product-types";
 import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
 import { uniqueProductSlug } from "@/lib/catalog/product-slug";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
+import { catalogName } from "@/lib/catalog/display-names";
+import { withDisplayName, withDisplayNames } from "@/lib/catalog/display-names";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 
@@ -207,11 +209,13 @@ export async function GET(request) {
         });
 
     const response = {
-      products,
-      categories: categoryResult.rows.map((category) => ({
-        ...category,
-        customVariants: sanitizeVariantDefinitions(category.customVariants),
-      })),
+      products: withDisplayNames(products),
+      categories: withDisplayNames(
+        categoryResult.rows.map((category) => ({
+          ...category,
+          customVariants: sanitizeVariantDefinitions(category.customVariants),
+        })),
+      ),
     };
 
     if (paginated) {
@@ -274,7 +278,7 @@ export async function POST(request) {
       return json({ error: "Enable the Product Barcode feature to manage barcodes." }, 403);
     }
 
-    const name = String(body.name || "").trim();
+    const name = catalogName(body.name);
     const categoryId = String(body.categoryId || "").trim();
     const price = Number(body.price);
 

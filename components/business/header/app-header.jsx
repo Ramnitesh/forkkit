@@ -16,6 +16,7 @@ import HeaderActions from "@/components/business/header/header-actions";
 import NotificationBell from "@/components/business/header/notification-bell";
 import ProfileMenu from "@/components/business/header/profile-menu";
 import PushPromptDialog from "@/components/business/header/push-prompt-dialog";
+import { toTitleCase } from "@/lib/core/title-case.mjs";
 
 export { getBusinessPageMeta };
 
@@ -128,7 +129,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           >
             <span className="flex items-center gap-2">
               <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-neutral-900 sm:text-[15px]">
-                {title}
+                {toTitleCase(title)}
               </h1>
             </span>
 

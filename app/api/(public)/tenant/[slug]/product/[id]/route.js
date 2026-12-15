@@ -4,6 +4,7 @@ import { publicJson, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { sanitizeVariants } from "@/lib/catalog/product-sync";
 import { sanitizeVariantCombinations } from "@/lib/catalog/variant-combinations";
+import { withDisplayName, withDisplayNames } from "@/lib/catalog/display-names";
 
 /**
  * GET /api/tenant/:slug/product/:product - public product detail. Accepts
@@ -90,7 +91,7 @@ export async function GET(request, { params }) {
 
   return publicJson(
     {
-      product,
+      product: withDisplayName(product),
 
       tenant: {
         name: tenant.name,

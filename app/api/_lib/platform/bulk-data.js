@@ -17,6 +17,7 @@ import {
   parseDiet,
   parseBadges,
 } from "@/api/_lib/platform/shared";
+import { catalogName } from "@/lib/catalog/display-names";
 
 export async function bulkDataGet(context) {
   const { url, db, action, tenantId } = context;
@@ -198,7 +199,7 @@ export async function bulkDataPost(context) {
           categoryCreates.push({
             id: crypto.randomUUID(),
             tenantId,
-            name,
+            name: catalogName(name),
             orderIndex: Number.isFinite(nextOrder) ? nextOrder : 1,
             icon: normalizeText(category?.icon || ""),
           });
@@ -393,7 +394,7 @@ export async function bulkDataPost(context) {
           id: crypto.randomUUID(),
           tenantId,
           categoryId: categoryRecord.id,
-          name: productName,
+          name: catalogName(productName),
           description: normalizeText(product?.description || ""),
           price: productPrice,
           discountPrice: discountPrice ?? null,

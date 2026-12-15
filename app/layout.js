@@ -2,6 +2,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { Toaster } from "sonner";
 import { PWARegister } from "@/components/common/pwa-register";
+import { TitleCaseObserver } from "@/components/common/title-case-observer";
 import { BrandTheme } from "@/components/common/brand-theme";
 import MicrosoftClarity from "@/components/analytics/microsoft-clarity";
 import brandTheme from "@/lib/storefront/brand-theme";
@@ -79,6 +80,7 @@ export default function RootLayout({ children }) {
       <body>
         <BrandTheme />
         <PWARegister />
+        <TitleCaseObserver />
         <MicrosoftClarity />
 
         <Providers>{children}</Providers>

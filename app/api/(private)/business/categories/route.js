@@ -15,6 +15,7 @@ import {
   sanitizeVariantDefinitions,
 } from "@/lib/catalog/variant-combinations";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
+import { catalogName, withDisplayName, withDisplayNames } from "@/lib/catalog/display-names";
 
 /** GET/POST /api/business/categories */
 export async function GET(request) {
@@ -53,10 +54,12 @@ export async function GET(request) {
   );
 
   return json({
-    categories: categories.map((category) => ({
-      ...category,
-      customVariants: sanitizeVariantDefinitions(category.customVariants),
-    })),
+    categories: withDisplayNames(
+      categories.map((category) => ({
+        ...category,
+        customVariants: sanitizeVariantDefinitions(category.customVariants),
+      })),
+    ),
   });
 }
 
@@ -71,7 +74,7 @@ export async function POST(request) {
   const invalid = refuseBody(privateBodies.category, body);
   if (invalid) return invalid;
 
-  const name = String(body.name || "").trim();
+  const name = catalogName(body.name);
 
   if (!name) {
     return err("Missing category name", 400);
@@ -179,6 +182,6 @@ export async function POST(request) {
 
   return json({
     success: true,
-    category: categoryRows[0],
+    category: withDisplayName(categoryRows[0]),
   });
 }

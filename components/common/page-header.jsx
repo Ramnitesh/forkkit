@@ -3,6 +3,7 @@
 import { RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { titleChildren } from "@/lib/core/title-case.mjs";
 
 /*
  * Title row for platform and partner pages. Business pages get their title
@@ -12,7 +13,7 @@ export default function PageHeader({ title, description, actions, onRefresh, ref
   return (
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-xl font-black text-foreground sm:text-2xl">{title}</h1>
+        <h1 className="text-xl font-black text-foreground sm:text-2xl">{titleChildren(title)}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
 

@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { Crown, Download, Loader2, ScanLine } from "lucide-react";
 import Modal from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { toTitleCase } from "@/lib/core/title-case.mjs";
 import { buildCustomerQrCode } from "@/lib/pos/customer-qr.mjs";
 
 const formatDate = (value) =>
@@ -77,8 +78,8 @@ export function CustomerQrModal({
               className="h-10 w-10 rounded-xl bg-white object-cover"
             />
           ) : null}
-          <div className="max-w-full truncate text-sm font-bold capitalize tracking-wide">
-            {business?.name || "Your Business"}
+          <div className="max-w-full truncate text-sm font-bold tracking-wide">
+            {toTitleCase(business?.name) || "Your Business"}
           </div>
         </div>
 
@@ -87,14 +88,14 @@ export function CustomerQrModal({
             {initials}
           </div>
 
-          <h3 className="mt-2 max-w-full truncate text-base font-bold capitalize text-foreground">
-            {customer?.name || "Unnamed Customer"}
+          <h3 className="mt-2 max-w-full truncate text-base font-bold text-foreground">
+            {toTitleCase(customer?.name) || "Unnamed Customer"}
           </h3>
 
           {membership ? (
             <div className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 px-3 py-1 text-[11px] font-bold text-amber-950 shadow-sm">
               <Crown className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate capitalize">{membership.planName} Member</span>
+              <span className="truncate">{toTitleCase(membership.planName)} Member</span>
             </div>
           ) : null}
 

@@ -19,6 +19,7 @@ import { json, err, buildUpdate, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/growth/wallet";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
+import { catalogName } from "@/lib/catalog/display-names";
 
 /** PUT/DELETE /api/business/products/:id */
 export async function PUT(request, { params }) {
@@ -210,9 +211,13 @@ export async function PUT(request, { params }) {
       return err(combinationValidation.error, 400);
     }
   }
+  /* Names are saved in title case. A change of capitals alone is not a rename. */
+  if (typeof body.name === "string") body.name = catalogName(body.name);
+
   const nameChanged =
     Object.prototype.hasOwnProperty.call(body, "name") &&
-    String(body.name || "").trim() !== String(current.name || "").trim();
+    String(body.name || "").trim().toLowerCase() !==
+      String(current.name || "").trim().toLowerCase();
 
   const descriptiveFieldsChanged = [
     "description",

@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { titleChildren } from "@/lib/core/title-case.mjs";
 
 /**
  * Shared modal shell.
@@ -135,7 +136,7 @@ export default function Modal({
           >
             <div className="min-w-0">
               <DialogPrimitive.Title className="text-lg font-bold leading-tight text-foreground">
-                {title || "Dialog"}
+                {titleChildren(title) || "Dialog"}
               </DialogPrimitive.Title>
 
               {description ? (

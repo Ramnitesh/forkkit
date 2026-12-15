@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { titleChildren } from "@/lib/core/title-case.mjs";
 
 const Card = React.forwardRef(({ className, ...props }, ref) => (
   <div
@@ -22,7 +23,8 @@ const CardTitle = React.forwardRef(({ className, ...props }, ref) => (
   <div
     ref={ref}
     className={cn("font-semibold leading-none tracking-tight", className)}
-    {...props} />
+    {...props}
+    children={titleChildren(props.children)} />
 ))
 CardTitle.displayName = "CardTitle"
 

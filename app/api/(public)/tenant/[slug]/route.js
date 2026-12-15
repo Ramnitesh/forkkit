@@ -7,6 +7,7 @@ import { getActiveFeatures } from "@/lib/growth/features";
 import { sanitizeVariants } from "@/lib/catalog/product-sync";
 import { sanitizeVariantCombinations } from "@/lib/catalog/variant-combinations";
 import { getStoreGoogleRatingSafe } from "@/lib/core/google-places";
+import { withDisplayName, withDisplayNames } from "@/lib/catalog/display-names";
 
 /** GET /api/tenant/:slug - public storefront with categories + products. */
 export async function GET(request, { params }) {
@@ -113,8 +114,8 @@ export async function GET(request, { params }) {
     {
       tenant: { ...tenant, enabledModules, googleRating },
       outlets,
-      categories,
-      products: products.map((product) => {
+      categories: withDisplayNames(categories),
+      products: withDisplayNames(products.map((product) => {
         const normalizedVariants = sanitizeVariants(product.variants);
 
         return {
@@ -125,7 +126,7 @@ export async function GET(request, { params }) {
             normalizedVariants,
           ),
         };
-      }),
+      })),
     },
     60,
   );
