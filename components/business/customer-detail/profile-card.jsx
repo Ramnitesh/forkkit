@@ -2,7 +2,7 @@
 
 /* The customer's name, contact details and actions, or the edit form. */
 
-import { CheckCircle2, Edit3, Loader2, Mail, Phone } from "lucide-react";
+import { CheckCircle2, Edit3, Loader2, Mail, Phone, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,7 @@ export function CustomerProfileCard({
   save,
   startEditing,
   toggleActive,
+  onShowQr = null,
 }) {
   return (
     <Card className="border-border shadow-none">
@@ -148,6 +149,17 @@ export function CustomerProfileCard({
                 <Edit3 className="mr-1.5 h-3.5 w-3.5" />
                 Edit
               </Button>
+              {onShowQr && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-10 sm:h-9"
+                  onClick={onShowQr}
+                >
+                  <QrCode className="mr-1.5 h-3.5 w-3.5" />
+                  QR
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"

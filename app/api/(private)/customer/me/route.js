@@ -3,9 +3,7 @@ import { getDb, ensureSchema } from "@/lib/core/mongodb";
 import { json, err, buildUpdate, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import { normalizeAddresses } from "@/lib/core/addresses";
-import { buildCustomerQrCode } from "@/lib/pos/customer-qr.mjs";
-import { tenantHasFeature } from "@/lib/growth/feature-access";
-import { CUSTOMER_QR_FEATURE_KEY } from "@/lib/business/modules";
+import { loadCustomerQrCard } from "@/lib/pos/customer-qr-card";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
@@ -53,13 +51,8 @@ export async function GET(request) {
       return err("Customer not found", 404);
     }
 
-    const qrEnabled = await tenantHasFeature(
-      customer.tenantId,
-      CUSTOMER_QR_FEATURE_KEY,
-    );
-
     return json({
-      customerQr: qrEnabled ? buildCustomerQrCode(profile.id) : null,
+      customerQr: await loadCustomerQrCard(customer.tenantId, profile.id),
       customer: {
         ...profile,
         walletBalance: Number(profile.walletBalance || 0),

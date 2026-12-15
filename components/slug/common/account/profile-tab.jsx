@@ -16,7 +16,7 @@ import {
   getStoredCustomer,
   customerAuthHeaders,
 } from "@/lib/auth/customer-session";
-import { CustomerQrCard } from "@/components/common/customer-qr-card";
+import { CustomerQrAction } from "./customer-qr-action";
 import { AddressBook } from "./address-book";
 
 /* =========================================================
@@ -106,11 +106,16 @@ export function ProfileTab({ customer, onSaved, onBack, backLabel }) {
         </button>
       ) : null}
 
-      <CustomerQrCard code={customer?.qrCode} name={customer?.name} className="mb-3" />
-
       <Card className="space-y-4 p-5">
         <div className="space-y-2">
-          <Label htmlFor="profile-name">Name</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="profile-name">Name</Label>
+            <CustomerQrAction
+              slug={customer._slug}
+              customer={customer}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-3 text-sm font-medium hover:bg-secondary"
+            />
+          </div>
           <Input
             id="profile-name"
             placeholder="Your name"

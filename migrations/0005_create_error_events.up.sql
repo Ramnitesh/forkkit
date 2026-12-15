@@ -1,5 +1,5 @@
 -- One row per distinct error; repeats raise the count. Rows not seen for
--- 30 days are deleted by lib/core/error-tracking.mjs.
+-- 30 days are deleted by lib/error-tracking.mjs.
 CREATE TABLE IF NOT EXISTS error_events (
   fingerprint text PRIMARY KEY,
   kind text NOT NULL,

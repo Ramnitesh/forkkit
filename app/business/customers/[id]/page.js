@@ -17,8 +17,7 @@ import { CustomerOrders } from "@/components/business/customer-detail/orders-car
 import { WalletHistory } from "@/components/business/customer-detail/wallet-history";
 import { MembershipDialogs } from "@/components/business/customer-detail/membership-dialogs";
 import { statusOf } from "@/components/business/customer-detail/format";
-import { CustomerQrCard } from "@/components/common/customer-qr-card";
-import { buildCustomerQrCode } from "@/lib/pos/customer-qr.mjs";
+import { CustomerQrModal } from "@/components/common/customer-qr-modal";
 import ListSkeleton from "@/components/common/list-skeleton";
 import StatusBadge from "@/components/common/status-badge";
 
@@ -49,6 +48,8 @@ export default function CustomerDetailsPage() {
     : true;
 
   const qrEnabled = enabledModules?.includes("customerQr") === true;
+  const [qrOpen, setQrOpen] = useState(false);
+  const business = useTenantStore((state) => state.tenant);
 
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -345,13 +346,16 @@ export default function CustomerDetailsPage() {
         save={save}
         startEditing={startEditing}
         toggleActive={toggleActive}
+        onShowQr={qrEnabled ? () => setQrOpen(true) : null}
       />
 
       {qrEnabled && (
-        <CustomerQrCard
-          code={buildCustomerQrCode(customer.id)}
-          name={customer.name}
-          hint="Scan this at the POS to add this customer to a bill."
+        <CustomerQrModal
+          open={qrOpen}
+          onClose={() => setQrOpen(false)}
+          customer={customer}
+          business={business}
+          membership={membershipEnabled ? activeMembership : null}
         />
       )}
 

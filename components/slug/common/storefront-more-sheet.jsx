@@ -17,6 +17,7 @@ import { supportsWishlist } from "@/lib/business/business-capabilities";
 import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import { useIsMobile } from "@/hooks/use-mobile";
 
+import { CustomerQrAction } from "./account/customer-qr-action";
 import { getMenuSections } from "./account-sections";
 import { useStorefrontSession } from "./storefront-session-provider";
 
@@ -170,6 +171,12 @@ export default function StorefrontMoreSheet({
                       : "View account"}
                   </span>
                 </span>
+
+                <CustomerQrAction
+                  slug={slug}
+                  customer={customer}
+                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition hover:bg-neutral-100"
+                />
               </div>
 
               {isMobile ? (
