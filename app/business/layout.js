@@ -118,6 +118,21 @@ export default function BusinessLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   const [compact, toggleCompact] = useSidebarCompact();
+
+  /*
+   * Browser fullscreen (the POS register's fullscreen button) hides the left
+   * menu so the page uses the whole width.
+   */
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+
+    onChange();
+    document.addEventListener("fullscreenchange", onChange);
+
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
   const [permissions, setPermissions] = useState([]);
   const [suspended, setSuspended] = useState(null);
 
@@ -512,6 +527,7 @@ export default function BusinessLayout({ children }) {
   return (
     <div
       data-compact={compact}
+      data-fullscreen={fullscreen}
       className="group/shell dashboard-scope min-h-[100dvh] bg-background pb-[env(safe-area-inset-bottom)] text-foreground"
     >
       {/* Reports dashboard page views for tenant activity analytics. */}
@@ -528,7 +544,7 @@ export default function BusinessLayout({ children }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col transform transition-[transform,width] duration-200 ease-out lg:group-data-[compact=true]/shell:w-16 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col transform transition-[transform,width] duration-200 ease-out lg:group-data-[compact=true]/shell:w-16 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:group-data-[fullscreen=true]/shell:hidden`}
       >
         {/* Sits half over the menu's edge, just below the page header. */}
         <button
@@ -879,7 +895,7 @@ export default function BusinessLayout({ children }) {
 
       <div
         data-app-header
-        className="sticky top-0 z-30 lg:ml-64 lg:group-data-[compact=true]/shell:ml-16"
+        className="sticky top-0 z-30 lg:ml-64 lg:group-data-[compact=true]/shell:ml-16 lg:group-data-[fullscreen=true]/shell:ml-0"
       >
         <AppHeader
           user={user}
@@ -890,7 +906,7 @@ export default function BusinessLayout({ children }) {
       </div>
 
       {/* Main content */}
-      <main className="lg:ml-64 lg:group-data-[compact=true]/shell:ml-16 min-h-[calc(100dvh-3.5rem)] overflow-x-clip bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
+      <main className="lg:ml-64 lg:group-data-[compact=true]/shell:ml-16 lg:group-data-[fullscreen=true]/shell:ml-0 min-h-[calc(100dvh-3.5rem)] overflow-x-clip bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
         {children}
       </main>
     </div>
