@@ -4,7 +4,6 @@
 
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import { date } from "./format";
 import { Empty, MembershipDetail } from "./membership-detail";
 
@@ -25,22 +24,14 @@ export function CustomerMemberships({
   setExpandedCancelledMembershipId,
 }) {
   return (
-    <Card className="border-border p-4 shadow-none sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="font-semibold text-foreground">Memberships</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Plan benefits and membership credit.
-          </p>
-        </div>
-        <Link
-          href="/business/membership"
-          className="shrink-0 text-sm font-medium text-primary hover:underline"
-        >
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">Plan benefits and membership credit.</p>
+        <Link href="/business/membership" className="shrink-0 text-sm font-medium text-primary hover:underline">
           Manage plans
         </Link>
       </div>
-      <div className="mt-4 divide-y border-t border-border">
+      <div className="space-y-3">
         {activeMemberships.map((membership) => (
           <MembershipDetail
             key={membership.id}
@@ -122,9 +113,11 @@ export function CustomerMemberships({
           </div>
         )}
         {!memberships.length && (
-          <Empty text="This customer has no memberships yet." />
+          <div className="rounded-xl border border-dashed border-border">
+            <Empty text="This customer has no memberships yet." />
+          </div>
         )}
       </div>
-    </Card>
+    </div>
   );
 }

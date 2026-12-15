@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
 import { FEATURES } from "@/lib/business/modules";
-import { inr } from "./format";
+import { inr, statusOf } from "./format";
 
 function Metric({ label, value, icon: Icon, tone = "text-foreground" }) {
   return (
@@ -76,10 +76,13 @@ export function CustomerMetrics({
   walletEnabled,
   membershipEnabled,
 }) {
+  /* Credit still left across the memberships that are active now. */
+  const membershipBalance = (detail.memberships || [])
+    .filter((membership) => statusOf(membership) === "active")
+    .reduce((sum, membership) => sum + Number(membership.remaining || 0), 0);
+
   return (
-    <section
-      className={`mt-4 grid grid-cols-2 gap-3 sm:mt-5 ${membershipEnabled ? "xl:grid-cols-4" : "xl:grid-cols-5"}`}
-    >
+    <section className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 xl:grid-cols-5">
       <Metric
         label="Lifetime spend"
         value={inr(customer.lifetimeSpend)}
@@ -90,7 +93,6 @@ export function CustomerMetrics({
           label="Wallet balance"
           value={inr(customer.walletBalance)}
           icon={Wallet}
-          tone="text-success"
         />
       ) : (
         <LockedMetric
@@ -112,9 +114,15 @@ export function CustomerMetrics({
           featureKey="customerWallet"
         />
       )}
-      {!membershipEnabled && (
+      {membershipEnabled ? (
+        <Metric
+          label="Membership balance"
+          value={inr(membershipBalance)}
+          icon={Crown}
+        />
+      ) : (
         <LockedMetric
-          label="Membership"
+          label="Membership balance"
           icon={Crown}
           featureKey="membership"
         />

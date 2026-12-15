@@ -1,49 +1,59 @@
 "use client";
 
-/* Latest wallet adjustments. */
+/* Wallet activity: a table on desktop, compact rows on phones, paged. */
 
-import { Card } from "@/components/ui/card";
+import { Wallet } from "lucide-react";
+import DataList from "@/components/common/data-list";
+import StatusBadge from "@/components/common/status-badge";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import { date, inr } from "./format";
-import { Empty } from "./membership-detail";
 
-export function WalletHistory({
-  detail,
-}) {
+export function WalletHistory({ detail }) {
+  const transactions = (detail.walletTransactions || []).map((txn, index) => ({
+    ...txn,
+    rowId: `${txn.createdAt || "txn"}-${index}`,
+  }));
+  const { pageRows, pagination } = useClientPagination(transactions);
+
+  const amount = (txn) => (
+    <span className={`font-semibold tabular-nums ${txn.type === "credit" ? "text-success" : "text-danger"}`}>
+      {txn.type === "credit" ? "+" : "−"}
+      {inr(txn.amount)}
+    </span>
+  );
+
+  const columns = [
+    { key: "date", header: "Date", cell: (txn) => <span className="text-muted-foreground">{date(txn.createdAt)}</span> },
+    { key: "reason", header: "Description", cell: (txn) => <span className="font-medium text-foreground">{txn.reason || txn.type}</span> },
+    {
+      key: "type",
+      header: "Type",
+      cell: (txn) => (
+        <StatusBadge tone={txn.type === "credit" ? "success" : "danger"} className="capitalize">
+          {txn.type}
+        </StatusBadge>
+      ),
+    },
+    { key: "amount", header: "Amount", className: "text-right", cell: amount },
+  ];
+
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-5">
-      <Card className="border-border p-4 shadow-none sm:p-5">
-        <h2 className="font-semibold text-foreground">Wallet history</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Latest account adjustments.
-        </p>
-        {detail.walletTransactions?.length ? (
-          <div className="mt-3 divide-y border-t border-border">
-            {detail.walletTransactions.map((txn, index) => (
-              <div
-                key={`${txn.createdAt || index}-${index}`}
-                className="flex items-center justify-between gap-3 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {txn.reason || txn.type}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {date(txn.createdAt)}
-                  </p>
-                </div>
-                <span
-                  className={`shrink-0 text-sm font-semibold ${txn.type === "credit" ? "text-success" : "text-danger"}`}
-                >
-                  {txn.type === "credit" ? "+" : "−"}
-                  {inr(txn.amount)}
-                </span>
-              </div>
-            ))}
+    <DataList
+      columns={columns}
+      rows={pageRows}
+      rowKey="rowId"
+      itemLabel="transactions"
+      empty={{ icon: Wallet, title: "No wallet activity yet." }}
+      pagination={pagination}
+      renderCard={(txn) => (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">{txn.reason || txn.type}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{date(txn.createdAt)}</p>
           </div>
-        ) : (
-          <Empty text="No wallet activity yet." />
-        )}
-      </Card>
-    </div>
+          <span className="shrink-0 text-sm">{amount(txn)}</span>
+        </div>
+      )}
+    />
   );
 }

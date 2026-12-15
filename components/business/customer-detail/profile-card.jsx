@@ -2,7 +2,7 @@
 
 /* The customer's name, contact details and actions, or the edit form. */
 
-import { CheckCircle2, Edit3, Loader2, Mail, Phone, QrCode } from "lucide-react";
+import { Crown, Edit3, Loader2, Mail, Phone, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,8 +31,20 @@ export function CustomerProfileCard({
       {editing ? (
         <div className="p-4 sm:p-5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground sm:h-14 sm:w-14 sm:text-xl">
-              {initials}
+            <div className="relative shrink-0">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground sm:h-14 sm:w-14 sm:text-xl">
+                {initials}
+              </div>
+              {membershipEnabled && activeMembership && (
+                <span
+                  role="img"
+                  aria-label={`${activeMembership.planName} member, valid until ${date(activeMembership.expiresAt)}`}
+                  title={`${activeMembership.planName} member · valid until ${date(activeMembership.expiresAt)}`}
+                  className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-card bg-warning text-primary-foreground shadow-sm"
+                >
+                  <Crown className="h-3 w-3" />
+                </span>
+              )}
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-xl font-bold text-foreground">
@@ -106,15 +118,6 @@ export function CustomerProfileCard({
                   </span>
                 )}
               </div>
-              {membershipEnabled && activeMembership && (
-                <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-foreground">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">
-                    {activeMembership.planName} member · valid until{" "}
-                    {date(activeMembership.expiresAt)}
-                  </span>
-                </p>
-              )}
             </div>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">

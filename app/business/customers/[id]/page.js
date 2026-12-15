@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Crown, ReceiptText, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createId } from "@/lib/core/id";
 import { normalizePhone } from "@/lib/core/phone";
 import { goBackInApp } from "@/lib/business/navigation";
@@ -68,6 +69,7 @@ export default function CustomerDetailsPage() {
     useState(false);
   const [expandedCancelledMembershipId, setExpandedCancelledMembershipId] =
     useState(null);
+  const [tab, setTab] = useState("membership");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -366,52 +368,69 @@ export default function CustomerDetailsPage() {
         membershipEnabled={membershipEnabled}
       />
 
-      <section
-        className={`mt-4 grid gap-4 sm:mt-5 ${
-          walletEnabled
-            ? "xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.85fr)]"
-            : "xl:grid-cols-1"
-        }`}
-      >
-        <div className="min-w-0 space-y-4 sm:space-y-5">
-          {membershipEnabled && (
-            <CustomerMemberships
-              id={id}
-              router={router}
-              memberships={memberships}
-              activeMemberships={activeMemberships}
-              cancelledMemberships={cancelledMemberships}
-              membershipBusy={membershipBusy}
-              renewMembership={renewMembership}
-              openTopup={openTopup}
-              cancelMembership={cancelMembership}
-              deleteMembership={deleteMembership}
-              showCancelledMemberships={showCancelledMemberships}
-              setShowCancelledMemberships={setShowCancelledMemberships}
-              expandedCancelledMembershipId={expandedCancelledMembershipId}
-              setExpandedCancelledMembershipId={setExpandedCancelledMembershipId}
-            />
-          )}
+      {(() => {
+        const tabs = [
+          membershipEnabled && ["membership", "Membership", Crown],
+          walletEnabled && ["wallet", "Wallet", Wallet],
+          ["orders", "Recent orders", ReceiptText],
+        ].filter(Boolean);
+        const current = tabs.some(([key]) => key === tab) ? tab : tabs[0][0];
+        const trigger = "flex-1 gap-1.5 text-xs sm:flex-none sm:text-sm";
 
-          <CustomerOrders
-            id={id}
-            detail={detail}
-            orders={orders}
-            paginatedOrders={paginatedOrders}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            pageSize={pageSize}
-            setCurrentPage={setCurrentPage}
-            setPageSize={setPageSize}
-          />
-        </div>
+        return (
+          <Tabs value={current} onValueChange={setTab} className="mt-4 sm:mt-5">
+            <TabsList aria-label="Customer details" className="flex h-auto w-full justify-start overflow-x-auto sm:inline-flex sm:w-auto">
+              {tabs.map(([key, label, Icon]) => (
+                <TabsTrigger key={key} value={key} className={trigger}>
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-        {walletEnabled && (
-          <WalletHistory
-            detail={detail}
-          />
-        )}
-      </section>
+            {membershipEnabled && (
+              <TabsContent value="membership" className="mt-3">
+                <CustomerMemberships
+                  id={id}
+                  router={router}
+                  memberships={memberships}
+                  activeMemberships={activeMemberships}
+                  cancelledMemberships={cancelledMemberships}
+                  membershipBusy={membershipBusy}
+                  renewMembership={renewMembership}
+                  openTopup={openTopup}
+                  cancelMembership={cancelMembership}
+                  deleteMembership={deleteMembership}
+                  showCancelledMemberships={showCancelledMemberships}
+                  setShowCancelledMemberships={setShowCancelledMemberships}
+                  expandedCancelledMembershipId={expandedCancelledMembershipId}
+                  setExpandedCancelledMembershipId={setExpandedCancelledMembershipId}
+                />
+              </TabsContent>
+            )}
+
+            {walletEnabled && (
+              <TabsContent value="wallet" className="mt-3">
+                <WalletHistory detail={detail} />
+              </TabsContent>
+            )}
+
+            <TabsContent value="orders" className="mt-3">
+              <CustomerOrders
+                id={id}
+                detail={detail}
+                orders={orders}
+                paginatedOrders={paginatedOrders}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                pageSize={pageSize}
+                setCurrentPage={setCurrentPage}
+                setPageSize={setPageSize}
+              />
+            </TabsContent>
+          </Tabs>
+        );
+      })()}
 
       <MembershipDialogs
         topup={topup}
