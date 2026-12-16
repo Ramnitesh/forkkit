@@ -13,6 +13,7 @@ import {
   Activity,
 } from "lucide-react";
 
+import { toast } from "sonner";
 import { getTenantUrl } from "@/lib/business/navigation";
 import { createId } from "@/lib/core/id";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
@@ -23,6 +24,12 @@ import {
   getStoredCustomer,
   customerAuthHeaders,
 } from "@/lib/auth/customer-session";
+
+/* Messages show as toasts, like the rest of the app. */
+function setNotice({ type, message }) {
+  if (type === "error") toast.error(message);
+  else toast.success(message);
+}
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -60,7 +67,6 @@ export default function StorefrontMembershipPage() {
   const [topupAmount, setTopupAmount] = useState("");
   const [topping, setTopping] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
-  const [notice, setNotice] = useState(null);
   const joinLockRef = useRef(false);
   const joinKeyRef = useRef("");
 
@@ -281,23 +287,6 @@ export default function StorefrontMembershipPage() {
           </div>
         </div>
 
-        {notice && (
-          <div
-            role={notice.type === "error" ? "alert" : "status"}
-            aria-live={notice.type === "error" ? "assertive" : "polite"}
-            className={`mb-4 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${ notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800" }`}
-          >
-            <p className="font-medium">{notice.message}</p>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold hover:bg-black/5"
-              aria-label="Dismiss notification"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
 
         {loading ? (
           <div className="flex h-48 items-center justify-center">

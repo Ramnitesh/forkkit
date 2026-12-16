@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import SearchInput from "@/components/common/search-input";
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,8 +49,23 @@ export default function PlanDialog({
   onSubmit,
 }) {
   const [form, setForm] = useState(() => planToForm(plan));
+  const [query, setQuery] = useState("");
 
   if (!open) return null;
+
+  /* With categories picked, list only their products (plus any already chosen). */
+  const term = query.trim().toLowerCase();
+  const matches = (name) => !term || String(name || "").toLowerCase().includes(term);
+  const visibleCategories = categories.filter((category) => matches(category.name));
+  const visibleProducts = (
+    form.categoryIds.length
+      ? products.filter(
+          (product) =>
+            form.categoryIds.includes(String(product.categoryId)) ||
+            form.productIds.includes(product.id),
+        )
+      : products
+  ).filter((product) => matches(product.name));
 
   function toggleScope(listName, id) {
     setForm((current) => {
@@ -233,14 +249,23 @@ export default function PlanDialog({
         </div>
 
         {form.scopeMode === "custom" && (
-          <div className="max-h-56 space-y-3 overflow-y-auto rounded-xl border p-3">
-            {categories.length > 0 && (
+          <div className="max-h-64 space-y-3 overflow-y-auto rounded-xl border p-3">
+            {/* Enter must not submit the plan while searching. */}
+            <div onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}>
+              <SearchInput
+                value={query}
+                onChange={setQuery}
+                placeholder="Search categories and products"
+                label="Search categories and products"
+              />
+            </div>
+            {visibleCategories.length > 0 && (
               <div>
                 <p className="mb-1 text-xs font-bold text-muted-foreground">
                   Categories
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {categories.map((category) => (
+                  {visibleCategories.map((category) => (
                     <button
                       key={category.id}
                       type="button"
@@ -258,7 +283,7 @@ export default function PlanDialog({
                 Products / services
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {products.map((product) => (
+                {visibleProducts.map((product) => (
                   <button
                     key={product.id}
                     type="button"
@@ -268,9 +293,9 @@ export default function PlanDialog({
                     {product.name}
                   </button>
                 ))}
-                {!products.length && (
+                {!visibleProducts.length && (
                   <p className="text-xs text-muted-foreground">
-                    No products yet.
+                    {!products.length ? "No products yet." : term ? "No matches." : "No products in the selected categories."}
                   </p>
                 )}
               </div>

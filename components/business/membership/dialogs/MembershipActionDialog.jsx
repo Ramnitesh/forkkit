@@ -3,6 +3,8 @@
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 
 import { inr } from "../utils";
+import CollectDueDialog from "./CollectDueDialog";
+import RenewDialog from "./RenewDialog";
 
 function actionTitle(action) {
   if (action?.type === "delete") return "Delete this membership?";
@@ -53,6 +55,17 @@ export default function MembershipActionDialog({
   onConfirm,
 }) {
   const open = Boolean(action);
+
+  if (action?.type === "collect-due") {
+    return <CollectDueDialog membership={action.membership} busy={busy} onCancel={onCancel} onConfirm={onConfirm} />;
+  }
+
+  if (action && action.type !== "delete" && action.type !== "cancel") {
+    const plan = plans.find((item) => item.id === action.membership?.planId);
+    const price = Number(plan?.price ?? action.membership?.pricePaid ?? 0);
+
+    return <RenewDialog membership={action.membership} price={price} busy={busy} onCancel={onCancel} onConfirm={onConfirm} />;
+  }
 
   return (
     <ConfirmDialog

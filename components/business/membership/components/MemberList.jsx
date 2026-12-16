@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Plus, RefreshCw, Trash2, XCircle } from "lucide-react";
+import { Plus, RefreshCw, Trash2, Wallet, XCircle } from "lucide-react";
 
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import DataList from "@/components/common/data-list";
@@ -17,7 +17,18 @@ const usesOf = (m) =>
 const expiryOf = (m) => (m.expiresAt ? formatMembershipDate(m.expiresAt) : "No expiry");
 
 /* What the member paid; in a shared group, what is left of it. */
-const moneyOf = (m, shared) => (shared ? `${inr(m.remaining)} left` : inr(m.amountPaid));
+const moneyOf = (m, shared) => {
+  if (shared) return `${inr(m.remaining)} left`;
+  if (Number(m.due) > 0) {
+    return (
+      <span>
+        {inr(m.amountPaid)}
+        <span className="block text-[11px] font-semibold text-danger">{inr(m.due)} due</span>
+      </span>
+    );
+  }
+  return inr(m.amountPaid);
+};
 
 function Person({ membership }) {
   return (
@@ -101,6 +112,11 @@ export default function MemberList({
       (shared
         ? { label: "Add funds", icon: Plus, onSelect: () => onTopup?.(membership) }
         : { label: "Renew", icon: RefreshCw, onSelect: () => onAction?.({ type: "renew", membership }) }),
+    Number(membership.due) > 0 && {
+      label: "Collect due",
+      icon: Wallet,
+      onSelect: () => onAction?.({ type: "collect-due", membership }),
+    },
     membership.status === "active" && {
       label: "Cancel membership",
       icon: XCircle,

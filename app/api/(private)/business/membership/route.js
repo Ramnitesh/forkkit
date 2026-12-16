@@ -6,6 +6,7 @@ import {
   getActiveCustomerMembership,
   enrollCustomerInPlan,
   cleanupDuplicateEnrollments,
+  collectMembershipDue,
   cancelMembership,
   deleteMembership,
   createSharedRun,
@@ -180,6 +181,8 @@ export async function GET(request) {
             m."walletUsed",
             m."totalSpend",
             (m."pricePaid" - m."discountReceived") AS "remaining",
+            (CASE WHEN m."sharedRunId" IS NULL
+                  THEN GREATEST(m."pricePaid" - m."amountPaid", 0) ELSE 0 END) AS "due",
             (
               SELECT jsonb_build_object(
                 'id', u.id,
@@ -273,7 +276,7 @@ export async function GET(request) {
  *   action = "create-plan"  { name, price, durationDays, discountPercent, description? }
  *   action = "update-plan"  { planId, ...fields }
  *   action = "delete-plan"  { planId }
- *   action = "enroll"       { customerId | customerIds[], planId, paymentType: 'wallet'|'manual', groupId? }
+ *   action = "enroll"       { customerId | customerIds[], planId, paymentType: 'wallet'|'manual', groupId?, amountPaid? (part payment; blank = full) }
  *   action = "cancel"       { membershipId }
  *   action = "create-group" { name, description?, planId?, customerIds?[] }
  *   action = "update-group" { groupId, name?, description?, planId? }
@@ -520,6 +523,14 @@ export async function POST(request) {
 
       const groupId = body.groupId ? String(body.groupId) : null;
 
+      /* Blank = paid in full. Otherwise a part payment per customer; the rest is due. */
+      const hasPartial = body.amountPaid !== undefined && body.amountPaid !== null && body.amountPaid !== "";
+      const amountPaid = hasPartial ? Number(body.amountPaid) : null;
+
+      if (hasPartial && (!Number.isFinite(amountPaid) || amountPaid < 0)) {
+        return err("Enter a valid amount paid", 400);
+      }
+
       const results = [];
 
       for (const customerId of customerIds) {
@@ -528,6 +539,7 @@ export async function POST(request) {
           customerId,
           planId,
           paymentType,
+          amountPaid,
           createdBy: user.userId,
           groupId,
           idempotencyKey: idempotencyKey
@@ -566,6 +578,19 @@ export async function POST(request) {
         },
         failed.length ? 207 : 201,
       );
+    }
+
+    if (action === "collect-due") {
+      const result = await collectMembershipDue({
+        tenantId,
+        membershipId: String(body.membershipId || ""),
+        amount: body.amount,
+        paymentType: body.paymentType === "wallet" ? "wallet" : "manual",
+      });
+
+      if (!result.ok) return err(result.error, 400);
+
+      return json({ success: true, ...result });
     }
 
     if (action === "cancel") {

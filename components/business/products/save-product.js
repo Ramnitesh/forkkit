@@ -210,12 +210,12 @@ export function createProductSave({
 
       /* Every new product receives a real, unique EAN if staff leave the
          field blank; this prevents labels from sharing a placeholder code. */
-      ...(hasProductBarcode
+      ...(hasProductBarcode && !salonMode
         ? { barcode: f.barcode.trim() || createBarcode() }
         : {}),
       manufacturingDate: s.showExpiryDates ? f.manufacturingDate || null : null,
       expiryDate: s.showExpiryDates ? f.expiryDate || null : null,
-      ...(hasProductBarcode ? { labelConfig: f.labelConfig } : {}),
+      ...(hasProductBarcode && !salonMode ? { labelConfig: f.labelConfig } : {}),
     };
 
     const url = editing

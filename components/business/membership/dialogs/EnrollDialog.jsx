@@ -27,6 +27,8 @@ export default function EnrollDialog({
   const [planId, setPlanId] = useState(initialPlanId || "");
   const [payment, setPayment] = useState("manual");
   const [groupId, setGroupId] = useState("");
+  const [paidNow, setPaidNow] = useState("");
+  const [payFull, setPayFull] = useState(true);
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
   const [extraCustomers, setExtraCustomers] = useState([]);
@@ -53,13 +55,21 @@ export default function EnrollDialog({
     );
   });
 
+  const plan = plans.find((item) => item.id === planId);
+  const price = Number(plan?.price || 0);
+  const paidValue = payFull || paidNow === "" ? price : Number(paidNow);
+  const overpaid = !payFull && paidNow !== "" && (!Number.isFinite(paidValue) || paidValue < 0 || paidValue > price);
+  const due = Math.max(0, price - (Number.isFinite(paidValue) ? paidValue : 0));
+
   async function handleSubmit(event) {
     event.preventDefault();
+    if (overpaid) return;
     await onSubmit?.({
       planId,
       customerIds: selectedIds,
       paymentType: payment,
       groupId,
+      amountPaid: payFull || paidNow === "" ? undefined : paidValue,
     });
   }
 
@@ -114,6 +124,43 @@ export default function EnrollDialog({
               </button>
             </div>
           </div>
+
+          {plan && price > 0 && (
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="enroll-paid-now">Amount paying now (per customer)</Label>
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={payFull}
+                    onChange={(event) => {
+                      setPayFull(event.target.checked);
+                      if (event.target.checked) setPaidNow("");
+                    }}
+                  />
+                  Paid in full
+                </label>
+              </div>
+              <Input
+                id="enroll-paid-now"
+                type="number"
+                min="0"
+                max={price}
+                value={payFull ? "" : paidNow}
+                disabled={payFull}
+                onChange={(event) => setPaidNow(event.target.value)}
+                placeholder={`Full ${inr(price)}`}
+                className="mt-1"
+              />
+              {overpaid ? (
+                <p className="mt-1 text-xs text-danger">Enter an amount between 0 and {inr(price)}.</p>
+              ) : (
+                <p className={`mt-1 text-xs ${due > 0 ? "font-semibold text-danger" : "text-muted-foreground"}`}>
+                  {due > 0 ? `Due: ${inr(due)} of ${inr(price)}` : "Paid in full"}
+                </p>
+              )}
+            </div>
+          )}
 
           <SelectField form label="Group (optional)" value={groupId} onChange={setGroupId} options={[["", "No group"], ...groups.map((group) => [group.id, group.name])]} />
 

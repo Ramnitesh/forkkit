@@ -252,12 +252,14 @@ export function ProductForm({
               BARCODE & PRINT LABEL
           ================================================= */}
 
-        <BarcodeSection
-          hasProductBarcode={hasProductBarcode}
-          f={f}
-          setF={setF}
-          schema={schema}
-        />
+        {!salonMode && (
+          <BarcodeSection
+            hasProductBarcode={hasProductBarcode}
+            f={f}
+            setF={setF}
+            schema={schema}
+          />
+        )}
 
         {/* =================================================
               IMAGES

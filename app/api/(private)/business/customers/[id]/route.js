@@ -114,6 +114,8 @@ export async function GET(request, { params }) {
             m."usesCount", m."discountReceived", m."discountSaved",
             m."walletUsed", m."totalSpend",
             (m."pricePaid" - m."discountReceived") AS "remaining",
+            (CASE WHEN m."sharedRunId" IS NULL
+                  THEN GREATEST(m."pricePaid" - m."amountPaid", 0) ELSE 0 END) AS "due",
             (
               SELECT jsonb_build_object(
                 'id', u.id,

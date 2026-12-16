@@ -16,6 +16,7 @@ export function CustomerMemberships({
   membershipBusy,
   renewMembership,
   openTopup,
+  openCollectDue,
   cancelMembership,
   deleteMembership,
   showCancelledMemberships,
@@ -45,6 +46,7 @@ export function CustomerMemberships({
             }
             onRenew={() => renewMembership(membership)}
             onTopup={() => openTopup(membership)}
+            onCollectDue={() => openCollectDue(membership)}
             onCancel={() => cancelMembership(membership)}
             onDelete={() => deleteMembership(membership)}
           />

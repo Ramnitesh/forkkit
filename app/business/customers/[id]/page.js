@@ -20,6 +20,7 @@ import { MembershipDialogs } from "@/components/business/customer-detail/members
 import { statusOf } from "@/components/business/customer-detail/format";
 import { CustomerQrModal } from "@/components/common/customer-qr-modal";
 import ListSkeleton from "@/components/common/list-skeleton";
+import CollectDueDialog from "@/components/business/membership/dialogs/CollectDueDialog";
 
 function makeRequestKey() {
   return createId();
@@ -60,6 +61,7 @@ export default function CustomerDetailsPage() {
   const membershipBusyRef = useRef(false);
   const renewalKeyRef = useRef("");
   const [topup, setTopup] = useState(null);
+  const [dueFor, setDueFor] = useState(null);
   const [topupAmount, setTopupAmount] = useState("");
   const [topupPayment, setTopupPayment] = useState("manual");
   const [pendingCancel, setPendingCancel] = useState(null);
@@ -234,6 +236,17 @@ export default function CustomerDetailsPage() {
     setPendingDelete(membership);
   }
 
+  async function saveCollectDue({ amount, paymentType }) {
+    if (!dueFor) return;
+    setMembershipBusy(dueFor.id);
+    const succeeded = await membershipPost(
+      { action: "collect-due", membershipId: dueFor.id, amount, paymentType },
+      "Payment recorded",
+    );
+    setMembershipBusy("");
+    if (succeeded) setDueFor(null);
+  }
+
   function openTopup(membership) {
     setTopup(membership);
     setTopupAmount("");
@@ -395,6 +408,7 @@ export default function CustomerDetailsPage() {
                   membershipBusy={membershipBusy}
                   renewMembership={renewMembership}
                   openTopup={openTopup}
+                  openCollectDue={setDueFor}
                   cancelMembership={cancelMembership}
                   deleteMembership={deleteMembership}
                   showCancelledMemberships={showCancelledMemberships}
@@ -427,6 +441,15 @@ export default function CustomerDetailsPage() {
           </Tabs>
         );
       })()}
+
+      {dueFor && (
+        <CollectDueDialog
+          membership={{ ...dueFor, customerName: dueFor.customerName || customer?.name, customerPhone: customer?.phone }}
+          busy={membershipBusy === dueFor.id}
+          onCancel={() => setDueFor(null)}
+          onConfirm={saveCollectDue}
+        />
+      )}
 
       <MembershipDialogs
         topup={topup}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { toast } from "sonner";
 import { pushBackLayer } from "@/lib/business/navigation";
 import { withReturnTo } from "@/lib/orders/invoice-share";
 
@@ -22,6 +23,12 @@ import { useConfirm } from "@/components/ui/use-confirm";
 
 import { makeRequestKey } from "./utils";
 import ListSkeleton from "@/components/common/list-skeleton";
+
+/* Messages show as toasts, like the rest of the app. */
+function setNotice({ type, message }) {
+  if (type === "error") toast.error(message);
+  else toast.success(message);
+}
 
 /**
  * Membership management - plans, groups, enrolments, usage and top-ups.
@@ -44,7 +51,6 @@ export default function MembershipPanel({ embedded = false }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const [notice, setNotice] = useState(null);
 
   const [groupsExpanded, setGroupsExpanded] = useState(false);
 
@@ -304,7 +310,7 @@ export default function MembershipPanel({ embedded = false }) {
     );
   }
 
-  async function renewMembership(membership) {
+  async function renewMembership(membership, amountPaid) {
     const idempotencyKey = actionKeyRef.current || makeRequestKey();
 
     actionKeyRef.current = idempotencyKey;
@@ -315,21 +321,30 @@ export default function MembershipPanel({ embedded = false }) {
         planId: membership.planId,
         customerIds: [membership.customerId],
         paymentType: membership.paymentType || "manual",
+        amountPaid,
         idempotencyKey,
       },
       "Membership renewed",
     );
   }
 
-  async function confirmMembershipAction() {
+  async function collectDue(membership, { amount, paymentType }) {
+    return post(
+      { action: "collect-due", membershipId: membership.id, amount, paymentType },
+      "Payment recorded",
+    );
+  }
+
+  async function confirmMembershipAction(amountPaid) {
     if (!membershipAction || busy) return;
 
     const { type, membership } = membershipAction;
 
     try {
-      if (type === "cancel") await cancelMembership(membership.id);
+      if (type === "collect-due") await collectDue(membership, amountPaid);
+      else if (type === "cancel") await cancelMembership(membership.id);
       else if (type === "delete") await deleteMembership(membership.id);
-      else await renewMembership(membership);
+      else await renewMembership(membership, amountPaid);
     } finally {
       closeMembershipAction();
     }
@@ -341,7 +356,7 @@ export default function MembershipPanel({ embedded = false }) {
     setShowEnroll(true);
   }
 
-  async function enroll({ planId, customerIds, paymentType, groupId }) {
+  async function enroll({ planId, customerIds, paymentType, groupId, amountPaid }) {
     if (!customerIds?.length) {
       setNotice({ type: "error", message: "Select at least one customer." });
       return;
@@ -358,6 +373,7 @@ export default function MembershipPanel({ embedded = false }) {
         customerIds,
         paymentType,
         groupId: groupId || undefined,
+        amountPaid,
         idempotencyKey,
       },
       "Customer(s) enrolled",
@@ -534,23 +550,6 @@ export default function MembershipPanel({ embedded = false }) {
 
   return (
     <div className={planIdParam ? "w-full min-w-0 py-3" : "w-full"}>
-      {notice && (
-        <div
-          role={notice.type === "error" ? "alert" : "status"}
-          aria-live={notice.type === "error" ? "assertive" : "polite"}
-          className={`mb-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}
-        >
-          <p className="font-medium">{notice.message}</p>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold hover:bg-black/5"
-            aria-label="Dismiss notification"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {selectedPlan ? (
         <MembershipPlanDetailScreen

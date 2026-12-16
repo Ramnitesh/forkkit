@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Plus, RefreshCw, Trash2, UserRound, XCircle } from "lucide-react";
+import { ChevronDown, Plus, RefreshCw, Trash2, UserRound, Wallet, XCircle } from "lucide-react";
 import { withReturnTo } from "@/lib/orders/invoice-share";
 import { date, inr, statusOf } from "./format";
 import StatusBadge from "@/components/common/status-badge";
@@ -26,6 +26,7 @@ export function MembershipDetail({
   onOpen,
   onRenew,
   onTopup,
+  onCollectDue,
   onCancel,
   onDelete,
   showActions = true,
@@ -50,6 +51,7 @@ export function MembershipDetail({
   const moreStats = [
     ["Member since", date(m.startedAt)],
     ["Paid", inr(paid)],
+    ...(Number(m.due) > 0 ? [["Due", inr(m.due)]] : []),
     ["Amount deducted", inr(used)],
     ["Discount applied", inr(m.discountSaved)],
     ["Spent via membership", inr(m.totalSpend)],
@@ -105,6 +107,7 @@ export function MembershipDetail({
               actions={[
                 { label: "Renew", icon: RefreshCw, onSelect: onRenew, disabled: busy },
                 m.sharedRunId && topupAvailable > 0 && { label: "Top up", icon: Plus, onSelect: onTopup, disabled: busy },
+                Number(m.due) > 0 && { label: "Collect due", icon: Wallet, onSelect: onCollectDue, disabled: busy },
                 { label: "Cancel", icon: XCircle, onSelect: onCancel, disabled: busy },
                 Number(m.usesCount || 0) === 0 && {
                   label: "Delete duplicate",

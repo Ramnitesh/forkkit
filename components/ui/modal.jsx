@@ -15,6 +15,13 @@ import { titleChildren } from "@/lib/core/title-case.mjs";
  * default Cancel / Save Changes pair; read-only modals can pass their own
  * buttons through the `footer` prop.
  */
+const sheetWidth = (maxWidth = "") =>
+  String(maxWidth)
+    .split(" ")
+    .filter(Boolean)
+    .map((name) => (name.includes(":") ? name : `sm:${name}`))
+    .join(" ");
+
 export default function Modal({
   open = true,
   onClose,
@@ -25,6 +32,8 @@ export default function Modal({
   children,
   footer,
   maxWidth = "max-w-2xl",
+  /* "sheet" (default): a bottom sheet on phones, a full-height right panel on desktop. "center": a centred dialog. */
+  placement = "sheet",
   className,
   layerClass = "z-[100]",
   bodyClassName,
@@ -123,9 +132,12 @@ export default function Modal({
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
           className={cn(
-            "fixed left-1/2 top-1/2 flex max-h-[90dvh] w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-background p-0 shadow-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:w-full",
+            placement === "sheet"
+              ? "fixed inset-x-0 bottom-0 flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border bg-background p-0 shadow-2xl duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:inset-y-0 sm:left-auto sm:right-0 sm:h-dvh sm:rounded-none sm:rounded-l-2xl sm:data-[state=closed]:slide-out-to-right sm:data-[state=open]:slide-in-from-right"
+              : "fixed left-1/2 top-1/2 flex max-h-[90dvh] w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-background p-0 shadow-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:w-full",
             layerClass,
-            maxWidth,
+            /* On a sheet, phones use the full width; maxWidth only applies from sm up. */
+            placement === "sheet" ? sheetWidth(maxWidth) : maxWidth,
             className,
           )}
         >
