@@ -9,7 +9,7 @@ import { verifyToken } from "@/lib/auth/auth";
 import {
   tenantHasWallet,
   getLoyaltySettings,
-  computePointsDiscount,
+  resolvePointsRedemption,
   getTenantEnabledModules,
   getCustomerWalletBalance,
 } from "@/lib/growth/wallet";
@@ -565,18 +565,10 @@ export async function POST(request) {
         if (requestedPoints > 0) {
           const loyalty = await getLoyaltySettings(tenant.id);
 
-          const rawDiscount = computePointsDiscount(
-            requestedPoints,
-            loyalty.pointValue,
-          );
+          const redemption = resolvePointsRedemption(requestedPoints, total, loyalty);
 
-          pointsDiscount = Math.min(rawDiscount, total);
-
-          /* Capped: dividing fractions can round up past what was asked. */
-          pointsRedeemed =
-            loyalty.pointValue > 0 && pointsDiscount > 0
-              ? Math.min(requestedPoints, Math.ceil(pointsDiscount / loyalty.pointValue))
-              : 0;
+          pointsDiscount = redemption.discount;
+          pointsRedeemed = redemption.points;
         }
 
         /*

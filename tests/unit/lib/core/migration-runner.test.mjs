@@ -78,6 +78,7 @@ test("security migration artifacts are ordered and have down migrations", async 
       "0006_fix_followup_and_visit_columns",
       "0007_create_tenant_seo_settings",
       "0008_create_tenant_whatsapp",
+      "0009_loyalty_settings",
     ],
   );
 

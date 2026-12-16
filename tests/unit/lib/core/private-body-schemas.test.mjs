@@ -37,7 +37,7 @@ test("money requests from the register and the dashboard are accepted", () => {
   accepts("businessOrder", { payments: [{ method: "cash", amount: 20 }], paidItems: [{ key: "k", amount: 20 }], paymentStatus: "paid" });
   accepts("orderQuote", bill);
   accepts("walletAdjust", { customerId: "c1", walletDelta: -50, reason: "fix" });
-  accepts("walletSettings", { pointsRate: "1", pointValue: "0.5" });
+  accepts("walletSettings", { pointsRate: "1", pointValue: "0.5", redeemEnabled: true, minOrderToEarn: 200, minRedeemPoints: 50, maxRedeemPercent: 50 });
   accepts("couponProgram", { isActive: true, sharerRewardAmount: 50, redeemerRewardAmount: 50, minOrderValue: 0, attributionWindowDays: 30, qualifiesOn: "completed", requirePaid: false });
   accepts("membershipAdmin", { action: "create-plan", name: "Gold", price: "999", durationDays: "365", benefits: "one\ntwo", applicableProductIds: [], isActive: true });
 });

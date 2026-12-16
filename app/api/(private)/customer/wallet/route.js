@@ -104,6 +104,9 @@ export async function GET(request) {
         tierName: row.tierName || null,
         pointsRate: loyalty.pointsRate,
         pointValue: loyalty.pointValue,
+        redeemEnabled: loyalty.redeemEnabled,
+        minRedeemPoints: loyalty.minRedeemPoints,
+        maxRedeemPercent: loyalty.maxRedeemPercent,
         couponBonus: heldBonus
           ? { amount: heldBonus.amount, earnedAt: heldBonus.earnedAt }
           : null,

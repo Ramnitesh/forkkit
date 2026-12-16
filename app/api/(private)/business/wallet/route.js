@@ -68,7 +68,7 @@ export async function GET(request) {
 /**
  * PATCH /api/business/wallet - save loyalty settings.
  *
- * Body: { pointsRate, pointValue }
+ * Body: { pointsRate, pointValue, redeemEnabled, minOrderToEarn, minRedeemPoints, maxRedeemPercent }
  */
 export async function PATCH(request) {
   const { user, error } = await requireModule(request, "customerWallet", "wallet", "edit");
@@ -96,16 +96,31 @@ export async function PATCH(request) {
       return err("Invalid point value", 400);
     }
 
+    const redeemEnabled = body.redeemEnabled !== false && body.redeemEnabled !== "false";
+    const minOrderToEarn = Number(body.minOrderToEarn || 0);
+    const minRedeemPoints = Math.floor(Number(body.minRedeemPoints || 0));
+    const maxRedeemPercent = Number(body.maxRedeemPercent ?? 100);
+
+    if (!Number.isFinite(minOrderToEarn) || minOrderToEarn < 0) return err("Invalid minimum order amount", 400);
+    if (!Number.isFinite(minRedeemPoints) || minRedeemPoints < 0) return err("Invalid minimum points to redeem", 400);
+    if (!Number.isFinite(maxRedeemPercent) || maxRedeemPercent < 1 || maxRedeemPercent > 100) {
+      return err("Max redeem percent must be between 1 and 100", 400);
+    }
+
     await db.query(
       `
         UPDATE tenants
-        SET "pointsRate" = $1, "pointValue" = $2
-        WHERE id = $3
+        SET "pointsRate" = $1, "pointValue" = $2, "loyaltyRedeemEnabled" = $3,
+            "loyaltyMinOrderToEarn" = $4, "loyaltyMinRedeemPoints" = $5, "loyaltyMaxRedeemPercent" = $6
+        WHERE id = $7
       `,
-      [pointsRate, pointValue, user.tenantId],
+      [pointsRate, pointValue, redeemEnabled, minOrderToEarn, minRedeemPoints, Math.floor(maxRedeemPercent), user.tenantId],
     );
 
-    return json({ success: true, loyalty: { pointsRate, pointValue } });
+    return json({
+      success: true,
+      loyalty: { pointsRate, pointValue, redeemEnabled, minOrderToEarn, minRedeemPoints, maxRedeemPercent: Math.floor(maxRedeemPercent) },
+    });
   } catch (e) {
     console.error("Loyalty settings error:", e);
     return err("Failed to save loyalty settings", 500);
