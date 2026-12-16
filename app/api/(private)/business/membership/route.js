@@ -4,15 +4,24 @@ import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import {
   getActiveCustomerMembership,
+  coveredProducts,
+  itemUsageCounts,
   enrollCustomerInPlan,
   cleanupDuplicateEnrollments,
   collectMembershipDue,
   cancelMembership,
   deleteMembership,
   createSharedRun,
-  renewSharedRun,
   topUpShare,
 } from "@/lib/growth/membership";
+import { amountDueSql, creditLeft, creditLeftSql, groupDueSql, paidAmount } from "@/lib/growth/membership-balance";
+import { cancelSharedRun, deleteSharedRun, withdrawShare } from "@/lib/growth/membership-shared-actions";
+import {
+  GROUP_NAME_TAKEN,
+  groupBelongsToStore,
+  groupNameTaken,
+  isGroupNameConflict,
+} from "@/lib/growth/membership-group-names";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 import { withDisplayName, withDisplayNames } from "@/lib/catalog/display-names";
 
@@ -94,6 +103,12 @@ export async function GET(request) {
         quickCustomerId,
       );
 
+      /* What the plan covers, so the counter can offer it only where it can pay. */
+      const covered = membership ? await coveredProducts(user.tenantId, membership) : null;
+      const maxUses = Math.max(0, Number(membership?.maxUsesPerMembership || 0));
+      const maxUsesPerItem = Math.max(0, Number(membership?.maxUsesPerItem || 0));
+      const itemUses = maxUsesPerItem ? await itemUsageCounts(db, membership.id) : {};
+
       return json({
         customerId: quickCustomerId,
         membership: membership
@@ -102,12 +117,17 @@ export async function GET(request) {
               planId: membership.planId,
               planName: membership.planName,
               discountPercent: Number(membership.discountPercent || 0),
-              remaining: Math.max(
-                0,
-                Number(membership.pricePaid || 0) -
-                  Number(membership.discountReceived || 0),
-              ),
+              paid: paidAmount(membership),
+              remaining: creditLeft(membership),
               sharedRunId: membership.sharedRunId || null,
+              isShared: Boolean(membership.sharedRunId),
+              contributed: Number(membership.pricePaid || 0),
+              coveredProductIds: covered ? covered.map((item) => String(item.id)) : null,
+              maxUsesPerItem,
+              itemUses,
+              usesRemaining: maxUses
+                ? Math.max(0, maxUses - Number(membership.usesCount || 0))
+                : null,
             }
           : null,
       });
@@ -180,9 +200,10 @@ export async function GET(request) {
             m."usesCount", m."discountReceived", m."discountSaved",
             m."walletUsed",
             m."totalSpend",
-            (m."pricePaid" - m."discountReceived") AS "remaining",
-            (CASE WHEN m."sharedRunId" IS NULL
-                  THEN GREATEST(ROUND((m."pricePaid" - m."amountPaid")::numeric, 2), 0)::float8 ELSE 0 END) AS "due",
+            ${creditLeftSql("m")} AS "remaining",
+            ${amountDueSql("m")} AS "due",
+            ${groupDueSql("m", "p.price")} AS "groupDue",
+            p.price AS "planPrice",
             (
               SELECT jsonb_build_object(
                 'id', u.id,
@@ -283,6 +304,10 @@ export async function GET(request) {
  *   action = "delete-group" { groupId }
  *   action = "group-add-customers"    { groupId, customerIds[] }
  *   action = "group-remove-customer"  { groupId, customerId }
+ *   action = "create-shared"  { planId, contributions[], groupName | groupId, renewRunId? }
+ *   action = "cancel-shared"  { runId }
+ *   action = "delete-shared"  { runId }
+ *   action = "withdraw"       { membershipId }  refunds the unused share to the wallet
  */
 export async function POST(request) {
   const { user, error } = await requireModule(request, "membership", "membership");
@@ -624,6 +649,8 @@ export async function POST(request) {
 
       if (!name) return err("Group name is required", 400);
 
+      if (await groupNameTaken(db, tenantId, name)) return err(GROUP_NAME_TAKEN, 409);
+
       const id = (
         await db.query(
           `
@@ -674,6 +701,8 @@ export async function POST(request) {
         const name = String(body.name || "").trim();
 
         if (!name) return err("Name cannot be empty", 400);
+
+        if (await groupNameTaken(db, tenantId, name, groupId)) return err(GROUP_NAME_TAKEN, 409);
 
         setParts.push(`"name"=$${index++}`);
         values.push(name);
@@ -734,6 +763,8 @@ export async function POST(request) {
         return err("groupId and customerIds are required", 400);
       }
 
+      if (!(await groupBelongsToStore(db, tenantId, groupId))) return err("Group not found", 404);
+
       for (const customerId of customerIds) {
         await db.query(
           `
@@ -749,6 +780,10 @@ export async function POST(request) {
     }
 
     if (action === "group-remove-customer") {
+      if (!(await groupBelongsToStore(db, tenantId, String(body.groupId || "")))) {
+        return err("Group not found", 404);
+      }
+
       const { rowCount } = await db.query(
         `
           DELETE FROM membership_group_members
@@ -789,6 +824,7 @@ export async function POST(request) {
         groupDescription: body.groupDescription
           ? String(body.groupDescription)
           : null,
+        renewRunId: body.renewRunId ? String(body.renewRunId) : null,
       });
 
       if (!result.ok) return err(result.error || "Unable to create shared membership", 400);
@@ -804,24 +840,25 @@ export async function POST(request) {
       );
     }
 
-    if (action === "renew-shared") {
-      const result = await renewSharedRun({
+    if (action === "cancel-shared" || action === "delete-shared") {
+      const end = action === "cancel-shared" ? cancelSharedRun : deleteSharedRun;
+      const result = await end(tenantId, String(body.runId || ""));
+
+      if (!result.ok) return err(result.error, 400);
+
+      return json({ success: true, ...result });
+    }
+
+    if (action === "withdraw") {
+      const result = await withdrawShare({
         tenantId,
-        runId: String(body.runId || ""),
+        membershipId: String(body.membershipId || ""),
         createdBy: user.userId,
       });
 
-      if (!result.ok) return err(result.error || "Unable to renew shared membership", 400);
+      if (!result.ok) return err(result.error, 400);
 
-      return json(
-        {
-          success: true,
-          runId: result.runId,
-          groupId: result.groupId,
-          memberIds: result.memberIds,
-        },
-        201,
-      );
+      return json({ success: true, ...result });
     }
 
     if (action === "add-contribution") {
@@ -840,6 +877,8 @@ export async function POST(request) {
 
     return err("Unknown action", 400);
   } catch (e) {
+    if (isGroupNameConflict(e)) return err(GROUP_NAME_TAKEN, 409);
+
     console.error("Membership POST error:", e);
     return err("Membership action failed", 500);
   }

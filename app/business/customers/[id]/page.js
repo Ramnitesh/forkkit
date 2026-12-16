@@ -3,7 +3,7 @@
 import { ArrowLeft, Crown, ReceiptText, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -21,6 +21,7 @@ import { statusOf } from "@/components/business/customer-detail/format";
 import { CustomerQrModal } from "@/components/common/customer-qr-modal";
 import ListSkeleton from "@/components/common/list-skeleton";
 import CollectDueDialog from "@/components/business/membership/dialogs/CollectDueDialog";
+import EnrollDialog from "@/components/business/membership/dialogs/EnrollDialog";
 
 function makeRequestKey() {
   return createId();
@@ -29,6 +30,7 @@ function makeRequestKey() {
 export default function CustomerDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   /*
    * Feature gates, read from the tenant the business layout already
@@ -70,7 +72,11 @@ export default function CustomerDetailsPage() {
     useState(false);
   const [expandedCancelledMembershipId, setExpandedCancelledMembershipId] =
     useState(null);
-  const [tab, setTab] = useState("membership");
+  /* In the URL, so coming back to this page shows the same tab. */
+  const tab = searchParams.get("tab") || "membership";
+  const setTab = (next) => router.replace(`/business/customers/${id}?tab=${next}`, { scroll: false });
+  const [renewing, setRenewing] = useState(null);
+  const [pendingWithdraw, setPendingWithdraw] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -207,25 +213,61 @@ export default function CustomerDetailsPage() {
     }
   }
 
+  /* A shared term renews with its group; a solo one through the enrolment form. */
   async function renewMembership(membership) {
-    if (membershipBusyRef.current) return;
+    if (membership.sharedRunId) {
+      const query = new URLSearchParams({
+        planId: membership.planId,
+        members: "shared",
+        groupId: membership.groupId || membership.sharedRunId,
+        renew: membership.sharedRunId,
+      });
+      router.push(`/business/membership?${query}`);
+      return;
+    }
 
-    const idempotencyKey = renewalKeyRef.current || makeRequestKey();
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const res = await fetch("/api/business/membership", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Unable to load plans");
+      renewalKeyRef.current = makeRequestKey();
+      setRenewing({ membership, plans: payload.plans || [], groups: payload.groups || [] });
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }
 
-    renewalKeyRef.current = idempotencyKey;
-    setMembershipBusy(membership.id);
+  async function saveRenewal({ planId, paymentType, groupId, amountPaid }) {
+    setMembershipBusy(renewing.membership.id);
     const succeeded = await membershipPost(
       {
         action: "enroll",
-        planId: membership.planId,
+        planId,
         customerIds: [customer.id],
-        paymentType: "manual",
-        idempotencyKey,
+        paymentType,
+        groupId: groupId || undefined,
+        amountPaid,
+        idempotencyKey: renewalKeyRef.current,
       },
       "Membership renewed",
     );
-    if (succeeded) renewalKeyRef.current = "";
     setMembershipBusy("");
+    if (succeeded) setRenewing(null);
+  }
+
+  async function confirmWithdraw() {
+    const membership = pendingWithdraw;
+    if (!membership) return;
+    setMembershipBusy(membership.id);
+    await membershipPost(
+      { action: "withdraw", membershipId: membership.id },
+      "Withdrawn from shared membership",
+    );
+    setMembershipBusy("");
+    setPendingWithdraw(null);
   }
 
   function cancelMembership(membership) {
@@ -409,6 +451,7 @@ export default function CustomerDetailsPage() {
                   renewMembership={renewMembership}
                   openTopup={openTopup}
                   openCollectDue={setDueFor}
+                  withdrawMembership={setPendingWithdraw}
                   cancelMembership={cancelMembership}
                   deleteMembership={deleteMembership}
                   showCancelledMemberships={showCancelledMemberships}
@@ -451,6 +494,23 @@ export default function CustomerDetailsPage() {
         />
       )}
 
+      {renewing && (
+        <EnrollDialog
+          open
+          renewing={{
+            ...renewing.membership,
+            customerId: customer.id,
+            customerName: customer.name,
+            customerPhone: customer.phone,
+          }}
+          onClose={() => setRenewing(null)}
+          saving={membershipBusy === renewing.membership.id}
+          plans={renewing.plans}
+          groups={renewing.groups}
+          onSubmit={saveRenewal}
+        />
+      )}
+
       <MembershipDialogs
         topup={topup}
         setTopup={setTopup}
@@ -463,6 +523,9 @@ export default function CustomerDetailsPage() {
         pendingCancel={pendingCancel}
         setPendingCancel={setPendingCancel}
         confirmCancelMembership={confirmCancelMembership}
+        pendingWithdraw={pendingWithdraw}
+        setPendingWithdraw={setPendingWithdraw}
+        confirmWithdraw={confirmWithdraw}
         pendingDelete={pendingDelete}
         setPendingDelete={setPendingDelete}
         confirmDeleteMembership={confirmDeleteMembership}

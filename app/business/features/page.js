@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useTenantStore } from "@/lib/business/tenant-store";
 import { CHECKOUT_FEATURES_PARAM, CONFIGURABLE } from "@/components/business/features/catalog";
@@ -51,7 +51,19 @@ export default function FeaturesPage() {
 
   const [busyKey, setBusyKey] = useState("");
 
-  const [manageKey, setManageKey] = useState("");
+  const [manageKey, setManageKey] = useState(searchParams.get("manage") || "");
+
+  /* Kept in the URL, so returning from an order reopens the same panel. */
+  useEffect(() => {
+    const url = new URL(window.location.href);
+
+    if (manageKey) {
+      url.searchParams.set("manage", manageKey);
+      url.searchParams.set("tab", "manage");
+    } else url.searchParams.delete("manage");
+
+    window.history.replaceState(window.history.state, "", url);
+  }, [manageKey]);
 
   const [detailsFeature, setDetailsFeature] = useState(null);
 

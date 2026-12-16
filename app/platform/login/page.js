@@ -26,6 +26,10 @@ export default function PlatformLoginPage() {
   const [useOtp, setUseOtp] = useState(false);
   const [pin, setPin] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  /* The verified OTP, held while a PIN is chosen. */
+  const [pinSetupToken, setPinSetupToken] = useState("");
+  const [resetPin, setResetPin] = useState(false);
   const [pinVisible, setPinVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -74,6 +78,13 @@ export default function PlatformLoginPage() {
       throw new Error(data.error || "Platform sign-in failed.");
     }
 
+    if (data.requiresPinSetup) {
+      setPinSetupToken(credentials.accessToken);
+      setNewPin("");
+      setConfirmPin("");
+      return;
+    }
+
     if (data.user?.role !== "admin" || data.user?.tenantId) {
       throw new Error("The verified account is not a platform administrator.");
     }
@@ -112,7 +123,31 @@ export default function PlatformLoginPage() {
     setOtp("");
     setPin("");
     setNewPin("");
+    setConfirmPin("");
+    setPinSetupToken("");
+    setResetPin(false);
     setError("");
+  }
+
+  async function savePin(event) {
+    event.preventDefault();
+    setError("");
+
+    const problem = platformPinProblem(newPin);
+    if (problem || newPin !== confirmPin) {
+      setError(problem || "PINs do not match");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await signIn({ accessToken: pinSetupToken, newPin });
+    } catch (saveError) {
+      setError(saveError.message || "Unable to save your PIN.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function verifyOtp(event) {
@@ -124,17 +159,11 @@ export default function PlatformLoginPage() {
       return;
     }
 
-    const problem = newPin ? platformPinProblem(newPin) : null;
-    if (problem) {
-      setError(problem);
-      return;
-    }
-
     setBusy(true);
 
     try {
       const accessToken = await verifyPlatformLoginOtp(phone, otp);
-      await signIn({ accessToken, ...(newPin ? { newPin } : {}) });
+      await signIn({ accessToken, ...(resetPin ? { setupPin: true } : {}) });
     } catch (verificationError) {
       setError(
         verificationError instanceof Error
@@ -159,7 +188,7 @@ export default function PlatformLoginPage() {
           </p>
         </div>
 
-        <form className="space-y-5" onSubmit={!useOtp ? submitPin : otpSent ? verifyOtp : sendOtp}>
+        <form className="space-y-5" onSubmit={pinSetupToken ? savePin : !useOtp ? submitPin : otpSent ? verifyOtp : sendOtp}>
           <div className="space-y-2">
             <Label htmlFor="platform-phone">Mobile number</Label>
             <PhoneInput
@@ -186,7 +215,7 @@ export default function PlatformLoginPage() {
             />
           )}
 
-          {otpSent && (
+          {otpSent && !pinSetupToken && (
             <>
               <p className="text-sm text-muted-foreground" role="status">
                 If this number is registered to an active platform administrator,
@@ -209,11 +238,28 @@ export default function PlatformLoginPage() {
                   required
                 />
               </div>
+            </>
+          )}
+
+          {pinSetupToken && (
+            <>
+              <p className="text-sm text-muted-foreground" role="status">
+                Verified. Create a 4-digit PIN for your next sign-ins.
+              </p>
               <PinInput
                 id="platform-new-pin"
-                label="New 4-digit PIN (optional)"
+                label="New 4-digit PIN"
                 value={newPin}
                 onChange={setNewPin}
+                visible={pinVisible}
+                onVisibleChange={setPinVisible}
+                disabled={busy}
+              />
+              <PinInput
+                id="platform-confirm-pin"
+                label="Confirm PIN"
+                value={confirmPin}
+                onChange={setConfirmPin}
                 visible={pinVisible}
                 onVisibleChange={setPinVisible}
                 disabled={busy}
@@ -230,13 +276,29 @@ export default function PlatformLoginPage() {
           <Button className="w-full" type="submit" disabled={busy}>
             {busy
               ? "Please wait..."
-              : !useOtp
+              : pinSetupToken
+                ? "Save PIN and sign in"
+                : !useOtp
                 ? "Sign in"
                 : otpSent
                 ? "Verify and sign in"
                 : "Send verification code"}
           </Button>
         </form>
+
+        {!useOtp && (
+          <button
+            type="button"
+            className="w-full text-center text-sm text-primary underline"
+            onClick={() => {
+              switchMethod();
+              setResetPin(true);
+            }}
+            disabled={busy}
+          >
+            Forgot PIN?
+          </button>
+        )}
 
         <button
           type="button"
@@ -247,7 +309,7 @@ export default function PlatformLoginPage() {
           {useOtp ? "Sign in with PIN" : "Sign in with OTP instead"}
         </button>
 
-        {otpSent && (
+        {otpSent && !pinSetupToken && (
           <button
             type="button"
             className="flex w-full items-center justify-center gap-2 text-sm text-primary underline"

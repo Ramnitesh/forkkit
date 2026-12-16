@@ -1,3 +1,4 @@
+import { creditLeft } from "@/lib/growth/membership-balance";
 import { getDb } from "@/lib/core/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
@@ -39,13 +40,14 @@ export async function GET(request, { params }) {
       `
         SELECT
           c.id, c.name, c."walletBalance", c.points,
-          m."pricePaid", m."discountReceived"
+          m."amountPaid", m."discountReceived"
         FROM customers c
         LEFT JOIN LATERAL (
-          SELECT "pricePaid", "discountReceived"
+          SELECT "amountPaid", "discountReceived", "pricePaid"
           FROM customer_memberships
           WHERE "customerId" = c.id AND status = 'active'
-          ORDER BY "createdAt" DESC
+          ORDER BY ("pricePaid" <= 0 OR "amountPaid" - "discountReceived" > 0) DESC,
+            ("startedAt"::timestamptz <= NOW()) DESC, "createdAt" DESC
           LIMIT 1
         ) m ON true
         WHERE c.id = $1
@@ -63,14 +65,9 @@ export async function GET(request, { params }) {
     /*
      * Unspent membership credit, so the payment selector can say WHY a
      * source is unavailable instead of just greying it out. Same
-     * pricePaid − discountReceived definition the draw itself uses.
+     * amountPaid − discountReceived definition the draw itself uses.
      */
-    const membershipAvailable = rows[0].pricePaid
-      ? Math.max(
-          0,
-          Number(rows[0].pricePaid || 0) - Number(rows[0].discountReceived || 0),
-        )
-      : 0;
+    const membershipAvailable = creditLeft(rows[0]);
 
     /*
      * Feature state, resolved separately from the figures above. Kept as

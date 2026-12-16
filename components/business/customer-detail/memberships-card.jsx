@@ -17,6 +17,7 @@ export function CustomerMemberships({
   renewMembership,
   openTopup,
   openCollectDue,
+  withdrawMembership,
   cancelMembership,
   deleteMembership,
   showCancelledMemberships,
@@ -24,6 +25,10 @@ export function CustomerMemberships({
   expandedCancelledMembershipId,
   setExpandedCancelledMembershipId,
 }) {
+  /* Back from a membership returns here. */
+  const usageHref = (membershipId) =>
+    `/business/membership?membershipId=${membershipId}&returnTo=${encodeURIComponent(`/business/customers/${id}?tab=membership`)}`;
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -40,13 +45,12 @@ export function CustomerMemberships({
             busy={membershipBusy === membership.id}
             customerId={id}
             onOpen={() =>
-              router.push(
-                `/business/membership?membershipId=${membership.id}`,
-              )
+              router.push(usageHref(membership.id))
             }
             onRenew={() => renewMembership(membership)}
             onTopup={() => openTopup(membership)}
             onCollectDue={() => openCollectDue(membership)}
+            onWithdraw={() => withdrawMembership(membership)}
             onCancel={() => cancelMembership(membership)}
             onDelete={() => deleteMembership(membership)}
           />
@@ -100,9 +104,7 @@ export function CustomerMemberships({
                           busy={false}
                           customerId={id}
                           onOpen={() =>
-                            router.push(
-                              `/business/membership?membershipId=${membership.id}`,
-                            )
+                            router.push(usageHref(membership.id))
                           }
                           showActions={false}
                         />

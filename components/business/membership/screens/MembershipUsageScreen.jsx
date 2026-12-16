@@ -67,9 +67,10 @@ export default function MembershipUsageScreen({
 
   const membership = usage.membership;
   const active = membership.status === "active";
+  const due = Number((usage.isShared ? membership.groupDue : membership.due) || 0);
   const stats = [
     {
-      label: "Contributed",
+      label: "Paid",
       value: inr(membership.contributed),
       icon: IndianRupee,
     },
@@ -79,7 +80,8 @@ export default function MembershipUsageScreen({
       value: inr(membership.discountSaved),
       icon: Percent,
     },
-    { label: "Remaining", value: inr(membership.remaining), icon: Wallet },
+    { label: "Credit left", value: inr(membership.remaining), icon: Wallet },
+    ...(due > 0 ? [{ label: usage.isShared ? "Group due" : "Due", value: inr(due), icon: IndianRupee }] : []),
     { label: "Wallet used", value: inr(membership.walletUsed), icon: Wallet },
     {
       label: "Total spend",

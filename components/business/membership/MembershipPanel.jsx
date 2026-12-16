@@ -10,6 +10,8 @@ import { withReturnTo } from "@/lib/orders/invoice-share";
 import MembershipOverviewScreen from "./screens/MembershipOverviewScreen";
 import MembershipPlanDetailScreen from "./screens/MembershipPlanDetailScreen";
 import MembershipUsageScreen from "./screens/MembershipUsageScreen";
+import SharedGroupScreen from "./screens/SharedGroupScreen";
+import { sharedGroups } from "./shared-groups";
 
 import AddCustomerDialog from "./dialogs/AddCustomerDialog";
 import EnrollDialog from "./dialogs/EnrollDialog";
@@ -46,6 +48,17 @@ export default function MembershipPanel({ embedded = false }) {
   const [confirm, confirmDialog] = useConfirm();
   const planIdParam = searchParams.get("planId");
   const membershipIdParam = searchParams.get("membershipId");
+  const groupIdParam = searchParams.get("groupId");
+  const tabParam = searchParams.get("members") === "shared" ? "shared" : "enrolled";
+  const renewRunParam = searchParams.get("renew");
+  /* Set when another page opened a membership here; Back goes there. */
+  const returnTo = searchParams.get("returnTo");
+  /* How many screens this panel has pushed, so Back can step back through them. */
+  const pushedRef = useRef(0);
+
+  /* Renewal dialogs */
+  const [renewing, setRenewing] = useState(null);
+  const [renewingShared, setRenewingShared] = useState(null);
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -85,7 +98,7 @@ export default function MembershipPanel({ embedded = false }) {
 
   const openPlanRef = useRef(() => {});
 
-  function updateQuery(patch) {
+  function updateQuery(patch, { push = false } = {}) {
     const params = new URLSearchParams(searchParams.toString());
 
     Object.entries(patch).forEach(([key, value]) => {
@@ -96,13 +109,25 @@ export default function MembershipPanel({ embedded = false }) {
     const query = params.toString();
     const target = query ? `${pathname}?${query}` : pathname;
 
-    router.replace(target, { scroll: false });
+    if (push) {
+      pushedRef.current += 1;
+      router.push(target, { scroll: false });
+    } else router.replace(target, { scroll: false });
+  }
+
+  /* Back through a screen this panel opened; a direct link just rewrites the URL. */
+  function goBack(patch) {
+    if (pushedRef.current > 0) {
+      pushedRef.current -= 1;
+      router.back();
+    } else updateQuery(patch);
   }
 
   function orderDetailsHref(orderId) {
     return withReturnTo(
       `/business/orders?view=pos&orderId=${encodeURIComponent(orderId)}`,
-      pathname || "/business/membership",
+      /* The query too, so returning lands on the same screen and tab. */
+      `${pathname || "/business/membership"}${searchParams.toString() ? `?${searchParams}` : ""}`,
     );
   }
 
@@ -199,19 +224,21 @@ export default function MembershipPanel({ embedded = false }) {
 
     if (planIdParam === id) return;
 
-    updateQuery({ planId: id, membershipId: null });
+    updateQuery({ planId: id, membershipId: null, groupId: null, members: null }, { push: true });
   }
 
   function closePlanDetail() {
-    updateQuery({ planId: null, membershipId: null });
+    goBack({ planId: null, membershipId: null, groupId: null, members: null });
   }
 
   function closeUsage() {
-    updateQuery({ membershipId: null });
+    if (returnTo?.startsWith("/business/")) router.back();
+    else goBack({ membershipId: null });
   }
 
   function goToAllPlans() {
-    updateQuery({ planId: null, membershipId: null });
+    pushedRef.current = 0;
+    updateQuery({ planId: null, membershipId: null, groupId: null, members: null, returnTo: null });
   }
 
   function openMembershipAction(action) {
@@ -261,6 +288,8 @@ export default function MembershipPanel({ embedded = false }) {
       setShowEnroll(false);
       setShowGroup(false);
       setShowShared(false);
+      setRenewing(null);
+      setRenewingShared(null);
       setTopup(null);
       enrollKeyRef.current = "";
       actionKeyRef.current = "";
@@ -310,24 +339,6 @@ export default function MembershipPanel({ embedded = false }) {
     );
   }
 
-  async function renewMembership(membership, amountPaid) {
-    const idempotencyKey = actionKeyRef.current || makeRequestKey();
-
-    actionKeyRef.current = idempotencyKey;
-
-    return post(
-      {
-        action: "enroll",
-        planId: membership.planId,
-        customerIds: [membership.customerId],
-        paymentType: membership.paymentType || "manual",
-        amountPaid,
-        idempotencyKey,
-      },
-      "Membership renewed",
-    );
-  }
-
   async function collectDue(membership, { amount, paymentType }) {
     return post(
       { action: "collect-due", membershipId: membership.id, amount, paymentType },
@@ -338,16 +349,36 @@ export default function MembershipPanel({ embedded = false }) {
   async function confirmMembershipAction(amountPaid) {
     if (!membershipAction || busy) return;
 
-    const { type, membership } = membershipAction;
+    const { type, membership, group } = membershipAction;
 
     try {
       if (type === "collect-due") await collectDue(membership, amountPaid);
       else if (type === "cancel") await cancelMembership(membership.id);
       else if (type === "delete") await deleteMembership(membership.id);
-      else await renewMembership(membership, amountPaid);
+      else if (type === "withdraw") {
+        await post({ action: "withdraw", membershipId: membership.id }, "Member withdrawn");
+      } else {
+        const done = await post(
+          { action: type, runId: group.current.runId },
+          type === "cancel-shared" ? "Shared membership cancelled" : "Shared membership deleted",
+        );
+
+        if (done && type === "delete-shared" && !group.older.length) goBack({ groupId: null });
+      }
     } finally {
       closeMembershipAction();
     }
+  }
+
+  /* Renewing opens the enrolment form again, so amounts and payment are asked. */
+  function handleAction(action) {
+    if (action.type !== "renew") {
+      openMembershipAction(action);
+      return;
+    }
+
+    enrollKeyRef.current = "";
+    setRenewing(action.membership);
   }
 
   function openEnroll(planId) {
@@ -430,7 +461,7 @@ export default function MembershipPanel({ embedded = false }) {
     setShowShared(true);
   }
 
-  async function createShared({ planId, contributions, groupId, groupName }) {
+  async function createShared({ planId, contributions, groupId, groupName, renewRunId }) {
     const rows = contributions
       .map((c) => ({
         customerId: c.customerId,
@@ -454,26 +485,32 @@ export default function MembershipPanel({ embedded = false }) {
         contributions: rows,
         groupId: groupId || undefined,
         groupName: groupName || undefined,
+        renewRunId: renewRunId || undefined,
       },
-      "Shared membership created",
+      renewRunId ? "Shared membership renewed" : "Shared membership created",
     );
   }
 
-  async function renewShared(runId) {
-    if (
-      !(await confirm({
-        title: "Renew this shared membership?",
-        message:
-          "The same members and contributions will be renewed for another term.",
-        confirmText: "Renew",
-        destructive: false,
-      }))
-    ) {
-      return;
-    }
-
-    await post({ action: "renew-shared", runId }, "Shared membership renewed");
+  function renewShared(group) {
+    setRenewingShared({
+      runId: group.current.runId,
+      name: group.name,
+      planId: group.current.members[0]?.planId,
+      members: group.current.members.filter((member) => member.status !== "cancelled"),
+    });
   }
+
+  /* The customer page sends a shared renewal here as ?renew=<run>. */
+  useEffect(() => {
+    if (!renewRunParam || !data) return;
+
+    const group = sharedGroups(data.memberships || [], data.groups || []).find(
+      (item) => [item.current, ...item.older].some((term) => term.runId === renewRunParam),
+    );
+
+    if (group) renewShared(group);
+    updateQuery({ renew: null });
+  }, [renewRunParam, data]);
 
   function openTopup(membership) {
     setTopup(membership);
@@ -516,7 +553,7 @@ export default function MembershipPanel({ embedded = false }) {
   }
 
   function openUsage(membershipId) {
-    updateQuery({ membershipId: String(membershipId) });
+    updateQuery({ membershipId: String(membershipId) }, { push: true });
   }
 
   if (membershipIdParam) {
@@ -548,10 +585,29 @@ export default function MembershipPanel({ embedded = false }) {
     ? plans.find((plan) => String(plan.id) === planIdParam)
     : null;
 
+  const selectedGroup =
+    selectedPlan && groupIdParam
+      ? sharedGroups(
+          memberships.filter((membership) => String(membership.planId) === planIdParam),
+          groups,
+        ).find((group) => group.id === groupIdParam)
+      : null;
+
   return (
     <div className={planIdParam ? "w-full min-w-0 py-3" : "w-full"}>
 
-      {selectedPlan ? (
+      {selectedGroup ? (
+        <SharedGroupScreen
+          group={selectedGroup}
+          plan={selectedPlan}
+          orderDetailsHref={orderDetailsHref}
+          onBack={() => goBack({ groupId: null })}
+          onOpenUsage={openUsage}
+          onAction={handleAction}
+          onRenew={renewShared}
+          onTopup={openTopup}
+        />
+      ) : selectedPlan ? (
         <MembershipPlanDetailScreen
           plan={selectedPlan}
           memberships={memberships}
@@ -560,11 +616,12 @@ export default function MembershipPanel({ embedded = false }) {
           onBack={closePlanDetail}
           onAllPlans={goToAllPlans}
           onOpenUsage={openUsage}
-          onAction={openMembershipAction}
-          onRenewShared={renewShared}
+          onAction={handleAction}
           onEnroll={openEnroll}
           onEnrollShared={openSharedDialog}
-          onTopup={openTopup}
+          activeTab={tabParam}
+          onTabChange={(tab) => updateQuery({ members: tab === "shared" ? "shared" : null })}
+          onOpenGroup={(groupId) => updateQuery({ groupId, members: "shared" }, { push: true })}
         />
       ) : (
         <MembershipOverviewScreen
@@ -611,6 +668,33 @@ export default function MembershipPanel({ embedded = false }) {
         />
       )}
 
+      {renewing && (
+        <EnrollDialog
+          open
+          renewing={renewing}
+          onClose={() => setRenewing(null)}
+          saving={busy}
+          plans={plans}
+          groups={groups}
+          customers={customers}
+          onSubmit={enroll}
+        />
+      )}
+
+      {renewingShared && (
+        <SharedMembershipDialog
+          open
+          renewing={renewingShared}
+          onClose={() => setRenewingShared(null)}
+          saving={busy}
+          plans={plans}
+          groups={groups}
+          customers={customers}
+          initialPlanId={renewingShared.planId}
+          onSubmit={createShared}
+        />
+      )}
+
       {showShared && (
         <SharedMembershipDialog
           open
@@ -652,7 +736,6 @@ export default function MembershipPanel({ embedded = false }) {
 
       <MembershipActionDialog
         action={membershipAction}
-        plans={plans}
         busy={busy}
         onCancel={() => {
           if (!busy) closeMembershipAction();

@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Plus, RefreshCw, Trash2, UserRound, Wallet, XCircle } from "lucide-react";
+import { ChevronDown, LogOut, Plus, RefreshCw, Trash2, UserRound, Wallet, XCircle } from "lucide-react";
 import { withReturnTo } from "@/lib/orders/invoice-share";
 import { date, inr, statusOf } from "./format";
 import StatusBadge from "@/components/common/status-badge";
@@ -27,6 +27,7 @@ export function MembershipDetail({
   onRenew,
   onTopup,
   onCollectDue,
+  onWithdraw,
   onCancel,
   onDelete,
   showActions = true,
@@ -34,15 +35,19 @@ export function MembershipDetail({
   const [more, setMore] = useState(false);
   const status = statusOf(m);
   const active = status === "active";
-  const paid = Number(m.amountPaid || m.pricePaid || 0);
+  const shared = Boolean(m.sharedRunId);
+  const paid = Number(m.amountPaid ?? 0);
+  /* A solo member pays the plan; a shared member pays a share of it. */
+  const price = Number(m.pricePaid ?? 0);
   const used = Number(m.discountReceived || 0);
   const remaining = Number(m.remaining || 0);
+  const due = Number((shared ? m.groupDue : m.due) || 0);
   const topupAvailable = Number(m.topupAvailable || 0);
+  const benefits = Array.isArray(m.benefits) ? m.benefits : [];
   /* The bar shows the credit still left, out of what was paid. */
   const leftPercent = paid > 0 ? Math.max(0, Math.min(100, (remaining / paid) * 100)) : 0;
 
-  /* What matters at a glance, then the rest behind "More details". */
-  const keyStats = [
+  const benefitStats = [
     ["Valid till", date(m.expiresAt)],
     ["Discount", m.discountPercent ? `${m.discountPercent}% off` : "-"],
     ["Uses", `${m.usesCount || 0}${m.maxUsesPerMembership ? `/${m.maxUsesPerMembership}` : ""}`],
@@ -50,8 +55,6 @@ export function MembershipDetail({
   ];
   const moreStats = [
     ["Member since", date(m.startedAt)],
-    ["Paid", inr(paid)],
-    ...(Number(m.due) > 0 ? [["Due", inr(m.due)]] : []),
     ["Amount deducted", inr(used)],
     ["Discount applied", inr(m.discountSaved)],
     ["Spent via membership", inr(m.totalSpend)],
@@ -108,9 +111,11 @@ export function MembershipDetail({
                 { label: "Renew", icon: RefreshCw, onSelect: onRenew, disabled: busy },
                 m.sharedRunId && topupAvailable > 0 && { label: "Top up", icon: Plus, onSelect: onTopup, disabled: busy },
                 Number(m.due) > 0 && { label: "Collect due", icon: Wallet, onSelect: onCollectDue, disabled: busy },
-                { label: "Cancel", icon: XCircle, onSelect: onCancel, disabled: busy },
+                m.sharedRunId
+                  ? { label: "Withdraw", icon: LogOut, onSelect: onWithdraw, disabled: busy }
+                  : { label: "Cancel", icon: XCircle, onSelect: onCancel, disabled: busy },
                 Number(m.usesCount || 0) === 0 && {
-                  label: "Delete duplicate",
+                  label: m.sharedRunId ? "Delete" : "Delete duplicate",
                   icon: Trash2,
                   onSelect: onDelete,
                   disabled: busy,
@@ -123,26 +128,47 @@ export function MembershipDetail({
       </div>
 
       {/* Credit: the number the customer cares about most */}
-      <div className="mt-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <div>
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Credit left</p>
+      <div className="mt-3 rounded-lg border border-border/60 p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Membership credit left</p>
             <p className="text-2xl font-bold tabular-nums text-foreground">{inr(remaining)}</p>
           </div>
-          {paid > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {inr(used)} used of {inr(paid)}
+          <div className="shrink-0 text-right text-xs">
+            <p className="text-muted-foreground">
+              Paid {inr(paid)}
+              {shared ? "" : ` of ${inr(price)}`}
             </p>
-          )}
+            {due > 0 && (
+              <p className="mt-0.5 font-semibold text-danger">
+                {shared ? "Group due" : "Due"} {inr(due)}
+              </p>
+            )}
+          </div>
         </div>
         {paid > 0 && (
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-success" style={{ width: `${leftPercent}%` }} />
-          </div>
+          <>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-success" style={{ width: `${leftPercent}%` }} />
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {inr(used)} used of {inr(paid)}
+            </p>
+          </>
         )}
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">{keyStats.map(stat)}</div>
+      <div className="mt-3">
+        <p className="mb-2 text-xs font-semibold text-foreground">Plan benefits</p>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">{benefitStats.map(stat)}</div>
+        {benefits.length > 0 && (
+          <ul className="mt-2 list-disc pl-4 text-xs text-muted-foreground">
+            {benefits.map((benefit) => (
+              <li key={benefit}>{benefit}</li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <div className="mt-3 border-t border-border/60 pt-3 text-xs" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">

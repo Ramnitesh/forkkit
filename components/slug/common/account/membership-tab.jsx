@@ -30,17 +30,6 @@ export function MembershipTab({ slug }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const sharedRun = data?.myMembership?.sharedRun;
-
-  const { pageRows: memberRows, pagination: memberPagination } =
-    useClientPagination(sharedRun?.members || [], "", 6);
-
-  const { pageRows: activityRows, pagination: activityPagination } =
-    useClientPagination(sharedRun?.activity || [], "", 6);
-
-  const { pageRows: historyRows, pagination: historyPagination } =
-    useClientPagination(data?.myMembership?.history || [], "", 6);
-
   const load = useCallback(async () => {
     const stored = getStoredCustomer(slug);
 
@@ -89,9 +78,9 @@ export function MembershipTab({ slug }) {
     );
   }
 
-  const mine = data.myMembership;
+  const memberships = data.memberships || [];
 
-  if (!mine) {
+  if (!memberships.length) {
     return (
       <Card className="p-8 text-center">
         <Crown className="mx-auto h-10 w-10 text-muted-foreground/40" />
@@ -112,7 +101,31 @@ export function MembershipTab({ slug }) {
     );
   }
 
+  return (
+    <div className="space-y-6">
+      {memberships.map((membership) => (
+        <MembershipCards key={membership.id} slug={slug} mine={membership} />
+      ))}
+    </div>
+  );
+}
+
+/* One membership: plan, money and, for a shared run, the pool. */
+function MembershipCards({ slug, mine }) {
   const shared = mine.sharedRun;
+  const active = mine.status === "active";
+  const due = Number((mine.isShared ? shared?.groupDue : mine.due) || 0);
+  const leftPercent =
+    mine.paid > 0 ? Math.max(0, Math.min(100, (mine.remaining / mine.paid) * 100)) : 0;
+
+  const { pageRows: memberRows, pagination: memberPagination } =
+    useClientPagination(shared?.members || [], "", 6);
+
+  const { pageRows: activityRows, pagination: activityPagination } =
+    useClientPagination(shared?.activity || [], "", 6);
+
+  const { pageRows: historyRows, pagination: historyPagination } =
+    useClientPagination(mine.history || [], "", 6);
 
   return (
     <div className="space-y-4">
@@ -123,7 +136,14 @@ export function MembershipTab({ slug }) {
           <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
 
           <div className="min-w-0 flex-1">
-            <p className="font-bold text-amber-900">{mine.planName} member</p>
+            <p className="font-bold text-amber-900">
+              {mine.planName} member
+              {active ? null : (
+                <span className="ml-2 rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold uppercase text-neutral-700">
+                  {mine.status}
+                </span>
+              )}
+            </p>
 
             <p className="text-xs text-amber-700">
               {mine.discountPercent}% off
@@ -139,6 +159,36 @@ export function MembershipTab({ slug }) {
               </p>
             ) : null}
           </div>
+        </div>
+
+        <div className="mt-3 rounded-xl bg-white p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[10px] uppercase text-muted-foreground">Membership credit left</p>
+              <p className="text-xl font-bold text-neutral-900">{inr(mine.remaining)}</p>
+            </div>
+            <div className="text-right text-xs">
+              <p className="text-muted-foreground">
+                Paid {inr(mine.paid)}
+                {mine.isShared ? "" : ` of ${inr(mine.contributed)}`}
+              </p>
+              {due > 0 ? (
+                <p className="mt-0.5 font-bold text-red-600">
+                  {mine.isShared ? "Group due" : "Due"} {inr(due)}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          {mine.paid > 0 ? (
+            <>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-100">
+                <div className="h-full rounded-full bg-green-600" style={{ width: `${leftPercent}%` }} />
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {inr(mine.used)} used of {inr(mine.paid)}
+              </p>
+            </>
+          ) : null}
         </div>
 
         {mine.usesRemaining !== null && (
@@ -169,7 +219,7 @@ export function MembershipTab({ slug }) {
           </p>
         ) : null}
 
-        {mine.isShared ? (
+        {mine.isShared && active ? (
           <Link
             href={getTenantUrl(slug, "/membership")}
             className="mt-3 inline-block text-xs font-bold text-amber-900 underline underline-offset-2"
@@ -371,7 +421,7 @@ export function MembershipTab({ slug }) {
                 Paid
               </p>
               <p className="mt-0.5 text-sm font-bold">
-                {inr(mine.contributed)}
+                {inr(mine.paid)}
               </p>
             </div>
 

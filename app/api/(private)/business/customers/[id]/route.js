@@ -1,3 +1,4 @@
+import { amountDueSql, creditLeftSql, groupDueSql } from "@/lib/growth/membership-balance";
 import { getDb } from "@/lib/core/mongodb";
 import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 
@@ -108,14 +109,14 @@ export async function GET(request, { params }) {
       db.query(
         `
           SELECT
-            m.id, m."planId", m."sharedRunId",
+            m.id, m."planId", m."groupId", m."sharedRunId",
             m.status, m."pricePaid", m."amountPaid", m."paymentType",
             m."startedAt", m."expiresAt",
             m."usesCount", m."discountReceived", m."discountSaved",
             m."walletUsed", m."totalSpend",
-            (m."pricePaid" - m."discountReceived") AS "remaining",
-            (CASE WHEN m."sharedRunId" IS NULL
-                  THEN GREATEST(ROUND((m."pricePaid" - m."amountPaid")::numeric, 2), 0)::float8 ELSE 0 END) AS "due",
+            ${creditLeftSql("m")} AS "remaining",
+            ${amountDueSql("m")} AS "due",
+            ${groupDueSql("m", "p.price")} AS "groupDue",
             (
               SELECT jsonb_build_object(
                 'id', u.id,
@@ -132,16 +133,8 @@ export async function GET(request, { params }) {
               LIMIT 1
             ) AS "lastUsage",
             p.name AS "planName", p."discountPercent",
-            p."maxUsesPerMembership", p."walletCredit", p.price AS "planPrice",
-            CASE
-              WHEN m."sharedRunId" IS NULL THEN 0
-              ELSE GREATEST(0, p.price - COALESCE((
-                SELECT SUM(m2."pricePaid")
-                FROM customer_memberships m2
-                WHERE m2."tenantId" = m."tenantId"
-                  AND m2."sharedRunId" = m."sharedRunId"
-              ), 0))
-            END AS "topupAvailable",
+            p."maxUsesPerMembership", p."walletCredit", p.price AS "planPrice", p.benefits,
+            ${groupDueSql("m", "p.price")} AS "topupAvailable",
             g.name AS "groupName",
             CASE
               WHEN m.status <> 'active' THEN m.status

@@ -35,6 +35,8 @@ export default function BusinessLogin() {
   const [otpSent, setOtpSent] = useState(false);
   const [phoneLocked, setPhoneLocked] = useState(false);
   const [signupAfterPin, setSignupAfterPin] = useState(false);
+  /* "Forgot PIN?": the OTP sign-in asks for a new one. */
+  const [resetPin, setResetPin] = useState(false);
 
   const [otpPhone, setOtpPhone] = useState("");
   const [loading, setLoading] = useState(false);
@@ -175,6 +177,7 @@ export default function BusinessLogin() {
         body: JSON.stringify({
           phone,
           accessToken,
+          ...(resetPin ? { setupPin: true } : {}),
         }),
       });
 
@@ -502,6 +505,7 @@ export default function BusinessLogin() {
   };
 
   const backToPin = () => {
+    setResetPin(false);
     setFlow("pin");
     setVerifiedAccessToken("");
     setOtpSent(false);
@@ -775,8 +779,17 @@ export default function BusinessLogin() {
         {flow === "pin" && (
           <button
             type="button"
+            className="mt-3 w-full text-center text-sm text-primary underline"
+            onClick={() => { setResetPin(true); setPinMessage("Verify your mobile number with an OTP to set a new PIN."); setSignupAfterPin(false); setOtpSent(false); setFlow("otp"); }}
+          >
+            Forgot PIN?
+          </button>
+        )}
+        {flow === "pin" && (
+          <button
+            type="button"
             className="mt-4 h-11 w-full rounded-lg border border-primary px-4 text-sm font-semibold text-primary transition hover:bg-primary/5"
-            onClick={() => { setPinMessage(""); setSignupAfterPin(false); setOtpSent(false); setFlow("otp"); }}
+            onClick={() => { setResetPin(false); setPinMessage(""); setSignupAfterPin(false); setOtpSent(false); setFlow("otp"); }}
           >
             Sign in with OTP
           </button>

@@ -20,7 +20,8 @@ export async function GET(request) {
     const db = getDb();
     const { rows } = await db.query(
       `
-        SELECT id, "tenantId", email, name, phone, role, permissions, "isActive", "outletId", responsibility, "partnerAccountId"
+        SELECT id, "tenantId", email, name, phone, role, permissions, "isActive", "outletId", responsibility, "partnerAccountId",
+               ("loginPinHash" IS NOT NULL) AS "hasLoginPin"
         FROM users
         WHERE id = $1
         LIMIT 1

@@ -24,11 +24,15 @@ import { err, json, parseJsonRequest, phoneRequestSchema } from "@/api/_lib/help
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { z } from "zod";
 
-/* Either `pin`, or the OTP `accessToken` with an optional `newPin` to save. */
+/*
+ * Either `pin`, or the OTP `accessToken`. After OTP an admin with no PIN (or one
+ * sending `setupPin`) is asked for `newPin` before a session is created.
+ */
 const requestSchema = phoneRequestSchema({
   accessToken: z.string().min(1).max(4096).optional(),
   pin: z.string().max(16).optional(),
   newPin: z.string().max(16).optional(),
+  setupPin: z.boolean().optional(),
 });
 
 export async function POST(request) {
@@ -107,6 +111,10 @@ export async function POST(request) {
 
   if (!user) {
     return err("Invalid platform administrator credentials", 401);
+  }
+
+  if (withOtp && !body.newPin && (body.setupPin || !user.loginPinHash)) {
+    return json({ requiresPinSetup: true });
   }
 
   if (withOtp && body.newPin) {

@@ -23,14 +23,16 @@ export default function EnrollDialog({
   initialPlanId = "",
   onSubmit,
   onCustomerCreated,
+  /* The member being renewed: the same form, with the customer fixed. */
+  renewing = null,
 }) {
-  const [planId, setPlanId] = useState(initialPlanId || "");
-  const [payment, setPayment] = useState("manual");
-  const [groupId, setGroupId] = useState("");
+  const [planId, setPlanId] = useState(initialPlanId || renewing?.planId || "");
+  const [payment, setPayment] = useState(renewing?.paymentType === "wallet" ? "wallet" : "manual");
+  const [groupId, setGroupId] = useState(renewing?.groupId || "");
   const [paidNow, setPaidNow] = useState("");
   const [payFull, setPayFull] = useState(true);
   const [search, setSearch] = useState("");
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [selectedIds, setSelectedIds] = useState(renewing ? [renewing.customerId] : []);
   const [extraCustomers, setExtraCustomers] = useState([]);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
 
@@ -63,7 +65,7 @@ export default function EnrollDialog({
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (overpaid) return;
+    if (overpaid || !planId || !selectedIds.length) return;
     await onSubmit?.({
       planId,
       customerIds: selectedIds,
@@ -91,11 +93,16 @@ export default function EnrollDialog({
         open={open}
         onClose={onClose}
         maxWidth="max-w-md"
-        title="Enroll customers"
+        title={renewing ? "Renew membership" : "Enroll customers"}
+        description={
+          renewing
+            ? `${renewing.customerName || renewing.customerPhone || "Member"} - the new term starts when the current one ends.`
+            : undefined
+        }
         saveType="submit"
         formId="membership-enroll-form"
         saving={saving}
-        saveLabel="Enroll"
+        saveLabel={renewing ? "Renew" : "Enroll"}
       >
         <AsyncSubmitForm
           id="membership-enroll-form"
@@ -164,7 +171,7 @@ export default function EnrollDialog({
 
           <SelectField form label="Group (optional)" value={groupId} onChange={setGroupId} options={[["", "No group"], ...groups.map((group) => [group.id, group.name])]} />
 
-          <div>
+          {!renewing && <div>
             <div className="flex items-center justify-between gap-2">
               <Label>Customers</Label>
               <button
@@ -222,7 +229,7 @@ export default function EnrollDialog({
                 </p>
               )}
             </div>
-          </div>
+          </div>}
         </AsyncSubmitForm>
       </Modal>
 

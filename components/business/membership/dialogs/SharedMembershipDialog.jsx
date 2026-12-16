@@ -21,11 +21,21 @@ export default function SharedMembershipDialog({
   customers = [],
   initialPlanId = "",
   onSubmit,
+  /* { runId, name, members } - renewing a term, prefilled and editable. */
+  renewing = null,
 }) {
   const [planId, setPlanId] = useState(initialPlanId || "");
   const [groupId, setGroupId] = useState("");
   const [groupName, setGroupName] = useState("");
-  const [contributions, setContributions] = useState([]);
+  const [contributions, setContributions] = useState(() =>
+    (renewing?.members || []).map((member) => ({
+      customerId: member.customerId,
+      name: member.customerName || member.customerPhone,
+      phone: member.customerPhone,
+      amount: String(member.amountPaid || ""),
+      paymentType: member.paymentType === "wallet" ? "wallet" : "manual",
+    })),
+  );
   const [search, setSearch] = useState("");
 
   if (!open) return null;
@@ -73,7 +83,7 @@ export default function SharedMembershipDialog({
 
   async function handleSubmit(event) {
     event.preventDefault();
-    await onSubmit?.({ planId, contributions, groupId, groupName });
+    await onSubmit?.({ planId, contributions, groupId, groupName: groupName.trim(), renewRunId: renewing?.runId });
   }
 
   const funded = contributions.reduce(
@@ -90,12 +100,12 @@ export default function SharedMembershipDialog({
       open={open}
       onClose={onClose}
       maxWidth="max-w-lg"
-      title="New shared membership"
+      title={renewing ? `Renew ${renewing.name}` : "New shared membership"}
       description="One plan funded by several customers - each chips in their own amount and uses their own balance."
       saveType="submit"
       formId="membership-shared-form"
       saving={saving}
-      saveLabel="Create shared membership"
+      saveLabel={renewing ? "Renew shared membership" : "Create shared membership"}
     >
       <AsyncSubmitForm
         id="membership-shared-form"
@@ -104,7 +114,11 @@ export default function SharedMembershipDialog({
       >
         <SelectField form label="Plan *" value={planId} onChange={setPlanId} options={[["", "Select a plan..."], ...plans.map((plan) => [plan.id, `${plan.name} - ${inr(plan.price)}`])]} />
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {renewing ? (
+          <p className="text-xs text-muted-foreground">
+            The new term starts when the current one ends.
+          </p>
+        ) : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SelectField
             form
             label="Existing group (optional)"
@@ -116,7 +130,7 @@ export default function SharedMembershipDialog({
             options={[["", "No group"], ...groups.map((group) => [group.id, group.name])]}
           />
           <div>
-            <Label>Or new group name</Label>
+            <Label>{groupId ? "Or new group name" : "New group name *"}</Label>
             <Input
               value={groupName}
               onChange={(event) => {
@@ -124,9 +138,10 @@ export default function SharedMembershipDialog({
                 if (event.target.value) setGroupId("");
               }}
               placeholder="Family / Corporate"
+              required={!groupId}
             />
           </div>
-        </div>
+        </div>}
 
         <div>
           <Label>Contributors</Label>

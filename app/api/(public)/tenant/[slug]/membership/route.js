@@ -8,17 +8,17 @@ import { getTenantEnabledModules } from "@/lib/growth/wallet";
 import {
   enrollCustomerInPlan,
   getActiveCustomerMembership,
-  itemUsageCounts,
-  getSharedRunView,
   topUpShare,
 } from "@/lib/growth/membership";
+import { getAccountMemberships } from "@/lib/growth/membership-account";
 import { publicBodies } from "@/lib/core/public-body-schemas.mjs";
 
 /**
  * GET /api/tenant/:slug/membership - active membership plans for the
  * storefront, plus (for a logged-in customer) their current membership.
  *
- * `myMembership.sharedRun` is populated for a shared membership with the
+ * `memberships` lists every run the customer holds; `myMembership` is the one a
+ * bill would use. `sharedRun` is populated for a shared membership with the
  * cohort's contribution split and recent redemptions. A member's phone is
  * included only as a fallback for rows with no name on file.
  */
@@ -48,7 +48,7 @@ export async function GET(request, { params }) {
     const modules = await getTenantEnabledModules(tenant.id);
 
     if (!modules.includes("membership")) {
-      return json({ enabled: false, plans: [], myMembership: null });
+      return json({ enabled: false, plans: [], myMembership: null, memberships: [] });
     }
 
     const { rows: plans } = await db.query(
@@ -65,9 +65,9 @@ export async function GET(request, { params }) {
     );
 
     /*
-     * Logged-in customer? Show their current membership.
+     * Logged-in customer? Show their memberships.
      */
-    let myMembership = null;
+    let mine = { memberships: [], myMembership: null };
 
     const { token } = customerSessionToken(request);
 
@@ -75,155 +75,14 @@ export async function GET(request, { params }) {
       const payload = verifyToken(token);
 
       if (payload?.role === "customer" && payload.customerId) {
-        const membership = await getActiveCustomerMembership(
-          tenant.id,
-          payload.customerId,
-        );
+        /* Also expires stale runs, so it goes before the list is read. */
+        const active = await getActiveCustomerMembership(tenant.id, payload.customerId);
 
-        if (membership) {
-          /*
-           * Plan scope resolution so the storefront can show what the
-           * discount covers and what the member has left.
-           */
-          const { rows: planRows } = await db.query(
-            `
-              SELECT
-                benefits, "applicableProductIds", "applicableCategoryIds",
-                "maxUsesPerMembership", "maxUsesPerItem"
-              FROM membership_plans
-              WHERE id = $1
-              LIMIT 1
-            `,
-            [membership.planId],
-          );
-
-          const plan = planRows[0] || {};
-
-          const productIds = Array.isArray(plan.applicableProductIds)
-            ? plan.applicableProductIds.map(String)
-            : [];
-
-          const categoryIds = Array.isArray(plan.applicableCategoryIds)
-            ? plan.applicableCategoryIds.map(String)
-            : [];
-
-          let applicableNames = [];
-
-          /* null = the plan covers everything. */
-          let coveredProductIds = null;
-
-          if (productIds.length || categoryIds.length) {
-            const { rows: itemRows } = await db.query(
-              `
-                SELECT id, name FROM products
-                WHERE "tenantId" = $1
-                  AND (
-                    id = ANY($2::text[])
-                    OR "categoryId" = ANY($3::text[])
-                  )
-                ORDER BY name
-              `,
-              [tenant.id, productIds, categoryIds],
-            );
-
-            coveredProductIds = itemRows.map((row) => String(row.id));
-            applicableNames = itemRows.slice(0, 30).map((row) => row.name);
-          }
-
-          const maxUses = Math.max(
-            0,
-            Math.floor(Number(plan.maxUsesPerMembership || 0)),
-          );
-
-          const usesCount = Math.max(0, Number(membership.usesCount || 0));
-
-          /*
-           * Two different money figures, deliberately kept apart:
-           *   deducted - credit actually drawn from the prepaid
-           *     allowance (discountReceived), i.e. what left the plan.
-           *   saved - the discount benefit granted on those bills
-           *     (discountSaved). It can exceed the draw when the
-           *     allowance ran short.
-           * `used` mirrors `deducted` for existing callers.
-           */
-          const contributed = Math.max(0, Number(membership.pricePaid || 0));
-
-          const deducted = Math.max(
-            0,
-            Number(membership.discountReceived || 0),
-          );
-
-          const saved = Math.max(0, Number(membership.discountSaved || 0));
-
-          const maxUsesPerItem = Math.max(
-            0,
-            Math.floor(Number(plan.maxUsesPerItem || 0)),
-          );
-
-          /* A shared run has its own activity feed; a solo member gets this one. */
-          const history = membership.sharedRunId
-            ? []
-            : (
-                await db.query(
-                  `
-                    SELECT id, "orderId", type, "itemsUsed", "discountAmount",
-                           "balanceDraw", "createdAt"
-                    FROM membership_usages
-                    WHERE "tenantId" = $1 AND "membershipId" = $2
-                    ORDER BY "createdAt" DESC
-                    LIMIT 50
-                  `,
-                  [tenant.id, membership.id],
-                )
-              ).rows;
-
-          myMembership = {
-            id: membership.id,
-            planName: membership.planName,
-            startedAt: membership.startedAt,
-            expiresAt: membership.expiresAt,
-            discountPercent: membership.discountPercent,
-            benefits: Array.isArray(plan.benefits) ? plan.benefits : [],
-            applicableNames,
-            history,
-            coveredProductIds,
-            maxUsesPerItem,
-            itemUses: maxUsesPerItem
-              ? await itemUsageCounts(db, membership.id)
-              : {},
-            usesCount,
-            maxUses,
-            usesRemaining:
-              maxUses > 0 ? Math.max(0, maxUses - usesCount) : null,
-            isShared: Boolean(membership.sharedRunId),
-            sharedRunId: membership.sharedRunId || null,
-            groupId: membership.groupId || null,
-            contributed,
-            used: deducted,
-            deducted,
-            saved,
-            spent: Math.max(0, Number(membership.totalSpend || 0)),
-            walletUsed: Math.max(0, Number(membership.walletUsed || 0)),
-            remaining: Math.max(0, contributed - deducted),
-            /*
-             * Who else is in the run, and what everyone has redeemed.
-             * Only ever populated for a shared membership, and it
-             * carries names only - no cohort member's phone number
-             * crosses this public route.
-             */
-            sharedRun: membership.sharedRunId
-              ? await getSharedRunView({
-                  tenantId: tenant.id,
-                  sharedRunId: membership.sharedRunId,
-                  viewerCustomerId: payload.customerId,
-                })
-              : null,
-          };
-        }
+        mine = await getAccountMemberships(tenant.id, payload.customerId, active?.id);
       }
     }
 
-    return json({ enabled: true, plans, myMembership });
+    return json({ enabled: true, plans, ...mine });
   } catch (e) {
     console.error("Public membership error:", e);
     return err("Failed to load membership plans", 500);

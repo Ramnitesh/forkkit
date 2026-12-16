@@ -15,6 +15,7 @@ import { partnersGet, partnersPost, partnersPut } from "@/api/_lib/platform/part
 import { analyticsGet, analyticsPost } from "@/api/_lib/platform/analytics";
 import { messagingGet, messagingPost } from "@/api/_lib/platform/messaging";
 import { bulkDataGet, bulkDataPost } from "@/api/_lib/platform/bulk-data";
+import { profilePost } from "@/api/_lib/platform/profile";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 import { refuseBody } from "@/api/_lib/helpers";
 
@@ -33,6 +34,7 @@ const GET_HANDLERS = [
   bulkDataGet,
 ];
 const POST_HANDLERS = [
+  profilePost,
   usersPost,
   teamPost,
   plansPost,
@@ -89,7 +91,8 @@ async function getAuthenticatedUser(request) {
           phone,
           role,
           "platformPermissions",
-          "isActive"
+          "isActive",
+          ("loginPinHash" IS NOT NULL) AS "hasLoginPin"
         FROM users
         WHERE id = $1
         LIMIT 1

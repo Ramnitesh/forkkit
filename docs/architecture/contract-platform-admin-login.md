@@ -35,7 +35,7 @@ A PIN is saved during OTP sign-in (the optional "New 4-digit PIN" field), or wit
 | Route | Method | Request | Success | Failure |
 | --- | --- | --- | --- | --- |
 | `/api/platform/login/otp` | POST | `{ phone }` | `200 { success: true }` | `400 { error }`, `429 { error }` |
-| `/api/platform/login` | POST | `{ phone, pin }` or `{ phone, accessToken, newPin? }` | `200 { user, redirect: "/platform" }` plus HttpOnly cookie | `400/401/403/429 { error }` |
+| `/api/platform/login` | POST | `{ phone, pin }` or `{ phone, accessToken, newPin?, setupPin? }` | `200 { user, redirect: "/platform" }` plus HttpOnly cookie, or `200 { requiresPinSetup: true }` without a cookie (OTP, no PIN or `setupPin`, no `newPin`) | `400/401/403/429 { error }` |
 | `/api/platform/logout` | POST | No body | `200 { success: true }` plus cleared cookie | No authentication dependency |
 
 The login response does not expose the platform JWT. The cookie is the session

@@ -133,7 +133,7 @@ export default function Modal({
           onCloseAutoFocus={(event) => event.preventDefault()}
           className={cn(
             placement === "sheet"
-              ? "fixed inset-x-0 bottom-0 flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border bg-background p-0 shadow-2xl duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:inset-y-0 sm:left-auto sm:right-0 sm:h-dvh sm:rounded-none sm:rounded-l-2xl sm:data-[state=closed]:slide-out-to-right sm:data-[state=open]:slide-in-from-right"
+              ? "fixed inset-x-0 bottom-0 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border bg-background p-0 shadow-2xl duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:inset-y-0 sm:left-auto sm:right-0 sm:h-dvh sm:max-h-none sm:rounded-none sm:rounded-l-2xl sm:data-[state=closed]:slide-out-to-right sm:data-[state=open]:slide-in-from-right"
               : "fixed left-1/2 top-1/2 flex max-h-[90dvh] w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-background p-0 shadow-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:w-full",
             layerClass,
             /* On a sheet, phones use the full width; maxWidth only applies from sm up. */
@@ -184,7 +184,7 @@ export default function Modal({
           {/* Scrollable body. */}
           <div
             className={cn(
-              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 [-ms-overflow-style:none] [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden",
+              "min-h-0 flex-auto overflow-y-auto overscroll-contain px-5 py-5 [-ms-overflow-style:none] [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden",
               bodyClassName,
             )}
           >

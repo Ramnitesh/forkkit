@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Plus, RefreshCw, Trash2, Wallet, XCircle } from "lucide-react";
+import { LogOut, Plus, RefreshCw, Trash2, Wallet, XCircle } from "lucide-react";
 
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import DataList from "@/components/common/data-list";
@@ -81,8 +81,11 @@ export default function MemberList({
   pagination,
   empty,
   bare = false,
+  readOnly = false,
+  groupDue = 0,
+  planPrice = 0,
 }) {
-  const columns = [
+  const allColumns = [
     { key: "member", header: "Member", cell: (m) => <Person membership={m} /> },
     { key: "status", header: "Status", cell: (m) => <Status membership={m} /> },
     { key: "money", header: shared ? "Balance" : "Paid", cell: (m) => moneyOf(m, shared) },
@@ -91,51 +94,73 @@ export default function MemberList({
     { key: "used", header: "Last used", cell: (m) => <LastUsed membership={m} orderDetailsHref={orderDetailsHref} /> },
     { key: "actions", header: "Actions", className: "text-right" },
   ];
+  const columns = readOnly ? allColumns.filter((column) => column.key !== "actions") : allColumns;
 
   const card = (m) => (
     <>
       <div className="flex items-start justify-between gap-2">
-        <Person membership={m} />
+        <div className="min-w-0 flex-1">
+          <Person membership={m} />
+        </div>
         <Status membership={m} />
       </div>
-      <p className="mt-1.5 text-[11px] text-muted-foreground">
-        {moneyOf(m, shared)} · {usesOf(m)} · {expiryOf(m)}
-      </p>
-      <p className="mt-0.5">
+      <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
+        <div className="min-w-0">
+          <dt className="text-muted-foreground">{shared ? "Balance" : "Paid"}</dt>
+          <dd className="text-foreground">{moneyOf(m, shared)}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-muted-foreground">Uses</dt>
+          <dd className="text-foreground">{usesOf(m).replace(" uses", "")}</dd>
+        </div>
+        <div className="min-w-0 text-right">
+          <dt className="text-muted-foreground">Expires</dt>
+          <dd className="text-foreground">{expiryOf(m)}</dd>
+        </div>
+      </dl>
+      <p className="mt-1.5">
         <LastUsed membership={m} orderDetailsHref={orderDetailsHref} />
       </p>
     </>
   );
 
-  const actions = (membership) => [
-    membership.status === "active" &&
-      (shared
-        ? { label: "Add funds", icon: Plus, onSelect: () => onTopup?.(membership) }
-        : { label: "Renew", icon: RefreshCw, onSelect: () => onAction?.({ type: "renew", membership }) }),
-    Number(membership.due) > 0 && {
-      label: "Collect due",
-      icon: Wallet,
-      onSelect: () => onAction?.({ type: "collect-due", membership }),
-    },
-    membership.status === "active" && {
-      label: "Cancel membership",
-      icon: XCircle,
-      onSelect: () => onAction?.({ type: "cancel", membership }),
-    },
-    !Number(membership.usesCount || 0) && {
-      label: "Delete duplicate",
+  /* A shared member adds funds or leaves; a solo member renews or cancels. */
+  const actions = (membership) => {
+    const active = membership.status === "active";
+    const unused = !Number(membership.usesCount || 0);
+    const remove = unused && {
+      label: shared ? "Delete" : "Delete duplicate",
       icon: Trash2,
       onSelect: () => onAction?.({ type: "delete", membership }),
       destructive: true,
-    },
-  ];
+    };
+
+    if (shared) {
+      return [
+        active && (groupDue > 0 || !planPrice) && { label: "Add funds", icon: Plus, onSelect: () => onTopup?.(membership) },
+        active && { label: "Withdraw", icon: LogOut, onSelect: () => onAction?.({ type: "withdraw", membership }) },
+        remove,
+      ];
+    }
+
+    return [
+      active && { label: "Renew", icon: RefreshCw, onSelect: () => onAction?.({ type: "renew", membership }) },
+      Number(membership.due) > 0 && {
+        label: "Collect due",
+        icon: Wallet,
+        onSelect: () => onAction?.({ type: "collect-due", membership }),
+      },
+      active && { label: "Cancel membership", icon: XCircle, onSelect: () => onAction?.({ type: "cancel", membership }) },
+      remove,
+    ];
+  };
 
   return (
     <DataList
       columns={columns}
       rows={memberships}
       renderCard={card}
-      rowActions={actions}
+      rowActions={readOnly ? undefined : actions}
       onRowClick={(membership) => onOpenUsage?.(membership.id)}
       pagination={pagination}
       itemLabel="members"

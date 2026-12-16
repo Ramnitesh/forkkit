@@ -21,6 +21,9 @@ export function MembershipDialogs({
   pendingCancel,
   setPendingCancel,
   confirmCancelMembership,
+  pendingWithdraw,
+  setPendingWithdraw,
+  confirmWithdraw,
   pendingDelete,
   setPendingDelete,
   confirmDeleteMembership,
@@ -98,6 +101,30 @@ export function MembershipDialogs({
                 {membershipBusy === pendingCancel.id
                   ? "Cancelling..."
                   : "Cancel membership"}
+              </Button>
+            </>
+          }
+        />
+      )}
+
+      {pendingWithdraw && (
+        <Modal
+          open={Boolean(pendingWithdraw)}
+          onClose={() => setPendingWithdraw(null)}
+          maxWidth="max-w-md"
+          title="Withdraw from shared membership?"
+          description={`${inr(pendingWithdraw.remaining)} paid and not used on ${pendingWithdraw.planName} goes back to the wallet, and the group due goes up.`}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setPendingWithdraw(null)}>
+                Keep membership
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={membershipBusy === pendingWithdraw.id}
+                onClick={confirmWithdraw}
+              >
+                {membershipBusy === pendingWithdraw.id ? "Withdrawing..." : "Withdraw"}
               </Button>
             </>
           }

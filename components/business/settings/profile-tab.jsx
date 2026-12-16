@@ -8,6 +8,7 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { Button } from "@/components/ui/button";
 import { normalizePhone } from "@/lib/core/phone";
 import { Required } from "./settings-fields";
+import { LoginPinCard } from "@/components/business/auth/login-pin";
 
 export function ProfileTab({
   user,
@@ -28,6 +29,7 @@ export function ProfileTab({
   closePhoneChange,
 }) {
   return (
+    <>
     <SettingsCard title="Personal details" description="Used to sign you in.">
       {user ? (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -200,5 +202,7 @@ export function ProfileTab({
         </div>
       )}
     </SettingsCard>
+    <LoginPinCard />
+    </>
   );
 }

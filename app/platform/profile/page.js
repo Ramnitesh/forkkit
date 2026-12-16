@@ -8,6 +8,7 @@ import ErrorAlert from "@/components/common/error-alert";
 import PageHeader from "@/components/common/page-header";
 import ProfileInfo from "@/components/platform/ui/ProfileInfo";
 import RoleBadge from "@/components/platform/ui/RoleBadge";
+import LoginPinForm from "@/components/common/login-pin-form";
 import { platformApi } from "@/components/platform/ui/platformApi";
 
 export default function PlatformProfilePage() {
@@ -88,6 +89,20 @@ export default function PlatformProfilePage() {
           />
         </div>
       </section>
+
+      {user && (
+        <section className="mt-4 max-w-4xl rounded-2xl border border-border bg-card p-6">
+          <h2 className="text-base font-semibold text-foreground">Login PIN</h2>
+          <p className="mb-4 mt-1 text-sm text-muted-foreground">
+            Sign in with your mobile number and this PIN, without an OTP.
+          </p>
+          <LoginPinForm
+            hasPin={Boolean(user.hasLoginPin)}
+            save={(body) => platformApi("set-login-pin", { method: "POST", body })}
+            onSaved={() => setUser((current) => ({ ...current, hasLoginPin: true }))}
+          />
+        </section>
+      )}
     </main>
   );
 }

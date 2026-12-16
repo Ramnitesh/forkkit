@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ChevronLeft,
   Crown,
@@ -13,11 +13,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import AppPagination from "@/components/ui/app-pagination";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 
 import MemberList from "../components/MemberList";
-import SharedRunCard from "../components/SharedRunCard";
+import SharedGroupList from "../components/SharedGroupList";
+import { sharedGroups } from "../shared-groups";
 import { inr } from "../utils";
 
 const STATUS_OPTIONS = [
@@ -36,12 +36,12 @@ export default function MembershipPlanDetailScreen({
   onAllPlans,
   onOpenUsage,
   onAction,
-  onRenewShared,
   onEnroll,
   onEnrollShared,
-  onTopup,
+  activeTab = "enrolled",
+  onTabChange,
+  onOpenGroup,
 }) {
-  const [activeTab, setActiveTab] = useState("enrolled");
   const [memberSearch, setMemberSearch] = useState("");
   const [memberStatus, setMemberStatus] = useState("all");
 
@@ -57,36 +57,7 @@ export default function MembershipPlanDetailScreen({
     (membership) => !membership.sharedRunId,
   );
 
-  const sharedRuns = useMemo(() => {
-    const map = new Map();
-
-    planMemberships
-      .filter((membership) => membership.sharedRunId)
-      .forEach((membership) => {
-        const runId = String(membership.sharedRunId);
-
-        if (!map.has(runId)) {
-          map.set(runId, {
-            runId,
-            members: [],
-            memberCount: 0,
-            totalFunded: 0,
-            totalUsed: 0,
-            totalSaved: 0,
-          });
-        }
-
-        const run = map.get(runId);
-
-        run.members.push(membership);
-        run.memberCount += 1;
-        run.totalFunded += Number(membership.pricePaid || 0);
-        run.totalUsed += Number(membership.discountReceived || 0);
-        run.totalSaved += Number(membership.discountSaved || 0);
-      });
-
-    return [...map.values()];
-  }, [planMemberships]);
+  const allGroups = sharedGroups(planMemberships, groups);
 
   const query = memberSearch.trim().toLowerCase();
 
@@ -99,17 +70,11 @@ export default function MembershipPlanDetailScreen({
       String(membership.customerPhone || "").includes(query));
 
   const visibleEnrolled = enrolledMemberships.filter(matchesMemberFilters);
-  const visibleSharedRuns = sharedRuns
-    .map((run) => ({
-      ...run,
-      members: run.members.filter(matchesMemberFilters),
-    }))
-    .filter((run) => run.members.length > 0);
+  const visibleGroups = allGroups.filter((group) => group.current.members.some(matchesMemberFilters));
 
   const filterKey = `${plan.id}|${query}|${memberStatus}`;
   const enrolledPage = useClientPagination(visibleEnrolled, filterKey);
-  /* A shared group is kept whole, so these pages count groups. */
-  const sharedPage = useClientPagination(visibleSharedRuns, filterKey);
+  const sharedPage = useClientPagination(visibleGroups, filterKey);
 
   return (
     <div className="mb-8 flex flex-col">
@@ -235,7 +200,7 @@ export default function MembershipPlanDetailScreen({
                 {
                   id: "shared",
                   label: "Shared",
-                  count: sharedRuns.length,
+                  count: allGroups.length,
                 },
               ].map((tab) => (
                 <button
@@ -243,7 +208,7 @@ export default function MembershipPlanDetailScreen({
                   type="button"
                   role="tab"
                   aria-selected={activeTab === tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => onTabChange?.(tab.id)}
                   className={`border-b-2 px-1 py-2.5 text-sm font-semibold transition ${activeTab === tab.id ? "border-violet-600 text-violet-800" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
                   {tab.label} ({tab.count})
@@ -286,33 +251,14 @@ export default function MembershipPlanDetailScreen({
                   empty={{ icon: Users, title: "No enrolled members match this plan and filter." }}
                 />
               </div>
-            ) : visibleSharedRuns.length ? (
-              <div className="mt-3 space-y-2.5">
-                {sharedPage.pageRows.map((run) => {
-                  const groupName = groups.find(
-                    (group) => group.id === run.members[0]?.groupId,
-                  )?.name;
-
-                  return (
-                    <SharedRunCard
-                      key={run.runId}
-                      run={run}
-                      plan={plan}
-                      groupName={groupName}
-                      orderDetailsHref={orderDetailsHref}
-                      onRenew={onRenewShared}
-                      onOpenUsage={onOpenUsage}
-                      onAction={onAction}
-                      onTopup={onTopup}
-                    />
-                  );
-                })}
-                <AppPagination {...sharedPage.pagination} itemLabel="groups" className="rounded-xl border border-border bg-card" />
-              </div>
             ) : (
-              <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">
-                No shared memberships match this plan and filter.
-              </p>
+              <div className="mt-3">
+                <SharedGroupList
+                  groups={sharedPage.pageRows}
+                  pagination={sharedPage.pagination}
+                  onOpen={onOpenGroup}
+                />
+              </div>
             )}
           </section>
         </div>

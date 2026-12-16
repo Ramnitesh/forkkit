@@ -392,6 +392,7 @@ export default function StorefrontMembershipPage() {
                         <p className="mt-1 text-xs text-neutral-600">
                           {sharedRun?.groupName ? `${sharedRun.groupName} · ` : ""}
                           {sharedRun?.memberCount || 0} members share this balance.
+                          {sharedRun?.groupDue > 0 ? ` Group due: ${inr(sharedRun.groupDue)}.` : ""}
                         </p>
                       </div>
                       <button

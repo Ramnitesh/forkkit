@@ -87,7 +87,7 @@ export async function GET(request, { params }) {
             WHEN membership.id IS NULL THEN NULL
             ELSE GREATEST(
               0,
-              membership."pricePaid" - membership."discountReceived"
+              membership."amountPaid" - membership."discountReceived"
             )
           END AS "membershipBalanceRemaining"
         FROM orders o
@@ -98,10 +98,10 @@ export async function GET(request, { params }) {
             current_usage."balanceDraw",
             current_usage."discountAmount",
             CASE
-              WHEN membership."pricePaid" IS NULL THEN NULL
+              WHEN membership."amountPaid" IS NULL THEN NULL
               ELSE GREATEST(
                 0,
-                membership."pricePaid" - COALESCE((
+                membership."amountPaid" - COALESCE((
                   SELECT SUM(prior."balanceDraw")
                   FROM membership_usages prior
                   WHERE prior."membershipId" = current_usage."membershipId"
@@ -116,10 +116,10 @@ export async function GET(request, { params }) {
               )
             END AS "balanceBefore",
             CASE
-              WHEN membership."pricePaid" IS NULL THEN NULL
+              WHEN membership."amountPaid" IS NULL THEN NULL
               ELSE GREATEST(
                 0,
-                membership."pricePaid" - COALESCE((
+                membership."amountPaid" - COALESCE((
                   SELECT SUM(prior."balanceDraw")
                   FROM membership_usages prior
                   WHERE prior."membershipId" = current_usage."membershipId"

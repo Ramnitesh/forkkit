@@ -28,6 +28,11 @@ export default function PaymentPanel({
   membershipAvailable,
   membershipCredit,
   membershipShort,
+  membershipReason,
+  membershipPart,
+  membershipRest,
+  restMethod,
+  onRestMethodChange,
   walletInfo,
   walletShort,
   paymentMode,
@@ -186,11 +191,16 @@ export default function PaymentPanel({
             change={change}
           />
 
+          {paymentMode !== "membership" && membershipReason && (!alreadyPaid || isTopUp) ? (
+            <p className="rounded-lg bg-muted px-2 py-1.5 text-[9px] font-medium text-muted-foreground">
+              Membership unavailable: {membershipReason}.
+            </p>
+          ) : null}
+
           {paymentMode === "membership" && membershipShort ? (
             <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
-              Membership credit is short by{" "}
-              {inr(chargeAmount - membershipCredit)}. Use split
-              payment or another method.
+              {membershipReason || "The membership can't pay for anything on this bill"}. Choose
+              another method.
             </p>
           ) : null}
 
@@ -210,6 +220,31 @@ export default function PaymentPanel({
                   {inr(membershipCredit)} credit
                 </span>
               </div>
+              {membershipPart > 0 && membershipRest > 0 ? (
+                <div className="mt-1.5 space-y-1.5 border-t border-success/20 pt-1.5 text-foreground">
+                  <p>
+                    Membership pays {inr(membershipPart)}. Collect {inr(membershipRest)} by:
+                  </p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {["cash", "upi", "card"].map((method) => (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => onRestMethodChange(method)}
+                        aria-pressed={restMethod === method}
+                        disabled={controlsDisabled}
+                        className={`h-8 rounded-md border text-[10px] font-semibold ${
+                          restMethod === method
+                            ? "border-primary/30 bg-primary/5 text-primary"
+                            : "border-border bg-card text-muted-foreground"
+                        }`}
+                      >
+                        {paymentLabel(method)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
 

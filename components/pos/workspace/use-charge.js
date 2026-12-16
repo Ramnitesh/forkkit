@@ -1,6 +1,7 @@
 "use client";
 
-import { payableTotal, pointsValueOf } from "@/lib/payments/points-value";
+import { amountStillOwed, payableTotal, pointsValueOf } from "@/lib/payments/points-value";
+import { membershipPayable } from "@/lib/growth/membership-balance";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { orderPaidTotal, orderBalanceDue } from "@/lib/payments/order-payments";
@@ -51,7 +52,7 @@ export function useCharge({
   setPaymentMode,
   setSplitOpen,
 }) {
-  const handleCharge = useCallback(async () => {
+  const handleCharge = useCallback(async ({ restMethod = null } = {}) => {
     if (!cart.length || charging || busy) return;
 
     /*
@@ -276,15 +277,6 @@ export function useCharge({
 
     if (
       drawsFromPot &&
-      paymentMode === "membership" &&
-      Number(membership?.remaining || 0) + 0.01 < chargeTotal
-    ) {
-      toast.error("Membership credit is not enough for this bill");
-      return;
-    }
-
-    if (
-      drawsFromPot &&
       paymentMode === "wallet" &&
       Number(walletInfo?.balance || 0) + 0.01 < chargeTotal
     ) {
@@ -372,16 +364,6 @@ export function useCharge({
 
         if (drawsFromPot) {
           if (
-            paymentMode === "membership" &&
-            Number(membership?.remaining || 0) + 0.01 < serverTotal
-          ) {
-            toast.error(
-              `Membership credit is not enough for the updated bill of ${inr(serverTotal)}`,
-            );
-            return;
-          }
-
-          if (
             paymentMode === "wallet" &&
             Number(walletInfo?.balance || 0) + 0.01 < serverTotal
           ) {
@@ -423,6 +405,40 @@ export function useCharge({
         }
       }
 
+      /*
+       * Membership credit pays only what the plan covers on this bill and only
+       * as much as is left on it. The rest is collected on a second method, in
+       * a second write once the draw has landed.
+       */
+      let potAmount = serverTotal;
+      let restAmount = 0;
+
+      if (potDraw && paymentMode === "membership") {
+        const owed = amountStillOwed(order);
+
+        potAmount = Math.min(
+          membershipPayable({
+            owed,
+            subtotal: order.subtotal,
+            eligibleAmount: order.membershipEligibleAmount,
+            discount: order.membershipDiscount,
+            restricted: Boolean(membership?.coveredProductIds),
+          }),
+          Number(membership?.remaining || 0),
+        );
+        restAmount = Math.round((owed - potAmount) * 100) / 100;
+
+        if (potAmount <= 0) {
+          toast.error("The membership can't pay for anything on this bill. Choose another method.");
+          return;
+        }
+
+        if (restAmount > 0.01 && !restMethod) {
+          toast.error(`Choose how to collect the remaining ${inr(restAmount)}, then press Charge`);
+          return;
+        }
+      }
+
       const externalPaid = payments
         .filter((payment) => payment.method !== "membership")
         .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
@@ -457,7 +473,7 @@ export function useCharge({
              * rail in `paymentSource` so the business side reads it back as
              * Wallet / Membership instead of a generic "Paid".
              */
-            walletDraw: serverTotal,
+            walletDraw: potAmount,
             walletPot: paymentMode,
             paymentSource: paymentMode,
             paymentType: paymentMode,
@@ -484,7 +500,16 @@ export function useCharge({
          */
         const drawUpdate = await updateOrder(order.id, paymentWrite);
 
-        paidUpdate = statusRule.status
+        if (restAmount > 0.01) {
+          paidUpdate = await updateOrder(order.id, {
+            payments: [{ method: restMethod, amount: restAmount }],
+            paymentType: "split",
+            paymentAmount: restAmount,
+            paymentStatus: "paid",
+            paymentSource: "external",
+            ...(statusRule.status ? { status: statusRule.status } : {}),
+          });
+        } else paidUpdate = statusRule.status
           ? {
               ...drawUpdate,
               order:
@@ -540,7 +565,7 @@ export function useCharge({
       setLastPaidBill(successOrder);
       setSuccessOpen(true);
 
-      if (payments.some((payment) => payment.method === "cash")) {
+      if (restMethod === "cash" && restAmount > 0.01 || payments.some((payment) => payment.method === "cash")) {
         kickCashDrawer().catch(() => {});
       }
 
@@ -566,6 +591,7 @@ export function useCharge({
     pricing.total,
     tender,
     membership?.remaining,
+    membership?.coveredProductIds,
     walletInfo?.balance,
     draft,
     draft?.status,

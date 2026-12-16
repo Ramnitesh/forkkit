@@ -15,7 +15,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolveProductMessage } from "@/lib/messaging/product-message";
-import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
+import { inr, orderItemsFromCart, paymentLabel } from "@/components/pos/shared/pos-utils";
+import { membershipPayable } from "@/lib/growth/membership-balance";
+import { estimateDiscount, lineProductId } from "@/lib/growth/membership-scope";
 import FullScreenCart from "./parts/full-screen-cart";
 import CustomerCard from "./parts/customer-card";
 import ModeStrip from "./parts/mode-strip";
@@ -113,8 +115,13 @@ export default function PosCart({
   canUnlockEdit = false,
   onUnlockEdit,
 }) {
-  const membershipAvailable = Boolean(membership);
+  const membershipLines = membership ? orderItemsFromCart(cart) : [];
+  /* Why the plan can't pay for anything in this cart; empty when it can. */
+  const membershipReason = membership ? estimateDiscount(membershipLines, membership).reason : "";
+  const membershipAvailable = Boolean(membership) && !membershipReason;
   const membershipCredit = Number(membership?.remaining || 0);
+  /* How the part the membership can't pay is collected. */
+  const [restMethod, setRestMethod] = useState("cash");
   const [proofOpen, setProofOpen] = useState(false);
   const [itemsFullScreen, setItemsFullScreen] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
@@ -217,10 +224,30 @@ export default function PosCart({
 
   const splitMismatch = hasSplit && Math.abs(splitTotal - chargeAmount) > 0.01;
 
-  const membershipShort =
-    !hasSplit &&
-    paymentMode === "membership" &&
-    membershipCredit + 0.01 < chargeAmount;
+  const membershipTender =
+    !hasSplit && paymentMode === "membership" && Boolean(membership) && (!alreadyPaid || isTopUp);
+  const covered = membership?.coveredProductIds;
+  const lineSum = (lines) =>
+    lines.reduce((sum, line) => sum + Number(line.unitPrice || 0) * Number(line.qty || 1), 0);
+  const membershipPart = membershipTender
+    ? Math.min(
+        membershipPayable({
+          owed: chargeAmount,
+          subtotal: lineSum(membershipLines),
+          eligibleAmount: lineSum(
+            covered ? membershipLines.filter((line) => covered.includes(lineProductId(line))) : membershipLines,
+          ),
+          discount: pricing.membershipDiscount,
+          restricted: Boolean(covered),
+        }),
+        membershipCredit,
+      )
+    : 0;
+  const membershipRest = membershipTender
+    ? Math.max(0, Math.round((chargeAmount - membershipPart) * 100) / 100)
+    : 0;
+  /* Nothing for the membership to pay: another method has to be picked. */
+  const membershipShort = membershipTender && chargeAmount > 0 && membershipPart <= 0;
 
   const cashShort =
     !hasSplit &&
@@ -259,7 +286,7 @@ export default function PosCart({
       variant="primary"
       className="h-11 w-full rounded-xl text-sm font-bold disabled:opacity-50"
       disabled={!canCharge}
-      onClick={onCharge}
+      onClick={() => onCharge({ restMethod })}
     >
       {charging ? (
         <span className="flex items-center gap-2">
@@ -488,6 +515,11 @@ export default function PosCart({
                   membershipAvailable={membershipAvailable}
                   membershipCredit={membershipCredit}
                   membershipShort={membershipShort}
+                  membershipReason={membershipReason}
+                  membershipPart={membershipPart}
+                  membershipRest={membershipRest}
+                  restMethod={restMethod}
+                  onRestMethodChange={setRestMethod}
                   walletInfo={walletInfo}
                   walletShort={walletShort}
                   paymentMode={paymentMode}

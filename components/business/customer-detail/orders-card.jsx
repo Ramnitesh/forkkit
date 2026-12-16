@@ -34,7 +34,7 @@ export function CustomerOrders({
   const orderHref = (order) =>
     withReturnTo(
       `/business/orders?view=pos&orderId=${encodeURIComponent(order.id)}`,
-      `/business/customers/${encodeURIComponent(id)}`,
+      `/business/customers/${encodeURIComponent(id)}?tab=orders`,
     );
   const columns = [
     { key: "id", header: "Order", cell: (o) => <span className="font-bold text-foreground">#{String(o.id).slice(0, 8)}</span> },

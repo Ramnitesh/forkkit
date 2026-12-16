@@ -58,6 +58,7 @@ import { resolveReturnSettings } from "@/lib/business/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
 import BusinessErrorTracker from "@/components/analytics/BusinessErrorTracker";
 import AppHeader from "@/components/business/header/app-header";
+import { RequiredPinDialog } from "@/components/business/auth/login-pin";
 import { useSidebarCompact } from "@/hooks/use-sidebar-compact";
 import { FeatureStory } from "@/components/business/features/feature-story";
 import { StoryRing } from "@/components/business/features/story-ring";
@@ -909,6 +910,11 @@ export default function BusinessLayout({ children }) {
       <main className="lg:ml-64 lg:group-data-[compact=true]/shell:ml-16 lg:group-data-[fullscreen=true]/shell:ml-0 min-h-[calc(100dvh-3.5rem)] overflow-x-clip bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
         {children}
       </main>
+
+      <RequiredPinDialog
+        open={user?.hasLoginPin === false}
+        onSaved={() => setUser((current) => ({ ...current, hasLoginPin: true }))}
+      />
     </div>
   );
 }

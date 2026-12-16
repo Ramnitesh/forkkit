@@ -18,6 +18,10 @@ process.env.DATABASE_URL = url;
 const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
 const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
 const { grantFeature } = await import("../../../lib/growth/features.js");
+const { createSharedRun } = await import("../../../lib/growth/membership-shared-runs.js");
+const { withdrawShare, cancelSharedRun, deleteSharedRun } = await import("../../../lib/growth/membership-shared-actions.js");
+const { getAccountMemberships } = await import("../../../lib/growth/membership-account.js");
+const { membershipPayableForOrder } = await import("../../../lib/growth/membership-discount.js");
 const { getLoyaltySettings } = await import("../../../lib/growth/wallet.js");
 const { enrollCustomerInPlan, collectMembershipDue, deleteMembership, cleanupDuplicateEnrollments } = await import(
   "../../../lib/growth/membership-enrollment.js"
@@ -230,4 +234,107 @@ test("saved loyalty rules are read back", async () => {
     { redeemEnabled, minOrderToEarn, minRedeemPoints, maxRedeemPercent },
     { redeemEnabled: false, minOrderToEarn: 250, minRedeemPoints: 40, maxRedeemPercent: 25 },
   );
+});
+
+/* ---------- individual and shared together ---------- */
+
+async function secondCustomer(tenantId) {
+  const id = `customer-${randomUUID()}`;
+  await db.query(`INSERT INTO customers (id, "tenantId", phone, "walletBalance", "createdAt") VALUES ($1, $2, '+919800000002', 0, $3)`, [id, tenantId, now()]);
+  return id;
+}
+
+async function shared({ price = 2000, amounts = [1200, 300], name = "Family" } = {}) {
+  const base = await setup({ price });
+  const otherId = await secondCustomer(base.tenantId);
+  const create = (options = {}) =>
+    createSharedRun({
+      tenantId: base.tenantId,
+      planId: base.planId,
+      groupName: name,
+      contributions: [
+        { customerId: base.customerId, amount: amounts[0] },
+        { customerId: otherId, amount: amounts[1] },
+      ],
+      ...options,
+    });
+  const result = await create();
+  assert.equal(result.ok, true, result.error);
+  const rows = (
+    await db.query(`SELECT id, "customerId", "sharedRunId", "groupId" FROM customer_memberships WHERE "tenantId" = $1 AND "sharedRunId" IS NOT NULL`, [base.tenantId])
+  ).rows;
+  const mine = rows.find((row) => row.customerId === base.customerId);
+  return { ...base, otherId, create, mine, runId: mine.sharedRunId };
+}
+
+test("a part-paid solo membership and a shared one show their own money", async () => {
+  const { tenantId, customerId, planId } = await shared();
+  const { membership } = await enrollCustomerInPlan({ tenantId, customerId, planId, amountPaid: 1200 });
+
+  const { memberships } = await getAccountMemberships(tenantId, customerId);
+  const solo = memberships.find((row) => row.id === membership.id);
+
+  assert.equal(memberships.length, 2);
+  assert.equal(solo.paid, 1200);
+  assert.equal(solo.remaining, 1200);
+  assert.equal(solo.due, 800);
+});
+
+test("withdrawing refunds the unused share to the wallet", async () => {
+  const { tenantId, customerId, mine } = await shared();
+
+  const result = await withdrawShare({ tenantId, membershipId: mine.id });
+
+  assert.deepEqual(result, { ok: true, refunded: 1200 });
+  assert.equal(await balanceOf(customerId), 1200);
+  assert.deepEqual(await moneyOn(mine.id), { price: 0, paid: 0 });
+  assert.equal((await withdrawShare({ tenantId, membershipId: mine.id })).ok, false);
+  assert.equal(await balanceOf(customerId), 1200);
+});
+
+test("a group name is taken once per store, ignoring case and spaces", async () => {
+  const { create } = await shared();
+  const again = await create({ groupName: "  family " });
+  assert.equal(again.ok, false);
+  assert.match(again.error, /already exists/);
+});
+
+test("another store cannot renew, end or withdraw from this group", async () => {
+  const { runId, mine } = await shared();
+  const other = await setup({ price: 2000 });
+  const tenantId = other.tenantId;
+
+  const renewed = await createSharedRun({
+    tenantId,
+    planId: other.planId,
+    renewRunId: runId,
+    contributions: [{ customerId: other.customerId, amount: 100 }],
+  });
+
+  assert.equal(renewed.ok, false);
+  assert.equal((await cancelSharedRun(tenantId, runId)).ok, false);
+  assert.equal((await deleteSharedRun(tenantId, runId)).ok, false);
+  assert.equal((await withdrawShare({ tenantId, membershipId: mine.id })).ok, false);
+});
+
+/* ---------- what a restricted plan may pay ---------- */
+
+test("a restricted plan pays only for what it covers", async () => {
+  const { enroll, planId } = await setup();
+  const { membership } = await enroll();
+  await db.query(`UPDATE membership_plans SET "applicableProductIds" = '["covered"]' WHERE id = $1`, [planId]);
+  const order = { membershipId: membership.id, subtotal: 1000, membershipEligibleAmount: 400, membershipDiscount: 100 };
+
+  assert.equal(await membershipPayableForOrder(order, 900), 300);
+  assert.equal(await membershipPayableForOrder({ ...order, membershipEligibleAmount: 0, membershipDiscount: 0 }, 900), 0);
+});
+
+test("nobody can be enrolled into another store's group", async () => {
+  const { mine } = await shared();
+  const other = await setup();
+
+  const result = await other.enroll({ groupId: mine.groupId });
+
+  assert.equal(result.ok, false);
+  assert.equal((await one(`SELECT COUNT(*)::int AS n FROM membership_group_members WHERE "groupId" = $1 AND "customerId" = $2`, [mine.groupId, other.customerId])).n, 0);
 });
