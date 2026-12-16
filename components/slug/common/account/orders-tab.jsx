@@ -1,5 +1,6 @@
 "use client";
 
+import { billableItems } from "@/lib/orders/order-items";
 import { useEffect, useState } from "react";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import { AccountPager } from "./account-pager";
@@ -312,7 +313,7 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
          * business list has always read it this way (see
          * components/business/orders/order-table.jsx).
          */
-        const itemCount = (order.items || []).reduce(
+        const itemCount = billableItems(order.items).reduce(
           (sum, item) => sum + Number(item.qty || 1),
           0,
         );
@@ -354,7 +355,7 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
               : order.paymentStatus
           : "";
 
-        const itemSummary = (order.items || [])
+        const itemSummary = billableItems(order.items)
           .slice(0, 3)
           .map((item) => {
             /*
@@ -374,8 +375,8 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
           .join(", ");
 
         const itemSummaryFull = `${itemSummary}${
-          (order.items || []).length > 3
-            ? ` +${order.items.length - 3} more`
+          billableItems(order.items).length > 3
+            ? ` +${billableItems(order.items).length - 3} more`
             : ""
         }`;
 

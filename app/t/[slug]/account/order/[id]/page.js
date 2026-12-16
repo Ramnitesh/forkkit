@@ -31,6 +31,7 @@ import {
 } from "@/lib/auth/customer-session";
 import { getOrderStatusLabel } from "@/lib/orders/order-status";
 import { getOrderBill } from "@/lib/payments/order-bill";
+import { billableItems } from "@/lib/orders/order-items";
 import {
   getStatusLabel,
   kindForMode,
@@ -333,7 +334,7 @@ export default function CustomerOrderDetailPage() {
     );
   }
 
-  const items = order.items || [];
+  const items = billableItems(order.items);
   const bill = getOrderBill(order);
   const itemCount = items.reduce((sum, item) => sum + Number(item.qty || 1), 0);
   const messageLabel = resolveProductMessage(tenant).label;
