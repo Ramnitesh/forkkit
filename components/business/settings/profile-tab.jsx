@@ -29,8 +29,8 @@ export function ProfileTab({
   closePhoneChange,
 }) {
   return (
-    <>
-    <SettingsCard title="Personal details" description="Used to sign you in.">
+    <div className="space-y-4">
+    <SettingsCard title="Personal details">
       {user ? (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {/* OWNER NAME */}
@@ -65,21 +65,16 @@ export function ProfileTab({
               onChange={() => {}}
             />
 
-            <p className="mt-1 text-xs text-muted-foreground">
-              Your verified mobile number. Use OTP to change it.
-            </p>
-
-            <div className="mt-2 flex justify-end">
-              <Button
+            {!phoneChangeOpen && (
+              <button
                 type="button"
-                variant="secondary"
-                size="sm"
                 disabled={isBusy}
                 onClick={openPhoneChange}
+                className="mt-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-60"
               >
-                Change via OTP
-              </Button>
-            </div>
+                Change number
+              </button>
+            )}
 
             {phoneChangeOpen && (
               <div className="mt-3 space-y-3 rounded-xl border bg-muted/30 p-3">
@@ -203,6 +198,6 @@ export function ProfileTab({
       )}
     </SettingsCard>
     <LoginPinCard />
-    </>
+    </div>
   );
 }

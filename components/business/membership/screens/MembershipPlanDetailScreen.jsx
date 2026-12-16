@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   Crown,
   LayoutGrid,
+  Pencil,
   Search,
   User,
   Users,
@@ -41,6 +42,7 @@ export default function MembershipPlanDetailScreen({
   activeTab = "enrolled",
   onTabChange,
   onOpenGroup,
+  onEdit,
 }) {
   const [memberSearch, setMemberSearch] = useState("");
   const [memberStatus, setMemberStatus] = useState("all");
@@ -143,9 +145,14 @@ export default function MembershipPlanDetailScreen({
               </p>
 
               {Array.isArray(plan.benefits) && plan.benefits.length > 0 && (
-                <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  onClick={() => onEdit?.(plan)}
+                  title="Edit plan"
+                  className="mt-2 line-clamp-2 text-left text-xs text-muted-foreground hover:text-foreground hover:underline"
+                >
                   Benefits: {plan.benefits.join(" · ")}
-                </p>
+                </button>
               )}
             </div>
 
@@ -166,6 +173,10 @@ export default function MembershipPlanDetailScreen({
               >
                 <Users className="mr-1 h-3.5 w-3.5" />
                 Enroll in sharing
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => onEdit?.(plan)} className="h-9 w-full">
+                <Pencil className="mr-1 h-3.5 w-3.5" />
+                Edit plan
               </Button>
             </div>
           </div>

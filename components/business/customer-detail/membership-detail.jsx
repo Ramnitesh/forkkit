@@ -30,6 +30,7 @@ export function MembershipDetail({
   onWithdraw,
   onCancel,
   onDelete,
+  onEditPlan,
   showActions = true,
 }) {
   const [more, setMore] = useState(false);
@@ -158,8 +159,31 @@ export function MembershipDetail({
         )}
       </div>
 
-      <div className="mt-3">
-        <p className="mb-2 text-xs font-semibold text-foreground">Plan benefits</p>
+      <div
+        role={onEditPlan ? "button" : undefined}
+        tabIndex={onEditPlan ? 0 : undefined}
+        title={onEditPlan ? "Edit membership plan" : undefined}
+        onClick={
+          onEditPlan
+            ? (event) => {
+                event.stopPropagation();
+                onEditPlan();
+              }
+            : undefined
+        }
+        onKeyDown={(event) => {
+          if (onEditPlan && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            event.stopPropagation();
+            onEditPlan();
+          }
+        }}
+        className={`mt-3 ${onEditPlan ? "-mx-2 cursor-pointer rounded-lg px-2 py-1 hover:bg-muted" : ""}`}
+      >
+        <p className="mb-2 flex items-center justify-between text-xs font-semibold text-foreground">
+          Plan benefits
+          {onEditPlan && <span className="font-semibold text-primary">Edit plan</span>}
+        </p>
         <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">{benefitStats.map(stat)}</div>
         {benefits.length > 0 && (
           <ul className="mt-2 list-disc pl-4 text-xs text-muted-foreground">

@@ -6,6 +6,8 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { date } from "./format";
 import { Empty, MembershipDetail } from "./membership-detail";
+import AppPagination from "@/components/ui/app-pagination";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 
 export function CustomerMemberships({
   id,
@@ -29,6 +31,14 @@ export function CustomerMemberships({
   const usageHref = (membershipId) =>
     `/business/membership?membershipId=${membershipId}&returnTo=${encodeURIComponent(`/business/customers/${id}?tab=membership`)}`;
 
+  const activePages = useClientPagination(activeMemberships, id, 3);
+  const cancelledPages = useClientPagination(cancelledMemberships, id, 5);
+
+  const editPlan = (planId) =>
+    router.push(
+      `/business/membership?planId=${encodeURIComponent(planId)}&edit=1&returnTo=${encodeURIComponent(`/business/customers/${id}?tab=membership`)}`,
+    );
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -38,7 +48,7 @@ export function CustomerMemberships({
         </Link>
       </div>
       <div className="space-y-3">
-        {activeMemberships.map((membership) => (
+        {activePages.pageRows.map((membership) => (
           <MembershipDetail
             key={membership.id}
             membership={membership}
@@ -53,8 +63,10 @@ export function CustomerMemberships({
             onWithdraw={() => withdrawMembership(membership)}
             onCancel={() => cancelMembership(membership)}
             onDelete={() => deleteMembership(membership)}
+            onEditPlan={() => editPlan(membership.planId)}
           />
         ))}
+        <AppPagination {...activePages.pagination} onPageSizeChange={undefined} itemLabel="memberships" className="border-t-0 px-0" />
         {cancelledMemberships.length > 0 && (
           <div>
             <button
@@ -73,7 +85,7 @@ export function CustomerMemberships({
             </button>
             {showCancelledMemberships && (
               <div className="mt-2 space-y-2">
-                {cancelledMemberships.map((membership) => (
+                {cancelledPages.pageRows.map((membership) => (
                   <div key={membership.id}>
                     <button
                       type="button"
@@ -112,6 +124,7 @@ export function CustomerMemberships({
                     )}
                   </div>
                 ))}
+                <AppPagination {...cancelledPages.pagination} onPageSizeChange={undefined} itemLabel="memberships" className="border-t-0 px-0" />
               </div>
             )}
           </div>

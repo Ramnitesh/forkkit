@@ -1,6 +1,5 @@
 "use client";
 
-import { Store } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { getIndustry } from "@/lib/business/industries";
 import { getTemplateLabel } from "@/lib/storefront/templates";
@@ -28,27 +27,13 @@ export function BusinessTab({
     <div className="space-y-4">
       <SettingsCard
         title="About your business"
-        description="What customers see on your storefront."
+        description={
+          t?.industrySetup?.businessType ||
+          getIndustry(t?.industry)?.label ||
+          getTemplateLabel(t?.template)
+        }
       >
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {/* BUSINESS TYPE (read-only) */}
-
-        <div className="md:col-span-2">
-          <Label>Business type</Label>
-
-          <div className="mt-1.5 flex items-center gap-2 rounded-lg border bg-muted px-3 py-2.5 text-sm font-medium text-foreground">
-            <Store className="h-4 w-4 text-muted-foreground" />
-            {t?.industrySetup?.businessType ||
-              getIndustry(t?.industry)?.label ||
-              getTemplateLabel(t?.template)}
-          </div>
-
-          <p className="mt-1 text-xs text-muted-foreground">
-            This is set when your store is created. Contact the platform
-            team to change it.
-          </p>
-        </div>
-
         {/* BUSINESS NAME */}
 
         <div>
@@ -86,7 +71,6 @@ export function BusinessTab({
 
       <SettingsCard
         title="Contact and location"
-        description="How customers reach and find you."
       >
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* WHATSAPP */}
@@ -108,10 +92,6 @@ export function BusinessTab({
               }
             }}
           />
-
-          <p className="mt-1 text-xs text-muted-foreground">
-            Include the country calling code for this contact.
-          </p>
         </div>
 
         {/* BUSINESS PHONE */}
@@ -128,10 +108,6 @@ export function BusinessTab({
             onChange={(value) => setBusinessField("phone", value)}
           />
 
-          <p className="mt-1 text-xs text-muted-foreground">
-            Customer-facing business phone.
-          </p>
-
           <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
@@ -145,7 +121,7 @@ export function BusinessTab({
                 }
               }}
             />
-            Business phone is same as WhatsApp number
+            Same as WhatsApp number
           </label>
         </div>
 
@@ -164,10 +140,6 @@ export function BusinessTab({
             placeholder="business@example.com"
             className="mt-1.5"
           />
-
-          <p className="mt-1 text-xs text-muted-foreground">
-            Customer-facing email. This is separate from your login email.
-          </p>
         </div>
 
         {/* ADDRESS */}
@@ -186,11 +158,9 @@ export function BusinessTab({
         </div>
       </SettingsCard>
 
-      <SettingsCard
-        title="Social links"
-        description="Optional."
-      >
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <details className="rounded-xl border border-border bg-card p-4 sm:p-5">
+        <summary className="cursor-pointer text-sm font-semibold">Social links (optional)</summary>
+        <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* INSTAGRAM */}
 
         <div>
@@ -221,7 +191,7 @@ export function BusinessTab({
           />
         </div>
         </div>
-      </SettingsCard>
+      </details>
     </div>
   );
 }

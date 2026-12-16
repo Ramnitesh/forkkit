@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Mail, Phone, ShieldCheck, User } from "lucide-react";
+import { Phone, User } from "lucide-react";
 
 import PageSkeleton from "@/components/common/page-skeleton";
 import ErrorAlert from "@/components/common/error-alert";
 import PageHeader from "@/components/common/page-header";
 import ProfileInfo from "@/components/platform/ui/ProfileInfo";
 import RoleBadge from "@/components/platform/ui/RoleBadge";
-import LoginPinForm from "@/components/common/login-pin-form";
+import LoginPinSettings from "@/components/common/login-pin-settings";
+import { requestPlatformLoginOtp, verifyPlatformLoginOtp } from "@/lib/platform/platform-phone-auth";
 import { platformApi } from "@/components/platform/ui/platformApi";
 
 export default function PlatformProfilePage() {
@@ -65,27 +66,11 @@ export default function PlatformProfilePage() {
           <RoleBadge role={user?.role || "admin"} />
         </div>
 
-        <div className="grid gap-4 p-6 sm:grid-cols-2">
-          <ProfileInfo icon={User} label="Name" value={name} />
-          {/* <ProfileInfo
-            icon={Mail}
-            label="Email"
-            value={user?.email || "Not available"}
-          /> */}
+        <div className="p-6">
           <ProfileInfo
             icon={Phone}
             label="Phone"
             value={user?.phone || "Not available"}
-          />
-          <ProfileInfo
-            icon={ShieldCheck}
-            label="Role"
-            value={user?.role || "admin"}
-          />
-          <ProfileInfo
-            icon={User}
-            label="Account ID"
-            value={user?.id || "Not available"}
           />
         </div>
       </section>
@@ -96,8 +81,11 @@ export default function PlatformProfilePage() {
           <p className="mb-4 mt-1 text-sm text-muted-foreground">
             Sign in with your mobile number and this PIN, without an OTP.
           </p>
-          <LoginPinForm
+          <LoginPinSettings
             hasPin={Boolean(user.hasLoginPin)}
+            phone={user.phone || ""}
+            requestOtp={requestPlatformLoginOtp}
+            verifyOtp={verifyPlatformLoginOtp}
             save={(body) => platformApi("set-login-pin", { method: "POST", body })}
             onSaved={() => setUser((current) => ({ ...current, hasLoginPin: true }))}
           />

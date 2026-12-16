@@ -17,6 +17,8 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import AppPagination from "@/components/ui/app-pagination";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 
 import { formatMembershipDate, inr } from "../utils";
 import ListSkeleton from "@/components/common/list-skeleton";
@@ -54,6 +56,10 @@ export default function MembershipUsageScreen({
   onAllPlans,
   orderDetailsHref,
 }) {
+  const usagePages = useClientPagination(usage?.usages || [], "", 5);
+  const paymentPages = useClientPagination(usage?.payments || [], "", 5);
+  const sharePages = useClientPagination(usage?.shares || [], "", 5);
+
   if (loading || !usage) {
     return (
       <div className="w-full min-w-0 py-3">
@@ -242,8 +248,8 @@ export default function MembershipUsageScreen({
         ))}
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-2">
-        <Card className="p-4 shadow-none sm:p-5">
+      <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card className="min-w-0 p-4 shadow-none sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-start gap-2">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
@@ -266,12 +272,13 @@ export default function MembershipUsageScreen({
             </p>
           ) : (
             <div className="mt-4 space-y-2.5">
-              {usage.usages.map((entry) => renderUsageEntry(entry))}
+              {usagePages.pageRows.map((entry) => renderUsageEntry(entry))}
             </div>
           )}
+          <AppPagination {...usagePages.pagination} onPageSizeChange={undefined} itemLabel="entries" className="mt-3 border-t-0 px-0 py-0" />
         </Card>
 
-        <Card className="p-4 shadow-none sm:p-5">
+        <Card className="min-w-0 p-4 shadow-none sm:p-5">
           <div className="flex items-start gap-2">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
               <Wallet className="h-4 w-4" />
@@ -289,29 +296,23 @@ export default function MembershipUsageScreen({
             </p>
           ) : (
             <div className="mt-4 divide-y rounded-xl border">
-              {usage.payments.map((payment, index) => (
-                <div
-                  key={index}
-                  className="flex items-center justify-between gap-3 p-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
-                      {payment.reason}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatMembershipDate(payment.createdAt)}
+              {paymentPages.pageRows.map((payment, index) => (
+                <div key={index} className="p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 break-words text-sm font-medium">{payment.reason}</p>
+                    <p
+                      className={`shrink-0 text-sm font-bold ${payment.type === "credit" ? "text-green-700" : "text-red-600"}`}
+                    >
+                      {payment.type === "credit" ? "+" : "−"}
+                      {inr(payment.amount)}
                     </p>
                   </div>
-                  <p
-                    className={`shrink-0 text-sm font-bold ${payment.type === "credit" ? "text-green-700" : "text-red-600"}`}
-                  >
-                    {payment.type === "credit" ? "+" : "−"}
-                    {inr(payment.amount)}
-                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{formatMembershipDate(payment.createdAt)}</p>
                 </div>
               ))}
             </div>
           )}
+          <AppPagination {...paymentPages.pagination} onPageSizeChange={undefined} itemLabel="payments" className="mt-3 border-t-0 px-0 py-0" />
         </Card>
       </div>
 
@@ -329,10 +330,10 @@ export default function MembershipUsageScreen({
             </div>
           </div>
           <div className="mt-4 divide-y rounded-xl border">
-            {(usage.shares || []).map((share) => (
+            {sharePages.pageRows.map((share) => (
               <div key={share.membershipId} className="p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-medium">
+                  <p className="min-w-0 break-words font-medium">
                     {share.customerName || share.customerPhone}
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -347,6 +348,7 @@ export default function MembershipUsageScreen({
               </div>
             ))}
           </div>
+          <AppPagination {...sharePages.pagination} onPageSizeChange={undefined} itemLabel="members" className="mt-3 border-t-0 px-0 py-0" />
         </Card>
       )}
     </div>

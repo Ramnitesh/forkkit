@@ -313,12 +313,41 @@ export default function MembershipPanel({ embedded = false }) {
 
   openPlanRef.current = () => openPlanDialog();
 
+  /* A link from another page (?edit=1) opens the plan's editor once. */
+  const editRequested = searchParams.get("edit") === "1";
+  const editOpenedRef = useRef(false);
+
+  useEffect(() => {
+    if (!editRequested || editOpenedRef.current) return;
+
+    const plan = data?.plans?.find((item) => String(item.id) === planIdParam);
+
+    if (!plan) return;
+
+    editOpenedRef.current = true;
+    setEditPlan(plan);
+    setShowPlan(true);
+  }, [editRequested, data, planIdParam]);
+
+  function closePlanDialog() {
+    setShowPlan(false);
+    setEditPlan(null);
+
+    if (!editRequested) return;
+
+    if (returnTo?.startsWith("/business/")) router.back();
+    else updateQuery({ edit: null });
+  }
+
   async function savePlan(body) {
     if (editPlan) {
-      await post(
+      const saved = await post(
         { action: "update-plan", planId: editPlan.id, ...body },
         "Plan updated",
       );
+
+      /* Opened from another page: go back once it is saved. */
+      if (saved && editRequested) closePlanDialog();
     } else {
       await post({ action: "create-plan", ...body }, "Plan created");
     }
@@ -621,6 +650,7 @@ export default function MembershipPanel({ embedded = false }) {
           onEnrollShared={openSharedDialog}
           activeTab={tabParam}
           onTabChange={(tab) => updateQuery({ members: tab === "shared" ? "shared" : null })}
+          onEdit={openPlanDialog}
           onOpenGroup={(groupId) => updateQuery({ groupId, members: "shared" }, { push: true })}
         />
       ) : (
@@ -642,10 +672,7 @@ export default function MembershipPanel({ embedded = false }) {
       {showPlan && (
         <PlanDialog
           open
-          onClose={() => {
-            setShowPlan(false);
-            setEditPlan(null);
-          }}
+          onClose={closePlanDialog}
           saving={busy}
           plan={editPlan}
           products={products}

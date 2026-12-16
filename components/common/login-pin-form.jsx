@@ -11,7 +11,7 @@ import { PinInput } from "@/components/ui/pin-input";
  * Set or change the 4-digit login PIN. `save` receives { currentPin?, newPin }
  * and throws with the server's message when it is refused.
  */
-export default function LoginPinForm({ hasPin, save, onSaved, idPrefix = "login-pin" }) {
+export default function LoginPinForm({ hasPin, save, onSaved, onForgot, idPrefix = "login-pin" }) {
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
@@ -65,10 +65,10 @@ export default function LoginPinForm({ hasPin, save, onSaved, idPrefix = "login-
       <Button type="submit" variant="primary" className="w-full" disabled={busy || !complete}>
         {busy ? "Saving..." : hasPin ? "Change PIN" : "Set PIN"}
       </Button>
-      {hasPin && (
-        <p className="text-xs text-muted-foreground">
-          Forgot your current PIN? Sign out and use “Forgot PIN?” on the sign-in page.
-        </p>
+      {hasPin && onForgot && (
+        <button type="button" onClick={onForgot} className="text-xs font-semibold text-primary hover:underline">
+          Forgot current PIN?
+        </button>
       )}
     </AsyncSubmitForm>
   );

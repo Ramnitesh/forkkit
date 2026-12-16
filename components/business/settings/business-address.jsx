@@ -64,10 +64,7 @@ export function BusinessAddress({
       />
 
       <p className="mt-1 text-xs text-muted-foreground">
-        This is also your store location for delivery-radius checks.
-        {storeCoordinates
-          ? " A map pin is saved."
-          : " Capture it with the buttons above."}
+        {storeCoordinates ? "Map pin saved." : "No map pin yet. Needed for delivery radius."}
       </p>
 
       {addressLocationPickerOpen && (

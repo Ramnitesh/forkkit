@@ -4,6 +4,8 @@ import { ChevronLeft, RefreshCw, Trash2, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import AppPagination from "@/components/ui/app-pagination";
 
 import MemberList from "../components/MemberList";
 import { TermStatus } from "../components/SharedGroupList";
@@ -13,6 +15,12 @@ import { formatMembershipDate, inr } from "../utils";
 
 const termDates = (term) =>
   `${formatMembershipDate(term.startedAt)} → ${term.expiresAt ? formatMembershipDate(term.expiresAt) : "No expiry"}`;
+
+function TermMembers({ run, ...props }) {
+  const { pageRows, pagination } = useClientPagination(run.members, run.runId, 5);
+
+  return <MemberList shared memberships={pageRows} pagination={pagination} groupDue={run.due} {...props} />;
+}
 
 export default function SharedGroupScreen({
   group,
@@ -33,12 +41,12 @@ export default function SharedGroupScreen({
     ["Group due", inr(term.due)],
   ];
 
+  const olderPages = useClientPagination(group.older, group.id, 5);
+
   const members = (run, readOnly) => (
-    <MemberList
-      shared
+    <TermMembers
+      run={run}
       readOnly={readOnly}
-      memberships={run.members}
-      groupDue={run.due}
       planPrice={Number(plan.price || 0)}
       orderDetailsHref={orderDetailsHref}
       onOpenUsage={onOpenUsage}
@@ -109,7 +117,7 @@ export default function SharedGroupScreen({
       {group.older.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-bold text-foreground">Other terms</h2>
-          {group.older.map((run) => (
+          {olderPages.pageRows.map((run) => (
             <details key={run.runId} className="rounded-xl border border-border bg-card">
               <summary className="cursor-pointer px-3 py-2.5 text-xs text-foreground">
                 {termDates(run)} · {run.status} · {inr(run.funded)} paid · {inr(run.used)} used
@@ -117,6 +125,7 @@ export default function SharedGroupScreen({
               <div className="border-t border-border p-2">{members(run, run.status !== "active")}</div>
             </details>
           ))}
+          <AppPagination {...olderPages.pagination} onPageSizeChange={undefined} itemLabel="terms" className="border-t-0 px-0" />
         </section>
       )}
     </div>

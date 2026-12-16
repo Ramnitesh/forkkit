@@ -5,6 +5,8 @@
 import { useEffect, useState } from "react";
 
 import LoginPinForm from "@/components/common/login-pin-form";
+import LoginPinSettings from "@/components/common/login-pin-settings";
+import { requestLoginOtp, verifyLoginOtp } from "@/lib/auth/phone-auth";
 import Modal from "@/components/ui/modal";
 import { SettingsCard } from "@/components/business/settings/settings-card";
 
@@ -22,20 +24,27 @@ async function savePin(body) {
 }
 
 export function LoginPinCard() {
-  const [hasPin, setHasPin] = useState(null);
+  const [account, setAccount] = useState(null);
 
   useEffect(() => {
     fetch("/api/business/me", { headers: authHeaders() })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => data && setHasPin(Boolean(data.user?.hasLoginPin)))
+      .then((data) => data && setAccount({ hasPin: Boolean(data.user?.hasLoginPin), phone: data.user?.phone || "" }))
       .catch(() => {});
   }, []);
 
-  if (hasPin === null) return null;
+  if (!account) return null;
 
   return (
-    <SettingsCard title="Login PIN" description="Sign in with your mobile number and this PIN, without an OTP.">
-      <LoginPinForm hasPin={hasPin} save={savePin} onSaved={() => setHasPin(true)} />
+    <SettingsCard title="Login PIN">
+      <LoginPinSettings
+        hasPin={account.hasPin}
+        phone={account.phone}
+        requestOtp={requestLoginOtp}
+        verifyOtp={verifyLoginOtp}
+        save={savePin}
+        onSaved={() => setAccount((current) => ({ ...current, hasPin: true }))}
+      />
     </SettingsCard>
   );
 }

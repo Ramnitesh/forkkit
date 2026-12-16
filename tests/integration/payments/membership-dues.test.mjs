@@ -22,6 +22,8 @@ const { createSharedRun } = await import("../../../lib/growth/membership-shared-
 const { withdrawShare, cancelSharedRun, deleteSharedRun } = await import("../../../lib/growth/membership-shared-actions.js");
 const { getAccountMemberships } = await import("../../../lib/growth/membership-account.js");
 const { membershipPayableForOrder } = await import("../../../lib/growth/membership-discount.js");
+const { getMembershipUsageDetail } = await import("../../../lib/growth/membership-shared-runs.js");
+const { linkWalletEntries } = await import("../../../lib/growth/membership-wallet-link.js");
 const { getLoyaltySettings } = await import("../../../lib/growth/wallet.js");
 const { enrollCustomerInPlan, collectMembershipDue, deleteMembership, cleanupDuplicateEnrollments } = await import(
   "../../../lib/growth/membership-enrollment.js"
@@ -337,4 +339,44 @@ test("nobody can be enrolled into another store's group", async () => {
 
   assert.equal(result.ok, false);
   assert.equal((await one(`SELECT COUNT(*)::int AS n FROM membership_group_members WHERE "groupId" = $1 AND "customerId" = $2`, [mine.groupId, other.customerId])).n, 0);
+});
+
+/* ---------- linked payments ---------- */
+
+const paymentsOf = async (tenantId, id) =>
+  (await getMembershipUsageDetail(tenantId, id)).payments.map((p) => `${p.reason} ${Number(p.amount)}`).sort();
+
+test("each membership lists only its own wallet entries", async () => {
+  const { enroll, tenantId, planId } = await setup({ wallet: 2000 });
+  await db.query(`UPDATE membership_plans SET "walletCredit" = 50 WHERE id = $1`, [planId]);
+  const first = await enroll({ paymentType: "wallet", amountPaid: 300 });
+  const second = await enroll();
+
+  assert.deepEqual(await paymentsOf(tenantId, first.membership.id), ["Membership - Gold 300", "Membership benefit - Gold 50"]);
+  assert.deepEqual(await paymentsOf(tenantId, second.membership.id), ["Membership benefit - Gold 50"]);
+});
+
+test("old entries are linked only when there is no doubt which membership", async () => {
+  const { enroll, tenantId, customerId } = await setup();
+  const first = await enroll();
+  const second = await enroll();
+  await db.query(`UPDATE customer_memberships SET "createdAt" = '2020-01-01T00:00:00.000Z' WHERE id = $1`, [first.membership.id]);
+  const entry = async (createdAt) => {
+    const id = `txn-${randomUUID()}`;
+    await db.query(
+      `INSERT INTO wallet_transactions (id, "tenantId", "customerId", type, amount, reason, "createdAt")
+       VALUES ($1, $2, $3, 'credit', 50, 'Membership benefit - Gold', $4)`,
+      [id, tenantId, customerId, createdAt],
+    );
+    return id;
+  };
+  const atEnrolment = await entry("2020-01-01T00:00:01.000Z");
+  const unrelated = await entry("2019-06-01T00:00:00.000Z");
+
+  await linkWalletEntries(db);
+
+  const linked = async (id) => (await one(`SELECT "membershipId" AS m FROM wallet_transactions WHERE id = $1`, [id])).m;
+  assert.equal(await linked(atEnrolment), first.membership.id);
+  assert.equal(await linked(unrelated), null);
+  assert.ok(second.membership.id);
 });
