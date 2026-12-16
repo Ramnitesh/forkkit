@@ -20,6 +20,7 @@ import WelcomeBanner from "@/components/business/dashboard/welcome-banner";
 import DemoNoticeDialog from "@/components/business/dashboard/demo-notice-dialog";
 import LoadErrorAlert from "@/components/business/dashboard/load-error-alert";
 import DashboardHeader from "@/components/business/dashboard/dashboard-header";
+import InstallAppCard from "@/components/business/dashboard/install-app-card";
 import PlanExpiredBanner from "@/components/business/dashboard/plan-expired-banner";
 import GoogleReviewModal from "@/components/business/dashboard/google-review-modal";
 import StorefrontQrModal from "@/components/business/dashboard/storefront-qr-modal";
@@ -261,6 +262,8 @@ export default function BusinessDashboard() {
       {/* =====================================================
           HEADER
       ====================================================== */}
+
+      <InstallAppCard />
 
       <DashboardHeader
         todayLabel={todayLabel}
