@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { getTenantUrl } from "@/lib/business/navigation";
 import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import { getOrderStatusLabel } from "@/lib/orders/order-status";
+import { getOrderBill } from "@/lib/payments/order-bill";
 import { getStatusLabel, kindForMode, resolveOrderStatusSettings } from "@/lib/orders/order-status-config";
 import { canPayOnline, getOrderAmountDue, getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
 import { formatStaySummary, hasStayDetails, stayDetailsFromOrder } from "@/lib/bookings/stay-details";
@@ -321,6 +322,7 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
         const upiPayment = getUpiPaymentForOrder(tenant, order);
         const onlinePayable = canPayOnline(tenant, order);
         const onlineAmount = getOrderAmountDue(order);
+        const bill = getOrderBill(order);
 
         const isInteractiveTarget = (target) =>
           target instanceof Element && Boolean(target.closest("a, button"));
@@ -497,55 +499,26 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                 </div>
               )}
 
-              {(Number(order.membershipDiscount || 0) > 0 ||
-                Number(order.membershipWalletPaid || 0) > 0 ||
-                Number(order.walletApplied || 0) > 0 ||
-                Number(order.discount || 0) > 0 ||
+              {(bill.adjustments.some((line) => line.key !== "tax") ||
+                bill.payments.length > 0 ||
+                bill.pointsEarned > 0 ||
                 order.membershipApplied === false) && (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
-                  {Number(order.membershipDiscount || 0) > 0 && (
-                    <span>
-                      Membership discount −{inr(order.membershipDiscount)}
-                      {(order.membershipItems || []).length > 0
-                        ? ` (${order.membershipItems.length} item${order.membershipItems.length !== 1 ? "s" : ""})`
-                        : ""}
-                    </span>
+                  {[...bill.adjustments.filter((line) => line.key !== "tax"), ...bill.payments].map(
+                    (line) => (
+                      <span key={line.key}>
+                        {line.label}{" "}
+                        {line.amount < 0 ? `−${inr(-line.amount)}` : inr(line.amount)}
+                      </span>
+                    ),
                   )}
-                  {/*
-                    The discount above is the benefit on the bill; this is the
-                    credit actually drawn from the membership balance. They
-                    differ on a short allowance, so both are shown.
-                  */}
-                  {Number(order.membershipWalletPaid || 0) > 0 && (
-                    <span>
-                      Membership credit used {inr(order.membershipWalletPaid)}
-                    </span>
-                  )}
-                  {Number(order.membershipDiscount || 0) <= 0 &&
-                    Number(order.membershipWalletPaid || 0) <= 0 &&
-                    order.membershipApplied === false && (
-                      <span>Membership not applied</span>
-                    )}
-                  {/*
-                    walletApplied includes the membership draw, so the
-                    general-wallet line nets it out to avoid showing the same
-                    rupees twice.
-                  */}
-                  {Number(order.walletApplied || 0) -
-                    Number(order.membershipWalletPaid || 0) >
-                    0 && (
-                    <span>
-                      Wallet{" "}
-                      {inr(
-                        Number(order.walletApplied || 0) -
-                          Number(order.membershipWalletPaid || 0),
-                      )}
-                    </span>
-                  )}
-                  {Number(order.discount || 0) > 0 && (
-                    <span>Points −{inr(order.discount)}</span>
-                  )}
+                  {bill.pointsEarned > 0 && <span>Earned {bill.pointsEarned} points</span>}
+                  {order.membershipApplied === false && <span>Membership not applied</span>}
                 </div>
+              )}
+
+              {bill.note && (
+                <div className="text-[10px] text-muted-foreground">{bill.note}</div>
               )}
             </div>
 

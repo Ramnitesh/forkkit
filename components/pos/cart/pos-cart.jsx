@@ -198,7 +198,9 @@ export default function PosCart({
   const lockEdits = Boolean(editLocked);
   const hasSplit = splitPayments?.length > 0;
 
-  const chargeAmount = isTopUp ? Number(topUpDue || 0) : pricing.total;
+  const chargeAmount = isTopUp
+    ? Number(topUpDue || 0)
+    : Math.max(0, pricing.total - (pricing.pointsValue || 0));
 
   const splitTotal = (splitPayments || []).reduce(
     (sum, payment) => sum + Number(payment.amount || 0),

@@ -1,5 +1,7 @@
 "use client";
 
+import { payableTotal } from "@/lib/payments/points-value";
+import { getOrderBill } from "@/lib/payments/order-bill";
 import { useMemo } from "react";
 import { orderBalanceDue, orderPaidTotal, orderLinePaymentStates } from "@/lib/payments/order-payments";
 import { cartLineFromOrderItem, firstImageUrl } from "@/components/pos/shared/pos-utils";
@@ -55,9 +57,10 @@ export function usePaidBill({
   const topUpDue = useMemo(() => {
     if (!draft?.id || paidAmount <= 0.01) return 0;
 
-    const total = cartDirty
-      ? Number(pricing.total || 0)
-      : Number(draft.total || 0);
+    const total = payableTotal({
+      ...draft,
+      total: cartDirty ? pricing.total : draft.total,
+    });
 
     return Math.max(
       0,
@@ -170,7 +173,7 @@ export function usePaidBill({
           baselineAmount,
         };
       }),
-      total: liveTotal,
+      total: payableTotal({ ...draft, total: liveTotal }),
       deliveryFee: cartDirty
         ? pricing.deliveryFee
         : Number(draft.deliveryFee || 0),
@@ -240,6 +243,7 @@ export function usePaidBill({
       manualDiscount: Number(paidBill.manualDiscount || 0),
       taxAmount: Number(paidBill.taxAmount || 0),
       total: Number(paidBill.total || 0),
+      settled: getOrderBill(paidBill).payments.filter((line) => line.key !== "paid"),
     };
   }, [paidBill, pricing]);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { pointsValueOf } from "@/lib/payments/points-value";
 import { useMemo, useEffect, useCallback } from "react";
 import { supportsDelivery } from "@/lib/business/business-capabilities";
 import {
@@ -120,8 +121,8 @@ export function useCartPricing({
   }, [quoteKey]);
 
   const pricing = useMemo(
-    () =>
-      computeCartPricing({
+    () => ({
+      ...computeCartPricing({
         cart,
         deliveryFee,
         membershipDiscount: membershipTender
@@ -130,7 +131,11 @@ export function useCartPricing({
         manualDiscount,
         taxRate,
       }),
+      /* Points redeemed on this record: off what is charged, not off total. */
+      pointsValue: pointsValueOf(draft),
+    }),
     [
+      draft,
       cart,
       deliveryFee,
       membershipTender,

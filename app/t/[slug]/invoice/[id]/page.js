@@ -388,6 +388,8 @@ export default function CustomerInvoicePage() {
     id: invoice.orderId,
     status: invoice.status === "cancelled" ? "cancelled" : undefined,
     total: invoice.total,
+    pointsRedeemed: settlement?.loyalty?.pointsRedeemed,
+    discount: settlement?.loyalty?.pointsValue,
     paymentAmount: settlement?.paymentAmount,
     walletApplied: walletDeducted,
     membershipWalletPaid: membershipDeducted,
@@ -785,6 +787,14 @@ export default function CustomerInvoicePage() {
                   </div>
                 )}
             </>
+          )}
+          {Number(settlement?.loyalty?.pointsRedeemed || 0) > 0 && (
+            <div className="flex justify-between gap-2 text-neutral-700">
+              <span>POINTS REDEEMED ({settlement.loyalty.pointsRedeemed} Pts):</span>
+              <span className="font-bold text-neutral-950">
+                -{inr(settlement.loyalty.pointsValue)}
+              </span>
+            </div>
           )}
           {settlement?.loyalty?.pointsBalance !== null &&
             settlement?.loyalty?.pointsBalance !== undefined && (

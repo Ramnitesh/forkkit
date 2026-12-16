@@ -90,6 +90,17 @@ export default function BillSummary({
         </span>
       </div>
 
+      {pricing.settled?.length > 0 && (
+        <div className="mt-0.5 flex flex-wrap gap-x-2 text-[10px] text-muted-foreground">
+          {pricing.settled.map((line) => (
+            <span key={line.key}>
+              {line.label}{" "}
+              <span className="font-semibold text-foreground">{inr(line.amount)}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
       <div className="mt-0.5 flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1">
         <div className="flex min-w-0 items-center gap-2.5 text-[9px]">
           <span className="shrink-0 font-bold uppercase tracking-wide text-muted-foreground">
@@ -107,7 +118,7 @@ export default function BillSummary({
             New payment{" "}
             <span className="font-bold">
               {inr(
-                isTopUp ? topUpDue : alreadyPaid ? 0 : pricing.total,
+                isTopUp ? topUpDue : alreadyPaid ? 0 : Math.max(0, pricing.total - (pricing.pointsValue || 0)),
               )}
             </span>
           </span>

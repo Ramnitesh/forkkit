@@ -168,6 +168,11 @@ export function WalletTab({ customer, slug }) {
           <div>
             <div className="text-xs opacity-80">Loyalty points</div>
             <div className="text-lg font-bold">{wallet?.points ?? 0}</div>
+            {wallet?.redeemEnabled && Number(wallet?.points) > 0 && (
+              <div className="text-[10px] opacity-80">
+                Worth {inr(Number(wallet.points) * Number(wallet.pointValue || 0))}
+              </div>
+            )}
           </div>
           <div className="h-8 w-px bg-current opacity-20" />
           <div>
@@ -178,6 +183,17 @@ export function WalletTab({ customer, slug }) {
           </div>
         </div>
       </Card>
+
+      {wallet?.redeemEnabled && (
+        <p className="text-xs text-muted-foreground">
+          1 point = {inr(wallet.pointValue)}.
+          {Number(wallet.minRedeemPoints) > 0 &&
+            ` Redeem from ${wallet.minRedeemPoints} points.`}
+          {Number(wallet.maxRedeemPercent) > 0 &&
+            Number(wallet.maxRedeemPercent) < 100 &&
+            ` Points can cover up to ${wallet.maxRedeemPercent}% of an order.`}
+        </p>
+      )}
 
       {/* TOP-UP */}
       {pendingRequest ? (

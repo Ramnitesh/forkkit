@@ -283,8 +283,8 @@ test("a duplicate enrolment is refunded once, however many clean-ups overlap", a
   const bought = now();
   for (const id of [randomUUID(), randomUUID()]) {
     await db.query(
-      `INSERT INTO customer_memberships (id, "tenantId", "customerId", "planId", status, "startedAt", "pricePaid", "paymentType", "createdAt")
-       VALUES ($1, $2, $3, $4, 'active', $5, 100, 'wallet', $5)`,
+      `INSERT INTO customer_memberships (id, "tenantId", "customerId", "planId", status, "startedAt", "pricePaid", "amountPaid", "paymentType", "createdAt")
+       VALUES ($1, $2, $3, $4, 'active', $5, 100, 100, 'wallet', $5)`,
       [id, tenantId, customerId, planId, bought],
     );
   }

@@ -18,6 +18,7 @@ export function OrderSummary({
   deliveryFee,
   useMembership,
   membershipDiscount,
+  membershipEstimate,
   tenant,
   payable,
   belowMin,
@@ -127,6 +128,8 @@ export function OrderSummary({
         useMembership={useMembership}
         setUseMembership={setUseMembership}
         membershipDiscount={membershipDiscount}
+        membershipReason={membershipEstimate?.reason}
+        membershipCoveredCount={membershipEstimate?.coveredCount}
         wallet={wallet}
         usePoints={usePoints}
         setUsePoints={setUsePoints}

@@ -8,6 +8,8 @@ export function CheckoutCredits({
   useMembership,
   setUseMembership,
   membershipDiscount,
+  membershipReason,
+  membershipCoveredCount,
   wallet,
   usePoints,
   setUsePoints,
@@ -19,9 +21,15 @@ export function CheckoutCredits({
 }) {
   return (
     <>
+      {customerAuth && myMembership && !(membershipDiscount > 0) && membershipReason && (
+        <p className="mt-4 rounded-xl border bg-neutral-50 p-3 text-xs text-slate-600">
+          👑 {myMembership.planName || "Membership"}: {membershipReason}.
+        </p>
+      )}
+
       {customerAuth &&
         myMembership &&
-        Number(myMembership.remaining || 0) > 0 && (
+        membershipDiscount > 0 && (
           <div className="mt-4 rounded-xl border bg-neutral-50 p-3">
             <label className="flex cursor-pointer items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-sm text-slate-800">
@@ -40,9 +48,10 @@ export function CheckoutCredits({
             </label>
 
             <p className="mt-1 text-[10px] leading-snug text-slate-500">
-              👑 {myMembership.planName || "Membership"} ·{" "}
-              {inr(myMembership.remaining)} balance left · up to{" "}
-              {inr(membershipDiscount)} off eligible items.
+              👑 {myMembership.planName || "Membership"}
+              {Number(myMembership.remaining) > 0 &&
+                ` · ${inr(myMembership.remaining)} balance left`}{" "}
+              · applies to {membershipCoveredCount} of your items.
             </p>
           </div>
         )}

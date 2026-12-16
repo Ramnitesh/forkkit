@@ -30,6 +30,7 @@ import {
   customerAuthHeaders,
 } from "@/lib/auth/customer-session";
 import { getOrderStatusLabel } from "@/lib/orders/order-status";
+import { getOrderBill } from "@/lib/payments/order-bill";
 import {
   getStatusLabel,
   kindForMode,
@@ -333,6 +334,7 @@ export default function CustomerOrderDetailPage() {
   }
 
   const items = order.items || [];
+  const bill = getOrderBill(order);
   const itemCount = items.reduce((sum, item) => sum + Number(item.qty || 1), 0);
   const messageLabel = resolveProductMessage(tenant).label;
   const pending = String(order.status || "").toLowerCase() === "pending";
@@ -607,10 +609,43 @@ export default function CustomerOrderDetailPage() {
                 </div>
               )}
 
+              {bill.adjustments.map((line) => (
+                <div key={line.key} className="flex justify-between text-muted-foreground">
+                  <span>{line.label}</span>
+                  <span>
+                    {line.amount < 0 ? `−${inr(-line.amount)}` : inr(line.amount)}
+                  </span>
+                </div>
+              ))}
+
               <div className="flex justify-between font-bold">
                 <span>Total</span>
                 <span>{inr(order.total)}</span>
               </div>
+
+              {bill.payments.map((line) => (
+                <div key={line.key} className="flex justify-between text-muted-foreground">
+                  <span>{line.label}</span>
+                  <span>{inr(line.amount)}</span>
+                </div>
+              ))}
+
+              {bill.payments.length > 0 && (
+                <div className="flex justify-between font-semibold">
+                  <span>Amount due</span>
+                  <span>{inr(bill.amountDue)}</span>
+                </div>
+              )}
+
+              {bill.note && (
+                <p className="text-xs text-muted-foreground">{bill.note}</p>
+              )}
+
+              {bill.pointsEarned > 0 && (
+                <p className="text-xs text-success">
+                  You earned {bill.pointsEarned} loyalty points on this order.
+                </p>
+              )}
             </div>
           </div>
 

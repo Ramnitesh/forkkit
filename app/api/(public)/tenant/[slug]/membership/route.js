@@ -8,6 +8,7 @@ import { getTenantEnabledModules } from "@/lib/growth/wallet";
 import {
   enrollCustomerInPlan,
   getActiveCustomerMembership,
+  itemUsageCounts,
   getSharedRunView,
   topUpShare,
 } from "@/lib/growth/membership";
@@ -88,7 +89,7 @@ export async function GET(request, { params }) {
             `
               SELECT
                 benefits, "applicableProductIds", "applicableCategoryIds",
-                "maxUsesPerMembership"
+                "maxUsesPerMembership", "maxUsesPerItem"
               FROM membership_plans
               WHERE id = $1
               LIMIT 1
@@ -108,22 +109,25 @@ export async function GET(request, { params }) {
 
           let applicableNames = [];
 
+          /* null = the plan covers everything. */
+          let coveredProductIds = null;
+
           if (productIds.length || categoryIds.length) {
             const { rows: itemRows } = await db.query(
               `
-                SELECT name FROM products
+                SELECT id, name FROM products
                 WHERE "tenantId" = $1
                   AND (
                     id = ANY($2::text[])
                     OR "categoryId" = ANY($3::text[])
                   )
                 ORDER BY name
-                LIMIT 30
               `,
               [tenant.id, productIds, categoryIds],
             );
 
-            applicableNames = itemRows.map((row) => row.name);
+            coveredProductIds = itemRows.map((row) => String(row.id));
+            applicableNames = itemRows.slice(0, 30).map((row) => row.name);
           }
 
           const maxUses = Math.max(
@@ -151,6 +155,28 @@ export async function GET(request, { params }) {
 
           const saved = Math.max(0, Number(membership.discountSaved || 0));
 
+          const maxUsesPerItem = Math.max(
+            0,
+            Math.floor(Number(plan.maxUsesPerItem || 0)),
+          );
+
+          /* A shared run has its own activity feed; a solo member gets this one. */
+          const history = membership.sharedRunId
+            ? []
+            : (
+                await db.query(
+                  `
+                    SELECT id, "orderId", type, "itemsUsed", "discountAmount",
+                           "balanceDraw", "createdAt"
+                    FROM membership_usages
+                    WHERE "tenantId" = $1 AND "membershipId" = $2
+                    ORDER BY "createdAt" DESC
+                    LIMIT 50
+                  `,
+                  [tenant.id, membership.id],
+                )
+              ).rows;
+
           myMembership = {
             id: membership.id,
             planName: membership.planName,
@@ -159,6 +185,12 @@ export async function GET(request, { params }) {
             discountPercent: membership.discountPercent,
             benefits: Array.isArray(plan.benefits) ? plan.benefits : [],
             applicableNames,
+            history,
+            coveredProductIds,
+            maxUsesPerItem,
+            itemUses: maxUsesPerItem
+              ? await itemUsageCounts(db, membership.id)
+              : {},
             usesCount,
             maxUses,
             usesRemaining:

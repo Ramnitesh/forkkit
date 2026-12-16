@@ -664,7 +664,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         open={splitOpen}
         onOpenChange={setSplitOpen}
         total={
-          !showingPaidBill && topUpActive ? topUpDue : pricing.total
+          !showingPaidBill && topUpActive
+            ? topUpDue
+            : Math.max(0, pricing.total - (pricing.pointsValue || 0))
         }
         initial={splitPayments}
         onSave={setSplitPayments}

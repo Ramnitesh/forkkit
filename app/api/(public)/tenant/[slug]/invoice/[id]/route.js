@@ -76,6 +76,8 @@ export async function GET(request, { params }) {
           o."paymentAmount",
           o."paymentStatus",
           o."pointsEarned",
+          o."pointsRedeemed",
+          o.discount AS "pointsDiscount",
           usage."balanceDraw" AS "membershipBalanceDraw",
           usage."discountAmount" AS "membershipDiscountUsed",
           usage."balanceBefore" AS "membershipBalanceBefore",
@@ -308,6 +310,8 @@ export async function GET(request, { params }) {
         },
         loyalty: {
           pointsEarned: Number(order.pointsEarned || 0),
+          pointsRedeemed: Number(order.pointsRedeemed || 0),
+          pointsValue: Number(order.pointsRedeemed || 0) > 0 ? Number(order.pointsDiscount || 0) : 0,
           pointsBalance:
             customerSummary.points === null ||
             customerSummary.points === undefined

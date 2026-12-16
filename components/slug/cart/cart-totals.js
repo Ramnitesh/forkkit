@@ -1,3 +1,5 @@
+import { estimateDiscount } from "@/lib/growth/membership-scope";
+
 /* Display-only figures; /api/checkout re-computes all of them. */
 export function getCartTotals({
   items,
@@ -23,20 +25,15 @@ export function getCartTotals({
   const total = subtotal + deliveryFee;
 
   /*
-   * Membership discount (display only - the server re-computes the
-   * scope-aware discount and enforces the per-share cap at checkout).
-   * Estimate: plan percentage on the subtotal, capped at the member's
-   * remaining balance.
+   * Membership discount (display only - the server re-computes it at
+   * checkout with the same rules).
    */
-  const membershipDiscount =
-    customerAuth && myMembership && Number(myMembership.remaining || 0) > 0
-      ? Math.min(
-          Math.round(
-            (Number(myMembership.discountPercent || 0) / 100) * subtotal,
-          ),
-          Number(myMembership.remaining || 0),
-        )
-      : 0;
+  const membershipEstimate = estimateDiscount(
+    items,
+    customerAuth ? myMembership : null,
+  );
+
+  const membershipDiscount = membershipEstimate.discount;
 
   /*
    * Membership is opt-in (mirroring the wallet/points toggles): the
@@ -84,6 +81,7 @@ export function getCartTotals({
     deliveryFee,
     total,
     membershipDiscount,
+    membershipEstimate,
     pointsValue,
     walletApplied,
     payable,

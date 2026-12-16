@@ -38,6 +38,9 @@ export function MembershipTab({ slug }) {
   const { pageRows: activityRows, pagination: activityPagination } =
     useClientPagination(sharedRun?.activity || [], "", 6);
 
+  const { pageRows: historyRows, pagination: historyPagination } =
+    useClientPagination(data?.myMembership?.history || [], "", 6);
+
   const load = useCallback(async () => {
     const stored = getStoredCustomer(slug);
 
@@ -402,6 +405,46 @@ export function MembershipTab({ slug }) {
             Credit used is what was drawn from your prepaid balance; discount
             applied is the benefit you received on those bills.
           </p>
+
+          <h3 className="mt-4 text-sm font-bold">Where it was used</h3>
+
+          {!historyRows.length ? (
+            <p className="mt-2 text-sm text-muted-foreground">Nothing redeemed yet.</p>
+          ) : (
+            <div className="mt-2 space-y-2.5">
+              {historyRows.map((entry) => (
+                <Link
+                  key={entry.id}
+                  href={getTenantUrl(slug, `/account/order/${entry.orderId}`)}
+                  className="block rounded-xl bg-neutral-50 p-3 hover:bg-neutral-100"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 truncate text-sm font-medium">
+                      {(entry.itemsUsed || []).map((item) => item.name).filter(Boolean).join(", ") ||
+                        (entry.type === "booking" ? "Booking" : "Order")}
+                    </p>
+
+                    <div className="shrink-0 text-right">
+                      <span className="block text-sm font-bold text-green-700">
+                        {inr(entry.discountAmount)} discount
+                      </span>
+                      {Number(entry.balanceDraw) > 0 && (
+                        <span className="mt-0.5 block text-[10px] font-semibold text-red-600">
+                          {inr(entry.balanceDraw)} from balance
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="mt-1 text-[10px] uppercase text-muted-foreground">
+                    {entry.type} · {formatDate(entry.createdAt)}
+                  </p>
+                </Link>
+              ))}
+
+              <AccountPager pagination={historyPagination} itemLabel="entries" />
+            </div>
+          )}
         </Card>
       )}
     </div>

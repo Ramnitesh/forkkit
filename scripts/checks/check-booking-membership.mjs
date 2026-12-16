@@ -46,7 +46,8 @@ const member = (over = {}) => ({
   usesCount: 0,
   maxUses: 5,
   usesRemaining: 5,
-  applicableNames: [],
+  contributed: 5000,
+  coveredProductIds: null,
   ...over,
 });
 
@@ -111,12 +112,12 @@ console.log("\n2) Bug 1 - the card no longer vanishes (blocker, not removal)");
   check(
     "out-of-scope service → explained",
     getMembershipBlocker(
-      member({ applicableNames: ["Facial"] }),
+      member({ coveredProductIds: ["facial"] }),
       1000,
       haircut,
     ) === "Haircut isn't covered by your plan",
     getMembershipBlocker(
-      member({ applicableNames: ["Facial"] }),
+      member({ coveredProductIds: ["facial"] }),
       1000,
       haircut,
     ),
@@ -125,7 +126,7 @@ console.log("\n2) Bug 1 - the card no longer vanishes (blocker, not removal)");
   check(
     "in-scope service stays usable",
     getMembershipBlocker(
-      member({ applicableNames: ["Haircut"] }),
+      member({ coveredProductIds: ["p1"] }),
       1000,
       haircut,
     ) === "",

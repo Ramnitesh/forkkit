@@ -27,6 +27,8 @@ const OWNED_ORDER_QUERY = `
     status,
     mode,
     total,
+    "pointsRedeemed",
+    discount,
     "paymentAmount",
     "walletApplied",
     "membershipWalletPaid",

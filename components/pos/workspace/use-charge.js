@@ -1,5 +1,6 @@
 "use client";
 
+import { payableTotal, pointsValueOf } from "@/lib/payments/points-value";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { orderPaidTotal, orderBalanceDue } from "@/lib/payments/order-payments";
@@ -111,7 +112,7 @@ export function useCharge({
 
     if (collectingOnCompleted) {
       const due = orderBalanceDue(draft);
-      const collected = Math.max(0, Number(draft?.total || 0) - due);
+      const collected = Math.max(0, payableTotal(draft) - due);
 
       if (due <= 0.01) {
         toast.error("This order is already settled and cannot be charged");
@@ -176,16 +177,14 @@ export function useCharge({
      * cart quote, which can lag or omit the stored membership discount. A
      * top-up covers only the balance left on the freshly saved record.
      */
-    const chargeTotal = topUp
-      ? Math.max(
-          0,
-          Math.round(
-            (Number(topUpOrder?.total || 0) - topUpPaidBefore) * 100,
-          ) / 100,
-        )
+    /* Redeemed points already settle part of a storefront bill. */
+    const points = pointsValueOf(draft);
+    const baseTotal = topUp
+      ? Number(topUpOrder?.total || 0) - topUpPaidBefore
       : collectingOnCompleted
         ? Number(draft?.total || 0)
         : pricing.total;
+    const chargeTotal = Math.max(0, Math.round((baseTotal - points) * 100) / 100);
 
     if (topUp && chargeTotal <= 0.01) {
       toast.info("Nothing to charge - the existing items are already paid");

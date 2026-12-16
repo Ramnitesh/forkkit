@@ -46,6 +46,8 @@ const OWNED_ORDER_QUERY = `
     "paymentReference",
     "walletApplied",
     "membershipWalletPaid",
+    "pointsRedeemed",
+    discount,
     total
   FROM orders
   WHERE id = $1

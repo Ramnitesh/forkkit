@@ -247,6 +247,7 @@ function CartPageContent() {
     deliveryFee,
     total,
     membershipDiscount,
+    membershipEstimate,
     pointsValue,
     walletApplied,
     payable,
@@ -456,6 +457,7 @@ function CartPageContent() {
                 deliveryFee={deliveryFee}
                 useMembership={useMembership}
                 membershipDiscount={membershipDiscount}
+                membershipEstimate={membershipEstimate}
                 tenant={tenant}
                 payable={payable}
                 belowMin={belowMin}
