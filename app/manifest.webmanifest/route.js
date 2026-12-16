@@ -49,11 +49,11 @@ export async function GET(request) {
   const iconVersion = "v=20260918";
   const icon192 = isTenantSubdomain
     ? `/icon-192?${iconVersion}`
-    : `/favicon.webp?${iconVersion}`;
+    : `/indocia-icon-192.png?${iconVersion}`;
 
   const icon512 = isTenantSubdomain
     ? `/icon-512?${iconVersion}`
-    : `/favicon.webp?${iconVersion}`;
+    : `/indocia-icon-512.png?${iconVersion}`;
 
   return new Response(
     JSON.stringify({

@@ -29,7 +29,7 @@ export const metadata = {
   icons: {
     icon: "/favicon.webp?v=20260918",
     shortcut: "/favicon.webp?v=20260918",
-    apple: "/favicon.webp?v=20260918",
+    apple: "/apple-touch-icon.png?v=20260918",
   },
   manifest: "/manifest.webmanifest",
   openGraph: {

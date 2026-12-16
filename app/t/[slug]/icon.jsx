@@ -1,12 +1,12 @@
 import { ImageResponse } from "next/og";
-import { headers } from "next/headers";
 
 import { getTenantIconImageUrl } from "@/lib/business/tenant-icon-image";
+import { getPublicTenant } from "@/lib/storefront/storefront-data";
 import { getReadableColor } from "@/lib/utils";
 
 export const size = {
-  width: 128,
-  height: 128,
+  width: 180,
+  height: 180,
 };
 
 export const contentType = "image/png";
@@ -14,27 +14,16 @@ export const contentType = "image/png";
 export default async function TenantIcon({ params }) {
   const { slug } = await params;
 
+  /*
+   * Read the store directly rather than calling our own API over HTTP. iOS
+   * gives up on a slow touch icon and falls back to a screenshot of the page
+   * (the banner), so this route has to answer fast and cannot depend on a
+   * second request to itself.
+   */
   let tenant = null;
 
   try {
-    const requestHeaders = await headers();
-
-    const host = requestHeaders.get("host");
-    const protocol = requestHeaders.get("x-forwarded-proto") || "https";
-
-    if (host) {
-      const response = await fetch(
-        `${protocol}://${host}/api/tenant/${encodeURIComponent(slug)}`,
-        {
-          cache: "no-store",
-        },
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        tenant = data?.tenant || null;
-      }
-    }
+    tenant = await getPublicTenant(slug);
   } catch (error) {
     console.error("Tenant favicon error:", error);
   }
@@ -48,6 +37,7 @@ export default async function TenantIcon({ params }) {
   const fallbackLetter = businessName.charAt(0).toUpperCase();
 
   return new ImageResponse(
+    /* Square and full-bleed: iOS and Android round it themselves. */
     <div
       style={{
         width: "100%",
@@ -56,7 +46,6 @@ export default async function TenantIcon({ params }) {
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
-        borderRadius: "50%",
         backgroundColor: primaryColor,
       }}
     >
@@ -64,9 +53,10 @@ export default async function TenantIcon({ params }) {
         <img
           src={logo}
           alt=""
-          width="128"
-          height="128"
+          width="180"
+          height="180"
           style={{
+            /* Edge to edge: iOS rounds the corners itself, so no border is left. */
             width: "100%",
             height: "100%",
             objectFit: "cover",
@@ -77,7 +67,7 @@ export default async function TenantIcon({ params }) {
           style={{
             color: getReadableColor(primaryColor),
             fontFamily: "Arial, Helvetica, sans-serif",
-            fontSize: 68,
+            fontSize: 96,
             fontWeight: 800,
             lineHeight: 1,
             letterSpacing: "-2px",

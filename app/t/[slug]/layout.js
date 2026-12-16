@@ -39,7 +39,7 @@ function fallbackMetadata(slug) {
     icons: {
       icon,
       shortcut: icon,
-      apple: icon,
+      apple: [{ url: icon, sizes: "180x180", type: "image/png" }],
     },
 
     manifest: "/manifest.webmanifest",
@@ -349,7 +349,7 @@ export async function generateMetadata({ params }) {
       icons: {
         icon,
         shortcut: icon,
-        apple: icon,
+        apple: [{ url: icon, sizes: "180x180", type: "image/png" }],
       },
 
       manifest: "/manifest.webmanifest",

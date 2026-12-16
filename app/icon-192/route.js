@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
 
+import { getPublicTenant } from "@/lib/storefront/storefront-data";
 import { getTenantIconImageUrl } from "@/lib/business/tenant-icon-image";
 
 /*
@@ -37,17 +38,8 @@ export async function GET() {
     const slug = hostname.replace(".indocia.in", "");
 
     try {
-      const response = await fetch(
-        `${protocol}://${host}/api/tenant/${encodeURIComponent(slug)}`,
-        {
-          cache: "no-store",
-        },
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        tenant = data?.tenant || null;
-      }
+      /* Direct read: iOS drops a slow touch icon for a page screenshot. */
+      tenant = await getPublicTenant(slug);
     } catch (error) {
       console.error("Tenant 192 icon error:", error);
     }
@@ -69,10 +61,10 @@ export async function GET() {
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
-        borderRadius: "50%",
         backgroundColor: primaryColor,
       }}
     >
+      {/* Square and full-bleed: iOS and Android round it themselves. */}
       {logo ? (
         <img
           src={logo}
@@ -80,9 +72,10 @@ export async function GET() {
           height="192"
           alt=""
           style={{
+            /* Edge to edge: iOS rounds the corners itself, so no border is left. */
             width: "100%",
             height: "100%",
-            objectFit: "cover",
+            objectFit: "contain",
           }}
         />
       ) : (
@@ -104,9 +97,7 @@ export async function GET() {
       width: 192,
       height: 192,
       headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate",
-        Pragma: "no-cache",
-        Expires: "0",
+        "Cache-Control": "public, max-age=3600",
       },
     },
   );
