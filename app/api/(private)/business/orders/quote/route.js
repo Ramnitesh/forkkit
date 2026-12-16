@@ -142,6 +142,7 @@ export async function POST(request) {
             unitPrice: Number(item.unitPrice || 0),
           })),
           applyMembership: true,
+          membershipId: body.membershipId || null,
         });
 
         membershipApplied = result.membershipApplied;

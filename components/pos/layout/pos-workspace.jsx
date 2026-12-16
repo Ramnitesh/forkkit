@@ -1,5 +1,6 @@
 "use client";
 
+import { isFreeResourceLine } from "@/components/pos/shared/pos-utils";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useMemo } from "react";
 import { Loader2 } from "lucide-react";
@@ -224,6 +225,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     cart,
     customer,
     membership,
+    memberships,
+    setMembershipChoice,
+    loadAccounts,
+    accountsLoading,
     walletInfo,
     manualDiscount,
     setManualDiscount,
@@ -387,7 +392,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const currentStatusValue = canonicalStatusKey(draft?.status);
 
   const cartItemCount = cart.reduce(
-    (sum, item) => sum + Number(item.qty || 0),
+    (sum, item) => sum + (isFreeResourceLine(item) ? 0 : Number(item.qty || 0)),
     0,
   );
 
@@ -395,7 +400,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     !readOnlyOrderView &&
     showCatalog &&
     mobilePane === "products" &&
-    (showMobilePaidStrip || cartItemCount > 0);
+    (showMobilePaidStrip || cart.length > 0);
 
   /*
    * Phones and tablets hide the app header here (globals.css), so the register
@@ -533,6 +538,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         paidBill={paidBill}
         customer={customer}
         membership={membership}
+        memberships={memberships}
+        setMembershipChoice={setMembershipChoice}
+        loadAccounts={loadAccounts}
+        accountsLoading={accountsLoading}
+        splitOpen={splitOpen}
         walletInfo={walletInfo}
         modules={modules}
         membershipTender={membershipTender}

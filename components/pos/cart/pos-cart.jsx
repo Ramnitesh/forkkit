@@ -15,15 +15,21 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolveProductMessage } from "@/lib/messaging/product-message";
-import { inr, orderItemsFromCart, paymentLabel } from "@/components/pos/shared/pos-utils";
+import { inr, isFreeResourceLine, orderItemsFromCart, paymentLabel } from "@/components/pos/shared/pos-utils";
 import { membershipPayable } from "@/lib/growth/membership-balance";
-import { estimateDiscount, lineProductId } from "@/lib/growth/membership-scope";
+import { rankMemberships } from "@/lib/growth/membership-choice";
+import { lineProductId } from "@/lib/growth/membership-scope";
 import FullScreenCart from "./parts/full-screen-cart";
 import CustomerCard from "./parts/customer-card";
 import ModeStrip from "./parts/mode-strip";
 import BillSummary from "./parts/bill-summary";
 import PaidActions from "./parts/paid-actions";
+import AttachedResources from "./parts/attached-resources";
+import PaymentHistory from "./parts/payment-history";
+import { getOrderBill } from "@/lib/payments/order-bill";
+import { resolvePaymentSettings } from "@/lib/payments/payment-settings";
 import PaymentPanel from "./parts/payment-panel";
+import PaymentScreen from "./parts/payment-screen";
 import PaymentProofDialog from "./parts/payment-proof-dialog";
 import CartLine from "./parts/cart-line";
 import ItemPreviewDialog from "./parts/item-preview-dialog";
@@ -40,6 +46,11 @@ export default function PosCart({
   cart,
   customer,
   membership,
+  memberships = [],
+  onMembershipChange,
+  onOpenPayment,
+  accountsLoading = false,
+  splitDialogOpen = false,
   walletInfo,
   membershipFeatureEnabled = true,
   walletFeatureEnabled = true,
@@ -84,6 +95,7 @@ export default function PosCart({
   collectedAmount = 0,
   linePayments = null,
   chargedMode = null,
+  paymentRecord = null,
   paymentType = "",
   orderId = null,
   paymentScreenshot = "",
@@ -116,9 +128,11 @@ export default function PosCart({
   onUnlockEdit,
 }) {
   const membershipLines = membership ? orderItemsFromCart(cart) : [];
+  const membershipChoices = rankMemberships(memberships, membershipLines);
   /* Why the plan can't pay for anything in this cart; empty when it can. */
-  const membershipReason = membership ? estimateDiscount(membershipLines, membership).reason : "";
-  const membershipAvailable = Boolean(membership) && !membershipReason;
+  const membershipReason = membershipChoices.find((choice) => choice.membership.id === membership?.id)?.reason || "";
+  /* Selectable while any of them can pay: the choice is made after picking it. */
+  const membershipAvailable = membershipChoices.some((choice) => choice.usable);
   const membershipCredit = Number(membership?.remaining || 0);
   /* How the part the membership can't pay is collected. */
   const [restMethod, setRestMethod] = useState("cash");
@@ -126,6 +140,7 @@ export default function PosCart({
   const [itemsFullScreen, setItemsFullScreen] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
+  const [payOpen, setPayOpen] = useState(false);
 
   const isCancelledDraft =
     String(draftStatus || "")
@@ -193,10 +208,21 @@ export default function PosCart({
     membershipAvailable,
   ]);
 
+  /* Free resources are attached to a booking, not billed on it. */
+  const billLines = cart.filter((item) => !isFreeResourceLine(item));
+  const attached = cart.filter(isFreeResourceLine);
+  const itemCount = billLines.reduce((sum, item) => sum + Number(item.qty || 0), 0);
+
+  const bill = paymentRecord ? getOrderBill(paymentRecord) : null;
+  const history = bill && !isCancelledDraft ? bill.payments : [];
+  const isSplitPaid = history.filter((line) => line.key !== "points").length > 1;
+
   const isUpiPaid =
     chargedMode === "upi" || /upi/i.test(String(paymentType || ""));
 
-  const paidModeLabel = isUpiPaid
+  const paidModeLabel = isSplitPaid
+    ? "Split payment"
+    : isUpiPaid
     ? "UPI"
     : chargedMode
       ? paymentLabel(chargedMode)
@@ -260,7 +286,24 @@ export default function PosCart({
     paymentMode === "wallet" &&
     Number(walletInfo?.balance || 0) + 0.01 < chargeAmount;
 
+  /* The wallet or membership being charged has to have arrived. */
+  const awaitingAccount = accountsLoading && ["wallet", "membership"].includes(paymentMode);
+
+  const collectable =
+    cart.length > 0 && (!alreadyPaid || isTopUp) && !isCancelledDraft;
+
+  /* Done once the bill is collected (or emptied). */
+  useEffect(() => {
+    if (!collectable) setPayOpen(false);
+  }, [collectable]);
+
+  const openPayment = () => {
+    onOpenPayment?.();
+    setPayOpen(true);
+  };
+
   const canCharge =
+    !awaitingAccount &&
     cart.length > 0 &&
     (!alreadyPaid || isTopUp) &&
     !isCancelledDraft &&
@@ -316,6 +359,62 @@ export default function PosCart({
     </Button>
   );
 
+  const panelProps = {
+    cart,
+    splitPayments,
+    splitTotal,
+    splitMismatch,
+    chargeAmount,
+    onOpenSplit,
+    onClearSplit,
+    onOpenInvoice,
+    membershipFeatureEnabled,
+    walletFeatureEnabled,
+    membership,
+    membershipAvailable,
+    membershipCredit,
+    membershipShort,
+    membershipReason,
+    membershipPart,
+    membershipRest,
+    restMethod,
+    onRestMethodChange: setRestMethod,
+    walletInfo,
+    walletShort,
+    paymentMode,
+    onPaymentModeChange,
+    chargedMode,
+    alreadyPaid,
+    isTopUp,
+    isCancelledDraft,
+    cancelledTookMoney,
+    lockEdits,
+    controlsDisabled,
+    busy,
+    charging,
+    orderId,
+    paymentScreenshot,
+    setProofOpen,
+    suggestions,
+    exactCash,
+    tender,
+    onTenderChange,
+    change,
+    upi: resolvePaymentSettings(tenant).upi,
+  };
+
+  const collectButton = (
+    <Button
+        type="button"
+        variant="primary"
+        className="h-12 w-full rounded-xl text-sm font-bold"
+        disabled={lockEdits || busy || charging}
+        onClick={openPayment}
+      >
+        {isTopUp ? `Collect ${inr(chargeAmount)} for new items` : `Collect ${inr(chargeAmount)}`}
+      </Button>
+  );
+
   const availableModes = posConfig?.modes?.length
     ? FULFILLMENT.filter((item) => posConfig.modes.includes(item.id))
     : FULFILLMENT;
@@ -326,7 +425,8 @@ export default function PosCart({
     return (
       <FullScreenCart
         tenant={tenant}
-        cart={cart}
+        cart={billLines}
+        attached={attached}
         mode={mode}
         linePayments={linePayments}
         previewItem={previewItem}
@@ -389,7 +489,7 @@ export default function PosCart({
                 Current order
               </p>
               <p className="truncate text-[10px] text-muted-foreground sm:text-[11px]">
-                {cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)}{" "}
+                {itemCount}{" "}
                 items · {modeLabel(mode)}
               </p>
             </div>
@@ -438,7 +538,8 @@ export default function PosCart({
         <div
           className={`flex-1 overflow-y-auto px-3 py-2 ${cart.length ? "min-h-[22vh] sm:min-h-0" : "min-h-[160px]"}`}
         >
-          {cart.length === 0 ? (
+          <AttachedResources resources={attached} onRemove={onRemove} disabled={controlsDisabled} />
+          {billLines.length === 0 ? (
             <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-6 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-300">
                 <ReceiptText className="h-6 w-6" />
@@ -452,7 +553,7 @@ export default function PosCart({
             </div>
           ) : (
             <div className="space-y-1.5">
-              {cart.map((item, index) => (
+              {billLines.map((item, index) => (
                 <CartLine
                   key={`${item.lineId}-${index}`}
                   item={item}
@@ -484,6 +585,8 @@ export default function PosCart({
               topUpDue={topUpDue}
             />
 
+            <PaymentHistory lines={history} due={isTopUp ? Number(topUpDue || 0) : bill?.amountDue || 0} />
+
             <div
               className={`border-t border-border px-3 ${alreadyPaid && !isTopUp && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 sm:space-y-2 sm:pb-3"}`}
             >
@@ -499,54 +602,11 @@ export default function PosCart({
                   charging={charging}
                   chargeButton={chargeButton}
                 />
+              ) : isCancelledDraft ? (
+                <PaymentPanel {...panelProps} />
               ) : (
-                <PaymentPanel
-                  cart={cart}
-                  splitPayments={splitPayments}
-                  splitTotal={splitTotal}
-                  splitMismatch={splitMismatch}
-                  chargeAmount={chargeAmount}
-                  onOpenSplit={onOpenSplit}
-                  onClearSplit={onClearSplit}
-                  onOpenInvoice={onOpenInvoice}
-                  membershipFeatureEnabled={membershipFeatureEnabled}
-                  walletFeatureEnabled={walletFeatureEnabled}
-                  membership={membership}
-                  membershipAvailable={membershipAvailable}
-                  membershipCredit={membershipCredit}
-                  membershipShort={membershipShort}
-                  membershipReason={membershipReason}
-                  membershipPart={membershipPart}
-                  membershipRest={membershipRest}
-                  restMethod={restMethod}
-                  onRestMethodChange={setRestMethod}
-                  walletInfo={walletInfo}
-                  walletShort={walletShort}
-                  paymentMode={paymentMode}
-                  onPaymentModeChange={onPaymentModeChange}
-                  chargedMode={chargedMode}
-                  alreadyPaid={alreadyPaid}
-                  isTopUp={isTopUp}
-                  isCancelledDraft={isCancelledDraft}
-                  cancelledTookMoney={cancelledTookMoney}
-                  lockEdits={lockEdits}
-                  controlsDisabled={controlsDisabled}
-                  busy={busy}
-                  charging={charging}
-                  orderId={orderId}
-                  paymentScreenshot={paymentScreenshot}
-                  setProofOpen={setProofOpen}
-                  suggestions={suggestions}
-                  exactCash={exactCash}
-                  tender={tender}
-                  onTenderChange={onTenderChange}
-                  change={change}
-                />
+                <div className="hidden lg:block">{collectButton}</div>
               )}
-
-              {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
-                <div className="hidden lg:block">{chargeButton}</div>
-              ) : null}
 
               {isCancelledDraft ? (
                 <>
@@ -569,13 +629,6 @@ export default function PosCart({
 
       {cart.length > 0 && (!alreadyPaid || isTopUp) && !isCancelledDraft ? (
         <div className="shrink-0 border-t border-border bg-card px-3 pb-2 pt-2 shadow-none lg:hidden">
-          {change > 0 && (
-            <div className="mb-1.5 flex items-center justify-between rounded-lg bg-success-surface px-2 py-1 text-[10px] font-bold text-success">
-              <span>Change</span>
-              <span>{inr(change)}</span>
-            </div>
-          )}
-
           <div className="flex items-stretch gap-2">
             <button
               type="button"
@@ -587,10 +640,24 @@ export default function PosCart({
             >
               <LayoutGrid className="h-4 w-4" />
             </button>
-            <div className="min-w-0 flex-1">{chargeButton}</div>
+            <div className="min-w-0 flex-1">{collectButton}</div>
           </div>
         </div>
       ) : null}
+
+      <PaymentScreen
+        {...panelProps}
+        /* Steps aside for the split and proof dialogs, which sit below it. */
+        open={payOpen && collectable && !splitDialogOpen && !proofOpen}
+        onClose={() => setPayOpen(false)}
+        customerName={customer?.name || customer?.phone}
+        itemCount={itemCount}
+        membershipDiscount={membershipTender ? Number(pricing.membershipDiscount || 0) : 0}
+        loading={accountsLoading}
+        membershipChoices={membershipChoices}
+        onMembershipChange={onMembershipChange}
+        chargeButton={chargeButton}
+      />
 
       <PaymentProofDialog
         proofOpen={proofOpen}

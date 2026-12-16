@@ -40,6 +40,7 @@ export function useDraftPayload({
   setSuccess,
   setCustomer,
   setMembership,
+  membership,
   setWalletInfo,
   setManualDiscount,
   setTaxRate,
@@ -109,6 +110,7 @@ export function useDraftPayload({
         manualDiscount,
         taxRate,
         applyMembership: membershipTender,
+        ...(membershipTender && membership ? { membershipId: membership.id } : {}),
         businessDate: localBusinessDate(),
         outletId: outletId && outletId !== "all" ? outletId : null,
         /*
@@ -141,6 +143,7 @@ export function useDraftPayload({
       manualDiscount,
       taxRate,
       membershipTender,
+      membership?.id,
       outletId,
       canAssignStaff,
       assignedStaffId,

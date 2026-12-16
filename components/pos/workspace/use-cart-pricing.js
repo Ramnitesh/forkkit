@@ -1,5 +1,6 @@
 "use client";
 
+import { orderBalanceDue } from "@/lib/payments/order-payments";
 import { pointsValueOf } from "@/lib/payments/points-value";
 import { useMemo, useEffect, useCallback } from "react";
 import { supportsDelivery } from "@/lib/business/business-capabilities";
@@ -37,6 +38,7 @@ export function useCartPricing({
   refreshTimer,
   cartRef,
   setCart,
+  membership,
 }) {
   const deliveryFee =
     mode === "delivery" ? Number(tenant?.deliveryFee || 0) : 0;
@@ -63,6 +65,7 @@ export function useCartPricing({
         excludeOrderId: draft?.id || null,
         customerId: customer?.id || null,
         applyMembership: membershipTender,
+        membershipId: membershipTender ? membership?.id : null,
         manualDiscount,
         taxRate,
         mode,
@@ -75,6 +78,7 @@ export function useCartPricing({
       draft?.id,
       customer?.id,
       membershipTender,
+      membership?.id,
       manualDiscount,
       taxRate,
       mode,
@@ -101,6 +105,7 @@ export function useCartPricing({
           excludeOrderId: draft?.id || null,
           customerId: customer?.id || null,
           applyMembership: membershipTender,
+          ...(membershipTender && membership ? { membershipId: membership.id } : {}),
           manualDiscount,
           taxRate,
           mode,
@@ -120,6 +125,12 @@ export function useCartPricing({
     };
   }, [quoteKey]);
 
+  /* A collected bill keeps the discount it was billed with, whatever method is selected now. */
+  const settledDiscount =
+    draft && String(draft.paymentStatus || "") === "paid" && orderBalanceDue(draft) <= 0.01
+      ? Number(draft.membershipDiscount || 0)
+      : 0;
+
   const pricing = useMemo(
     () => ({
       ...computeCartPricing({
@@ -127,7 +138,7 @@ export function useCartPricing({
         deliveryFee,
         membershipDiscount: membershipTender
           ? Number(quote?.membershipDiscount || 0)
-          : 0,
+          : settledDiscount,
         manualDiscount,
         taxRate,
       }),
@@ -140,6 +151,7 @@ export function useCartPricing({
       deliveryFee,
       membershipTender,
       quote?.membershipDiscount,
+      settledDiscount,
       manualDiscount,
       taxRate,
     ],

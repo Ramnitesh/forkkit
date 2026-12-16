@@ -25,3 +25,31 @@ test("a paid or cancelled order has nothing due", () => {
   assert.equal(getOrderBill({ total: 500, paymentStatus: "paid" }).amountDue, 0);
   assert.equal(getOrderBill({ total: 500, status: "cancelled" }).amountDue, 0);
 });
+
+test("each recorded payment is its own history line", () => {
+  const bill = getOrderBill({
+    total: 500,
+    paymentStatus: "paid",
+    paymentAmount: 500,
+    payments: [{ method: "cash", amount: 200 }, { method: "upi", amount: 300 }],
+  });
+  assert.deepEqual(
+    bill.payments.map((line) => [line.label, line.amount]),
+    [["Paid by Cash", 200], ["Paid by UPI", 300]],
+  );
+});
+
+test("money with no recorded row still shows", () => {
+  const bill = getOrderBill({
+    total: 500,
+    paymentStatus: "paid",
+    paymentAmount: 500,
+    payments: [{ method: "upi", amount: 100 }],
+  });
+  assert.deepEqual(values(bill.payments), { paid: 400, "paid-0": 100 });
+});
+
+test("items added after payment are still owed", () => {
+  assert.equal(getOrderBill({ total: 500, paymentStatus: "paid", paymentAmount: 300 }).amountDue, 200);
+  assert.equal(getOrderBill({ total: 500, paymentStatus: "paid", paymentAmount: 500 }).amountDue, 0);
+});

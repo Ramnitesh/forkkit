@@ -52,13 +52,13 @@ export default function PaymentMethodGrid({
               key={method.id}
               href={featureDetailsHref(help.featureKey)}
               title={`See how ${help.label} helps`}
-              className="flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-amber-300 bg-amber-50 text-[8px] font-semibold text-amber-700 transition hover:border-amber-400 hover:bg-amber-100 sm:text-[9px]"
+              className="flex h-16 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-amber-300 bg-amber-50 text-[10px] font-semibold sm:text-[11px] text-amber-700 transition hover:border-amber-400 hover:bg-amber-100"
             >
               <span className="relative flex items-center justify-center">
-                <Icon className="h-3.5 w-3.5 opacity-50" />
+                <Icon className="h-4 w-4 opacity-50" />
                 <Lock className="absolute -bottom-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-amber-50" />
               </span>
-              <span className="w-full truncate px-0.5 text-center">
+              <span className="w-full truncate text-center">
                 {method.label}
               </span>
             </Link>
@@ -102,7 +102,7 @@ export default function PaymentMethodGrid({
             type="button"
             disabled={disabled}
             onClick={() => onPaymentModeChange(method.id)}
-            className={`flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg border text-[8px] font-semibold transition sm:text-[9px] ${
+            className={`flex h-16 flex-col items-center justify-center gap-0.5 rounded-lg border text-[10px] font-semibold sm:text-[11px] transition ${
               active
                 ? isCancelledDraft
                   ? "border-info/20 bg-info-surface text-info"
@@ -112,8 +112,8 @@ export default function PaymentMethodGrid({
                 : "border-border bg-card text-muted-foreground hover:border-primary/20"
             } ${stripLocked ? "disabled:opacity-35" : ""} disabled:cursor-not-allowed`}
           >
-            <Icon className="h-3.5 w-3.5" />
-            <span className="w-full truncate px-0.5 text-center">
+            <Icon className="h-4 w-4" />
+            <span className="w-full truncate text-center">
               {method.label}
             </span>
             {method.id === "membership" && membership

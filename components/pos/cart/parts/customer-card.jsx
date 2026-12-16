@@ -40,10 +40,8 @@ export default function CustomerCard({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <p className="truncate text-xs font-semibold leading-tight text-foreground">
-                  {customer.name || "Customer"} {" · "}
-                  {customer.name &&
-                    walletInfo &&
-                    Number(walletInfo.points || 0) + " pts"}
+                  {customer.name || "Customer"}
+                  {customer.name && walletInfo ? ` · ${Number(walletInfo.points || 0)} pts` : ""}
                 </p>
 
                 {customer.points !== undefined && (

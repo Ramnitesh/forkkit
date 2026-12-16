@@ -29,6 +29,11 @@ export function RegisterPanes({
   paidBill,
   customer,
   membership,
+  memberships,
+  setMembershipChoice,
+  loadAccounts,
+  accountsLoading,
+  splitOpen,
   walletInfo,
   modules,
   membershipTender,
@@ -110,6 +115,11 @@ export function RegisterPanes({
         paidBill={paidBill}
         customer={customer}
         membership={membership}
+        memberships={memberships}
+        setMembershipChoice={setMembershipChoice}
+        loadAccounts={loadAccounts}
+        accountsLoading={accountsLoading}
+        splitOpen={splitOpen}
         walletInfo={walletInfo}
         modules={modules}
         membershipTender={membershipTender}

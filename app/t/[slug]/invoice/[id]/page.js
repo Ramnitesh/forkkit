@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { safeInvoiceReturnTo } from "@/lib/orders/invoice-share";
+import { billableItems } from "@/lib/orders/order-items";
 import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
 import UpiPayButton from "@/components/payment/upi-pay-button";
 
@@ -370,11 +371,11 @@ export default function CustomerInvoicePage() {
 
   const { invoice, tenant, settlement } = data;
 
-  const itemQuantity = (invoice.items || []).reduce(
+  const itemQuantity = billableItems(invoice.items).reduce(
     (sum, item) => sum + Number(item.qty || 0),
     0,
   );
-  const itemCount = (invoice.items || []).length;
+  const itemCount = billableItems(invoice.items).length;
   const walletDeducted = Number(settlement?.wallet?.deducted || 0);
   const membershipDeducted = Number(settlement?.membership?.deducted || 0);
   const separatelyPaid = Number(settlement?.paymentAmount || 0);
@@ -581,7 +582,7 @@ export default function CustomerInvoicePage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-dashed divide-neutral-300">
-            {(invoice.items || []).map((item, index) => (
+            {billableItems(invoice.items).map((item, index) => (
               <tr key={index}>
                 <td className="break-words py-2 pr-1 font-sans font-bold text-neutral-950">
                   <span className="inline-flex flex-wrap items-center gap-1.5">

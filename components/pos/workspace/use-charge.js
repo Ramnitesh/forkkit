@@ -477,6 +477,9 @@ export function useCharge({
             walletPot: paymentMode,
             paymentSource: paymentMode,
             paymentType: paymentMode,
+            ...(paymentMode === "membership" && membership
+              ? { membershipId: membership.id, applyMembership: true }
+              : {}),
           }
         : {
             payments,
@@ -590,6 +593,7 @@ export function useCharge({
     paymentMode,
     pricing.total,
     tender,
+    membership?.id,
     membership?.remaining,
     membership?.coveredProductIds,
     walletInfo?.balance,

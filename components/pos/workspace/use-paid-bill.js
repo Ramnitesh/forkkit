@@ -1,7 +1,6 @@
 "use client";
 
 import { payableTotal } from "@/lib/payments/points-value";
-import { getOrderBill } from "@/lib/payments/order-bill";
 import { useMemo } from "react";
 import { orderBalanceDue, orderPaidTotal, orderLinePaymentStates } from "@/lib/payments/order-payments";
 import { cartLineFromOrderItem, firstImageUrl } from "@/components/pos/shared/pos-utils";
@@ -243,7 +242,6 @@ export function usePaidBill({
       manualDiscount: Number(paidBill.manualDiscount || 0),
       taxAmount: Number(paidBill.taxAmount || 0),
       total: Number(paidBill.total || 0),
-      settled: getOrderBill(paidBill).payments.filter((line) => line.key !== "paid"),
     };
   }, [paidBill, pricing]);
 

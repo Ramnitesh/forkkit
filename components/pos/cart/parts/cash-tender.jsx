@@ -16,13 +16,13 @@ export default function CashTender({
   return (
     paymentMode === "cash" && !isCancelledDraft ? (
       <div className="space-y-1 sm:space-y-1.5">
-        <div className="hidden gap-1 sm:flex">
+        <div className="flex gap-1">
           {suggestions.map((amount) => (
             <button
               key={amount}
               type="button"
               onClick={() => onTenderChange(String(amount))}
-              className={`flex-1 rounded-md border px-1 py-1 text-[9px] font-semibold transition ${
+              className={`flex-1 rounded-md border px-1 py-2 text-xs font-semibold transition ${
                 Number(tender) === amount ||
                 (tender === "" && amount === exactCash)
                   ? "border-primary/30 bg-primary/5 text-primary"
@@ -44,11 +44,11 @@ export default function CashTender({
             onChange={(event) =>
               onTenderChange(event.target.value)
             }
-            className="h-8 rounded-lg text-xs"
+            className="h-11 rounded-lg text-sm"
             placeholder="Cash received"
           />
           {change > 0 && (
-            <span className="whitespace-nowrap rounded-lg bg-success-surface px-2 py-1.5 text-[10px] font-bold text-success">
+            <span className="whitespace-nowrap rounded-lg bg-success-surface px-2 py-1.5 text-xs font-bold text-success">
               Change {inr(change)}
             </span>
           )}

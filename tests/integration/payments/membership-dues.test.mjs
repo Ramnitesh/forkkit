@@ -24,6 +24,8 @@ const { getAccountMemberships } = await import("../../../lib/growth/membership-a
 const { membershipPayableForOrder } = await import("../../../lib/growth/membership-discount.js");
 const { getMembershipUsageDetail } = await import("../../../lib/growth/membership-shared-runs.js");
 const { linkWalletEntries } = await import("../../../lib/growth/membership-wallet-link.js");
+const { applyMembershipDiscount } = await import("../../../lib/growth/membership-discount.js");
+const { getCounterMemberships } = await import("../../../lib/growth/membership-counter.js");
 const { getLoyaltySettings } = await import("../../../lib/growth/wallet.js");
 const { enrollCustomerInPlan, collectMembershipDue, deleteMembership, cleanupDuplicateEnrollments } = await import(
   "../../../lib/growth/membership-enrollment.js"
@@ -379,4 +381,26 @@ test("old entries are linked only when there is no doubt which membership", asyn
   assert.equal(await linked(atEnrolment), first.membership.id);
   assert.equal(await linked(unrelated), null);
   assert.ok(second.membership.id);
+});
+
+/* ---------- choosing at the counter ---------- */
+
+test("the counter lists every usable membership and the chosen one is applied", async () => {
+  const { enroll, tenantId, customerId } = await setup();
+  const first = await enroll();
+  const second = await enroll();
+
+  const listed = await getCounterMemberships(tenantId, customerId);
+  assert.deepEqual(listed.map((m) => m.id).sort(), [first.membership.id, second.membership.id].sort());
+
+  const items = [{ productId: "coffee", qty: 1, unitPrice: 100 }];
+  for (const membershipId of [first.membership.id, second.membership.id]) {
+    const applied = await applyMembershipDiscount({ tenantId, customerId, items, applyMembership: true, membershipId });
+    assert.equal(applied.membershipId, membershipId);
+  }
+
+  const other = await setup();
+  const foreign = await other.enroll();
+  const refused = await applyMembershipDiscount({ tenantId, customerId, items, applyMembership: true, membershipId: foreign.membership.id });
+  assert.equal(refused.membershipId, null);
 });

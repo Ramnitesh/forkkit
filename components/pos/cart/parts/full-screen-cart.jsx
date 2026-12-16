@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { resolveProductMessage } from "@/lib/messaging/product-message";
 import { modeLabel } from "./cart-helpers";
 import CartLine from "./cart-line";
+import AttachedResources from "./attached-resources";
 import ItemPreviewDialog from "./item-preview-dialog";
 
 /* The bill on its own, covering the whole screen. */
 export default function FullScreenCart({
   tenant,
   cart,
+  attached,
   mode,
   linePayments,
   previewItem,
@@ -70,6 +72,7 @@ export default function FullScreenCart({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
+        <AttachedResources resources={attached} onRemove={onRemove} disabled={controlsDisabled} />
         {cart.length === 0 ? (
           <div className="flex h-full min-h-[200px] flex-col items-center justify-center px-6 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-300">

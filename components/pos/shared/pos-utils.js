@@ -105,9 +105,9 @@ export function cartLineFromProduct(product, options = {}) {
 /*
  * A resource is bookable rather than a catalog product, but on the
  * register it is also a billable line when the owner has given it a
- * price. Zero-priced resources are still added - a booking/appointment
- * always needs its table/room/chair attached, even when that resource
- * itself does not add to the bill.
+ * price. A zero-priced one is still carried in the cart state, because a
+ * booking/appointment needs its table/room/chair attached, but it is shown
+ * as attached rather than as a line on the bill (`isFreeResourceLine`).
  */
 export function cartLineFromResource(resource) {
   return {
@@ -122,6 +122,10 @@ export function cartLineFromResource(resource) {
     image: firstImageUrl(resource.images),
     _resource: true,
   };
+}
+
+export function isFreeResourceLine(item) {
+  return Boolean(item?._resource) && !(Number(item.unitPrice || 0) > 0);
 }
 
 /* The distinct resources currently carried by the cart's resource lines. */

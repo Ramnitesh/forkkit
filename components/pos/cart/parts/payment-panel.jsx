@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import PaymentMethodGrid from "./payment-method-grid";
 import CashTender from "./cash-tender";
+import UpiDetails from "./upi-details";
 
 /* Choosing how to collect an unpaid bill. */
 export default function PaymentPanel({
@@ -42,6 +43,7 @@ export default function PaymentPanel({
   isTopUp,
   isCancelledDraft,
   cancelledTookMoney,
+  membershipChoices,
   lockEdits,
   controlsDisabled,
   busy,
@@ -54,7 +56,22 @@ export default function PaymentPanel({
   tender,
   onTenderChange,
   change,
+  upi,
 }) {
+  /* How much of this bill is about to be collected over UPI. */
+  let upiAmount = 0;
+  if ((!alreadyPaid || isTopUp) && !isCancelledDraft) {
+    if (splitPayments?.length > 0) {
+      upiAmount = splitPayments
+        .filter((payment) => payment.method === "upi")
+        .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    } else if (paymentMode === "upi") {
+      upiAmount = chargeAmount;
+    } else if (paymentMode === "membership" && membershipPart > 0 && restMethod === "upi") {
+      upiAmount = membershipRest;
+    }
+  }
+
   return (
     <>
       <div className="flex items-center justify-between">
@@ -66,7 +83,7 @@ export default function PaymentPanel({
               type="button"
               onClick={onClearSplit}
               disabled={controlsDisabled}
-              className="rounded-md border border-input bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-md border border-input bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Clear split
             </button>
@@ -80,7 +97,7 @@ export default function PaymentPanel({
             {splitPayments.map((payment, index) => (
               <div
                 key={`${payment.method}-${index}`}
-                className="flex items-center justify-between text-[10px]"
+                className="flex items-center justify-between text-xs"
               >
                 <span className="font-medium text-muted-foreground">
                   {paymentLabel(payment.method)}
@@ -98,7 +115,7 @@ export default function PaymentPanel({
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="h-8 rounded-lg text-[10px] font-semibold"
+                className="h-10 rounded-lg text-xs font-semibold"
                 onClick={onOpenInvoice}
                 disabled={
                   !cart.length || busy || charging || lockEdits
@@ -112,7 +129,7 @@ export default function PaymentPanel({
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="h-8 rounded-lg text-[10px] font-semibold"
+                className="h-10 rounded-lg text-xs font-semibold"
                 onClick={onOpenSplit}
                 disabled={
                   !cart.length || busy || charging || lockEdits
@@ -127,7 +144,7 @@ export default function PaymentPanel({
           {splitMismatch &&
           (!alreadyPaid || isTopUp) &&
           !isCancelledDraft ? (
-            <p className="mt-1.5 rounded-lg bg-danger-surface px-2 py-1 text-[9px] font-medium text-danger">
+            <p className="mt-1.5 rounded-lg bg-danger-surface px-2 py-1 text-xs font-medium text-danger">
               Split totals {inr(splitTotal)}. Update it to{" "}
               {inr(chargeAmount)}.
             </p>
@@ -151,12 +168,12 @@ export default function PaymentPanel({
           />
 
           {cancelledTookMoney ? (
-            <p className="flex items-center justify-center gap-1 rounded-lg bg-info-surface px-2 py-1.5 text-[9px] font-semibold text-info">
+            <p className="flex items-center justify-center gap-1 rounded-lg bg-info-surface px-2 py-1.5 text-xs font-semibold text-info">
               <RotateCcw className="h-3 w-3" />
               Payment refunded - money went back
             </p>
           ) : isCancelledDraft ? (
-            <p className="flex items-center justify-center gap-1 rounded-lg bg-muted px-2 py-1.5 text-[9px] font-semibold text-muted-foreground">
+            <p className="flex items-center justify-center gap-1 rounded-lg bg-muted px-2 py-1.5 text-xs font-semibold text-muted-foreground">
               <XCircle className="h-3 w-3" />
               Nothing to pay - no payment was taken
             </p>
@@ -169,17 +186,19 @@ export default function PaymentPanel({
               onClick={() => setProofOpen(true)}
               className="flex w-full items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-2 text-left transition hover:bg-emerald-50"
             >
-              <span className="flex items-center gap-2 text-[10px] font-semibold text-emerald-800">
+              <span className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
                 <ReceiptText className="h-3.5 w-3.5" />
                 UPI payment proof
               </span>
 
-              <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+              <span className="flex items-center gap-1 text-xs font-bold text-emerald-700">
                 {paymentScreenshot ? "View proof" : "Add proof"}
                 <Maximize2 className="h-3 w-3" />
               </span>
             </button>
           ) : null}
+
+          {membershipChoices}
 
           <CashTender
             paymentMode={paymentMode}
@@ -192,20 +211,20 @@ export default function PaymentPanel({
           />
 
           {paymentMode !== "membership" && membershipReason && (!alreadyPaid || isTopUp) ? (
-            <p className="rounded-lg bg-muted px-2 py-1.5 text-[9px] font-medium text-muted-foreground">
+            <p className="rounded-lg bg-muted px-2 py-1.5 text-xs font-medium text-muted-foreground">
               Membership unavailable: {membershipReason}.
             </p>
           ) : null}
 
           {paymentMode === "membership" && membershipShort ? (
-            <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
+            <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-xs font-medium text-danger">
               {membershipReason || "The membership can't pay for anything on this bill"}. Choose
               another method.
             </p>
           ) : null}
 
           {paymentMode === "wallet" && walletShort ? (
-            <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
+            <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-xs font-medium text-danger">
               Wallet balance is short by{" "}
               {inr(chargeAmount - Number(walletInfo?.balance || 0))}
               . Use split payment or another method.
@@ -213,7 +232,7 @@ export default function PaymentPanel({
           ) : null}
 
           {paymentMode === "membership" && membership ? (
-            <div className="rounded-lg border border-success/20 bg-success-surface px-2 py-1.5 text-[9px] text-success">
+            <div className="rounded-lg border border-success/20 bg-success-surface px-2 py-1.5 text-xs text-success">
               <div className="flex items-center justify-between">
                 <span className="font-semibold">Membership</span>
                 <span className="font-bold">
@@ -233,7 +252,7 @@ export default function PaymentPanel({
                         onClick={() => onRestMethodChange(method)}
                         aria-pressed={restMethod === method}
                         disabled={controlsDisabled}
-                        className={`h-8 rounded-md border text-[10px] font-semibold ${
+                        className={`h-10 rounded-lg border text-xs font-semibold ${
                           restMethod === method
                             ? "border-primary/30 bg-primary/5 text-primary"
                             : "border-border bg-card text-muted-foreground"
@@ -249,14 +268,14 @@ export default function PaymentPanel({
           ) : null}
 
           {paymentMode === "wallet" && walletInfo ? (
-            <div className="rounded-lg border border-info/20 bg-info-surface px-2 py-1.5 text-[9px] text-info">
+            <div className="rounded-lg border border-info/20 bg-info-surface px-2 py-1.5 text-xs text-info">
               <div className="flex items-center justify-between">
                 <span className="font-semibold">Wallet</span>
                 <span className="font-bold">
                   {inr(walletInfo.balance || 0)} balance
                 </span>
               </div>
-              <div className="mt-0.5 text-[8px]">
+              <div className="mt-0.5 text-xs">
                 Points: {Number(walletInfo.points || 0)}
               </div>
             </div>
@@ -264,12 +283,14 @@ export default function PaymentPanel({
         </>
       )}
 
+      {upiAmount > 0 ? <UpiDetails upi={upi} amount={upiAmount} /> : null}
+
       {(!alreadyPaid || isTopUp) && !isCancelledDraft ? (
         <button
           type="button"
           onClick={onOpenSplit}
           disabled={controlsDisabled}
-          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-input bg-secondary py-1.5 text-[9px] font-semibold text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-input bg-secondary py-3 text-xs font-semibold text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Split className="h-3 w-3" />
           Split payment

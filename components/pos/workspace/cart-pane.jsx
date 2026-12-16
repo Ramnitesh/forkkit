@@ -14,6 +14,11 @@ export function CartPane({
   paidBill,
   customer,
   membership,
+  memberships,
+  setMembershipChoice,
+  loadAccounts,
+  accountsLoading,
+  splitOpen,
   walletInfo,
   modules,
   membershipTender,
@@ -72,6 +77,11 @@ export function CartPane({
           showingPaidBill && !draft ? paidBill?.customer || null : customer
         }
         membership={membership}
+        memberships={memberships}
+        onMembershipChange={setMembershipChoice}
+        onOpenPayment={() => loadAccounts(customer?.id)}
+        accountsLoading={accountsLoading}
+        splitDialogOpen={splitOpen}
         walletInfo={walletInfo}
         membershipFeatureEnabled={modules.includes("membership")}
         walletFeatureEnabled={modules.includes("customerWallet")}
@@ -117,6 +127,7 @@ export function CartPane({
         collectedAmount={showingPaidBill ? 0 : paidAmount}
         linePayments={showingPaidBill ? null : linePayments}
         chargedMode={chargedMode}
+        paymentRecord={showingPaidBill ? paidBill : draft}
         paymentType={
           draft?.paymentType ||
           paidBill?.paymentType ||

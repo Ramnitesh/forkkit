@@ -3,6 +3,8 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { kindForMode, canonicalStatusKey } from "@/lib/orders/order-status-config";
 import { canEditRecord } from "@/lib/orders/order-status";
+import { rankMemberships } from "@/lib/growth/membership-choice";
+import { orderItemsFromCart } from "@/components/pos/shared/pos-utils";
 import { DEFAULT_TAX_RATE, orderEditSnapshot, cartSnapshot } from "./helpers";
 
 /* The register's own state and what counts as an unsaved edit. */
@@ -15,7 +17,14 @@ export function useRegisterState({ posConfig, loadOrderId, heldOrders, readOnlyO
 
   const [customer, setCustomer] = useState(null);
 
-  const [membership, setMembership] = useState(null);
+  /* The customer's usable memberships, and the one picked at the counter. */
+  const [memberships, setMemberships] = useState([]);
+  const [membershipChoice, setMembershipChoice] = useState(null);
+  /* Every caller clears: a new bill or a different customer. */
+  const setMembership = useCallback(() => {
+    setMemberships([]);
+    setMembershipChoice(null);
+  }, []);
 
   const [walletInfo, setWalletInfo] = useState(null);
 
@@ -39,6 +48,17 @@ export function useRegisterState({ posConfig, loadOrderId, heldOrders, readOnlyO
    * does - the title stays "Update Order Status" either way.
    */
   const statusKind = kindForMode(draft?.mode || mode);
+
+  /* The pick, else the one on the open record, else the best for this cart. */
+  const membership = useMemo(() => {
+    const wanted = membershipChoice || draft?.membershipId;
+
+    return (
+      memberships.find((item) => item.id === wanted) ||
+      rankMemberships(memberships, orderItemsFromCart(cart))[0]?.membership ||
+      null
+    );
+  }, [memberships, membershipChoice, draft?.membershipId, cart]);
 
   /*
    * The record currently open in the register is not a bill waiting to be
@@ -241,6 +261,9 @@ export function useRegisterState({ posConfig, loadOrderId, heldOrders, readOnlyO
     setCustomer,
     membership,
     setMembership,
+    memberships,
+    setMemberships,
+    setMembershipChoice,
     walletInfo,
     setWalletInfo,
     manualDiscount,

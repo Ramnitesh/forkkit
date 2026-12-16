@@ -1,5 +1,6 @@
 "use client";
 
+import PaymentBreakdown from "./payment-breakdown";
 import { ChevronRight, CalendarClock, } from "lucide-react";
 import { stageKeyForStatus } from "@/lib/orders/order-status-config";
 import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
@@ -123,6 +124,9 @@ export function OrderCards({
                       }`}
                     >
                       {paymentLabel}
+                    </span>
+                    <span className="text-right">
+                      <PaymentBreakdown order={o} />
                     </span>
                   </div>
                 </div>

@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useCallback } from "react";
-import { lookupMembership } from "@/lib/pos/api";
+import { useRef, useState, useCallback } from "react";
+import { apiJson, lookupMembership } from "@/lib/pos/api";
 
 /* The bill's customer, with their wallet and membership. */
-export function usePosCustomer({ setCustomer, setMembership, setWalletInfo, setPaymentMode }) {
+export function usePosCustomer({ setCustomer, setMembership, setMemberships, setWalletInfo, setPaymentMode }) {
   const customerRequest = useRef(0);
 
   /*
@@ -16,42 +16,38 @@ export function usePosCustomer({ setCustomer, setMembership, setWalletInfo, setP
    */
   const modulesRef = useRef([]);
 
-  const selectCustomer = useCallback(async (nextCustomer) => {
-    const requestId = customerRequest.current + 1;
-    customerRequest.current = requestId;
+  const [accountsLoading, setAccountsLoading] = useState(false);
+
+  /* Picking a customer loads nothing: the payment screen asks when it opens. */
+  const selectCustomer = useCallback((nextCustomer) => {
+    customerRequest.current += 1;
 
     setCustomer(nextCustomer);
     setMembership(null);
     setWalletInfo(null);
+    setAccountsLoading(false);
+  }, []);
 
-    if (nextCustomer?.id) {
-      try {
-        const token =
-          typeof window !== "undefined"
-            ? localStorage.getItem("indocia-token")
-            : null;
-        const res = await fetch(
-          `/api/business/customers/${nextCustomer.id}/wallet`,
-          {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          },
-        );
-        if (res.ok) {
-          const data = await res.json();
-          if (requestId === customerRequest.current) {
-            setWalletInfo(data.wallet || data);
-          }
-        }
-      } catch {}
-    }
+  /* Wallet and memberships, fresh each time a bill is about to be collected. */
+  const loadAccounts = useCallback(async (customerId) => {
+    if (!customerId) return;
 
-    if (!nextCustomer?.id || !modulesRef.current.includes("membership")) return;
+    const requestId = customerRequest.current;
+    const current = () => requestId === customerRequest.current;
 
-    const result = await lookupMembership(nextCustomer.id);
+    setAccountsLoading(true);
 
-    if (requestId === customerRequest.current && result?.membership) {
-      setMembership(result.membership);
-    }
+    const wallet = apiJson(`/api/business/customers/${customerId}/wallet`)
+      .then((data) => current() && setWalletInfo(data.wallet || data))
+      .catch(() => {});
+
+    const membership = modulesRef.current.includes("membership")
+      ? lookupMembership(customerId).then((result) => current() && setMemberships(result?.memberships || []))
+      : null;
+
+    await Promise.all([wallet, membership]);
+
+    if (current()) setAccountsLoading(false);
   }, []);
 
   const clearCustomer = useCallback(() => {
@@ -62,5 +58,5 @@ export function usePosCustomer({ setCustomer, setMembership, setWalletInfo, setP
     setPaymentMode("cash");
   }, []);
 
-  return { customerRequest, modulesRef, selectCustomer, clearCustomer };
+  return { customerRequest, modulesRef, selectCustomer, clearCustomer, loadAccounts, accountsLoading };
 }

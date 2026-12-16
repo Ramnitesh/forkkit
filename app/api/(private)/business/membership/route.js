@@ -1,11 +1,9 @@
 import { getDb } from "@/lib/core/mongodb";
 
+import { getCounterMemberships } from "@/lib/growth/membership-counter";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import {
-  getActiveCustomerMembership,
-  coveredProducts,
-  itemUsageCounts,
   enrollCustomerInPlan,
   cleanupDuplicateEnrollments,
   collectMembershipDue,
@@ -14,7 +12,7 @@ import {
   createSharedRun,
   topUpShare,
 } from "@/lib/growth/membership";
-import { amountDueSql, creditLeft, creditLeftSql, groupDueSql, paidAmount } from "@/lib/growth/membership-balance";
+import { amountDueSql, creditLeftSql, groupDueSql } from "@/lib/growth/membership-balance";
 import { cancelSharedRun, deleteSharedRun, withdrawShare } from "@/lib/growth/membership-shared-actions";
 import {
   GROUP_NAME_TAKEN,
@@ -98,38 +96,12 @@ export async function GET(request) {
     const quickCustomerId = searchParams.get("customerId");
 
     if (quickCustomerId) {
-      const membership = await getActiveCustomerMembership(
-        user.tenantId,
-        quickCustomerId,
-      );
-
-      /* What the plan covers, so the counter can offer it only where it can pay. */
-      const covered = membership ? await coveredProducts(user.tenantId, membership) : null;
-      const maxUses = Math.max(0, Number(membership?.maxUsesPerMembership || 0));
-      const maxUsesPerItem = Math.max(0, Number(membership?.maxUsesPerItem || 0));
-      const itemUses = maxUsesPerItem ? await itemUsageCounts(db, membership.id) : {};
+      const memberships = await getCounterMemberships(user.tenantId, quickCustomerId);
 
       return json({
         customerId: quickCustomerId,
-        membership: membership
-          ? {
-              id: membership.id,
-              planId: membership.planId,
-              planName: membership.planName,
-              discountPercent: Number(membership.discountPercent || 0),
-              paid: paidAmount(membership),
-              remaining: creditLeft(membership),
-              sharedRunId: membership.sharedRunId || null,
-              isShared: Boolean(membership.sharedRunId),
-              contributed: Number(membership.pricePaid || 0),
-              coveredProductIds: covered ? covered.map((item) => String(item.id)) : null,
-              maxUsesPerItem,
-              itemUses,
-              usesRemaining: maxUses
-                ? Math.max(0, maxUses - Number(membership.usesCount || 0))
-                : null,
-            }
-          : null,
+        membership: memberships[0] || null,
+        memberships,
       });
     }
 

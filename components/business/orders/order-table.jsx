@@ -8,6 +8,7 @@ import { STAGE_THEMES, DEFAULT_STAGE_THEME, getPaymentState } from "./stage-them
 import { formatRowTime, formatRowDate, inr } from "./format";
 import { getDurationMinutes } from "./booking-time";
 import RowActions from "@/components/common/row-actions";
+import PaymentBreakdown from "./payment-breakdown";
 import { orderRowActions } from "./order-row-actions";
 
 export function OrderTable({
@@ -225,6 +226,7 @@ export function OrderTable({
                       </span>
                     );
                   })()}
+                  <PaymentBreakdown order={o} />
                   {o.paymentScreenshot ? (
                     <a
                       href={o.paymentScreenshot}
