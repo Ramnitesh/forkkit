@@ -219,9 +219,6 @@ export default function MembershipUsageScreen({
           </StatusBadge>
           </div>
         </div>
-        <div className="border-t border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs text-muted-foreground sm:px-5 sm:text-sm">
-          Tap an entry to open the order.
-        </div>
       </Card>
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
