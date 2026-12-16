@@ -90,7 +90,6 @@ export async function POST(request, { params }) {
         params: {
           first_name: "there",
           order_ref: "TEST-1",
-          order_status: "a test message",
         },
         idempotencyKey: `test-${user.tenantId}-${Date.now()}`,
       });
