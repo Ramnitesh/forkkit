@@ -159,7 +159,14 @@ export default function PosCart({
    */
   useEffect(() => {
     if ((alreadyPaid && !isTopUp) || isCancelledDraft) {
-      if (chargedMode && paymentMode !== chargedMode) {
+      /*
+       * "membership" can only be selected once the membership is loaded:
+       * the register resets it to cash otherwise, and the two would loop.
+       * The strip highlights chargedMode on its own in the meantime.
+       */
+      const selectable = chargedMode !== "membership" || membershipAvailable;
+
+      if (chargedMode && selectable && paymentMode !== chargedMode) {
         onPaymentModeChange?.(chargedMode);
       }
 
@@ -176,6 +183,7 @@ export default function PosCart({
     chargedMode,
     paymentMode,
     onPaymentModeChange,
+    membershipAvailable,
   ]);
 
   const isUpiPaid =
