@@ -53,6 +53,7 @@ export function PinInput({
         </label>
         <button
           type="button"
+          tabIndex={-1}
           onClick={() => onVisibleChange(!visible)}
           disabled={disabled}
           aria-label={visible ? "Hide PIN" : "Show PIN"}
