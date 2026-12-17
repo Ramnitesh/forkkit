@@ -14,6 +14,7 @@ import StatusBadge, { statusTone } from "@/components/common/status-badge";
 import TenantUsersTab from "./TenantUsersTab";
 import TenantActivationHistoryTab from "./TenantActivationHistoryTab";
 import TenantFollowupTab from "./TenantFollowupTab";
+import TenantMessageTab from "./TenantMessageTab";
 import TenantAccessPanel from "./TenantAccessPanel";
 import TenantFeatureGrid from "./TenantFeatureGrid";
 import TenantActivityFeed from "./TenantActivityFeed";
@@ -37,6 +38,7 @@ const TABS = [
   { key: "users", label: "Users" },
   { key: "activations", label: "Feature Activation History" },
   { key: "followup", label: "Follow-up" },
+  { key: "message", label: "Send Message" },
   { key: "features", label: "Features" },
   { key: "access", label: "Access" },
   { key: "activity", label: "Activity" },
@@ -289,6 +291,10 @@ export default function TenantDetail({ tenantId }) {
 
             {tab === "activations" && (
               <TenantActivationHistoryTab activations={data?.featureActivations || []} />
+            )}
+
+            {tab === "message" && (
+              <TenantMessageTab tenant={data?.tenant} users={data?.users || []} />
             )}
 
             {tab === "followup" && <TenantFollowupTab tenantId={tenantId} />}
