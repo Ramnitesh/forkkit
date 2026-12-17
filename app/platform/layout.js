@@ -10,7 +10,6 @@ import {
   Store,
   Users,
   TicketPercent,
-  FileSpreadsheet,
   History,
   Sparkles,
   BadgeIndianRupee,
@@ -101,13 +100,6 @@ const menu = [
     icon: BarChart3,
     permission: "analytics",
     match: (pathname) => pathname.startsWith("/platform/analytics"),
-  },
-  {
-    label: "Bulk Data",
-    href: "/platform/bulk-data",
-    icon: FileSpreadsheet,
-    permission: "bulk_data",
-    match: (pathname) => pathname.startsWith("/platform/bulk-data"),
   },
   {
     label: "My Profile",

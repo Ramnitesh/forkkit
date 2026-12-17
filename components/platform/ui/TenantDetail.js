@@ -15,6 +15,7 @@ import TenantUsersTab from "./TenantUsersTab";
 import TenantActivationHistoryTab from "./TenantActivationHistoryTab";
 import TenantFollowupTab from "./TenantFollowupTab";
 import TenantMessageTab from "./TenantMessageTab";
+import BulkDataPanel from "@/components/platform/bulk-data/bulk-data-panel";
 import TenantAccessPanel from "./TenantAccessPanel";
 import TenantFeatureGrid from "./TenantFeatureGrid";
 import TenantActivityFeed from "./TenantActivityFeed";
@@ -39,6 +40,7 @@ const TABS = [
   { key: "activations", label: "Feature Activation History" },
   { key: "followup", label: "Follow-up" },
   { key: "message", label: "Send Message" },
+  { key: "bulk", label: "Bulk Data" },
   { key: "features", label: "Features" },
   { key: "access", label: "Access" },
   { key: "activity", label: "Activity" },
@@ -296,6 +298,8 @@ export default function TenantDetail({ tenantId }) {
             {tab === "message" && (
               <TenantMessageTab tenant={data?.tenant} users={data?.users || []} />
             )}
+
+            {tab === "bulk" && data?.tenant && <BulkDataPanel tenant={data.tenant} />}
 
             {tab === "followup" && <TenantFollowupTab tenantId={tenantId} />}
 

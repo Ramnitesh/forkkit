@@ -88,7 +88,7 @@ test("platform dialogs and tabs", async ({ page }) => {
   await page.goto("/platform/stores", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "View" }).first().click();
   await expect(page).toHaveURL(/\/platform\/stores\/[^/]+$/);
-  for (const tab of ["Overview", "Users", "Feature Activation History", "Follow-up", "Send Message", "Features", "Access", "Activity"]) {
+  for (const tab of ["Overview", "Users", "Feature Activation History", "Follow-up", "Send Message", "Bulk Data", "Features", "Access", "Activity"]) {
     await page.getByRole("tab", { name: tab }).click();
     await page.waitForLoadState("networkidle");
   }

@@ -21,10 +21,12 @@ export function BusinessPicker({
   selectedTenant,
   tenantDetails,
   downloadTemplate,
+  hideSelect = false,
 }) {
   return (
     <Card className="p-5 sm:p-6">
       <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
+        {!hideSelect && (
         <div className="space-y-2">
           <Label htmlFor="tenant-select">Select Business</Label>
 
@@ -45,6 +47,7 @@ export function BusinessPicker({
             </SelectContent>
           </Select>
         </div>
+        )}
 
         <div className="flex items-end justify-end">
           <Button
