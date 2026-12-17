@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 
 /*
@@ -19,14 +21,15 @@ export default function SelectField({ label, value, onChange, options, ariaLabel
           {label}
         </span>
       )}
+      <span className={cn("relative block", inline && "min-w-0 flex-1")}>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={ariaLabel || label}
         disabled={disabled}
         className={cn(
-          "w-full min-w-0 rounded-lg border border-border px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60",
-          form ? "h-10 bg-card" : "h-11 bg-muted font-medium",
+          "w-full min-w-0 appearance-none truncate rounded-lg border border-border pl-3 pr-9 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60",
+          form ? "h-10 bg-card" : "h-10 bg-muted font-medium",
         )}
       >
         {options.map(([optionValue, text]) => (
@@ -35,6 +38,8 @@ export default function SelectField({ label, value, onChange, options, ariaLabel
           </option>
         ))}
       </select>
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      </span>
     </label>
   );
 }

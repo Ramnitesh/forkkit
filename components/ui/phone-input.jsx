@@ -6,6 +6,7 @@ import {
   getCountryCallingCode,
   parsePhoneNumberFromString,
 } from "libphonenumber-js";
+import { ChevronDown } from "lucide-react";
 import { countryFromTimezone } from "@/lib/core/geo";
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
@@ -140,25 +141,37 @@ export function PhoneInput({
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(100px,3fr)_minmax(100px,7fr)] gap-2">
-      <select
-        aria-label="Country calling code"
-        autoComplete="tel-country-code"
-        className="h-10 w-full min-w-0 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-900 shadow-sm transition-[border-color,box-shadow] duration-150 outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 sm:px-2 sm:text-sm"
-        disabled={disabled}
-        onChange={(event) => updateCountry(event.target.value)}
-        value={country}
-      >
-        {countriesReady ? (
-          countries.map((item) => (
-            <option key={item.code} value={item.code}>
-              {item.name} (+{item.callingCode})
-            </option>
-          ))
-        ) : (
-          <option value="IN">India (+91)</option>
-        )}
-      </select>
+    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-2">
+      {/* The closed control shows a short "IN +91"; the invisible native select on top opens the full country list. */}
+      <div className="relative h-10 min-w-[5.5rem]">
+        <select
+          aria-label="Country calling code"
+          autoComplete="tel-country-code"
+          className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+          disabled={disabled}
+          onChange={(event) => updateCountry(event.target.value)}
+          value={country}
+        >
+          {countriesReady ? (
+            countries.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.name} (+{item.callingCode})
+              </option>
+            ))
+          ) : (
+            <option value="IN">India (+91)</option>
+          )}
+        </select>
+        <div
+          aria-hidden="true"
+          className={`flex h-full items-center justify-between gap-1.5 rounded-md border border-slate-200 bg-white pl-2.5 pr-2 text-sm text-slate-900 shadow-sm transition-[border-color,box-shadow] duration-150 peer-focus:border-[#111827] peer-focus:ring-2 peer-focus:ring-[#111827]/15 ${disabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : ""}`}
+        >
+          <span className="whitespace-nowrap">
+            {country} +{getCountryCallingCode(country)}
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+        </div>
+      </div>
       <input
         autoComplete={autoComplete}
         className={`h-10 w-full min-w-0 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-slate-400 focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-100 read-only:cursor-default read-only:bg-slate-50 ${className}`}
