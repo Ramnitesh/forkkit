@@ -50,7 +50,7 @@ test("platform dialogs and tabs", async ({ page }) => {
     await expect(dialog).toHaveCount(0);
   };
 
-  for (const [path, name] of [["/platform", "dashboard"], ["/platform/profile", "profile"], ["/platform/audit-log", "audit-log"], ["/platform/followups", "followups"], ["/platform/feature-requests", "feature-requests"], ["/platform/whatsapp", "whatsapp"]]) {
+  for (const [path, name] of [["/platform", "dashboard"], ["/platform/profile", "profile"], ["/platform/audit-log", "audit-log"], ["/platform/feature-requests", "feature-requests"], ["/platform/whatsapp", "whatsapp"]]) {
     await page.goto(path, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading").first()).toBeVisible();
   }
@@ -87,7 +87,8 @@ test("platform dialogs and tabs", async ({ page }) => {
 
   await page.goto("/platform/stores", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "View" }).first().click();
-  for (const tab of ["Overview", "Features", "Access", "Activity"]) {
+  await expect(page).toHaveURL(/\/platform\/stores\/[^/]+$/);
+  for (const tab of ["Overview", "Users", "Feature Activation History", "Follow-up", "Features", "Access", "Activity"]) {
     await page.getByRole("tab", { name: tab }).click();
     await page.waitForLoadState("networkidle");
   }
@@ -97,7 +98,7 @@ test("platform screens fit a phone", async ({ page }) => {
   await signInAdmin(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const tooWide = [];
-  for (const path of ["", "/stores", "/users", "/followups", "/team", "/whatsapp", "/features", "/feature-requests", "/partners", "/coupons", "/audit-log", "/analytics", "/bulk-data", "/profile"]) {
+  for (const path of ["", "/stores", "/users", "/team", "/whatsapp", "/features", "/feature-requests", "/partners", "/coupons", "/audit-log", "/analytics", "/bulk-data", "/profile"]) {
     await page.goto(`/platform${path}`, { waitUntil: "networkidle" });
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (extra > 0) tooWide.push(`/platform${path}: ${extra}px`);

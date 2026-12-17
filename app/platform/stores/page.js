@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import ErrorAlert from "@/components/common/error-alert";
@@ -8,7 +9,6 @@ import SearchInput from "@/components/common/search-input";
 import SelectField from "@/components/common/select-field";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import TenantsTable from "@/components/platform/ui/TenantsTable";
-import TenantModal from "@/components/platform/ui/TenantModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import { getTemplateLabel } from "@/lib/storefront/templates";
 import { getBusinessTypeLabel, getIndustryLabel } from "@/lib/business/industry-setup";
@@ -23,7 +23,7 @@ function businessTypeLabel(tenant) {
 
 export default function PlatformTenantsPage() {
   const [tenants, setTenants] = useState([]);
-  const [selectedTenant, setSelectedTenant] = useState(null);
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("recent");
   const [loading, setLoading] = useState(true);
@@ -122,18 +122,11 @@ export default function PlatformTenantsPage() {
 
       <TenantsTable
         tenants={pageRows}
-        onView={setSelectedTenant}
+        onView={(tenant) => router.push(`/platform/stores/${tenant.id}`)}
         loading={loading}
         pagination={pagination}
         searching={Boolean(search.trim())}
       />
-
-      {selectedTenant && (
-        <TenantModal
-          tenantId={selectedTenant.id}
-          onClose={() => setSelectedTenant(null)}
-        />
-      )}
     </main>
   );
 }

@@ -21,7 +21,6 @@ import {
   UserCircle,
   BarChart3,
   MessageCircle,
-  PhoneCall,
   Shield,
 } from "lucide-react";
 
@@ -46,13 +45,6 @@ const menu = [
     icon: Users,
     permission: "users",
     match: (pathname) => pathname.startsWith("/platform/users"),
-  },
-  {
-    label: "Follow-ups",
-    href: "/platform/followups",
-    icon: PhoneCall,
-    permission: "followups",
-    match: (pathname) => pathname.startsWith("/platform/followups"),
   },
   {
     label: "Team & Access",

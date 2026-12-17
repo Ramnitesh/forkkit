@@ -5,11 +5,15 @@ import FormField from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import Modal from "@/components/ui/modal";
 import StatusBadge, { statusTone } from "@/components/common/status-badge";
-import RoleBadge from "./RoleBadge";
+import TenantUsersTab from "./TenantUsersTab";
+import TenantActivationHistoryTab from "./TenantActivationHistoryTab";
+import TenantFollowupTab from "./TenantFollowupTab";
 import TenantAccessPanel from "./TenantAccessPanel";
 import TenantFeatureGrid from "./TenantFeatureGrid";
 import TenantActivityFeed from "./TenantActivityFeed";
@@ -30,6 +34,9 @@ import {
 
 const TABS = [
   { key: "overview", label: "Overview" },
+  { key: "users", label: "Users" },
+  { key: "activations", label: "Feature Activation History" },
+  { key: "followup", label: "Follow-up" },
   { key: "features", label: "Features" },
   { key: "access", label: "Access" },
   { key: "activity", label: "Activity" },
@@ -72,7 +79,7 @@ function setupDiffers(currentSetup, nextSetup, industry) {
   });
 }
 
-export default function TenantModal({ tenantId, onClose }) {
+export default function TenantDetail({ tenantId }) {
   const [data, setData] = useState(null);
 
   const [loading, setLoading] = useState(true);
@@ -226,35 +233,34 @@ export default function TenantModal({ tenantId, onClose }) {
 
   return (
     <>
-      <Modal
-        onClose={onClose}
-        title={data?.tenant?.name || (loading ? "Store Details" : "Unnamed Store")}
-        description={
-          data?.tenant?.slug ? (
-            <StoreSlugLink slug={data.tenant.slug} />
-          ) : (
-            "Store details and settings."
-          )
-        }
-        headerRight={
-          data?.tenant ? (
+      <div className="mb-6">
+        <Link href="/platform/stores" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" /> Back to stores
+        </Link>
+
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold text-foreground">
+              {data?.tenant?.name || (loading ? "Store Details" : "Unnamed Store")}
+            </h1>
+            <div className="mt-1 text-sm text-muted-foreground">
+              {data?.tenant?.slug ? <StoreSlugLink slug={data.tenant.slug} /> : "Store details and settings."}
+            </div>
+          </div>
+
+          {data?.tenant ? (
             <div className="flex flex-col items-end gap-2">
               {data.tenant.status === "suspended" && (
                 <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-danger-surface text-danger font-medium">
                   Access suspended
                 </span>
               )}
-
               <StatusBadge tone={statusTone(data.tenant.status || "active")} className="capitalize">{data.tenant.status || "active"}</StatusBadge>
             </div>
-          ) : null
-        }
-        footer={
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-        }
-      >
+          ) : null}
+        </div>
+      </div>
+
         {loading ? (
           <div className="py-12 text-center text-sm text-muted-foreground">
             Loading store...
@@ -278,6 +284,14 @@ export default function TenantModal({ tenantId, onClose }) {
                 ))}
               </TabsList>
             </Tabs>
+
+            {tab === "users" && <TenantUsersTab users={data?.users || []} />}
+
+            {tab === "activations" && (
+              <TenantActivationHistoryTab activations={data?.featureActivations || []} />
+            )}
+
+            {tab === "followup" && <TenantFollowupTab tenantId={tenantId} />}
 
             {tab === "features" && (
               <TenantFeatureGrid
@@ -467,98 +481,10 @@ export default function TenantModal({ tenantId, onClose }) {
                     </p>
                   )}
                 </div>
-
-                <div className="mt-7">
-                  <h3 className="font-semibold text-foreground mb-3">
-                    Store Users
-                  </h3>
-
-                  <div className="border border-border rounded-xl divide-y">
-                    {(data?.users || []).map((user) => (
-                      <div
-                        key={user.id}
-                        className="px-4 py-3 flex items-center justify-between gap-4"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-medium text-sm text-foreground">
-                            {user.name || user.ownerName || "Unnamed"}
-                          </div>
-
-                          <div className="text-xs text-muted-foreground truncate">
-                            {user.email || "-"}
-                          </div>
-
-                          {user.phone && (
-                            <div className="text-xs text-muted-foreground">
-                              {user.phone}
-                            </div>
-                          )}
-                        </div>
-
-                        <RoleBadge role={user.role} />
-                      </div>
-                    ))}
-
-                    {!data?.users?.length && (
-                      <div className="p-5 text-sm text-muted-foreground">
-                        No users found.
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-7">
-                  <h3 className="font-semibold text-foreground mb-3">
-                    Feature Activation History
-                  </h3>
-
-                  <div className="space-y-2">
-                    {(data?.featureActivations || []).map((activation) => (
-                      <div
-                        key={activation.id}
-                        className="border border-border rounded-xl p-4 flex items-center justify-between gap-4"
-                      >
-                        <div>
-                          <div className="font-medium text-foreground">
-                            {activation.featureLabel || activation.featureKey}
-                          </div>
-
-                          <div className="text-xs text-muted-foreground mt-1">
-                            {activation.featureKey}
-                          </div>
-
-                          {activation.expiresAt && (
-                            <div className="text-xs text-muted-foreground mt-1">
-                              Expires:{" "}
-                              {new Date(
-                                activation.expiresAt,
-                              ).toLocaleDateString("en-IN")}
-                            </div>
-                          )}
-                        </div>
-
-                        <StatusBadge tone={statusTone(activation.status)} className="capitalize">{activation.status}</StatusBadge>
-                      </div>
-                    ))}
-
-                    {!data?.featureActivations?.length && (
-                      <div className="text-sm text-muted-foreground">
-                        No feature activation history.
-                      </div>
-                    )}
-                  </div>
-                </div>
               </>
             )}
           </>
         )}
-      </Modal>
-
-      {/*
-       * The confirmation dialogs live outside the modal on purpose: the
-       * modal animates with a transform, which turns it into the containing
-       * block for `position: fixed` children.
-       */}
       {changeOpen && (
         <Modal
           maxWidth="max-w-md"
