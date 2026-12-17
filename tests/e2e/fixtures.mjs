@@ -15,6 +15,13 @@ async function watch(context, problems) {
   await context.route("**/*", (route) =>
     LOCAL_HOSTS.has(new URL(route.request().url()).hostname) ? route.continue() : route.abort(),
   );
+  /*
+   * The dashboard and the storefront each keep one notification stream open for as long as a page is
+   * shown, so the network never goes idle and `waitUntil: "networkidle"` times
+   * out. Refuse it: the page retries quietly every few seconds, and unlike a
+   * stream that ends normally it does not reload the feed on each retry.
+   */
+  await context.route(/\/api\/(business|customer)\/notifications\/stream/, (route) => route.abort());
   context.on("page", (page) => {
     const where = () => new URL(page.url()).pathname;
     page.on("pageerror", (error) => problems.push(`${where()} crashed: ${error.message}`));
