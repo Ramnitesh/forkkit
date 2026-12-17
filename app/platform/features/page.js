@@ -4,11 +4,18 @@ import ErrorAlert from "@/components/common/error-alert";
 import { useCallback, useEffect, useState } from "react";
 
 import PageHeader from "@/components/common/page-header";
+import StatCard from "@/components/common/stat-card";
 import PageSkeleton from "@/components/common/page-skeleton";
 import { FEATURES } from "@/lib/business/modules";
 import FeatureCatalogTable from "@/components/platform/ui/FeatureCatalogTable";
 import FeatureModal from "@/components/platform/ui/FeatureModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
+
+/* Sum of the yearly prices of a group of features, e.g. "₹12,000". */
+function formatPrice(group) {
+  const total = group.reduce((sum, f) => sum + (Number(f.yearlyPrice) || 0), 0);
+  return `₹${total.toLocaleString("en-IN")}`;
+}
 
 export default function PlatformFeaturesPage() {
   const [features, setFeatures] = useState(
@@ -80,15 +87,18 @@ export default function PlatformFeaturesPage() {
       <ErrorAlert>{error}</ErrorAlert>
 
       <div className="mt-6">
-        <p className="text-sm text-muted-foreground">
-          Edit feature pricing and details here, or use Availability as a
-          platform-wide kill switch. Tenants still activate features separately
-          through the entitlements system after payment or admin approval.
-        </p>
-
-        <p className="mt-2 text-xs text-muted-foreground">
-          Total available features: {features.length}
-        </p>
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {[
+            ["Total features", null],
+            ["Available to buy", "available"],
+            ["Hidden", "hidden"],
+            ["Turned off", "disabled"],
+          ].map(([label, status]) => {
+            const group = status ? features.filter((f) => f.status === status) : features;
+            return <StatCard key={label} large label={label} value={group.length} hint={`${formatPrice(group)} / year`} />;
+          })}
+          <StatCard large label="Active in stores" value={features.reduce((sum, f) => sum + (Number(f.activeTenants) || 0), 0)} />
+        </div>
 
         <FeatureCatalogTable
           features={features}
