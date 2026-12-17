@@ -5,6 +5,7 @@ import { PWARegister } from "@/components/common/pwa-register";
 import { TitleCaseObserver } from "@/components/common/title-case-observer";
 import { BrandTheme } from "@/components/common/brand-theme";
 import MicrosoftClarity from "@/components/analytics/microsoft-clarity";
+import GoogleAnalytics from "@/components/analytics/google-analytics";
 import brandTheme from "@/lib/storefront/brand-theme";
 import { ROOT_DOMAIN, SITE_NAME, ogImageUrl } from "@/lib/marketing/seo";
 
@@ -82,6 +83,7 @@ export default function RootLayout({ children }) {
         <PWARegister />
         <TitleCaseObserver />
         <MicrosoftClarity />
+        <GoogleAnalytics />
 
         <Providers>{children}</Providers>
 
