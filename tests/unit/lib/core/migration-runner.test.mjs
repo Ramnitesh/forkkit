@@ -81,6 +81,8 @@ test("security migration artifacts are ordered and have down migrations", async 
       "0009_loyalty_settings",
       "0010_tenant_cashfree",
       "0011_tenant_cashfree_onboarding",
+      "0012_membership_usage_balance",
+      "0013_membership_payments",
     ],
   );
 

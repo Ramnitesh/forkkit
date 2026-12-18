@@ -87,7 +87,7 @@ export default function MembershipUsageScreen({
     { label: "Credit left", value: inr(membership.remaining), icon: Wallet },
     ...(Number(membership.overdrawn) > 0 ? [{ label: "Overdrawn", value: inr(membership.overdrawn), icon: Wallet }] : []),
     ...(due > 0 ? [{ label: usage.isShared ? "Group due" : "Due", value: inr(due), icon: IndianRupee }] : []),
-    { label: "Wallet used", value: inr(membership.walletUsed), icon: Wallet },
+    ...(Number(membership.walletUsed) > 0 ? [{ label: "Wallet used", value: inr(membership.walletUsed), icon: Wallet }] : []),
     {
       label: "Total spend",
       value: inr(membership.totalSpend),

@@ -505,7 +505,9 @@ export default function BusinessLayout({ children }) {
     /* Belt-and-braces: never render a link this user cannot follow. */
     if (!canAccessBusinessRoute(href, user)) return null;
 
-    const active = pathname === href;
+    /* A page inside a section (a customer, an order) keeps its menu item lit; the dashboard is only itself. */
+    const active =
+      pathname === href || (href !== "/business" && pathname?.startsWith(`${href}/`));
     return (
       <Link
         href={href}

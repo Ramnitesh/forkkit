@@ -2,11 +2,10 @@
 
 import { BackLink } from "@/components/common/back-link";
 import { Crown, ReceiptText, Wallet } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { createId } from "@/lib/core/id";
 import { normalizePhone } from "@/lib/core/phone";
 import { goBackInApp } from "@/lib/business/navigation";
 import { useTenantStore } from "@/lib/business/tenant-store";
@@ -15,16 +14,9 @@ import { CustomerMetrics } from "@/components/business/customer-detail/metrics";
 import { CustomerMemberships } from "@/components/business/customer-detail/memberships-card";
 import { CustomerOrders } from "@/components/business/customer-detail/orders-card";
 import { WalletHistory } from "@/components/business/customer-detail/wallet-history";
-import { MembershipDialogs } from "@/components/business/customer-detail/membership-dialogs";
 import { statusOf } from "@/components/business/customer-detail/format";
 import { CustomerQrModal } from "@/components/common/customer-qr-modal";
 import ListSkeleton from "@/components/common/list-skeleton";
-import CollectDueDialog from "@/components/business/membership/dialogs/CollectDueDialog";
-import EnrollDialog from "@/components/business/membership/dialogs/EnrollDialog";
-
-function makeRequestKey() {
-  return createId();
-}
 
 export default function CustomerDetailsPage() {
   const { id } = useParams();
@@ -58,24 +50,11 @@ export default function CustomerDetailsPage() {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "" });
-  const [membershipBusy, setMembershipBusy] = useState("");
-  const membershipBusyRef = useRef(false);
-  const renewalKeyRef = useRef("");
-  const [topup, setTopup] = useState(null);
-  const [dueFor, setDueFor] = useState(null);
-  const [topupAmount, setTopupAmount] = useState("");
-  const [topupPayment, setTopupPayment] = useState("manual");
-  const [pendingCancel, setPendingCancel] = useState(null);
-  const [pendingDelete, setPendingDelete] = useState(null);
   const [showCancelledMemberships, setShowCancelledMemberships] =
     useState(false);
-  const [expandedCancelledMembershipId, setExpandedCancelledMembershipId] =
-    useState(null);
   /* In the URL, so coming back to this page shows the same tab. */
   const tab = searchParams.get("tab") || "membership";
   const setTab = (next) => router.replace(`/business/customers/${id}?tab=${next}`, { scroll: false });
-  const [renewing, setRenewing] = useState(null);
-  const [pendingWithdraw, setPendingWithdraw] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -179,164 +158,6 @@ export default function CustomerDetailsPage() {
     }
   }
 
-  async function membershipPost(body, message) {
-    if (membershipBusyRef.current) return false;
-
-    membershipBusyRef.current = true;
-
-    try {
-      const token = localStorage.getItem("indocia-token");
-      const res = await fetch("/api/business/membership", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(body),
-      });
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error || "Membership action failed");
-      if (payload.success === false) {
-        throw new Error(
-          payload.failures?.[0]?.error || "Membership action failed",
-        );
-      }
-      toast.success(message);
-      await load();
-      return true;
-    } catch (error) {
-      toast.error(error.message);
-      return false;
-    } finally {
-      membershipBusyRef.current = false;
-    }
-  }
-
-  /* A shared term renews with its group; a solo one through the enrolment form. */
-  async function renewMembership(membership) {
-    if (membership.sharedRunId) {
-      const query = new URLSearchParams({
-        planId: membership.planId,
-        members: "shared",
-        groupId: membership.groupId || membership.sharedRunId,
-        renew: membership.sharedRunId,
-      });
-      router.push(`/business/membership?${query}`);
-      return;
-    }
-
-    try {
-      const token = localStorage.getItem("indocia-token");
-      const res = await fetch("/api/business/membership", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error || "Unable to load plans");
-      renewalKeyRef.current = makeRequestKey();
-      setRenewing({ membership, plans: payload.plans || [], groups: payload.groups || [] });
-    } catch (error) {
-      toast.error(error.message);
-    }
-  }
-
-  async function saveRenewal({ planId, paymentType, groupId, amountPaid }) {
-    setMembershipBusy(renewing.membership.id);
-    const succeeded = await membershipPost(
-      {
-        action: "enroll",
-        planId,
-        customerIds: [customer.id],
-        paymentType,
-        groupId: groupId || undefined,
-        amountPaid,
-        idempotencyKey: renewalKeyRef.current,
-      },
-      "Membership renewed",
-    );
-    setMembershipBusy("");
-    if (succeeded) setRenewing(null);
-  }
-
-  async function confirmWithdraw() {
-    const membership = pendingWithdraw;
-    if (!membership) return;
-    setMembershipBusy(membership.id);
-    await membershipPost(
-      { action: "withdraw", membershipId: membership.id },
-      "Withdrawn from shared membership",
-    );
-    setMembershipBusy("");
-    setPendingWithdraw(null);
-  }
-
-  function cancelMembership(membership) {
-    setPendingCancel(membership);
-  }
-
-  function deleteMembership(membership) {
-    setPendingDelete(membership);
-  }
-
-  async function saveCollectDue({ amount, paymentType }) {
-    if (!dueFor) return;
-    setMembershipBusy(dueFor.id);
-    const succeeded = await membershipPost(
-      { action: "collect-due", membershipId: dueFor.id, amount, paymentType },
-      "Payment recorded",
-    );
-    setMembershipBusy("");
-    if (succeeded) setDueFor(null);
-  }
-
-  function openTopup(membership) {
-    setTopup(membership);
-    setTopupAmount("");
-    setTopupPayment("manual");
-  }
-
-  async function confirmCancelMembership() {
-    const membership = pendingCancel;
-    if (!membership) return;
-    setMembershipBusy(membership.id);
-    await membershipPost(
-      { action: "cancel", membershipId: membership.id },
-      "Membership cancelled",
-    );
-    setMembershipBusy("");
-    setPendingCancel(null);
-  }
-
-  async function confirmDeleteMembership() {
-    const membership = pendingDelete;
-    if (!membership) return;
-    setMembershipBusy(membership.id);
-    await membershipPost(
-      { action: "delete-membership", membershipId: membership.id },
-      "Duplicate membership deleted",
-    );
-    setMembershipBusy("");
-    setPendingDelete(null);
-  }
-
-  async function saveTopup(event) {
-    event.preventDefault();
-    const amount = Number(topupAmount || 0);
-    if (!topup || amount <= 0)
-      return toast.error("Enter a valid top-up amount");
-    setMembershipBusy(topup.id);
-    const succeeded = await membershipPost(
-      {
-        action: "add-contribution",
-        membershipId: topup.id,
-        amount,
-        paymentType: topupPayment,
-      },
-      "Membership credit added",
-    );
-    setMembershipBusy("");
-    if (succeeded) setTopup(null);
-  }
-
   if (loading)
     return (
       <ListSkeleton />
@@ -434,17 +255,8 @@ export default function CustomerDetailsPage() {
                   memberships={memberships}
                   activeMemberships={activeMemberships}
                   cancelledMemberships={cancelledMemberships}
-                  membershipBusy={membershipBusy}
-                  renewMembership={renewMembership}
-                  openTopup={openTopup}
-                  openCollectDue={setDueFor}
-                  withdrawMembership={setPendingWithdraw}
-                  cancelMembership={cancelMembership}
-                  deleteMembership={deleteMembership}
                   showCancelledMemberships={showCancelledMemberships}
                   setShowCancelledMemberships={setShowCancelledMemberships}
-                  expandedCancelledMembershipId={expandedCancelledMembershipId}
-                  setExpandedCancelledMembershipId={setExpandedCancelledMembershipId}
                 />
               </TabsContent>
             )}
@@ -471,52 +283,6 @@ export default function CustomerDetailsPage() {
           </Tabs>
         );
       })()}
-
-      {dueFor && (
-        <CollectDueDialog
-          membership={{ ...dueFor, customerName: dueFor.customerName || customer?.name, customerPhone: customer?.phone }}
-          busy={membershipBusy === dueFor.id}
-          onCancel={() => setDueFor(null)}
-          onConfirm={saveCollectDue}
-        />
-      )}
-
-      {renewing && (
-        <EnrollDialog
-          open
-          renewing={{
-            ...renewing.membership,
-            customerId: customer.id,
-            customerName: customer.name,
-            customerPhone: customer.phone,
-          }}
-          onClose={() => setRenewing(null)}
-          saving={membershipBusy === renewing.membership.id}
-          plans={renewing.plans}
-          groups={renewing.groups}
-          onSubmit={saveRenewal}
-        />
-      )}
-
-      <MembershipDialogs
-        topup={topup}
-        setTopup={setTopup}
-        membershipBusy={membershipBusy}
-        saveTopup={saveTopup}
-        topupAmount={topupAmount}
-        setTopupAmount={setTopupAmount}
-        topupPayment={topupPayment}
-        setTopupPayment={setTopupPayment}
-        pendingCancel={pendingCancel}
-        setPendingCancel={setPendingCancel}
-        confirmCancelMembership={confirmCancelMembership}
-        pendingWithdraw={pendingWithdraw}
-        setPendingWithdraw={setPendingWithdraw}
-        confirmWithdraw={confirmWithdraw}
-        pendingDelete={pendingDelete}
-        setPendingDelete={setPendingDelete}
-        confirmDeleteMembership={confirmDeleteMembership}
-      />
     </div>
   );
 }

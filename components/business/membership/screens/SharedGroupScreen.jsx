@@ -8,9 +8,11 @@ import { Card } from "@/components/ui/card";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import AppPagination from "@/components/ui/app-pagination";
 
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MemberList from "../components/MemberList";
 import { TermStatus } from "../components/SharedGroupList";
 import { formatMembershipDate, inr } from "../utils";
+import GroupUsage from "./group-usage";
 
 /* One shared group: its current term, the members in it and earlier terms. */
 
@@ -107,10 +109,22 @@ export default function SharedGroupScreen({
         )}
       </Card>
 
-      <section>
-        <h2 className="mb-2 text-sm font-bold text-foreground">Members</h2>
-        {members(term, false)}
-      </section>
+      <Tabs defaultValue="members">
+        <TabsList aria-label="Group sections" className="flex h-auto w-full sm:inline-flex sm:w-auto">
+          <TabsTrigger value="members" className="min-w-0 flex-1 text-xs sm:flex-none sm:text-sm">
+            Members
+          </TabsTrigger>
+          <TabsTrigger value="usage" className="min-w-0 flex-1 text-xs sm:flex-none sm:text-sm">
+            Usage History
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="members" className="mt-3">
+          {members(term, false)}
+        </TabsContent>
+        <TabsContent value="usage" className="mt-3">
+          <GroupUsage membershipId={term.members[0]?.id} orderDetailsHref={orderDetailsHref} />
+        </TabsContent>
+      </Tabs>
 
       {group.older.length > 0 && (
         <section className="space-y-2">

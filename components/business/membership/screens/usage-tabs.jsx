@@ -12,17 +12,27 @@ import { formatMembershipDate, inr } from "../utils";
 
 const muted = (value) => <span className="text-muted-foreground">{value}</span>;
 const money = (value) => <span className="tabular-nums text-foreground">{inr(value)}</span>;
+/* Credit below zero is overdrawn. */
+const signed = (value) => (Number(value) < 0 ? `−${inr(Math.abs(value))}` : inr(value));
+const balanceTone = (value) => (Number(value) < 0 ? "text-danger" : Number(value) > 0 ? "text-success" : "text-muted-foreground");
+const PAYMENT_KIND = { enrol: "Paid on joining", due: "Due collected", topup: "Credit added", earlier: "Paid earlier" };
+const PAYMENT_TYPE = { wallet: "from wallet", manual: "cash / UPI" };
+const isPayment = (entry) => entry.entryType === "payment";
+const paymentNote = (entry) => [PAYMENT_KIND[entry.kind] || "Payment", PAYMENT_TYPE[entry.paymentType]].filter(Boolean).join(" · ");
+/* The bill is stored after the discount. */
+const beforeDiscount = (entry) => Number(entry.totalAmount || 0) + Number(entry.discountAmount || 0);
 const orderRef = (id) => `#${String(id || "—").slice(-8).toUpperCase()}`;
 const itemsText = (items) =>
   (Array.isArray(items) ? items : [])
     .map((item) => (item.qty > 1 ? `${item.qty}× ${item.name || "item"}` : item.name || "item"))
     .join(", ");
 
-function UsageList({ usage, orderDetailsHref }) {
+export function UsageList({ usage, orderDetailsHref }) {
   const router = useRouter();
-  const rows = (usage.usages || []).map((entry, index) => ({ ...entry, rowId: entry.id ?? index }));
+  const rows = (usage.usages || []).map((entry, index) => ({ ...entry, rowId: `${entry.entryType}-${entry.id ?? index}` }));
   const { pageRows, pagination } = useClientPagination(rows, "", 10);
   const who = (entry) => (usage.isShared && entry.customerName ? `${entry.customerName} · ` : "");
+  const paid = (entry) => <span className="font-semibold tabular-nums text-success">+{inr(entry.amount)}</span>;
   const kind = (entry) => (entry.type === "booking" ? "Booking" : "Order");
 
   const columns = [
@@ -30,23 +40,39 @@ function UsageList({ usage, orderDetailsHref }) {
     {
       key: "ref",
       header: "Order",
-      cell: (e) => (
-        <span className="font-medium text-foreground">
-          {who(e)}
-          {kind(e)} <span className="text-blue-600">{orderRef(e.orderId)}</span>
-        </span>
-      ),
+      cell: (e) =>
+        isPayment(e) ? (
+          <span className="font-medium text-success">
+            {who(e)}Payment received
+          </span>
+        ) : (
+          <span className="font-medium text-foreground">
+            {who(e)}
+            {kind(e)} <span className="text-blue-600">{orderRef(e.orderId)}</span>
+          </span>
+        ),
     },
-    { key: "items", header: "Items", cell: (e) => muted(itemsText(e.itemsUsed) || "—") },
-    { key: "deducted", header: "Deducted", className: "text-right", cell: (e) => money(e.balanceDraw) },
+    { key: "items", header: "Items", cell: (e) => muted(isPayment(e) ? paymentNote(e) : itemsText(e.itemsUsed) || "—") },
+    { key: "paid", header: "Paid", className: "text-right", cell: (e) => (isPayment(e) ? paid(e) : muted("—")) },
+    { key: "gross", header: "Before discount", className: "text-right", cell: (e) => (isPayment(e) ? muted("—") : money(beforeDiscount(e))) },
     {
       key: "discount",
       header: "Discount",
       className: "text-right",
-      cell: (e) => <span className="font-semibold tabular-nums text-success">{inr(e.discountAmount)}</span>,
+      cell: (e) => (isPayment(e) ? muted("—") : <span className="font-semibold tabular-nums text-success">{inr(e.discountAmount)}</span>),
     },
-    { key: "wallet", header: "Wallet", className: "text-right", cell: (e) => money(e.walletUsed) },
-    { key: "bill", header: "Bill", className: "text-right", cell: (e) => money(e.totalAmount) },
+    { key: "bill", header: "Bill", className: "text-right", cell: (e) => (isPayment(e) ? muted("—") : money(e.totalAmount)) },
+    {
+      key: "balance",
+      header: "Credit balance",
+      className: "text-right",
+      cell: (e) => (
+        <span className="block leading-tight">
+          <span className={`font-semibold tabular-nums ${balanceTone(e.balanceAfter)}`}>{signed(e.balanceAfter)}</span>
+          <span className="block text-[11px] text-muted-foreground">from {signed(e.balanceBefore)}</span>
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -58,7 +84,27 @@ function UsageList({ usage, orderDetailsHref }) {
       empty={{ icon: ShoppingBag, title: "No benefits used yet." }}
       pagination={pagination}
       onRowClick={(e) => e.orderId && router.push(orderDetailsHref(e.orderId))}
-      renderCard={(e) => (
+      renderCard={(e) =>
+        isPayment(e) ? (
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-success">{who(e)}Payment received</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {formatMembershipDate(e.createdAt)} · {paymentNote(e)}
+                </p>
+              </div>
+              <p className="shrink-0 text-sm">{paid(e)}</p>
+            </div>
+            <p className="mt-1.5 flex items-center justify-between gap-3 rounded-lg bg-muted px-2.5 py-1.5 text-xs">
+              <span className="text-muted-foreground">Credit balance</span>
+              <span>
+                <span className="text-muted-foreground">{signed(e.balanceBefore)} → </span>
+                <span className={`font-semibold tabular-nums ${balanceTone(e.balanceAfter)}`}>{signed(e.balanceAfter)}</span>
+              </span>
+            </p>
+          </div>
+        ) : (
         <div>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -75,12 +121,19 @@ function UsageList({ usage, orderDetailsHref }) {
           </div>
           {itemsText(e.itemsUsed) && <p className="mt-1.5 truncate text-xs text-muted-foreground">{itemsText(e.itemsUsed)}</p>}
           <div className="mt-1.5 flex items-center justify-between gap-3 text-xs">
-            <span className="text-muted-foreground">{inr(e.balanceDraw)} deducted</span>
+            <span className="text-muted-foreground">{inr(beforeDiscount(e))} before discount</span>
             <span className="font-semibold text-success">{inr(e.discountAmount)} discount</span>
-            {Number(e.walletUsed) > 0 && <span className="text-muted-foreground">{inr(e.walletUsed)} wallet</span>}
           </div>
+          <p className="mt-1.5 flex items-center justify-between gap-3 rounded-lg bg-muted px-2.5 py-1.5 text-xs">
+            <span className="text-muted-foreground">Credit balance</span>
+            <span>
+              <span className="text-muted-foreground">{signed(e.balanceBefore)} → </span>
+              <span className={`font-semibold tabular-nums ${balanceTone(e.balanceAfter)}`}>{signed(e.balanceAfter)}</span>
+            </span>
+          </p>
         </div>
-      )}
+        )
+      }
     />
   );
 }
