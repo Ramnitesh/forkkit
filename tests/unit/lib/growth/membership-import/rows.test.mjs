@@ -220,3 +220,32 @@ test("headings like Created At or Timestamp are date columns", () => {
 
   assert.equal(rows[0].date, "2024-03-12T10:00");
 });
+
+test("first, middle and last name columns are joined with spaces", () => {
+  const rows = rowsFromTable([
+    ["Surname", "Mobile", "First Name", "Middle Name", "Amount"],
+    ["Verma", 9876543210, "Asha", "K.", 500],
+    ["", 9123456780, "Ravi", "", 700],
+  ]);
+
+  assert.deepEqual(rows.map((row) => row.name), ["Asha K. Verma", "Ravi"]);
+  assert.equal(rows.columns.filter((column) => column.field === "name").length, 3);
+});
+
+test("a single name column in any wording is used as it is", () => {
+  for (const heading of ["Name", "Full Name", "Customer", "Member Name", "Guest Name"]) {
+    const rows = rowsFromTable([[heading, "Mobile"], ["  Asha   Verma ", 9876543210]]);
+    assert.equal(rows[0].name, "Asha Verma", heading);
+  }
+});
+
+test("an unlabelled column of different names is the name, but a repeating plan column is not", () => {
+  const rows = rowsFromTable([
+    ["Mobile", "X", "Y"],
+    ["9876543210", "Asha Verma", "Gold"],
+    ["9123456780", "Ravi Shah", "Gold"],
+    ["9988776655", "Meera Rao", "Gold"],
+  ]);
+
+  assert.deepEqual(rows.map((row) => row.name), ["Asha Verma", "Ravi Shah", "Meera Rao"]);
+});

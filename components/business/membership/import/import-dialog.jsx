@@ -107,6 +107,7 @@ function ColumnsFound({ columns }) {
           </li>
         ))}
       </ul>
+      {columns.filter((column) => column.field === "name").length > 1 && <p className="mt-1">Name parts are joined with a space, in the order first, middle, last.</p>}
       {!hasPercent && <p className="mt-1">No discount % column was found. A % written in the plan text, like “Gold 10%”, is still picked up.</p>}
       {!hasAmount && <p className="mt-1">No amount column was found, so members are enrolled at full price.</p>}
     </section>
