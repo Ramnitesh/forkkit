@@ -6,6 +6,7 @@ import {
   creditLeft,
   groupDue,
   membershipPayable,
+  overdrawn,
   paidAmount,
 } from "../../../../lib/growth/membership-balance.js";
 
@@ -41,4 +42,22 @@ test("a restricted plan pays only the covered lines after their discount", () =>
 
 test("nothing covered pays nothing", () => {
   assert.equal(membershipPayable({ ...bill, eligibleAmount: 0, discount: 0, restricted: true }), 0);
+});
+
+test("credit drawn beyond what was paid shows as overdrawn, while credit left stays at 0", () => {
+  const row = { pricePaid: 1000, amountPaid: 0, discountReceived: 120 };
+
+  assert.equal(creditLeft(row), 0);
+  assert.equal(overdrawn(row), 120);
+  assert.equal(overdrawn({ pricePaid: 1000, amountPaid: 500, discountReceived: 200 }), 0);
+  assert.equal(overdrawn({ amountPaid: 1000, discountReceived: 120 }), 0);
+  assert.equal(overdrawn(null), 0);
+});
+
+test("paying the plan price covers the overdraft first", () => {
+  const afterPayment = { pricePaid: 1000, amountPaid: 1000, discountReceived: 120 };
+
+  assert.equal(creditLeft(afterPayment), 880);
+  assert.equal(overdrawn(afterPayment), 0);
+  assert.equal(amountDue(afterPayment), 0);
 });

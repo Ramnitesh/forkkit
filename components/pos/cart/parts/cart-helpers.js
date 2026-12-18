@@ -46,3 +46,13 @@ export function modeLabel(mode) {
   if (mode === "delivery") return "Delivery";
   return "Pickup";
 }
+
+/* "5%" for a discount amount against what it was taken from; "" when it can't be told. */
+export function percentOf(amount, base) {
+  const a = Number(amount || 0);
+  const b = Number(base || 0);
+
+  if (a <= 0 || b <= 0) return "";
+
+  return `${Math.round((a / b) * 1000) / 10}%`;
+}

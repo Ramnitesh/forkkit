@@ -412,20 +412,32 @@ export function useCharge({
        */
       let potAmount = serverTotal;
       let restAmount = 0;
+      let overdraw = false;
 
       if (potDraw && paymentMode === "membership") {
         const owed = amountStillOwed(order);
 
-        potAmount = Math.min(
-          membershipPayable({
-            owed,
-            subtotal: order.subtotal,
-            eligibleAmount: order.membershipEligibleAmount,
-            discount: order.membershipDiscount,
-            restricted: Boolean(membership?.coveredProductIds),
-          }),
-          Number(membership?.remaining || 0),
-        );
+        const planPays = membershipPayable({
+          owed,
+          subtotal: order.subtotal,
+          eligibleAmount: order.membershipEligibleAmount,
+          discount: order.membershipDiscount,
+          restricted: Boolean(membership?.coveredProductIds),
+        });
+
+        /*
+         * Opt-in overdraft: the owner chose to put the shortfall on the
+         * membership. Only when the plan covers the whole bill and the run is
+         * the customer's own - the server refuses it otherwise.
+         */
+        overdraw =
+          restMethod === "membership" &&
+          !membership?.isShared &&
+          planPays >= owed - 0.01;
+
+        potAmount = overdraw
+          ? planPays
+          : Math.min(planPays, Number(membership?.remaining || 0));
         restAmount = Math.round((owed - potAmount) * 100) / 100;
 
         if (potAmount <= 0) {
@@ -433,7 +445,7 @@ export function useCharge({
           return;
         }
 
-        if (restAmount > 0.01 && !restMethod) {
+        if (restAmount > 0.01 && (!restMethod || restMethod === "membership")) {
           toast.error(`Choose how to collect the remaining ${inr(restAmount)}, then press Charge`);
           return;
         }
@@ -475,6 +487,7 @@ export function useCharge({
              */
             walletDraw: potAmount,
             walletPot: paymentMode,
+            ...(overdraw ? { membershipOverdraw: true } : {}),
             paymentSource: paymentMode,
             paymentType: paymentMode,
             ...(paymentMode === "membership" && membership

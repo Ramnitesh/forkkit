@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Banknote, CreditCard, Crown, Lock, Smartphone, Wallet } from "lucide-react";
+import { Banknote, CreditCard, Crown, Loader2, Lock, Smartphone, Wallet } from "lucide-react";
 import { inr } from "@/components/pos/shared/pos-utils";
 import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
 
@@ -25,6 +25,7 @@ export default function PaymentMethodGrid({
   walletFeatureEnabled,
   membership,
   membershipAvailable,
+  membershipLoading = false,
   walletInfo,
   paymentMode,
   onPaymentModeChange,
@@ -116,8 +117,15 @@ export default function PaymentMethodGrid({
             <span className="w-full truncate text-center">
               {method.label}
             </span>
-            {method.id === "membership" && membership
-              ? inr(membership.remaining)
+            {method.id === "membership" && membershipLoading
+              ? <Loader2 className="h-3 w-3 animate-spin" aria-label="Loading membership" />
+              : method.id === "membership" && membership
+              ? (
+                <>
+                  {inr(membership.remaining)}
+                  {Number(membership.overdrawn) > 0 && <span className="block text-[10px] font-semibold text-danger">{inr(membership.overdrawn)} overdrawn</span>}
+                </>
+              )
               : method.id === "wallet" && walletAvailable
                 ? inr(walletBalance)
                 : null}

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import {
   Bike,
   CheckCircle2,
+  ChevronRight,
+  History,
   LayoutGrid,
   Maximize2,
   PencilLine,
@@ -25,7 +27,6 @@ import ModeStrip from "./parts/mode-strip";
 import BillSummary from "./parts/bill-summary";
 import PaidActions from "./parts/paid-actions";
 import AttachedResources from "./parts/attached-resources";
-import PaymentHistory from "./parts/payment-history";
 import { getOrderBill } from "@/lib/payments/order-bill";
 import { resolvePaymentSettings } from "@/lib/payments/payment-settings";
 import PaymentPanel from "./parts/payment-panel";
@@ -73,6 +74,8 @@ export default function PosCart({
   onOpenProducts,
   onOpenInvoice,
   onSendInvoice,
+  onPrintSlip,
+  printingSlip,
   paymentMode,
   onPaymentModeChange,
   tender,
@@ -141,6 +144,8 @@ export default function PosCart({
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
   const [payOpen, setPayOpen] = useState(false);
+  /* Opened to read a collected bill, not to collect: a fresh charge closes the screen instead. */
+  const [payReadOnly, setPayReadOnly] = useState(false);
 
   const isCancelledDraft =
     String(draftStatus || "")
@@ -272,6 +277,21 @@ export default function PosCart({
   const membershipRest = membershipTender
     ? Math.max(0, Math.round((chargeAmount - membershipPart) * 100) / 100)
     : 0;
+  /* The whole bill is plan-covered and only the credit is short: the owner may put the rest on the membership. */
+  const membershipCanOverdraw =
+    membershipTender &&
+    !membership?.isShared &&
+    membershipRest > 0.01 &&
+    membershipPart > 0 &&
+    membershipPayable({
+      owed: chargeAmount,
+      subtotal: lineSum(membershipLines),
+      eligibleAmount: lineSum(
+        covered ? membershipLines.filter((line) => covered.includes(lineProductId(line))) : membershipLines,
+      ),
+      discount: pricing.membershipDiscount,
+      restricted: Boolean(covered),
+    }) >= chargeAmount - 0.01;
   /* Nothing for the membership to pay: another method has to be picked. */
   const membershipShort = membershipTender && chargeAmount > 0 && membershipPart <= 0;
 
@@ -289,13 +309,25 @@ export default function PosCart({
   /* The wallet or membership being charged has to have arrived. */
   const awaitingAccount = accountsLoading && ["wallet", "membership"].includes(paymentMode);
 
+  /* A collected bill: the button reopens the payment screen to read how it was paid. */
+  const viewingPaid = cart.length > 0 && alreadyPaid && !isTopUp && !isCancelledDraft;
+
   const collectable =
     cart.length > 0 && (!alreadyPaid || isTopUp) && !isCancelledDraft;
 
   /* Done once the bill is collected (or emptied). */
   useEffect(() => {
-    if (!collectable) setPayOpen(false);
-  }, [collectable]);
+    if (!collectable && !(viewingPaid && payReadOnly)) {
+      setPayOpen(false);
+      setPayReadOnly(false);
+    }
+  }, [collectable, viewingPaid, payReadOnly]);
+
+  const openPaidPayment = () => {
+    onOpenPayment?.();
+    setPayReadOnly(true);
+    setPayOpen(true);
+  };
 
   const openPayment = () => {
     onOpenPayment?.();
@@ -326,10 +358,13 @@ export default function PosCart({
   const chargeButton = (
     <Button
       type="button"
-      variant="primary"
-      className="h-11 w-full rounded-xl text-sm font-bold disabled:opacity-50"
-      disabled={!canCharge}
-      onClick={() => onCharge({ restMethod })}
+      variant={viewingPaid ? "outline" : "primary"}
+      className={`h-11 w-full rounded-xl text-sm font-bold disabled:opacity-50 ${
+        viewingPaid ? "border-success/40 bg-success-surface text-success hover:bg-success-surface/80" : ""
+      }`}
+      title={viewingPaid ? "View payment history" : undefined}
+      disabled={viewingPaid ? false : !canCharge}
+      onClick={viewingPaid ? openPaidPayment : () => onCharge({ restMethod })}
     >
       {charging ? (
         <span className="flex items-center gap-2">
@@ -348,8 +383,12 @@ export default function PosCart({
         </span>
       ) : alreadyPaid && !isTopUp ? (
         <span className="flex items-center gap-1.5">
-          <CheckCircle2 className="h-4 w-4" />
-          {`Payment charged ${inr(pricing.total)}`}
+          <History className="h-4 w-4" />
+          {`Payment charged ${inr(pricing.total)}${paidModeLabel ? ` • ${paidModeLabel}` : ""}`}
+          <span className="ml-1 flex items-center text-[10px] font-semibold uppercase tracking-wide opacity-80">
+            History
+            <ChevronRight className="h-3.5 w-3.5" />
+          </span>
         </span>
       ) : isTopUp ? (
         `Charge ${inr(chargeAmount)} for new items`
@@ -377,6 +416,7 @@ export default function PosCart({
     membershipReason,
     membershipPart,
     membershipRest,
+    membershipCanOverdraw,
     restMethod,
     onRestMethodChange: setRestMethod,
     walletInfo,
@@ -577,7 +617,6 @@ export default function PosCart({
               pricing={pricing}
               taxRate={taxRate}
               onTaxRateChange={onTaxRateChange}
-              onOpenDiscount={onOpenDiscount}
               controlsDisabled={controlsDisabled}
               collectedAmount={collectedAmount}
               alreadyPaid={alreadyPaid}
@@ -585,17 +624,11 @@ export default function PosCart({
               topUpDue={topUpDue}
             />
 
-            <PaymentHistory lines={history} due={isTopUp ? Number(topUpDue || 0) : bill?.amountDue || 0} />
-
             <div
               className={`border-t border-border px-3 ${alreadyPaid && !isTopUp && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 sm:space-y-2 sm:pb-3"}`}
             >
               {alreadyPaid && !isTopUp && !isCancelledDraft ? (
                 <PaidActions
-                  canShowProof={canShowProof}
-                  paidModeLabel={paidModeLabel}
-                  paymentScreenshot={paymentScreenshot}
-                  setProofOpen={setProofOpen}
                   onSendInvoice={onSendInvoice}
                   onOpenProducts={onOpenProducts}
                   busy={busy}
@@ -648,15 +681,31 @@ export default function PosCart({
       <PaymentScreen
         {...panelProps}
         /* Steps aside for the split and proof dialogs, which sit below it. */
-        open={payOpen && collectable && !splitDialogOpen && !proofOpen}
+        open={payOpen && (collectable || (viewingPaid && payReadOnly)) && !splitDialogOpen && !proofOpen}
         onClose={() => setPayOpen(false)}
         customerName={customer?.name || customer?.phone}
         itemCount={itemCount}
-        membershipDiscount={membershipTender ? Number(pricing.membershipDiscount || 0) : 0}
+        pricing={pricing}
+        collectedAmount={collectedAmount}
+        onOpenDiscount={onOpenDiscount}
         loading={accountsLoading}
         membershipChoices={membershipChoices}
         onMembershipChange={onMembershipChange}
         chargeButton={chargeButton}
+        settled={viewingPaid}
+        history={history}
+        historyDue={isTopUp ? Number(topUpDue || 0) : bill?.amountDue || 0}
+        historyMembership={
+          memberships.find((choice) => choice.planId && choice.planId === paymentRecord?.membershipPlanId) ||
+          membership
+        }
+        canShowProof={canShowProof}
+        paymentScreenshot={paymentScreenshot}
+        onOpenProof={() => setProofOpen(true)}
+        onClosePaid={() => setPayOpen(false)}
+        onSendInvoice={onSendInvoice}
+        onPrintSlip={onPrintSlip}
+        printingSlip={printingSlip}
       />
 
       <PaymentProofDialog

@@ -42,6 +42,7 @@ export function MembershipDetail({
   const price = Number(m.pricePaid ?? 0);
   const used = Number(m.discountReceived || 0);
   const remaining = Number(m.remaining || 0);
+  const overdrawn = Number(m.overdrawn || 0);
   const due = Number((shared ? m.groupDue : m.due) || 0);
   const topupAvailable = Number(m.topupAvailable || 0);
   const benefits = Array.isArray(m.benefits) ? m.benefits : [];
@@ -134,6 +135,7 @@ export function MembershipDetail({
           <div className="min-w-0">
             <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Membership credit left</p>
             <p className="text-2xl font-bold tabular-nums text-foreground">{inr(remaining)}</p>
+            {overdrawn > 0 && <p className="text-xs font-semibold text-danger">Overdrawn {inr(overdrawn)}</p>}
           </div>
           <div className="shrink-0 text-right text-xs">
             <p className="text-muted-foreground">

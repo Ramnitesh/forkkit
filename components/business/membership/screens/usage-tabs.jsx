@@ -1,0 +1,205 @@
+"use client";
+
+/* Usage history, linked payments and shares of one membership: tabs over standard paged lists. */
+
+import { useRouter } from "next/navigation";
+import { ReceiptText, ShoppingBag, Users, Wallet } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import DataList from "@/components/common/data-list";
+import StatusBadge from "@/components/common/status-badge";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import { formatMembershipDate, inr } from "../utils";
+
+const muted = (value) => <span className="text-muted-foreground">{value}</span>;
+const money = (value) => <span className="tabular-nums text-foreground">{inr(value)}</span>;
+const orderRef = (id) => `#${String(id || "—").slice(-8).toUpperCase()}`;
+const itemsText = (items) =>
+  (Array.isArray(items) ? items : [])
+    .map((item) => (item.qty > 1 ? `${item.qty}× ${item.name || "item"}` : item.name || "item"))
+    .join(", ");
+
+function UsageList({ usage, orderDetailsHref }) {
+  const router = useRouter();
+  const rows = (usage.usages || []).map((entry, index) => ({ ...entry, rowId: entry.id ?? index }));
+  const { pageRows, pagination } = useClientPagination(rows, "", 10);
+  const who = (entry) => (usage.isShared && entry.customerName ? `${entry.customerName} · ` : "");
+  const kind = (entry) => (entry.type === "booking" ? "Booking" : "Order");
+
+  const columns = [
+    { key: "date", header: "Date", cell: (e) => muted(formatMembershipDate(e.createdAt)) },
+    {
+      key: "ref",
+      header: "Order",
+      cell: (e) => (
+        <span className="font-medium text-foreground">
+          {who(e)}
+          {kind(e)} <span className="text-blue-600">{orderRef(e.orderId)}</span>
+        </span>
+      ),
+    },
+    { key: "items", header: "Items", cell: (e) => muted(itemsText(e.itemsUsed) || "—") },
+    { key: "deducted", header: "Deducted", className: "text-right", cell: (e) => money(e.balanceDraw) },
+    {
+      key: "discount",
+      header: "Discount",
+      className: "text-right",
+      cell: (e) => <span className="font-semibold tabular-nums text-success">{inr(e.discountAmount)}</span>,
+    },
+    { key: "wallet", header: "Wallet", className: "text-right", cell: (e) => money(e.walletUsed) },
+    { key: "bill", header: "Bill", className: "text-right", cell: (e) => money(e.totalAmount) },
+  ];
+
+  return (
+    <DataList
+      columns={columns}
+      rows={pageRows}
+      rowKey="rowId"
+      itemLabel="entries"
+      empty={{ icon: ShoppingBag, title: "No benefits used yet." }}
+      pagination={pagination}
+      onRowClick={(e) => e.orderId && router.push(orderDetailsHref(e.orderId))}
+      renderCard={(e) => (
+        <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-foreground">
+                {who(e)}
+                {kind(e)} <span className="text-blue-600">{orderRef(e.orderId)}</span>
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{formatMembershipDate(e.createdAt)}</p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-sm font-semibold tabular-nums">{inr(e.totalAmount)}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">bill</p>
+            </div>
+          </div>
+          {itemsText(e.itemsUsed) && <p className="mt-1.5 truncate text-xs text-muted-foreground">{itemsText(e.itemsUsed)}</p>}
+          <div className="mt-1.5 flex items-center justify-between gap-3 text-xs">
+            <span className="text-muted-foreground">{inr(e.balanceDraw)} deducted</span>
+            <span className="font-semibold text-success">{inr(e.discountAmount)} discount</span>
+            {Number(e.walletUsed) > 0 && <span className="text-muted-foreground">{inr(e.walletUsed)} wallet</span>}
+          </div>
+        </div>
+      )}
+    />
+  );
+}
+
+function PaymentsList({ usage }) {
+  const rows = (usage.payments || []).map((payment, index) => ({ ...payment, rowId: `${payment.createdAt || "p"}-${index}` }));
+  const { pageRows, pagination } = useClientPagination(rows, "", 10);
+  const amount = (p) => (
+    <span className={`font-semibold tabular-nums ${p.type === "credit" ? "text-success" : "text-danger"}`}>
+      {p.type === "credit" ? "+" : "−"}
+      {inr(p.amount)}
+    </span>
+  );
+
+  const columns = [
+    { key: "date", header: "Date", cell: (p) => muted(formatMembershipDate(p.createdAt)) },
+    { key: "reason", header: "Description", cell: (p) => <span className="font-medium text-foreground">{p.reason || p.type}</span> },
+    { key: "type", header: "Type", cell: (p) => <span className="capitalize text-foreground">{p.type}</span> },
+    { key: "amount", header: "Amount", className: "text-right", cell: amount },
+  ];
+
+  return (
+    <DataList
+      columns={columns}
+      rows={pageRows}
+      rowKey="rowId"
+      itemLabel="payments"
+      empty={{ icon: Wallet, title: "No wallet payments recorded." }}
+      pagination={pagination}
+      renderCard={(p) => (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">{p.reason || p.type}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{formatMembershipDate(p.createdAt)}</p>
+          </div>
+          <p className="shrink-0 text-sm">{amount(p)}</p>
+        </div>
+      )}
+    />
+  );
+}
+
+function SharesList({ usage }) {
+  const rows = (usage.shares || []).map((share, index) => ({ ...share, rowId: share.membershipId ?? index }));
+  const { pageRows, pagination } = useClientPagination(rows, "", 10);
+  const name = (s) => s.customerName || s.customerPhone;
+  const status = (s) => <StatusBadge tone={s.status === "active" ? "success" : "neutral"} className="capitalize">{s.status}</StatusBadge>;
+
+  const columns = [
+    { key: "member", header: "Member", cell: (s) => <span className="font-medium text-foreground">{name(s)}</span> },
+    { key: "paid", header: "Paid", className: "text-right", cell: (s) => money(s.contributed) },
+    { key: "used", header: "Used", className: "text-right", cell: (s) => money(s.used) },
+    {
+      key: "saved",
+      header: "Discount",
+      className: "text-right",
+      cell: (s) => <span className="tabular-nums text-success">{inr(s.saved)}</span>,
+    },
+    { key: "left", header: "Left", className: "text-right", cell: (s) => money(s.remaining) },
+    { key: "status", header: "Status", cell: status },
+  ];
+
+  return (
+    <DataList
+      columns={columns}
+      rows={pageRows}
+      rowKey="rowId"
+      itemLabel="members"
+      empty={{ icon: Users, title: "No members yet." }}
+      pagination={pagination}
+      renderCard={(s) => (
+        <div>
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-sm font-medium text-foreground">{name(s)}</p>
+            {status(s)}
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>Paid {inr(s.contributed)}</span>
+            <span>Used {inr(s.used)}</span>
+            <span>Disc. {inr(s.saved)}</span>
+            <span>Left {inr(s.remaining)}</span>
+          </div>
+        </div>
+      )}
+    />
+  );
+}
+
+export default function UsageTabs({ usage, orderDetailsHref }) {
+  const trigger = "min-w-0 flex-1 gap-1.5 px-2 text-xs sm:flex-none sm:text-sm";
+  return (
+    <Tabs defaultValue="usage" className="mt-6">
+      <TabsList aria-label="Membership sections" className="flex h-auto w-full sm:inline-flex sm:w-auto">
+        <TabsTrigger value="usage" className={trigger}>
+          <ReceiptText className="hidden h-4 w-4 sm:block" />
+          <span className="truncate">Usage History</span>
+        </TabsTrigger>
+        <TabsTrigger value="payments" className={trigger}>
+          <Wallet className="hidden h-4 w-4 sm:block" />
+          <span className="truncate">Linked Payments</span>
+        </TabsTrigger>
+        {usage.isShared && (
+          <TabsTrigger value="shares" className={trigger}>
+            <Users className="hidden h-4 w-4 sm:block" />
+            <span className="truncate">Shares</span>
+          </TabsTrigger>
+        )}
+      </TabsList>
+      <TabsContent value="usage" className="mt-3">
+        <UsageList usage={usage} orderDetailsHref={orderDetailsHref} />
+      </TabsContent>
+      <TabsContent value="payments" className="mt-3">
+        <PaymentsList usage={usage} />
+      </TabsContent>
+      {usage.isShared && (
+        <TabsContent value="shares" className="mt-3">
+          <SharesList usage={usage} />
+        </TabsContent>
+      )}
+    </Tabs>
+  );
+}

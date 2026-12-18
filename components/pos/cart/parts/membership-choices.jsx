@@ -15,7 +15,11 @@ const until = (value) => {
 };
 
 /* `choices` are rankMemberships() results, best first. */
-export default function MembershipChoices({ choices, selectedId, onSelect, disabled }) {
+export default function MembershipChoices({ choices, selectedId, onSelect, disabled, selectedPays = 0 }) {
+  /* What this collection takes: shown for the chosen card only. */
+  const paysFor = (membership) =>
+    membership.id === selectedId ? selectedPays : 0;
+
   return (
     <div role="radiogroup" aria-label="Membership to use" className="space-y-2">
       <p className="text-xs font-semibold text-foreground">Membership to use</p>
@@ -59,6 +63,14 @@ export default function MembershipChoices({ choices, selectedId, onSelect, disab
             <span className="shrink-0 text-right">
               <span className="block text-sm font-bold tabular-nums text-foreground">{inr(membership.remaining)}</span>
               <span className="block text-[11px] text-muted-foreground">credit</span>
+              {Number(membership.overdrawn) > 0 && (
+                <span className="block text-[11px] font-semibold text-danger">{inr(membership.overdrawn)} overdrawn</span>
+              )}
+              {paysFor(membership) > 0 && (
+                <span className="block text-[11px] text-muted-foreground">
+                  {inr(Math.max(0, membership.remaining - paysFor(membership)))} after
+                </span>
+              )}
             </span>
           </button>
         );

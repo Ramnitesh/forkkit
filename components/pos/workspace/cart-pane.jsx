@@ -48,6 +48,8 @@ export function CartPane({
   handleCharge,
   handleOpenInvoice,
   handleSendInvoice,
+  handlePrintSlip,
+  printing,
   busy,
   charging,
   alreadyPaid,
@@ -120,6 +122,8 @@ export function CartPane({
         onCharge={handleCharge}
         onOpenInvoice={readOnlyOrderView ? null : handleOpenInvoice}
         onSendInvoice={readOnlyOrderView ? null : handleSendInvoice}
+        onPrintSlip={readOnlyOrderView ? null : handlePrintSlip}
+        printingSlip={printing}
         busy={busy}
         charging={charging}
         alreadyPaid={showingPaidBill || alreadyPaid}

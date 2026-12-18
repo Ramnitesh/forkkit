@@ -1,4 +1,4 @@
-import { amountDueSql, creditLeftSql, groupDueSql } from "@/lib/growth/membership-balance";
+import { amountDueSql, creditLeftSql, groupDueSql, overdrawnSql } from "@/lib/growth/membership-balance";
 import { getDb } from "@/lib/core/mongodb";
 import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 
@@ -115,6 +115,7 @@ export async function GET(request, { params }) {
             m."usesCount", m."discountReceived", m."discountSaved",
             m."walletUsed", m."totalSpend",
             ${creditLeftSql("m")} AS "remaining",
+            ${overdrawnSql("m")} AS "overdrawn",
             ${amountDueSql("m")} AS "due",
             ${groupDueSql("m", "p.price")} AS "groupDue",
             (

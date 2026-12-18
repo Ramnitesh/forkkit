@@ -98,89 +98,58 @@ export default function MembershipPlanDetailScreen({
 
       <Card className="w-full rounded-none border-0 bg-transparent p-0 text-foreground shadow-none">
         <div className="w-full p-0">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
-                  <Crown className="h-4 w-4" />
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+                <Crown className="h-4 w-4" />
+              </span>
+              <h3 className="min-w-0 break-words text-lg font-bold">{plan.name}</h3>
+              {!plan.isActive && (
+                <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-500">
+                  Hidden
                 </span>
-                <h3 className="min-w-0 break-words font-bold">{plan.name}</h3>
-                {!plan.isActive && (
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-500">
-                    Hidden
-                  </span>
-                )}
-              </div>
-              {plan.description && (
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {plan.description}
-                </p>
-              )}
-
-              <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <p className="text-2xl font-extrabold tracking-tight text-foreground">
-                  {plan.price > 0 ? inr(plan.price) : "Free"}
-                </p>
-                <span className="text-xs text-muted-foreground">
-                  {plan.durationDays
-                    ? `${plan.durationDays} days validity`
-                    : "No expiry"}
-                </span>
-                <span className="text-xs font-semibold text-emerald-700">
-                  {plan.discountPercent}% off
-                </span>
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Applies to{" "}
-                {scoped
-                  ? "selected products or categories"
-                  : "eligible orders and bookings"}
-              </p>
-
-              {Array.isArray(plan.benefits) && plan.benefits.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onEdit?.(plan)}
-                  title="Edit plan"
-                  className="mt-2 line-clamp-2 text-left text-xs text-muted-foreground hover:text-foreground hover:underline"
-                >
-                  Benefits: {plan.benefits.join(" · ")}
-                </button>
               )}
             </div>
+            <Button size="sm" variant="outline" onClick={() => onEdit?.(plan)} className="h-8 shrink-0 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm">
+              <Pencil className="mr-1 h-3.5 w-3.5" />
+              Edit plan
+            </Button>
+          </div>
 
-            <div className="flex shrink-0 flex-col gap-2 sm:w-52">
-              <Button
-                size="sm"
-                onClick={() => onEnroll?.(plan.id)}
-                className="h-9 w-full"
-              >
-                <User className="mr-1 h-3.5 w-3.5" />
-                Enroll as individuals
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onImport?.(plan)}
-                className="h-9 w-full"
-              >
-                <ImportIcon className="mr-1 h-3.5 w-3.5" />
-                Import members
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onEnrollShared?.(plan.id)}
-                className="h-9 w-full"
-              >
-                <Users className="mr-1 h-3.5 w-3.5" />
-                Enroll in sharing
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => onEdit?.(plan)} className="h-9 w-full">
-                <Pencil className="mr-1 h-3.5 w-3.5" />
-                Edit plan
-              </Button>
-            </div>
+          {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
+
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p className="text-2xl font-extrabold tracking-tight text-foreground">
+              {plan.price > 0 ? inr(plan.price) : "Free"}
+            </p>
+            <span className="text-xs text-muted-foreground">
+              {plan.durationDays ? `${plan.durationDays} days validity` : "No expiry"}
+            </span>
+            <span className="text-xs font-semibold text-emerald-700">{plan.discountPercent}% off</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Applies to {scoped ? "selected products or categories" : "eligible orders and bookings"}
+          </p>
+
+          {Array.isArray(plan.benefits) && plan.benefits.length > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">Benefits:</span> {plan.benefits.join(", ")}
+            </p>
+          )}
+
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <Button size="sm" onClick={() => onEnroll?.(plan.id)} className="col-span-2 h-9 sm:col-span-1">
+              <User className="mr-1 h-3.5 w-3.5" />
+              Enroll as individuals
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => onEnrollShared?.(plan.id)} className="h-9">
+              <Users className="mr-1 h-3.5 w-3.5" />
+              Enroll in sharing
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => onImport?.(plan)} className="h-9">
+              <ImportIcon className="mr-1 h-3.5 w-3.5" />
+              Import members
+            </Button>
           </div>
 
           <section className="mt-5 w-full border-t pt-4">

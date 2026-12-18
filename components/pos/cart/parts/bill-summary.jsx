@@ -1,14 +1,13 @@
 "use client";
 
-import { BadgePercent, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { inr } from "@/components/pos/shared/pos-utils";
 
-/* Subtotal, discount, GST and total. */
+/* Subtotal, GST and total. Discounts are applied in the collect-payment screen. */
 export default function BillSummary({
   pricing,
   taxRate,
   onTaxRateChange,
-  onOpenDiscount,
   controlsDisabled,
   collectedAmount,
   alreadyPaid,
@@ -33,36 +32,6 @@ export default function BillSummary({
             </span>
           </span>
         )}
-
-        {pricing.membershipDiscount > 0 && (
-          <span className="inline-flex items-center gap-1 text-emerald-600">
-            <span>Membership</span>
-            <span className="font-semibold">
-              -{inr(pricing.membershipDiscount)}
-            </span>
-          </span>
-        )}
-
-        <button
-          type="button"
-          onClick={onOpenDiscount}
-          disabled={controlsDisabled}
-          className="inline-flex items-center gap-1 rounded-md border border-input bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <BadgePercent className="h-3 w-3" />
-          <span className="text-muted-foreground">Discount</span>
-          <span
-            className={
-              pricing.manualDiscount > 0
-                ? "font-semibold text-success"
-                : "text-muted-foreground/60"
-            }
-          >
-            {pricing.manualDiscount > 0
-              ? `-${inr(pricing.manualDiscount)}`
-              : "Add"}
-          </span>
-        </button>
 
         <span className="inline-flex items-center gap-1">
           <span className="text-muted-foreground">GST</span>

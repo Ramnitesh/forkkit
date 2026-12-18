@@ -12,7 +12,7 @@ import {
   createSharedRun,
   topUpShare,
 } from "@/lib/growth/membership";
-import { amountDueSql, creditLeftSql, groupDueSql } from "@/lib/growth/membership-balance";
+import { amountDueSql, creditLeftSql, groupDueSql, overdrawnSql } from "@/lib/growth/membership-balance";
 import { cancelSharedRun, deleteSharedRun, withdrawShare } from "@/lib/growth/membership-shared-actions";
 import {
   GROUP_NAME_TAKEN,
@@ -173,6 +173,7 @@ export async function GET(request) {
             m."walletUsed",
             m."totalSpend",
             ${creditLeftSql("m")} AS "remaining",
+            ${overdrawnSql("m")} AS "overdrawn",
             ${amountDueSql("m")} AS "due",
             ${groupDueSql("m", "p.price")} AS "groupDue",
             p.price AS "planPrice",

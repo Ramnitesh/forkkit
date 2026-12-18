@@ -61,7 +61,8 @@ export function DiscountDialog({
         if (!next) requestClose();
       }}
     >
-      <DialogContent className="max-w-sm">
+      {/* Above the collect-payment screen (z-100), which stays open behind it. */}
+      <DialogContent className="z-[120] max-w-sm" overlayClassName="z-[120]">
         <DialogHeader>
           <DialogTitle>Order discount</DialogTitle>
           <DialogDescription>

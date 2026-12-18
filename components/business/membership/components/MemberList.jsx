@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut, Plus, RefreshCw, Trash2, Wallet, XCircle } from "lucide-react";
 
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
 
+import { memberActions } from "../member-actions";
 import { formatMembershipDate, inr } from "../utils";
 
 /* Members of one plan, on their own or inside a shared group. A row opens the member's usage. */
@@ -19,11 +19,12 @@ const expiryOf = (m) => (m.expiresAt ? formatMembershipDate(m.expiresAt) : "No e
 /* What the member paid; in a shared group, what is left of it. */
 const moneyOf = (m, shared) => {
   if (shared) return `${inr(m.remaining)} left`;
-  if (Number(m.due) > 0) {
+  if (Number(m.due) > 0 || Number(m.overdrawn) > 0) {
     return (
       <span>
         {inr(m.amountPaid)}
-        <span className="block text-[11px] font-semibold text-danger">{inr(m.due)} due</span>
+        {Number(m.due) > 0 && <span className="block text-[11px] font-semibold text-danger">{inr(m.due)} due</span>}
+        {Number(m.overdrawn) > 0 && <span className="block text-[11px] font-semibold text-danger">{inr(m.overdrawn)} overdrawn</span>}
       </span>
     );
   }
@@ -89,6 +90,7 @@ export default function MemberList({
     { key: "member", header: "Member", cell: (m) => <Person membership={m} /> },
     { key: "status", header: "Status", cell: (m) => <Status membership={m} /> },
     { key: "money", header: shared ? "Balance" : "Paid", cell: (m) => moneyOf(m, shared) },
+    ...(shared ? [] : [{ key: "credit", header: "Credit left", cell: (m) => inr(m.remaining) }]),
     { key: "uses", header: "Uses", cell: usesOf },
     { key: "expiry", header: "Expires", cell: expiryOf },
     { key: "used", header: "Last used", cell: (m) => <LastUsed membership={m} orderDetailsHref={orderDetailsHref} /> },
@@ -104,11 +106,17 @@ export default function MemberList({
         </div>
         <Status membership={m} />
       </div>
-      <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
+      <dl className={`mt-2 grid gap-2 text-xs ${shared ? "grid-cols-3" : "grid-cols-2"}`}>
         <div className="min-w-0">
           <dt className="text-muted-foreground">{shared ? "Balance" : "Paid"}</dt>
           <dd className="text-foreground">{moneyOf(m, shared)}</dd>
         </div>
+        {!shared && (
+          <div className="min-w-0 text-right">
+            <dt className="text-muted-foreground">Credit left</dt>
+            <dd className="font-semibold text-foreground">{inr(m.remaining)}</dd>
+          </div>
+        )}
         <div className="min-w-0">
           <dt className="text-muted-foreground">Uses</dt>
           <dd className="text-foreground">{usesOf(m).replace(" uses", "")}</dd>
@@ -124,36 +132,7 @@ export default function MemberList({
     </>
   );
 
-  /* A shared member adds funds or leaves; a solo member renews or cancels. */
-  const actions = (membership) => {
-    const active = membership.status === "active";
-    const unused = !Number(membership.usesCount || 0);
-    const remove = unused && {
-      label: shared ? "Delete" : "Delete duplicate",
-      icon: Trash2,
-      onSelect: () => onAction?.({ type: "delete", membership }),
-      destructive: true,
-    };
-
-    if (shared) {
-      return [
-        active && (groupDue > 0 || !planPrice) && { label: "Add funds", icon: Plus, onSelect: () => onTopup?.(membership) },
-        active && { label: "Withdraw", icon: LogOut, onSelect: () => onAction?.({ type: "withdraw", membership }) },
-        remove,
-      ];
-    }
-
-    return [
-      active && { label: "Renew", icon: RefreshCw, onSelect: () => onAction?.({ type: "renew", membership }) },
-      Number(membership.due) > 0 && {
-        label: "Collect due",
-        icon: Wallet,
-        onSelect: () => onAction?.({ type: "collect-due", membership }),
-      },
-      active && { label: "Cancel membership", icon: XCircle, onSelect: () => onAction?.({ type: "cancel", membership }) },
-      remove,
-    ];
-  };
+  const actions = (membership) => memberActions({ membership, shared, onAction, onTopup, groupDue, planPrice });
 
   return (
     <DataList

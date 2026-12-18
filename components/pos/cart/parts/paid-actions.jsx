@@ -1,14 +1,10 @@
 "use client";
 
-import { CheckCircle2, LayoutGrid, MessageCircle } from "lucide-react";
+import { LayoutGrid, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /* What the register offers once the bill is collected. */
 export default function PaidActions({
-  canShowProof,
-  paidModeLabel,
-  paymentScreenshot,
-  setProofOpen,
   onSendInvoice,
   onOpenProducts,
   busy,
@@ -17,28 +13,6 @@ export default function PaidActions({
 }) {
   return (
     <>
-      {canShowProof ? (
-        <button
-          type="button"
-          onClick={() => setProofOpen(true)}
-          className="flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
-          title="View UPI payment proof"
-        >
-          <CheckCircle2 className="h-3 w-3" />
-          Bill collected
-          {paidModeLabel ? ` • ${paidModeLabel}` : ""}
-          <span className="ml-1 underline underline-offset-2">
-            {paymentScreenshot ? "View proof" : "Add proof"}
-          </span>
-        </button>
-      ) : (
-        <p className="flex items-center justify-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-semibold text-emerald-700">
-          <CheckCircle2 className="h-3 w-3" />
-          Bill collected
-          {paidModeLabel ? ` • ${paidModeLabel}` : ""}
-        </p>
-      )}
-
       <div className="sticky bottom-0 z-10 -mx-3 mt-1 space-y-1 border-t border-border bg-card px-3 pb-1 pt-1.5 shadow-none sm:static sm:mx-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
         <Button
           type="button"

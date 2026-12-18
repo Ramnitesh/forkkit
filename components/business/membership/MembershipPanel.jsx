@@ -87,6 +87,7 @@ export default function MembershipPanel({ embedded = false }) {
   /* Usage detail screen */
   const [usage, setUsage] = useState(null);
   const [usageLoading, setUsageLoading] = useState(false);
+  const [usageVersion, setUsageVersion] = useState(0);
 
   /* Shared run dialog */
   const [showShared, setShowShared] = useState(false);
@@ -220,7 +221,7 @@ export default function MembershipPanel({ embedded = false }) {
     return () => {
       cancelled = true;
     };
-  }, [membershipIdParam]);
+  }, [membershipIdParam, usageVersion]);
 
   function openPlanDetail(planId) {
     const id = String(planId);
@@ -298,6 +299,7 @@ export default function MembershipPanel({ embedded = false }) {
       actionKeyRef.current = "";
 
       await load();
+      if (body.action !== "delete-membership") setUsageVersion((version) => version + 1);
 
       return payload;
     } catch (error) {
@@ -386,7 +388,10 @@ export default function MembershipPanel({ embedded = false }) {
     try {
       if (type === "collect-due") await collectDue(membership, amountPaid);
       else if (type === "cancel") await cancelMembership(membership.id);
-      else if (type === "delete") await deleteMembership(membership.id);
+      else if (type === "delete") {
+        const done = await deleteMembership(membership.id);
+        if (done && membershipIdParam) goBack({ membershipId: null });
+      }
       else if (type === "withdraw") {
         await post({ action: "withdraw", membershipId: membership.id }, "Member withdrawn");
       } else {
@@ -588,18 +593,6 @@ export default function MembershipPanel({ embedded = false }) {
     updateQuery({ membershipId: String(membershipId) }, { push: true });
   }
 
-  if (membershipIdParam) {
-    return (
-      <MembershipUsageScreen
-        usage={usage}
-        loading={usageLoading}
-        onClose={closeUsage}
-        onAllPlans={goToAllPlans}
-        orderDetailsHref={orderDetailsHref}
-      />
-    );
-  }
-
   if (loading) {
     return (
       <ListSkeleton />
@@ -628,7 +621,17 @@ export default function MembershipPanel({ embedded = false }) {
   return (
     <div className={planIdParam ? "w-full min-w-0" : "w-full"}>
 
-      {selectedGroup ? (
+      {membershipIdParam ? (
+        <MembershipUsageScreen
+          usage={usage}
+          loading={usageLoading}
+          onClose={closeUsage}
+          onAllPlans={goToAllPlans}
+          orderDetailsHref={orderDetailsHref}
+          onAction={handleAction}
+          onTopup={openTopup}
+        />
+      ) : selectedGroup ? (
         <SharedGroupScreen
           group={selectedGroup}
           plan={selectedPlan}

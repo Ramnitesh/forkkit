@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { printKitchenTicket, printOrderBill } from "@/lib/pos/print";
-import { buildInvoiceShareUrl, withInvoiceReturnTo } from "@/lib/orders/invoice-share";
+import { buildInvoiceShareUrl } from "@/lib/orders/invoice-share";
 import { canEditRecord } from "@/lib/orders/order-status";
 import { orderBalanceDue } from "@/lib/payments/order-payments";
 import { formatInvoiceWhatsAppMessage, resolvePaymentSettings } from "@/lib/payments/payment-settings";
@@ -209,7 +209,7 @@ export function useBillActions({
       const invoiceUrl = await resolveInvoiceSharePath();
       const absolute = new URL(invoiceUrl, window.location.origin).href;
       const href = `${absolute}${absolute.includes("?") ? "&" : "?"}print=1`;
-      window.location.assign(withInvoiceReturnTo(href));
+      window.open(href, "_blank", "noopener");
     } catch (error) {
       toast.error(error.message || "Could not open invoice");
     }

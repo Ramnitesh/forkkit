@@ -32,6 +32,8 @@ export default function PaymentPanel({
   membershipReason,
   membershipPart,
   membershipRest,
+  membershipCanOverdraw,
+  accountsLoading = false,
   restMethod,
   onRestMethodChange,
   walletInfo,
@@ -157,6 +159,7 @@ export default function PaymentPanel({
             walletFeatureEnabled={walletFeatureEnabled}
             membership={membership}
             membershipAvailable={membershipAvailable}
+            membershipLoading={accountsLoading}
             walletInfo={walletInfo}
             paymentMode={paymentMode}
             onPaymentModeChange={onPaymentModeChange}
@@ -198,8 +201,6 @@ export default function PaymentPanel({
             </button>
           ) : null}
 
-          {membershipChoices}
-
           <CashTender
             paymentMode={paymentMode}
             isCancelledDraft={isCancelledDraft}
@@ -231,38 +232,41 @@ export default function PaymentPanel({
             </p>
           ) : null}
 
-          {paymentMode === "membership" && membership ? (
-            <div className="rounded-lg border border-success/20 bg-success-surface px-2 py-1.5 text-xs text-success">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold">Membership</span>
-                <span className="font-bold">
-                  {inr(membershipCredit)} credit
-                </span>
+          {paymentMode === "membership" && (membershipChoices || (membership && membershipPart > 0 && membershipRest > 0)) ? (
+            <div className="space-y-3 rounded-xl border border-border p-3">
+              {membershipChoices}
+              {membership && membershipPart > 0 && membershipRest > 0 ? (
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-foreground">
+                Membership pays {inr(membershipPart)}. Collect the other {inr(membershipRest)} by:
+              </p>
+              <div className={`grid gap-1 ${membershipCanOverdraw ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+                {["cash", "upi", "card", ...(membershipCanOverdraw ? ["membership"] : [])].map((method) => {
+                  const overdraft = method === "membership";
+                  const active = restMethod === method;
+
+                  return (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => onRestMethodChange(method)}
+                      aria-pressed={active}
+                      disabled={controlsDisabled}
+                      className={`flex h-14 flex-col items-center justify-center rounded-lg border px-1 text-xs font-semibold ${
+                        active
+                          ? overdraft
+                            ? "border-danger/40 bg-danger/5 text-danger"
+                            : "border-primary/30 bg-primary/5 text-primary"
+                          : "border-border bg-card text-muted-foreground"
+                      }`}
+                    >
+                      <span>{overdraft ? "Overdrawn" : paymentLabel(method)}</span>
+                      <span className="text-[11px] tabular-nums">{inr(membershipRest)}</span>
+                    </button>
+                  );
+                })}
               </div>
-              {membershipPart > 0 && membershipRest > 0 ? (
-                <div className="mt-1.5 space-y-1.5 border-t border-success/20 pt-1.5 text-foreground">
-                  <p>
-                    Membership pays {inr(membershipPart)}. Collect {inr(membershipRest)} by:
-                  </p>
-                  <div className="grid grid-cols-3 gap-1">
-                    {["cash", "upi", "card"].map((method) => (
-                      <button
-                        key={method}
-                        type="button"
-                        onClick={() => onRestMethodChange(method)}
-                        aria-pressed={restMethod === method}
-                        disabled={controlsDisabled}
-                        className={`h-10 rounded-lg border text-xs font-semibold ${
-                          restMethod === method
-                            ? "border-primary/30 bg-primary/5 text-primary"
-                            : "border-border bg-card text-muted-foreground"
-                        }`}
-                      >
-                        {paymentLabel(method)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+            </div>
               ) : null}
             </div>
           ) : null}

@@ -34,11 +34,6 @@ export function CustomerMemberships({
   const activePages = useClientPagination(activeMemberships, id, 3);
   const cancelledPages = useClientPagination(cancelledMemberships, id, 5);
 
-  const editPlan = (planId) =>
-    router.push(
-      `/business/membership?planId=${encodeURIComponent(planId)}&edit=1&returnTo=${encodeURIComponent(`/business/customers/${id}?tab=membership`)}`,
-    );
-
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -63,7 +58,6 @@ export function CustomerMemberships({
             onWithdraw={() => withdrawMembership(membership)}
             onCancel={() => cancelMembership(membership)}
             onDelete={() => deleteMembership(membership)}
-            onEditPlan={() => editPlan(membership.planId)}
           />
         ))}
         <AppPagination {...activePages.pagination} onPageSizeChange={undefined} itemLabel="memberships" className="border-t-0 px-0" />
