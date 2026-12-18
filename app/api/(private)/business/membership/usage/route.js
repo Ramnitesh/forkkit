@@ -23,7 +23,9 @@ export async function GET(request) {
       return err("membershipId is required", 400);
     }
 
-    const detail = await getMembershipUsageDetail(user.tenantId, membershipId);
+    /* ?scope=member is that membership only; the default adds the rest of a shared group. */
+    const scope = searchParams.get("scope") === "member" ? "member" : "group";
+    const detail = await getMembershipUsageDetail(user.tenantId, membershipId, { scope });
 
     if (!detail) {
       return err("Membership not found", 404);

@@ -38,5 +38,5 @@ export default function GroupUsage({ membershipId, orderDetailsHref }) {
 
   if (error) return <ErrorAlert>{error}</ErrorAlert>;
   if (!usage) return <ListSkeleton />;
-  return <UsageList usage={usage} orderDetailsHref={orderDetailsHref} />;
+  return <UsageList usage={usage} orderDetailsHref={orderDetailsHref} balanceLabel="Group credit balance" />;
 }

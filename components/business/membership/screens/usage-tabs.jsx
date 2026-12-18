@@ -27,11 +27,13 @@ const itemsText = (items) =>
     .map((item) => (item.qty > 1 ? `${item.qty}× ${item.name || "item"}` : item.name || "item"))
     .join(", ");
 
-export function UsageList({ usage, orderDetailsHref }) {
+export function UsageList({ usage, orderDetailsHref, balanceLabel = "Credit balance" }) {
   const router = useRouter();
   const rows = (usage.usages || []).map((entry, index) => ({ ...entry, rowId: `${entry.entryType}-${entry.id ?? index}` }));
   const { pageRows, pagination } = useClientPagination(rows, "", 10);
-  const who = (entry) => (usage.isShared && entry.customerName ? `${entry.customerName} · ` : "");
+  /* Names only where the list mixes members: a group view, not one member's own. */
+  const mixed = new Set(rows.map((row) => row.customerName).filter(Boolean)).size > 1;
+  const who = (entry) => (mixed && entry.customerName ? `${entry.customerName} · ` : "");
   const paid = (entry) => <span className="font-semibold tabular-nums text-success">+{inr(entry.amount)}</span>;
   const kind = (entry) => (entry.type === "booking" ? "Booking" : "Order");
 
@@ -64,7 +66,7 @@ export function UsageList({ usage, orderDetailsHref }) {
     { key: "bill", header: "Bill", className: "text-right", cell: (e) => (isPayment(e) ? muted("—") : money(e.totalAmount)) },
     {
       key: "balance",
-      header: "Credit balance",
+      header: balanceLabel,
       className: "text-right",
       cell: (e) => (
         <span className="block leading-tight">
@@ -97,7 +99,7 @@ export function UsageList({ usage, orderDetailsHref }) {
               <p className="shrink-0 text-sm">{paid(e)}</p>
             </div>
             <p className="mt-1.5 flex items-center justify-between gap-3 rounded-lg bg-muted px-2.5 py-1.5 text-xs">
-              <span className="text-muted-foreground">Credit balance</span>
+              <span className="text-muted-foreground">{balanceLabel}</span>
               <span>
                 <span className="text-muted-foreground">{signed(e.balanceBefore)} → </span>
                 <span className={`font-semibold tabular-nums ${balanceTone(e.balanceAfter)}`}>{signed(e.balanceAfter)}</span>
@@ -125,7 +127,7 @@ export function UsageList({ usage, orderDetailsHref }) {
             <span className="font-semibold text-success">{inr(e.discountAmount)} discount</span>
           </div>
           <p className="mt-1.5 flex items-center justify-between gap-3 rounded-lg bg-muted px-2.5 py-1.5 text-xs">
-            <span className="text-muted-foreground">Credit balance</span>
+            <span className="text-muted-foreground">{balanceLabel}</span>
             <span>
               <span className="text-muted-foreground">{signed(e.balanceBefore)} → </span>
               <span className={`font-semibold tabular-nums ${balanceTone(e.balanceAfter)}`}>{signed(e.balanceAfter)}</span>

@@ -202,7 +202,7 @@ export default function MembershipPanel({ embedded = false }) {
         const token = localStorage.getItem("indocia-token");
 
         const res = await fetch(
-          `/api/business/membership/usage?membershipId=${membershipIdParam}`,
+          `/api/business/membership/usage?membershipId=${membershipIdParam}&scope=member`,
           { headers: { Authorization: `Bearer ${token}` } },
         );
 
