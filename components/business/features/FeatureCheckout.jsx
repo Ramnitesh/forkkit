@@ -1,9 +1,9 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import {
   BadgeCheck,
   Check,
-  ChevronLeft,
   Clock3,
   Gift,
   Loader2,
@@ -42,15 +42,7 @@ export default function FeatureCheckout({
       aria-label="Feature payment checkout"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button
-          type="button"
-          variant="ghost"
-          className="-ml-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-          onClick={onBack}
-        >
-          <ChevronLeft className="mr-1.5 h-4 w-4" />
-          Back to features
-        </Button>
+        <BackLink onClick={onBack} className="mb-0">Features</BackLink>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-800">
           <ShieldCheck className="h-4 w-4" />
           Secure Cashfree checkout

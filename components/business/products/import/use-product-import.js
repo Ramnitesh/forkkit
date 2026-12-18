@@ -13,6 +13,7 @@ export function useProductImport({ items, outletId, onImported }) {
   const [status, setStatus] = useState("upload");
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const nextKey = useRef(0);
 
   const reviewed = useMemo(() => {
@@ -43,6 +44,7 @@ export function useProductImport({ items, outletId, onImported }) {
     setRows([]);
     setStatus("upload");
     setError("");
+    setErrorCode("");
     setProgress("");
   };
 
@@ -88,6 +90,7 @@ export function useProductImport({ items, outletId, onImported }) {
   const save = async () => {
     setStatus("saving");
     setError("");
+    setErrorCode("");
 
     try {
       const response = await fetch("/api/business/products/import", {
@@ -108,7 +111,10 @@ export function useProductImport({ items, outletId, onImported }) {
       });
       const data = await response.json();
 
-      if (!response.ok) throw new Error(data.error || "Import failed.");
+      if (!response.ok) {
+        setErrorCode(data.code || "");
+        throw new Error(data.error || "Import failed.");
+      }
 
       toast.success(`${data.created} added, ${data.updated} updated.`);
       await onImported();
@@ -126,6 +132,7 @@ export function useProductImport({ items, outletId, onImported }) {
     status,
     progress,
     error,
+    errorCode,
     reset,
     readFiles,
     changeRow,

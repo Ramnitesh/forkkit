@@ -623,7 +623,7 @@ export default function MembershipPanel({ embedded = false }) {
       : null;
 
   return (
-    <div className={planIdParam ? "w-full min-w-0 py-3" : "w-full"}>
+    <div className={planIdParam ? "w-full min-w-0" : "w-full"}>
 
       {selectedGroup ? (
         <SharedGroupScreen

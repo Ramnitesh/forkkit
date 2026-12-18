@@ -391,9 +391,11 @@ function ProductsInner() {
         onClose={() => setImportOpen(false)}
         title={`Import ${labels.items.toLowerCase()}`}
         items={items}
+        categories={cats}
         outletId={form.outletId}
         onImported={form.load}
         productLimit={productLimit}
+        upgradeHref={catalogUpgradeHref}
         stockMode={stockMode}
         hasProductBarcode={hasProductBarcode}
         productLabel={productLabel}

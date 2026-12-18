@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CategoryInput } from "@/components/business/products/import/category-input";
 
 const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground";
 
@@ -17,7 +18,7 @@ function Field({ label, className = "", children }) {
   );
 }
 
-function ReviewRow({ row, changeRow, removeRow, stockMode, hasProductBarcode, productLabel }) {
+function ReviewRow({ row, categories, changeRow, removeRow, stockMode, hasProductBarcode, productLabel }) {
   const input = (field, label, className, inputMode) => (
     <Field label={label} className={className}>
       <Input
@@ -34,7 +35,13 @@ function ReviewRow({ row, changeRow, removeRow, stockMode, hasProductBarcode, pr
     <li className={`rounded-xl border border-border p-3 ${row.action === "skip" ? "opacity-60" : ""}`}>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
         {input("name", "Name", "col-span-2 sm:col-span-3")}
-        {input("category", "Category", "col-span-2 sm:col-span-3")}
+        <Field label="Category" className="col-span-2 sm:col-span-3">
+          <CategoryInput
+            value={row.category}
+            categories={categories}
+            onChange={(value) => changeRow(row.key, { category: value })}
+          />
+        </Field>
         {input("price", "Price", "sm:col-span-2", "decimal")}
         {input("discountPrice", "Discount price", "sm:col-span-2", "decimal")}
         {stockMode && input("stockQty", "Stock", "sm:col-span-2", "numeric")}
@@ -55,7 +62,6 @@ function ReviewRow({ row, changeRow, removeRow, stockMode, hasProductBarcode, pr
           </Field>
         )}
         {hasProductBarcode && input("barcode", "Barcode", "sm:col-span-2")}
-        {input("sku", "SKU", "sm:col-span-2")}
         {input("description", "Description", "col-span-2 sm:col-span-6")}
       </div>
 
@@ -88,7 +94,7 @@ function ReviewRow({ row, changeRow, removeRow, stockMode, hasProductBarcode, pr
   );
 }
 
-export function ReviewTable({ rows, counts, chooseForMatches, fillCategory, ...rowProps }) {
+export function ReviewTable({ rows, counts, categories = [], chooseForMatches, fillCategory, ...rowProps }) {
   const [category, setCategory] = useState("");
   const missingCategory = rows.some((row) => !row.category.trim());
 
@@ -108,11 +114,11 @@ export function ReviewTable({ rows, counts, chooseForMatches, fillCategory, ...r
 
       {missingCategory && (
         <div className="flex gap-2">
-          <Input
-            className="h-9"
-            placeholder="Category for rows without one"
+          <CategoryInput
             value={category}
-            onChange={(event) => setCategory(event.target.value)}
+            categories={categories}
+            onChange={setCategory}
+            placeholder="Category for rows without one"
           />
           <Button
             type="button"
@@ -128,7 +134,7 @@ export function ReviewTable({ rows, counts, chooseForMatches, fillCategory, ...r
 
       <ul className="space-y-3">
         {rows.map((row) => (
-          <ReviewRow key={row.key} row={row} {...rowProps} />
+          <ReviewRow key={row.key} row={row} categories={categories} {...rowProps} />
         ))}
       </ul>
     </div>

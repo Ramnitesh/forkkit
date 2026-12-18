@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -251,12 +252,7 @@ export default function PartnerLoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
-        <Link
-          href="/"
-          className="mb-5 inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900"
-        >
-          <span aria-hidden="true">←</span> Back to home
-        </Link>
+        <BackLink href="/">Home</BackLink>
         <div className="text-center">
           <h1 className="text-2xl font-black text-slate-900">
             Indocia <span className="text-emerald-600">Partners</span>

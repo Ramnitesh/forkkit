@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowLeft, Crown, ReceiptText, Wallet } from "lucide-react";
+import { BackLink } from "@/components/common/back-link";
+import { Crown, ReceiptText, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createId } from "@/lib/core/id";
 import { normalizePhone } from "@/lib/core/phone";
@@ -345,12 +344,7 @@ export default function CustomerDetailsPage() {
   if (!detail)
     return (
       <div className="p-6">
-        <Button
-          variant="outline"
-          onClick={() => goBackInApp("/business/customers")}
-        >
-          Back to customers
-        </Button>
+        <BackLink onClick={() => goBackInApp("/business/customers")}>Customers</BackLink>
       </div>
     );
 
@@ -376,14 +370,7 @@ export default function CustomerDetailsPage() {
 
   return (
     <div className="w-full min-w-0">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/business/customers"
-          className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" /> Customers
-        </Link>
-      </div>
+      <BackLink href="/business/customers">Customers</BackLink>
 
       <CustomerProfileCard
         customer={customer}

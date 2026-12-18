@@ -1,8 +1,9 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Printer, Share2, XCircle } from "lucide-react";
+import { Loader2, Printer, Share2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -123,15 +124,8 @@ export default function CustomerInvoicePage() {
   };
 
   const backButton = returnTo ? (
-    <div className="no-print mx-auto mb-3 w-full max-w-[420px]">
-      <Button
-        onClick={handleBack}
-        variant="outline"
-        className="w-full border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-100"
-      >
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        Back
-      </Button>
+    <div className="no-print mx-auto w-full max-w-[420px]">
+      <BackLink onClick={handleBack}>Back</BackLink>
     </div>
   ) : null;
 

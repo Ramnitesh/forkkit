@@ -1,7 +1,8 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import { useState, useRef } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { resolveDeliverySettings } from "@/lib/orders/delivery";
 import { useStoreOptions } from "@/components/business/settings/use-store-options";
@@ -15,7 +16,6 @@ import { createImageUpload } from "@/components/business/settings/upload-image";
 import { createSettingsValidation } from "@/components/business/settings/settings-validation";
 import { createBusinessSave } from "@/components/business/settings/save-business";
 import { createProfileActions } from "@/components/business/settings/profile-actions";
-import { Button } from "@/components/ui/button";
 import { SECTION_DETAILS, SettingsNav } from "@/components/business/settings/settings-nav";
 import { SettingsSaveBar } from "@/components/business/settings/settings-save-bar";
 import { useLeaveWarning } from "@/components/business/settings/use-leave-warning";
@@ -316,16 +316,9 @@ export default function BusinessSettings() {
           className={`min-w-0 ${canManageBusiness && !activeTab ? "hidden lg:block" : ""}`}
         >
           {canManageBusiness && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="-ml-2 mb-3 lg:hidden"
-              onClick={() => setActiveTab("")}
-            >
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
+            <BackLink onClick={() => setActiveTab("")} className="lg:hidden">
               All settings
-            </Button>
+            </BackLink>
           )}
 
           <div className="mb-4">

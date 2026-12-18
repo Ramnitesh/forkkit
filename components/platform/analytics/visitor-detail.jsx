@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { BackLink } from "@/components/common/back-link";
 import StatusBadge from "@/components/common/status-badge";
 
-import { ArrowLeft, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import { formatLastActivity } from "@/components/platform/analytics/format";
 import VisitorTimeline from "@/components/platform/analytics/visitor-timeline";
 
@@ -17,10 +17,7 @@ export default function VisitorDetail({
 }) {
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className="self-start" onClick={closeVisitor}>
-        <ArrowLeft className="h-4 w-4" />
-        Back to visitors
-      </Button>
+      <BackLink onClick={closeVisitor} >Visitors</BackLink>
 
       <div className="rounded-2xl border border-border bg-card p-5">
         <div className="mb-4 flex flex-wrap items-start gap-3">

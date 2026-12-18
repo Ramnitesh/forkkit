@@ -1,12 +1,11 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import ErrorAlert from "@/components/common/error-alert";
 import FormField from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import Modal from "@/components/ui/modal";
@@ -238,9 +237,7 @@ export default function TenantDetail({ tenantId }) {
   return (
     <>
       <div className="mb-6">
-        <Link href="/platform/stores" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Back to stores
-        </Link>
+        <BackLink href="/platform/stores">Stores</BackLink>
 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

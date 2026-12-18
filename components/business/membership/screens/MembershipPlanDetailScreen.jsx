@@ -1,8 +1,9 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import { useState } from "react";
 import {
-  ChevronLeft,
+  
   Crown,
   LayoutGrid,
   Pencil,
@@ -80,17 +81,8 @@ export default function MembershipPlanDetailScreen({
 
   return (
     <div className="mb-8 flex flex-col">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onBack}
-          className="h-8 shrink-0 border-neutral-200 bg-white px-2 text-xs text-foreground shadow-sm hover:bg-neutral-50 sm:h-9 sm:px-3 sm:text-sm"
-        >
-          <ChevronLeft className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
-          Back
-        </Button>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <BackLink onClick={onBack} className="mb-0">Back</BackLink>
         <Button
           type="button"
           variant="outline"

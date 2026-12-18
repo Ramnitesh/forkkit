@@ -1,9 +1,8 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { BackLink } from "@/components/common/back-link";
 import StatusBadge from "@/components/common/status-badge";
 
-import { ArrowLeft } from "lucide-react";
 import TenantActivityFeed from "@/components/platform/ui/TenantActivityFeed";
 import StoreSlugLink from "@/components/ui/store-slug-link";
 import { templateLabel } from "@/components/platform/analytics/constants";
@@ -16,10 +15,7 @@ export default function TenantDetail({
 }) {
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setSelectedTenant(null)}>
-        <ArrowLeft className="h-4 w-4" />
-        Back to stores
-      </Button>
+      <BackLink onClick={() => setSelectedTenant(null)} className="[&+*]:!mt-0">Stores</BackLink>
 
       <div className="rounded-2xl border border-border bg-card p-5">
         <div className="mb-4 flex items-start justify-between gap-4">

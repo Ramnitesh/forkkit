@@ -1,7 +1,8 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import { useEffect, useState } from "react";
-import { Phone, ArrowLeft, Pencil, Loader2 } from "lucide-react";
+import { Phone, Pencil, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,14 +89,9 @@ export function ProfileTab({ customer, onSaved, onBack, backLabel }) {
         so no back button is rendered there.
       */}
       {onBack ? (
-        <button
-          type="button"
-          onClick={onBack}
-          className="mb-3 flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to {backLabel || "account"}
-        </button>
+        <BackLink onClick={onBack}>
+          {backLabel || "Account"}
+        </BackLink>
       ) : null}
 
       <Card className="space-y-4 p-5">

@@ -1,12 +1,12 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import { useCallback, useEffect, useState } from "react";
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import {
-  ArrowLeft,
   CalendarDays,
   Loader2,
   MapPin,
@@ -315,13 +315,7 @@ export default function CustomerOrderDetailPage() {
     return (
       <main className="min-h-screen pb-10" style={{ background: tint }}>
         <div className="mx-auto max-w-md px-4 py-6">
-          <Link
-            href={backHref}
-            className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to account
-          </Link>
+          <BackLink href={backHref}>Account</BackLink>
 
           <Card className="p-8 text-center">
             <Package className="mx-auto h-10 w-10 text-muted-foreground/40" />
@@ -359,13 +353,7 @@ export default function CustomerOrderDetailPage() {
   return (
     <main className="min-h-screen pb-10" style={{ background: tint }}>
       <div className="mx-auto max-w-md px-4 py-6">
-        <Link
-          href={backHref}
-          className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to account
-        </Link>
+        <BackLink href={backHref}>Account</BackLink>
 
         <Card className="space-y-4 p-5">
           <div className="flex items-start justify-between gap-3">

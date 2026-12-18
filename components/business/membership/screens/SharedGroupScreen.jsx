@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronLeft, RefreshCw, Trash2, XCircle } from "lucide-react";
+import { BackLink } from "@/components/common/back-link";
+import { RefreshCw, Trash2, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -56,11 +57,8 @@ export default function SharedGroupScreen({
   );
 
   return (
-    <div className="w-full min-w-0 space-y-4 py-3">
-      <Button type="button" variant="outline" size="sm" onClick={onBack} className="h-8 px-2 text-xs sm:h-9 sm:px-3 sm:text-sm">
-        <ChevronLeft className="mr-1 h-3.5 w-3.5" />
-        Back
-      </Button>
+    <div className="w-full min-w-0 space-y-4">
+      <BackLink onClick={onBack}>Back</BackLink>
 
       <Card className="p-4 shadow-none sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">

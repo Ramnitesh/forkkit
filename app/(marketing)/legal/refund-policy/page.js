@@ -1,5 +1,6 @@
+import { BackLink } from "@/components/common/back-link";
 import Link from "next/link";
-import { ArrowLeft, RefreshCcw } from "lucide-react";
+import { RefreshCcw } from "lucide-react";
 
 import { pageMetadata } from "@/lib/marketing/seo";
 import { LEGAL_CONTACT_EMAIL } from "@/lib/core/contact";
@@ -26,13 +27,9 @@ export default function RefundPolicyPage() {
             </span>
           </Link>
 
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-sm text-white/60 transition hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back home
-          </Link>
+          <BackLink href="/" className="mb-0 text-white/60 hover:text-white">
+            Home
+          </BackLink>
         </div>
       </header>
 

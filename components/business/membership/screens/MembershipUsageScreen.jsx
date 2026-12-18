@@ -1,10 +1,11 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import Link from "next/link";
 import {
   BadgeCheck,
   CalendarDays,
-  ChevronLeft,
+  
   ChevronRight,
   Crown,
   IndianRupee,
@@ -27,15 +28,7 @@ import StatusBadge from "@/components/common/status-badge";
 function UsageActions({ onClose, onAllPlans }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={onClose}
-        className="h-8 justify-center rounded-lg border-neutral-200 bg-white px-2 text-xs text-foreground shadow-sm hover:bg-neutral-50 sm:h-9 sm:px-3 sm:text-sm"
-      >
-        <ChevronLeft className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
-        Back
-      </Button>
+      <BackLink onClick={onClose} className="mb-0">Back</BackLink>
       <Button
         size="sm"
         variant="outline"
@@ -62,8 +55,8 @@ export default function MembershipUsageScreen({
 
   if (loading || !usage) {
     return (
-      <div className="w-full min-w-0 py-3">
-        <div className="mb-3">
+      <div className="w-full min-w-0">
+        <div className="mb-4">
           <UsageActions onClose={onClose} onAllPlans={onAllPlans} />
         </div>
         <ListSkeleton />
@@ -196,8 +189,8 @@ export default function MembershipUsageScreen({
   }
 
   return (
-    <div className="w-full min-w-0 py-3">
-      <div className="mb-3">
+    <div className="w-full min-w-0">
+      <div className="mb-4">
         <UsageActions onClose={onClose} onAllPlans={onAllPlans} />
       </div>
       <Card className="overflow-hidden rounded-xl border border-neutral-200 shadow-none">

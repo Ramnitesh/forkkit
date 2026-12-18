@@ -1,20 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/common/back-link";
 import { getTenantUrl } from "@/lib/business/navigation";
 
 export function CheckoutHeader({ slug, isSalon, brandSolidStyle }) {
   return (
     <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div>
-        <Link
-          href={slug ? getTenantUrl(slug, "/") : "/"}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {isSalon ? "Back to salon" : "Continue shopping"}
-        </Link>
+        <BackLink href={slug ? getTenantUrl(slug, "/") : "/"}>
+          {isSalon ? "Salon" : "Continue shopping"}
+        </BackLink>
 
         <h3 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900 sm:text-xl">
           {isSalon ? "Book your appointment" : "Checkout & delivery"}

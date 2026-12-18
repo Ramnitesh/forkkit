@@ -1,5 +1,6 @@
+import { BackLink } from "@/components/common/back-link";
 import Link from "next/link";
-import { ArrowLeft, Mail, MessageCircle, ArrowRight } from "lucide-react";
+import { Mail, MessageCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { pageMetadata } from "@/lib/marketing/seo";
@@ -27,13 +28,9 @@ export default function ContactPage() {
             </span>
           </Link>
 
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-sm text-white/60 transition hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back home
-          </Link>
+          <BackLink href="/" className="mb-0 text-white/60 hover:text-white">
+            Home
+          </BackLink>
         </div>
       </header>
 

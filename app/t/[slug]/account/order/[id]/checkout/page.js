@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/common/back-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
@@ -262,13 +263,9 @@ export default function OrderCheckoutPage() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8">
-      <Link
-        href={getTenantUrl(slug, "/account?tab=orders")}
-        className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
+      <BackLink href={getTenantUrl(slug, "/account?tab=orders")}>
         All orders
-      </Link>
+      </BackLink>
 
 
         <div className="space-y-4">

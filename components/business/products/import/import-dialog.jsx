@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import Modal from "@/components/ui/modal";
 
@@ -12,9 +14,11 @@ export function ImportDialog({
   onClose,
   title,
   items,
+  categories,
   outletId,
   onImported,
   productLimit,
+  upgradeHref,
   stockMode,
   hasProductBarcode,
   productLabel,
@@ -55,6 +59,14 @@ export function ImportDialog({
             {state.error && (
               <p role="alert" className="w-full text-sm text-danger">
                 {state.error}
+                {upgradeHref && ["PRODUCT_LIMIT_REACHED", "CATEGORY_LIMIT_REACHED"].includes(state.errorCode) && (
+                  <>
+                    {" "}
+                    <Link href={upgradeHref} className="font-semibold underline underline-offset-2 hover:opacity-80">
+                      Enable a catalog feature
+                    </Link>
+                  </>
+                )}
               </p>
             )}
             {counts.invalid > 0 && (
@@ -84,6 +96,7 @@ export function ImportDialog({
         <ReviewTable
           rows={rows}
           counts={counts}
+          categories={categories}
           changeRow={state.changeRow}
           removeRow={state.removeRow}
           chooseForMatches={state.chooseForMatches}

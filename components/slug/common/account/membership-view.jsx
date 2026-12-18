@@ -5,8 +5,9 @@
  * for a shared run, the members - one section at a time.
  */
 
+import { BackLink } from "@/components/common/back-link";
 import Link from "next/link";
-import { BadgeCheck, CheckCircle2, ChevronLeft } from "lucide-react";
+import { BadgeCheck, CheckCircle2, } from "lucide-react";
 
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
@@ -43,10 +44,7 @@ export default function MembershipView({ slug, mine, section, onSection, onBack 
   return (
     <div className="space-y-4">
       {onBack ? (
-        <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm font-semibold">
-          <ChevronLeft className="h-4 w-4" />
-          All memberships
-        </button>
+        <BackLink onClick={onBack}>All memberships</BackLink>
       ) : null}
 
       <Card className="border-amber-200 bg-amber-50 p-4 sm:p-5">
