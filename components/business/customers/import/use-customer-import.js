@@ -12,6 +12,7 @@ export function useCustomerImport({ onImported }) {
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState("upload");
   const [error, setError] = useState("");
+  const [columns, setColumns] = useState([]);
   const [saveProgress, setSaveProgress] = useState({ done: 0, total: 0 });
   const nextKey = useRef(0);
 
@@ -60,6 +61,7 @@ export function useCustomerImport({ onImported }) {
         throw new Error(`Found ${found.length} rows. Import up to ${MAX_FILE_ROWS} per file.`);
       }
 
+      setColumns(found.columns || []);
       setRows(found.map((row) => ({ ...row, key: (nextKey.current += 1) })));
       setStatus("review");
     } catch (readError) {
@@ -121,5 +123,5 @@ export function useCustomerImport({ onImported }) {
     return true;
   };
 
-  return { rows: reviewed, counts, status, saveProgress, error, reset, readFile, changeRow, removeRow, save };
+  return { columns, rows: reviewed, counts, status, saveProgress, error, reset, readFile, changeRow, removeRow, save };
 }

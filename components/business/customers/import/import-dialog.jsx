@@ -31,7 +31,7 @@ function UploadStep({ reading, readFile }) {
       <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-border px-4 py-10 text-center transition hover:bg-muted/50">
         <Upload className="h-6 w-6 text-primary" />
         <span className="text-sm font-semibold text-foreground">Choose an Excel or CSV file</span>
-        <span className="text-xs text-muted-foreground">Columns: name, phone and email (optional). Up to 10 MB and 20,000 rows.</span>
+        <span className="text-xs text-muted-foreground">Columns: phone, name (or first and last name) and email. Headings can be worded loosely. Up to 10 MB and 20,000 rows.</span>
         <input
           type="file"
           accept={ACCEPTED_FILES}
@@ -145,11 +145,27 @@ export function ImportDialog({ open, onClose, onImported }) {
       )}
 
       {reviewing ? (
+        <div className="space-y-3">
+          <section className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
+            <p className="font-medium text-foreground">Columns found in your file</p>
+            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+              {state.columns.map((column) => (
+                <li key={column.label} className="break-words">
+                  {column.from.map((heading) => `“${heading}”`).join(" + ")} → {column.label}
+                  {column.guessed ? " (guessed from its values)" : ""}
+                </li>
+              ))}
+            </ul>
+            {state.columns.find((column) => column.label === "Name")?.from.length > 1 && (
+              <p className="mt-1">Name parts are joined with a space, in the order first, middle, last.</p>
+            )}
+          </section>
         <ImportReviewList
           rows={rows}
           itemLabel="customers"
           renderRow={(row) => <ReviewRow row={row} changeRow={state.changeRow} removeRow={state.removeRow} />}
         />
+        </div>
       ) : (
         <UploadStep reading={status === "reading"} readFile={state.readFile} />
       )}
