@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Contact, Crown, FileUp, UserRound, Wallet } from "lucide-react";
+import { Contact, Crown, FileUp, ImportIcon, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import FilterPanel from "@/components/common/filter-panel";
 import FormField from "@/components/common/form-field";
 import SearchInput from "@/components/common/search-input";
 import StatCard from "@/components/common/stat-card";
+import { ImportDialog } from "@/components/business/customers/import/import-dialog";
 import { CustomerCard, customerColumns, formatDate } from "@/components/business/customers/customer-list";
 import { useTenantStore } from "@/lib/business/tenant-store";
 import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
@@ -41,6 +42,7 @@ export default function BusinessCustomersPage() {
   const wantsAdd = searchParams.get("add") === "1";
   const [addConsumed, setAddConsumed] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "" });
   const [adding, setAdding] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -391,6 +393,17 @@ export default function BusinessCustomersPage() {
         <Button
           type="button"
           variant="secondary"
+          onClick={() => setImportOpen(true)}
+          aria-label="Import customers"
+          className="h-11 w-11 shrink-0 gap-0 p-0 sm:w-auto sm:gap-1.5 sm:px-3"
+        >
+          <ImportIcon className="h-4 w-4" />
+          <span className="hidden sm:inline">Import</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="secondary"
           onClick={exportCustomers}
           aria-label="Export customers"
           className="h-11 w-11 shrink-0 gap-0 p-0 sm:w-auto sm:gap-1.5 sm:px-3"
@@ -427,6 +440,8 @@ export default function BusinessCustomersPage() {
             : "Customers appear here automatically with their first order or booking.",
         }}
       />
+
+      <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={load} />
 
       {/* Add customer dialog */}
       <Modal
