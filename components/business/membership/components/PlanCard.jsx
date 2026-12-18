@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { inr } from "../utils";
 import RowActions from "@/components/common/row-actions";
 
-export default function PlanCard({ plan, onEdit, onDelete, onMoreDetails }) {
+export default function PlanCard({ plan, onEdit, onDelete, onMoreDetails, creditLeft = 0 }) {
   const scoped =
     (plan.applicableProductIds?.length || 0) > 0 ||
     (plan.applicableCategoryIds?.length || 0) > 0;
@@ -58,6 +58,9 @@ export default function PlanCard({ plan, onEdit, onDelete, onMoreDetails }) {
             {plan.discountPercent}% off
           </span>
         </div>
+        <p className="mt-2 text-xs font-semibold text-foreground">
+          Credit balance: {inr(creditLeft)}
+        </p>
         <p className="mt-2 text-xs text-muted-foreground">
           Applies to{" "}
           {scoped
@@ -66,8 +69,8 @@ export default function PlanCard({ plan, onEdit, onDelete, onMoreDetails }) {
         </p>
 
         {Array.isArray(plan.benefits) && plan.benefits.length > 0 && (
-          <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
-            Benefits: {plan.benefits.join(" · ")}
+          <p className="mt-1 text-xs text-muted-foreground">
+            {plan.benefits.length} benefit{plan.benefits.length === 1 ? "" : "s"} · open More details to see them
           </p>
         )}
 

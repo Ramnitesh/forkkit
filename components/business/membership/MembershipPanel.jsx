@@ -658,6 +658,8 @@ export default function MembershipPanel({ embedded = false }) {
           activeTab={tabParam}
           onTabChange={(tab) => updateQuery({ members: tab === "shared" ? "shared" : null })}
           onEdit={openPlanDialog}
+          products={products}
+          categories={categories}
           onOpenGroup={(groupId) => updateQuery({ groupId, members: "shared" }, { push: true })}
         />
       ) : (

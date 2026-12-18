@@ -1,15 +1,18 @@
 "use client";
 
 import { BackLink } from "@/components/common/back-link";
+import StatCard from "@/components/common/stat-card";
 import { useState } from "react";
 import {
   Crown,
+  Info,
   ImportIcon,
   LayoutGrid,
   Pencil,
   Search,
   User,
   Users,
+  Wallet,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -17,10 +20,11 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 
+import PlanInfoDialog from "../dialogs/PlanInfoDialog";
 import MemberList from "../components/MemberList";
 import SharedGroupList from "../components/SharedGroupList";
 import { sharedGroups } from "../shared-groups";
-import { inr } from "../utils";
+import { creditBalance, inr } from "../utils";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All" },
@@ -45,10 +49,14 @@ export default function MembershipPlanDetailScreen({
   onTabChange,
   onOpenGroup,
   onEdit,
+  products = [],
+  categories = [],
 }) {
+  const [infoOpen, setInfoOpen] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
   const [memberStatus, setMemberStatus] = useState("all");
 
+  const benefitCount = Array.isArray(plan.benefits) ? plan.benefits.filter(Boolean).length : 0;
   const scoped =
     (plan.applicableProductIds?.length || 0) > 0 ||
     (plan.applicableCategoryIds?.length || 0) > 0;
@@ -127,15 +135,17 @@ export default function MembershipPlanDetailScreen({
             </span>
             <span className="text-xs font-semibold text-emerald-700">{plan.discountPercent}% off</span>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Applies to {scoped ? "selected products or categories" : "eligible orders and bookings"}
-          </p>
-
-          {Array.isArray(plan.benefits) && plan.benefits.length > 0 && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">Benefits:</span> {plan.benefits.join(", ")}
-            </p>
-          )}
+          <button
+            type="button"
+            onClick={() => setInfoOpen(true)}
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Info className="h-3.5 w-3.5" />
+            {scoped ? "Selected products or categories" : "All eligible orders"}
+            {benefitCount > 0 ? ` · ${benefitCount} benefit${benefitCount === 1 ? "" : "s"}` : ""}
+            {" · View details"}
+          </button>
+          {infoOpen && <PlanInfoDialog plan={plan} products={products} categories={categories} onClose={() => setInfoOpen(false)} />}
 
           <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <Button size="sm" onClick={() => onEnroll?.(plan.id)} className="col-span-2 h-9 sm:col-span-1">
@@ -166,6 +176,19 @@ export default function MembershipPlanDetailScreen({
                   ? ` · ${inr(plan.walletCredit)} wallet credit`
                   : ""}
               </p>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3">
+              <StatCard
+                icon={Wallet}
+                label="Credit balance"
+                value={inr(creditBalance(planMemberships))}
+              />
+              <StatCard
+                icon={Users}
+                label="Active members"
+                value={planMemberships.filter((m) => m.status === "active").length}
+              />
             </div>
 
             <div

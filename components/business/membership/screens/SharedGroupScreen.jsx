@@ -1,7 +1,8 @@
 "use client";
 
 import { BackLink } from "@/components/common/back-link";
-import { RefreshCw, Trash2, XCircle } from "lucide-react";
+import { BadgeIndianRupee, CircleDollarSign, Receipt, RefreshCw, Trash2, Wallet, XCircle } from "lucide-react";
+import StatCard from "@/components/common/stat-card";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,11 +38,11 @@ export default function SharedGroupScreen({
 }) {
   const term = group.current;
   const stats = [
-    ["Plan price", inr(plan.price)],
-    ["Paid", inr(term.funded)],
-    ["Credit used", inr(term.used)],
-    ["Credit left", inr(term.creditLeft)],
-    ["Group due", inr(term.due)],
+    [BadgeIndianRupee, "Plan price", inr(plan.price)],
+    [CircleDollarSign, "Paid", inr(term.funded)],
+    [Receipt, "Credit used", inr(term.used)],
+    [Wallet, "Credit left", inr(term.creditLeft)],
+    [Wallet, "Group due", inr(term.due)],
   ];
 
   const olderPages = useClientPagination(group.older, group.id, 5);
@@ -92,22 +93,18 @@ export default function SharedGroupScreen({
           </div>
         </div>
 
-        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {stats.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</dt>
-              <dd className={`mt-0.5 text-sm font-bold ${label === "Group due" && term.due > 0 ? "text-danger" : "text-foreground"}`}>
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
         {term.due > 0 && term.status === "active" && (
           <p className="mt-2 text-xs text-muted-foreground">
             Collect the group due with “Add funds” on a member.
           </p>
         )}
       </Card>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
+        {stats.map(([icon, label, value]) => (
+          <StatCard key={label} icon={icon} label={label} value={value} />
+        ))}
+      </div>
 
       <Tabs defaultValue="members">
         <TabsList aria-label="Group sections" className="flex h-auto w-full sm:inline-flex sm:w-auto">
