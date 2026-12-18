@@ -97,6 +97,38 @@ export default function Modal({
     });
   }, [onSave]);
 
+  /* Phones: drag the header (or grabber) down to close a bottom sheet. */
+  const sheetRef = React.useRef(null);
+  const drag = React.useRef(null);
+  const swipeable = placement === "sheet" && !closeDisabled;
+
+  const onDragStart = (event) => {
+    if (!swipeable || event.target.closest("button") || window.innerWidth >= 640) return;
+    drag.current = { y: event.clientY, dy: 0 };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    if (sheetRef.current) sheetRef.current.style.transition = "none";
+  };
+
+  const onDragMove = (event) => {
+    if (!drag.current) return;
+    drag.current.dy = Math.max(0, event.clientY - drag.current.y);
+    if (sheetRef.current) sheetRef.current.style.transform = `translateY(${drag.current.dy}px)`;
+  };
+
+  const onDragEnd = () => {
+    if (!drag.current) return;
+    const { dy } = drag.current;
+    drag.current = null;
+    const node = sheetRef.current;
+    if (!node) return;
+    node.style.transition = "transform 150ms ease-out";
+    if (dy > 100) {
+      onClose?.();
+    } else {
+      node.style.transform = "";
+    }
+  };
+
   const defaultFooter = (
     <>
       <button
@@ -129,6 +161,7 @@ export default function Modal({
         />
 
         <DialogPrimitive.Content
+          ref={sheetRef}
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
           className={cn(
@@ -143,11 +176,22 @@ export default function Modal({
         >
           {/* Sticky header: title + close button on every modal. */}
           <div
+            onPointerDown={onDragStart}
+            onPointerMove={onDragMove}
+            onPointerUp={onDragEnd}
+            onPointerCancel={onDragEnd}
+            style={swipeable ? { touchAction: "none" } : undefined}
             className={cn(
               "sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b bg-background px-5 py-4 sm:px-6",
               headerClassName,
             )}
           >
+            {swipeable && (
+              <span
+                aria-hidden="true"
+                className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/30 sm:hidden"
+              />
+            )}
             <div className="min-w-0">
               <DialogPrimitive.Title className="text-lg font-bold leading-tight text-foreground">
                 {titleChildren(title) || "Dialog"}
