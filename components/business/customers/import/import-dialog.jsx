@@ -3,6 +3,8 @@
 import { Download, Loader2, Trash2, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ImportProgress } from "@/components/common/import-progress";
+import { ImportReviewList } from "@/components/common/import-review-list";
 import { Input } from "@/components/ui/input";
 import Modal from "@/components/ui/modal";
 import { ACCEPTED_FILES } from "@/lib/business/customer-import/sheet";
@@ -29,7 +31,7 @@ function UploadStep({ reading, readFile }) {
       <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-border px-4 py-10 text-center transition hover:bg-muted/50">
         <Upload className="h-6 w-6 text-primary" />
         <span className="text-sm font-semibold text-foreground">Choose an Excel or CSV file</span>
-        <span className="text-xs text-muted-foreground">Columns: name, phone and email (optional). Up to 10 MB.</span>
+        <span className="text-xs text-muted-foreground">Columns: name, phone and email (optional). Up to 10 MB and 20,000 rows.</span>
         <input
           type="file"
           accept={ACCEPTED_FILES}
@@ -115,20 +117,21 @@ export function ImportDialog({ open, onClose, onImported }) {
       footer={
         reviewing ? (
           <>
+            {saving && <ImportProgress done={state.saveProgress.done} total={state.saveProgress.total} />}
             {state.error && (
               <p role="alert" className="w-full text-sm text-danger">
                 {state.error}
               </p>
             )}
             {counts.invalid > 0 && (
-              <span className="mr-auto text-xs text-danger">
+              <span className="w-full text-xs text-danger sm:mr-auto sm:w-auto">
                 {counts.invalid} {counts.invalid === 1 ? "row needs" : "rows need"} fixing
               </span>
             )}
-            <Button type="button" variant="outline" onClick={state.reset} disabled={saving}>
+            <Button type="button" variant="outline" className="flex-1 sm:flex-none" onClick={state.reset} disabled={saving}>
               Start over
             </Button>
-            <Button type="button" onClick={save} disabled={saving || counts.invalid > 0 || counts.add === 0}>
+            <Button type="button" className="flex-1 sm:flex-none" onClick={save} disabled={saving || counts.invalid > 0 || counts.add === 0}>
               {saving ? "Saving..." : `Import ${counts.add}`}
             </Button>
           </>
@@ -142,11 +145,11 @@ export function ImportDialog({ open, onClose, onImported }) {
       )}
 
       {reviewing ? (
-        <ul className="space-y-3">
-          {rows.map((row) => (
-            <ReviewRow key={row.key} row={row} changeRow={state.changeRow} removeRow={state.removeRow} />
-          ))}
-        </ul>
+        <ImportReviewList
+          rows={rows}
+          itemLabel="customers"
+          renderRow={(row) => <ReviewRow row={row} changeRow={state.changeRow} removeRow={state.removeRow} />}
+        />
       ) : (
         <UploadStep reading={status === "reading"} readFile={state.readFile} />
       )}

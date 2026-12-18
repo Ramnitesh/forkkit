@@ -3,8 +3,8 @@
 import { BackLink } from "@/components/common/back-link";
 import { useState } from "react";
 import {
-  
   Crown,
+  ImportIcon,
   LayoutGrid,
   Pencil,
   Search,
@@ -39,6 +39,7 @@ export default function MembershipPlanDetailScreen({
   onOpenUsage,
   onAction,
   onEnroll,
+  onImport,
   onEnrollShared,
   activeTab = "enrolled",
   onTabChange,
@@ -156,6 +157,15 @@ export default function MembershipPlanDetailScreen({
               >
                 <User className="mr-1 h-3.5 w-3.5" />
                 Enroll as individuals
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onImport?.(plan)}
+                className="h-9 w-full"
+              >
+                <ImportIcon className="mr-1 h-3.5 w-3.5" />
+                Import members
               </Button>
               <Button
                 size="sm"

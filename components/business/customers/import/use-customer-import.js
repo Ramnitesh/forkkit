@@ -3,7 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { MAX_IMPORT_ROWS, rowErrors, rowPhone } from "@/lib/business/customer-import/rows.mjs";
+import { MAX_FILE_ROWS, runInChunks } from "@/lib/core/chunked-import";
+import { rowErrors, rowPhone } from "@/lib/business/customer-import/rows.mjs";
 import { checkFile } from "@/lib/business/customer-import/sheet";
 
 /* State of one upload: choose a file → review → save. */
@@ -11,6 +12,7 @@ export function useCustomerImport({ onImported }) {
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState("upload");
   const [error, setError] = useState("");
+  const [saveProgress, setSaveProgress] = useState({ done: 0, total: 0 });
   const nextKey = useRef(0);
 
   const reviewed = useMemo(() => {
@@ -54,8 +56,8 @@ export function useCustomerImport({ onImported }) {
       const found = await readSheetRows(file);
 
       if (!found.length) throw new Error("No customers were found in the file.");
-      if (found.length > MAX_IMPORT_ROWS) {
-        throw new Error(`Found ${found.length} rows. Import up to ${MAX_IMPORT_ROWS} at a time.`);
+      if (found.length > MAX_FILE_ROWS) {
+        throw new Error(`Found ${found.length} rows. Import up to ${MAX_FILE_ROWS} per file.`);
       }
 
       setRows(found.map((row) => ({ ...row, key: (nextKey.current += 1) })));
@@ -76,36 +78,48 @@ export function useCustomerImport({ onImported }) {
     setStatus("saving");
     setError("");
 
-    try {
+    const items = reviewed.filter((row) => !row.repeated);
+    const totals = { created: 0, skipped: 0 };
+
+    const send = async (chunk) => {
       const response = await fetch("/api/business/customers/import", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${localStorage.getItem("indocia-token")}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          rows: reviewed
-            .filter((row) => !row.repeated)
-            .map(({ name, phone, email }) => ({ name, phone, email })),
-        }),
+        body: JSON.stringify({ rows: chunk.map(({ name, phone, email }) => ({ name, phone, email })) }),
       });
       const data = await response.json();
 
       if (!response.ok) throw new Error(data.error || "Import failed.");
 
-      toast.success(
-        data.skipped
-          ? `${data.created} added, ${data.skipped} skipped (already customers).`
-          : `${data.created} customers added.`,
-      );
-      await onImported();
-      return true;
-    } catch (saveError) {
-      setError(saveError?.message || "Import failed.");
+      totals.created += data.created;
+      totals.skipped += data.skipped;
+    };
+
+    const { done, error: failure } = await runInChunks(items, send, (saved, total) =>
+      setSaveProgress({ done: saved, total }),
+    );
+
+    if (done > 0) await onImported();
+
+    if (failure) {
+      /* The rows already saved leave the review, so Import again sends only the rest. */
+      const saved = new Set(items.slice(0, done).map((row) => row.key));
+      setRows((current) => current.filter((row) => !saved.has(row.key)));
+      setError(`${done} of ${items.length} saved. ${failure.message || "Import failed."}`);
       setStatus("review");
       return false;
     }
+
+    toast.success(
+      totals.skipped
+        ? `${totals.created} added, ${totals.skipped} skipped (already customers).`
+        : `${totals.created} customers added.`,
+    );
+    return true;
   };
 
-  return { rows: reviewed, counts, status, error, reset, readFile, changeRow, removeRow, save };
+  return { rows: reviewed, counts, status, saveProgress, error, reset, readFile, changeRow, removeRow, save };
 }

@@ -13,6 +13,7 @@ import MembershipUsageScreen from "./screens/MembershipUsageScreen";
 import SharedGroupScreen from "./screens/SharedGroupScreen";
 import { sharedGroups } from "./shared-groups";
 
+import { MembershipImportDialog } from "./import/import-dialog";
 import AddCustomerDialog from "./dialogs/AddCustomerDialog";
 import EnrollDialog from "./dialogs/EnrollDialog";
 import GroupDialog from "./dialogs/GroupDialog";
@@ -95,6 +96,8 @@ export default function MembershipPanel({ embedded = false }) {
   const [topup, setTopup] = useState(null);
 
   const [showAddCustomer, setShowAddCustomer] = useState(false);
+  /* Set while the import dialog is open; plan is the plan it was opened from, or null for any plan. */
+  const [importFor, setImportFor] = useState(null);
 
   const openPlanRef = useRef(() => {});
 
@@ -647,6 +650,7 @@ export default function MembershipPanel({ embedded = false }) {
           onOpenUsage={openUsage}
           onAction={handleAction}
           onEnroll={openEnroll}
+          onImport={(plan) => setImportFor({ plan })}
           onEnrollShared={openSharedDialog}
           activeTab={tabParam}
           onTabChange={(tab) => updateQuery({ members: tab === "shared" ? "shared" : null })}
@@ -666,6 +670,7 @@ export default function MembershipPanel({ embedded = false }) {
           onDeletePlan={deletePlan}
           onOpenPlanDetail={openPlanDetail}
           onAddCustomer={() => setShowAddCustomer(true)}
+          onImport={() => setImportFor({ plan: null })}
         />
       )}
 
@@ -752,6 +757,14 @@ export default function MembershipPanel({ embedded = false }) {
           onSubmit={createGroup}
         />
       )}
+
+      <MembershipImportDialog
+        open={Boolean(importFor)}
+        onClose={() => setImportFor(null)}
+        plans={plans.filter((plan) => plan.isActive !== false)}
+        defaultPlan={importFor?.plan || null}
+        onImported={load}
+      />
 
       {showAddCustomer && (
         <AddCustomerDialog

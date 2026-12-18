@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
+import { ImportReviewList } from "@/components/common/import-review-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CategoryInput } from "@/components/business/products/import/category-input";
@@ -132,11 +133,11 @@ export function ReviewTable({ rows, counts, categories = [], chooseForMatches, f
         </div>
       )}
 
-      <ul className="space-y-3">
-        {rows.map((row) => (
-          <ReviewRow key={row.key} row={row} categories={categories} {...rowProps} />
-        ))}
-      </ul>
+      <ImportReviewList
+        rows={rows}
+        itemLabel="products"
+        renderRow={(row) => <ReviewRow row={row} categories={categories} {...rowProps} />}
+      />
     </div>
   );
 }

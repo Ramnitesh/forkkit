@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import Modal from "@/components/ui/modal";
 
+import { ImportProgress } from "@/components/common/import-progress";
+
 import { ReviewTable } from "./review-table";
 import { UploadStep } from "./upload-step";
 import { useProductImport } from "./use-product-import";
@@ -56,6 +58,7 @@ export function ImportDialog({
         reviewing ? (
           <>
             {/* In the footer, which stays in view however far the rows are scrolled. */}
+            {saving && <ImportProgress done={state.saveProgress.done} total={state.saveProgress.total} />}
             {state.error && (
               <p role="alert" className="w-full text-sm text-danger">
                 {state.error}
@@ -70,13 +73,14 @@ export function ImportDialog({
               </p>
             )}
             {counts.invalid > 0 && (
-              <span className="mr-auto text-xs text-danger">{counts.invalid} {counts.invalid === 1 ? "row needs" : "rows need"} fixing</span>
+              <span className="w-full text-xs text-danger sm:mr-auto sm:w-auto">{counts.invalid} {counts.invalid === 1 ? "row needs" : "rows need"} fixing</span>
             )}
-            <Button type="button" variant="outline" onClick={state.reset} disabled={saving}>
+            <Button type="button" variant="outline" className="flex-1 sm:flex-none" onClick={state.reset} disabled={saving}>
               Start over
             </Button>
             <Button
               type="button"
+              className="flex-1 sm:flex-none"
               onClick={save}
               disabled={saving || counts.invalid > 0 || counts.create + counts.update === 0}
             >

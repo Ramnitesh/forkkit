@@ -5,13 +5,15 @@ import { toast } from "sonner";
 
 import { matchRows } from "@/lib/catalog/import/match.mjs";
 import { checkFiles, readImportFiles } from "@/lib/catalog/import/read-files";
-import { MAX_IMPORT_ROWS, emptyRow, rowErrors } from "@/lib/catalog/import/rows.mjs";
+import { MAX_FILE_ROWS, runInChunks } from "@/lib/core/chunked-import";
+import { emptyRow, rowErrors } from "@/lib/catalog/import/rows.mjs";
 
 /* State of one upload: choose files → read them → review → save. */
 export function useProductImport({ items, outletId, onImported }) {
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState("upload");
   const [progress, setProgress] = useState("");
+  const [saveProgress, setSaveProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
   const nextKey = useRef(0);
@@ -61,8 +63,8 @@ export function useProductImport({ items, outletId, onImported }) {
       const found = await readImportFiles(files, setProgress);
 
       if (!found.length) throw new Error("No products were found in the file.");
-      if (found.length > MAX_IMPORT_ROWS) {
-        throw new Error(`Found ${found.length} rows. Import up to ${MAX_IMPORT_ROWS} at a time.`);
+      if (found.length > MAX_FILE_ROWS) {
+        throw new Error(`Found ${found.length} rows. Import up to ${MAX_FILE_ROWS} per file.`);
       }
 
       setRows(found.map((row) => ({ ...emptyRow(row), key: (nextKey.current += 1) })));
@@ -92,7 +94,10 @@ export function useProductImport({ items, outletId, onImported }) {
     setError("");
     setErrorCode("");
 
-    try {
+    const items = reviewed.filter((row) => row.action !== "skip");
+    const totals = { created: 0, updated: 0 };
+
+    const send = async (chunk) => {
       const response = await fetch("/api/business/products/import", {
         method: "POST",
         headers: {
@@ -101,29 +106,42 @@ export function useProductImport({ items, outletId, onImported }) {
         },
         body: JSON.stringify({
           outletId: outletId && outletId !== "all" ? outletId : null,
-          rows: reviewed
-            .filter((row) => row.action !== "skip")
-            .map(({ key, choice, product, repeated, errors, ...row }) => ({
-              ...row,
-              productId: product?.id,
-            })),
+          rows: chunk.map(({ key, choice, product, repeated, errors, ...row }) => ({
+            ...row,
+            productId: product?.id,
+          })),
         }),
       });
       const data = await response.json();
 
       if (!response.ok) {
-        setErrorCode(data.code || "");
-        throw new Error(data.error || "Import failed.");
+        const problem = new Error(data.error || "Import failed.");
+        problem.code = data.code || "";
+        throw problem;
       }
 
-      toast.success(`${data.created} added, ${data.updated} updated.`);
-      await onImported();
-      return true;
-    } catch (saveError) {
-      setError(saveError?.message || "Import failed.");
+      totals.created += data.created;
+      totals.updated += data.updated;
+    };
+
+    const { done, error: failure } = await runInChunks(items, send, (saved, total) =>
+      setSaveProgress({ done: saved, total }),
+    );
+
+    if (done > 0) await onImported();
+
+    if (failure) {
+      /* The rows already saved leave the review, so Import again sends only the rest. */
+      const saved = new Set(items.slice(0, done).map((row) => row.key));
+      setRows((current) => current.filter((row) => !saved.has(row.key)));
+      setErrorCode(failure.code || "");
+      setError(`${done} of ${items.length} saved. ${failure.message || "Import failed."}`);
       setStatus("review");
       return false;
     }
+
+    toast.success(`${totals.created} added, ${totals.updated} updated.`);
+    return true;
   };
 
   return {
@@ -131,6 +149,7 @@ export function useProductImport({ items, outletId, onImported }) {
     counts,
     status,
     progress,
+    saveProgress,
     error,
     errorCode,
     reset,

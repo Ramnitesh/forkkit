@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, UserPlus } from "lucide-react";
+import { Crown, ImportIcon, UserPlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,6 +22,7 @@ export default function MembershipOverviewScreen({
   onDeletePlan,
   onOpenPlanDetail,
   onAddCustomer,
+  onImport,
 }) {
   return (
     <>
@@ -34,10 +35,16 @@ export default function MembershipOverviewScreen({
             Compare price, validity, discount and benefits.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={onAddCustomer}>
-          <UserPlus className="mr-1 h-3.5 w-3.5" />
-          Add customer
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={onImport}>
+            <ImportIcon className="mr-1 h-3.5 w-3.5" />
+            Import members
+          </Button>
+          <Button variant="outline" size="sm" onClick={onAddCustomer}>
+            <UserPlus className="mr-1 h-3.5 w-3.5" />
+            Add customer
+          </Button>
+        </div>
       </div>
 
       {!plans.length ? (
