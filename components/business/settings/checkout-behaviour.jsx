@@ -30,14 +30,14 @@ export function CheckoutBehaviour({
         Payment at checkout and the status a paid order gets.
       </p>
 
-      {!paymentSettings.upi.enabled && (
+      {!paymentSettings.upi.enabled && !paymentSettings.online.connected && (
         <p className="mt-3 rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">
           To collect payment at checkout, first turn on UPI payments under
           Payments.
         </p>
       )}
 
-      {paymentSettings.upi.enabled && (
+      {(paymentSettings.upi.enabled || paymentSettings.online.connected) && (
         <Card className="mt-3 p-3.5 shadow-none">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -47,18 +47,23 @@ export function CheckoutBehaviour({
 
               <p className="mt-1 text-xs text-muted-foreground">
                 Open payment options immediately after an order is
-                placed. Customers pay directly to your UPI ID.
+                placed. {paymentSettings.online.connected
+                  ? "Customers pay online and the money goes to your Cashfree account."
+                  : "Customers pay directly to your UPI ID."}
               </p>
             </div>
 
             <Switch
               checked={paymentSettings.online.enabled}
-              disabled={isBusy || !upiReadyForPayment}
+              disabled={
+                isBusy ||
+                (!upiReadyForPayment && !paymentSettings.online.connected)
+              }
               onCheckedChange={(value) => setOnline({ enabled: value })}
             />
           </div>
 
-          {!upiReadyForPayment && (
+          {!upiReadyForPayment && !paymentSettings.online.connected && (
             <p className="mt-2 text-[11px] text-muted-foreground">
               Add a valid UPI ID to enable this.
             </p>

@@ -88,7 +88,7 @@ export function PaymentMethods({
               onCheckedChange={(value) => {
                 setUpi({ enabled: value });
 
-                if (!value) {
+                if (!value && !paymentSettings.online.connected) {
                   setOnline({ enabled: false });
                 }
               }}
@@ -116,7 +116,7 @@ export function PaymentMethods({
                     const nextId = e.target.value;
                     setUpi({ id: nextId });
 
-                    if (!nextId.trim()) {
+                    if (!nextId.trim() && !paymentSettings.online.connected) {
                       setOnline({ enabled: false });
                     }
                   }}

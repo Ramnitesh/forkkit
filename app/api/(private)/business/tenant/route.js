@@ -135,13 +135,30 @@ export async function PUT(request) {
     body.paymentSettings = normalizePaymentSettings(body.paymentSettings);
 
     /*
-     * Order Now payment rides on the store's own UPI rail. A payload that
-     * enables the switch without a usable UPI ID is treated as if it were off,
-     * so no stale gateway flag can survive a save.
+     * `online.connected` is written only when the business connects or
+     * removes its Cashfree keys; whatever the client sent is replaced with
+     * the stored value. Online payment can only be on while connected.
+     */
+    const { rows: storedRows } = await db.query(
+      `SELECT "paymentSettings" FROM tenants WHERE id = $1`,
+      [user.tenantId],
+    );
+
+    const connected = normalizePaymentSettings(
+      storedRows[0]?.paymentSettings,
+    ).online.connected;
+
+    body.paymentSettings.online.connected = connected;
+
+    /*
+     * Collecting at checkout needs a rail: the connected Cashfree account,
+     * or else a usable store UPI ID. Without either the flag is cleared so
+     * no stale gateway switch survives a save.
      */
     if (
-      !body.paymentSettings.upi.enabled ||
-      !isValidUpiId(body.paymentSettings.upi.id)
+      !connected &&
+      (!body.paymentSettings.upi.enabled ||
+        !isValidUpiId(body.paymentSettings.upi.id))
     ) {
       body.paymentSettings.online.enabled = false;
     }

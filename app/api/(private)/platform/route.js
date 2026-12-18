@@ -15,6 +15,7 @@ import { partnersGet, partnersPost, partnersPut } from "@/api/_lib/platform/part
 import { analyticsGet, analyticsPost } from "@/api/_lib/platform/analytics";
 import { messagingGet, messagingPost } from "@/api/_lib/platform/messaging";
 import { bulkDataGet, bulkDataPost } from "@/api/_lib/platform/bulk-data";
+import { cashfreeOnboardingGet } from "@/api/_lib/platform/cashfree-onboarding";
 import { profilePost } from "@/api/_lib/platform/profile";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 import { refuseBody } from "@/api/_lib/helpers";
@@ -32,6 +33,7 @@ const GET_HANDLERS = [
   analyticsGet,
   messagingGet,
   bulkDataGet,
+  cashfreeOnboardingGet,
 ];
 const POST_HANDLERS = [
   profilePost,
@@ -211,6 +213,7 @@ export async function GET(request) {
           "analytics-tenant-activity",
           "analytics-recent",
           "bulk-data",
+          "cashfree-onboarding",
           "followups",
           "platform-team",
           "users",

@@ -14,6 +14,7 @@ import {
   Sparkles,
   BadgeIndianRupee,
   Handshake,
+  Landmark,
   LogOut,
   Menu,
   X,
@@ -79,6 +80,13 @@ const menu = [
     icon: Handshake,
     permission: "partners",
     match: (pathname) => pathname.startsWith("/platform/partners"),
+  },
+  {
+    label: "Cashfree Sign-ups",
+    href: "/platform/cashfree",
+    icon: Landmark,
+    permission: "stores",
+    match: (pathname) => pathname.startsWith("/platform/cashfree"),
   },
   {
     label: "Coupon Codes",

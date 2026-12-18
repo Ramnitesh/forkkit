@@ -1,6 +1,6 @@
 "use client";
 
-import { ComingSoonCard } from "./coming-soon-card";
+import { CashfreeCard } from "./cashfree-card";
 import { PaymentMethods } from "./payment-methods";
 
 export function PaymentsTab({
@@ -33,20 +33,10 @@ export function PaymentsTab({
       />
 
       <div className="mt-6">
-        <ComingSoonCard
-          icon={
-            /* The Cashfree wordmark is white, so it needs a dark backdrop. */
-            <span className="rounded-md bg-neutral-800 px-2 py-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="https://cashfreelogo.cashfree.com/cashfreepayments/logopng4x/Cashfree_Payments_Logo.png"
-                alt="Cashfree Payments"
-                className="h-5 w-auto"
-              />
-            </span>
-          }
-          title="Online payments"
-          description="Accept cards, UPI and net banking at checkout, with payments confirmed automatically."
+        <CashfreeCard
+          paymentSettings={paymentSettings}
+          isBusy={isBusy}
+          setOnline={setOnline}
         />
       </div>
     </div>

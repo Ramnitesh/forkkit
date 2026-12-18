@@ -27,6 +27,7 @@ import { requiresScheduling } from "@/lib/business/business-capabilities";
 import {
   buildUpiPaymentLink,
   isCodEnabled,
+  isCashfreeActive,
   isOnlinePaymentEnabled,
   resolvePaymentSettings,
 } from "@/lib/payments/payment-settings";
@@ -666,7 +667,8 @@ export async function POST(request) {
 
   let upiPayment = null;
 
-  if (wantsOnline) {
+  /* A connected Cashfree account is the payment rail; the store UPI is the fallback. */
+  if (wantsOnline && !isCashfreeActive(tenant)) {
     const upi = resolvePaymentSettings(tenant).upi;
     const note = `Order ${orderId.slice(0, 8).toUpperCase()}`;
     const link = buildUpiPaymentLink(upi, amountDueForPayment, note);

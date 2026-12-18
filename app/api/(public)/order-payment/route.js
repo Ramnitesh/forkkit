@@ -5,18 +5,17 @@ import { err, json, refuseBody } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import {
   getOrderAmountDue,
-  getUpiPaymentForOrder,
-  isOnlinePaymentEnabled,
+  isCashfreeActive,
 } from "@/lib/payments/payment-settings";
 import {
   resolveStatusOnPayment,
   resolveStatusOnPaymentSetting,
 } from "@/lib/pos/pos-settings";
 import {
-  cashfreeConfigError,
   createCashfreeOrder,
   fetchCashfreeOrder,
 } from "@/lib/payments/cashfree";
+import { loadTenantCashfree } from "@/lib/payments/tenant-cashfree";
 import {
   kindForMode,
   resolveOrderStatusSettings,
@@ -101,6 +100,15 @@ function returnUrlFor(value, order) {
   return `${origin}${expectedPath}?payment=returned`;
 }
 
+/* Cashfree only accepts a public https address for its payment callback. */
+function webhookUrlFor(tenantId) {
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || "";
+
+  return origin.startsWith("https://")
+    ? `${origin}/api/cashfree/tenant-webhook/${encodeURIComponent(tenantId)}`
+    : undefined;
+}
+
 /*
  * Collecting money may also advance the order, but only when the owner opted
  * in under Settings -> Orders & delivery. resolveStatusOnPayment keeps terminal records
@@ -163,19 +171,8 @@ export async function POST(request) {
 
     const tenant = tenantRows[0];
 
-    if (!tenant || !isOnlinePaymentEnabled(tenant)) {
+    if (!tenant || !isCashfreeActive(tenant)) {
       return err("Online payment is not enabled for this store", 403);
-    }
-
-    /*
-     * A store that added its own UPI ID collects on that rail, not through the
-     * Indocia gateway. Block a crafted/direct gateway call for those orders.
-     */
-    if (getUpiPaymentForOrder(tenant, order)) {
-      return err(
-        "This store collects payment by UPI. Use the UPI Pay Now option.",
-        409,
-      );
     }
 
     const statusAfterPayment = configuredStatusMove(tenant, order);
@@ -214,9 +211,12 @@ export async function POST(request) {
       return json({ success: true, paid: true, nothingToPay: true, amount: 0 });
     }
 
-    const missingConfig = cashfreeConfigError();
+    /* The money goes to the business's own Cashfree account, never ours. */
+    const credentials = await loadTenantCashfree(db, customer.tenantId);
 
-    if (missingConfig) return err(missingConfig, 503);
+    if (!credentials) {
+      return err("Online payment is not set up for this store", 503);
+    }
 
     if (action === "start") {
       try {
@@ -224,6 +224,8 @@ export async function POST(request) {
           amount,
           customer: orderCustomer(order),
           returnUrl: returnUrlFor(body.returnUrl, order),
+          credentials,
+          notifyUrl: webhookUrlFor(customer.tenantId),
         });
 
         await db.query(
@@ -243,6 +245,7 @@ export async function POST(request) {
           orderId: created.orderId,
           paymentSessionId: created.paymentSessionId,
           amount,
+          environment: credentials.environment,
         });
       } catch (e) {
         return err(e.message || "Could not start the payment", 502);
@@ -255,7 +258,7 @@ export async function POST(request) {
     }
 
     try {
-      const verified = await fetchCashfreeOrder(order.paymentReference);
+      const verified = await fetchCashfreeOrder(order.paymentReference, credentials);
 
       if (!verified.paid) {
         return json({
