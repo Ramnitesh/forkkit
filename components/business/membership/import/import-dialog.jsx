@@ -8,6 +8,7 @@ import Modal from "@/components/ui/modal";
 import { ImportProgress } from "@/components/common/import-progress";
 import { ImportReviewList } from "@/components/common/import-review-list";
 import { MAX_FILE_ROWS } from "@/lib/core/chunked-import";
+import { parseAmountPaid, planKey } from "@/lib/growth/membership-import/rows.mjs";
 import { ACCEPTED_FILES } from "@/lib/business/customer-import/sheet";
 
 import { useMembershipImport } from "./use-membership-import";
@@ -16,7 +17,7 @@ function downloadTemplate() {
   import("xlsx").then((XLSX) => {
     const workbook = XLSX.utils.book_new();
     const sheet = XLSX.utils.aoa_to_sheet([
-      ["plan", "name", "phone", "amountPaid", "discountPercent"],
+      ["plan", "name", "phone", "balance", "discountPercent"],
       ["Gold", "Asha Verma", "9876543210", "", 10],
       ["", "Ravi Shah", "9123456780", 500, 15],
     ]);
@@ -34,7 +35,9 @@ const formatDate = (value) => {
   return time ? `${label}, ${date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })}` : label;
 };
 
-const amountLabel = (amount) => (amount === "" ? "Full price" : `₹${amount}`);
+const money = (value) => `${Number(value) < 0 ? "-" : ""}₹${Math.abs(Number(value)).toLocaleString("en-IN")}`;
+
+const amountLabel = (amount) => (amount === "" ? "Full plan" : money(parseAmountPaid(amount)));
 
 /* The plans named in the file: ones the store has, and new ones the owner can rename, price, or remove as duplicates. */
 function PlanReview({ planList, changeSpec, renamePlan, mergePlan }) {
@@ -121,13 +124,35 @@ const optionLabel = (option) =>
     .filter(Boolean)
     .join(" · ");
 
-function ReviewRow({ group, plans, changeGroup, chooseOption, removeGroup }) {
+/* The balance in terms of the plan: red when overdrawn (owes the plan price plus the overdraft), amber when part used. */
+function MoneyLine({ money: m }) {
+  if (m.level === "red") {
+    return (
+      <p className="mt-2 text-xs font-medium text-danger">
+        Due {money(m.due)} (the plan price). The {money(m.debt)} overdrawn is already used, so after paying {money(m.price)} the credit left is {money(m.creditAfterPayment)}.
+      </p>
+    );
+  }
+
+  return (
+    <p className={`mt-2 text-xs ${m.level === "amber" || m.capped ? "text-warning" : "text-muted-foreground"}`}>
+      Plan {money(m.price)} · balance {money(m.paid)}
+      {m.due > 0 ? ` · ${money(m.due)} due to reach the full plan` : ""}
+      {m.capped ? ` · above the plan price, so ${money(m.paid)} is recorded` : ""}
+    </p>
+  );
+}
+
+function ReviewRow({ group, plans, newPlans, changeGroup, chooseOption, removeGroup }) {
   const chosen = plans.find((plan) => plan.id === group.planChoice) || null;
   const fromFile = [
     group.option.date && formatDate(group.option.date),
     group.option.discountPercent !== "" && `${Number(group.option.discountPercent) || 0}% off`,
     group.option.plan,
   ].filter(Boolean);
+  /* A card on a new plan the file already lists is selected on that entry; any other new name is "another". */
+  const planSelectValue =
+    group.planChoice === "new" && newPlans.some((plan) => plan.key === planKey(group.newName)) ? `new:${planKey(group.newName)}` : group.planChoice;
   const percentMismatch =
     chosen && group.option.discountPercent !== "" && Number(chosen.discountPercent) !== Number(group.option.discountPercent);
 
@@ -163,7 +188,7 @@ function ReviewRow({ group, plans, changeGroup, chooseOption, removeGroup }) {
           </div>
         </fieldset>
       ) : (
-        input("Amount paid (blank = full price)", group.option.amountPaid, (value) => changeGroup(group.key, { options: [{ ...group.option, amountPaid: value }] }), "mt-2 max-w-[12rem]")
+        input("Balance (blank = full plan, negative if overdrawn)", group.option.amountPaid, (value) => changeGroup(group.key, { options: [{ ...group.option, amountPaid: value }] }), "mt-2 max-w-[12rem]")
       )}
 
       <p className="mt-3 text-xs text-muted-foreground">
@@ -177,17 +202,38 @@ function ReviewRow({ group, plans, changeGroup, chooseOption, removeGroup }) {
       <div className="mt-1 grid gap-2 sm:grid-cols-2">
         <label className="block min-w-0">
           <span className="mb-1 block text-[11px] font-medium text-muted-foreground">Membership plan</span>
-          <select className={selectClass} value={group.planChoice} onChange={(event) => changeGroup(group.key, { planChoice: event.target.value })}>
-            {plans.map((plan) => (
-              <option key={plan.id} value={plan.id}>
-                {plan.name} ({Number(plan.discountPercent) || 0}% off)
-              </option>
-            ))}
-            <option value="new">+ New plan</option>
+          <select
+            className={selectClass}
+            value={planSelectValue}
+            onChange={(event) => {
+              const value = event.target.value;
+              const listed = newPlans.find((plan) => `new:${plan.key}` === value);
+              changeGroup(group.key, listed ? { planChoice: "new", newName: listed.name } : { planChoice: value });
+            }}
+          >
+            <optgroup label="Existing plans">
+              {plans.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.name} ({Number(plan.discountPercent) || 0}% off) · Existing
+                </option>
+              ))}
+            </optgroup>
+            {newPlans.length > 0 && (
+              <optgroup label="New plans in this file">
+                {newPlans.map((plan) => (
+                  <option key={plan.key} value={`new:${plan.key}`}>
+                    {plan.name} ({Number(plan.spec.discountPercent) || 0}% off) · New
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <option value="new">+ Another new plan</option>
           </select>
         </label>
         {group.planChoice === "new" && input("New plan name", group.newName, (value) => changeGroup(group.key, { newName: value }))}
       </div>
+
+      {!group.errors.length && <MoneyLine money={group.money} />}
 
       <div className="mt-2 flex items-center justify-between gap-2 text-xs">
         <div className="min-w-0 flex-1">
@@ -205,6 +251,7 @@ function ReviewRow({ group, plans, changeGroup, chooseOption, removeGroup }) {
 /* plans: the store's existing plans. defaultPlan: the plan to use for rows that name none. */
 export function MembershipImportDialog({ open, onClose, plans = [], defaultPlan = null, onImported }) {
   const state = useMembershipImport({ plans, defaultPlan, onImported });
+  const newPlans = state.newPlanChoices;
   const { status } = state;
   const reviewing = status === "review" || status === "saving";
   const saving = status === "saving";
@@ -267,7 +314,7 @@ export function MembershipImportDialog({ open, onClose, plans = [], defaultPlan 
           <ImportReviewList
             rows={state.groups}
             itemLabel="members"
-            renderRow={(group) => <ReviewRow group={group} plans={plans} changeGroup={state.changeGroup} chooseOption={state.chooseOption} removeGroup={state.removeGroup} />}
+            renderRow={(group) => <ReviewRow group={group} plans={plans} newPlans={newPlans} changeGroup={state.changeGroup} chooseOption={state.chooseOption} removeGroup={state.removeGroup} />}
           />
         </div>
       ) : status === "reading" ? (
@@ -281,7 +328,7 @@ export function MembershipImportDialog({ open, onClose, plans = [], defaultPlan 
             <Upload className="h-6 w-6 text-primary" />
             <span className="text-sm font-semibold text-foreground">Choose an Excel or CSV file</span>
             <span className="text-xs text-muted-foreground">
-              Columns: phone, name, amountPaid, and plan and/or discountPercent. A date column (like "Paid on") is shown with each amount. Up to {MAX_FILE_ROWS.toLocaleString()} rows.
+              Columns: phone, name, balance (what the customer has left, negative if overdrawn), and plan and/or discountPercent. A date column (like "Paid on") is shown with each amount. Up to {MAX_FILE_ROWS.toLocaleString()} rows.
             </span>
             <input type="file" accept={ACCEPTED_FILES} className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; state.readFile(file); }} />
           </label>
@@ -291,6 +338,7 @@ export function MembershipImportDialog({ open, onClose, plans = [], defaultPlan 
               {defaultPlan ? ` Rows with neither go to ${defaultPlan.name}.` : ""} Choose "+ New plan" to create one; you set its price and validity before saving.
             </li>
             <li>A phone listed several times, or with several amounts in one cell (like "500, 1000"), shows every amount with its % and plan, and you choose one. Each card also shows the % your file gave.</li>
+            <li>A negative balance (like -120) is allowed. It is saved as 0 credit with the overdraft added to what is due, shown in red. A part-used balance is shown in amber, and a blank balance means the full plan.</li>
             <li>A phone not in your customers is added when the row has a name. Anyone already active on the plan is skipped, not renewed. If a plan gives wallet credit, new members receive it.</li>
           </ul>
           <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={downloadTemplate}>

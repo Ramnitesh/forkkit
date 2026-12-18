@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { MAX_FILE_ROWS, runInChunks } from "@/lib/core/chunked-import";
-import { groupRows, matchPlan, planKey, planSpecErrors, rowErrors, rowPhone, rowsFromTable } from "@/lib/growth/membership-import/rows.mjs";
+import { groupRows, matchPlan, membershipMoney, planKey, planSpecErrors, rowErrors, rowPhone, rowsFromTable } from "@/lib/growth/membership-import/rows.mjs";
 import { checkFile } from "@/lib/business/customer-import/sheet";
 import { makeRequestKey } from "../utils";
 
@@ -81,6 +81,32 @@ export function useMembershipImport({ plans, defaultPlan, onImported }) {
       return plan;
     });
   }, [reviewed, plans, specEdits]);
+
+  /* Price, paid and due for each card, so nothing is a surprise: paid is never above the price, due never below 0. */
+  const cards = useMemo(
+    () =>
+      reviewed.map((group) => {
+        const existing = group.planChoice === "new" ? null : plans.find((plan) => plan.id === group.planChoice) || null;
+        const spec = planList.find((plan) => plan.key === planKey(group.row.plan))?.spec;
+        return { ...group, money: membershipMoney(existing ? existing.price : spec?.price, group.row.amountPaid) };
+      }),
+    [reviewed, plans, planList],
+  );
+
+  /* Every new plan the file implies, even one no card uses right now, so it stays pickable after a card moves off it. */
+  const newPlanChoices = useMemo(() => {
+    const found = new Map(planList.filter((plan) => !plan.existing).map((plan) => [plan.key, plan]));
+
+    for (const group of groups) {
+      for (const option of group.options) {
+        const { planChoice, newName } = planFor(option, plans, defaultPlan);
+        const key = planKey(newName);
+        if (planChoice === "new" && key && !found.has(key)) found.set(key, { key, name: newName, existing: null, spec: { discountPercent: option.discountPercent || "0" } });
+      }
+    }
+
+    return [...found.values()];
+  }, [groups, planList, plans, defaultPlan]);
 
   const planInvalid = planList.filter((plan) => plan.errors.length).length;
   const invalid = reviewed.filter((group) => group.errors.length).length + planInvalid;
@@ -199,5 +225,5 @@ export function useMembershipImport({ plans, defaultPlan, onImported }) {
     setStatus("done");
   };
 
-  return { columns, groups: reviewed, planList, status, saveProgress, error, outcome, invalid, ready, reset, readFile, changeGroup, chooseOption, removeGroup, changeSpec, renamePlan, mergePlan, save };
+  return { columns, groups: cards, planList, newPlanChoices, status, saveProgress, error, outcome, invalid, ready, reset, readFile, changeGroup, chooseOption, removeGroup, changeSpec, renamePlan, mergePlan, save };
 }

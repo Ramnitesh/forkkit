@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { dateFrom } from "../../../../../lib/growth/membership-import/columns.mjs";
-import { groupRows, matchPlan, splitList, parseAmountPaid, planSpecErrors, rowErrors, rowsFromTable } from "../../../../../lib/growth/membership-import/rows.mjs";
+import { enrollmentAmounts, groupRows, matchPlan, membershipMoney, splitList, parseAmountPaid, planSpecErrors, rowErrors, rowsFromTable } from "../../../../../lib/growth/membership-import/rows.mjs";
 
 test("reads phone, name and amount paid by their headings", () => {
   const rows = rowsFromTable([["Mobile No", "Customer Name", "Paid"], [9876543210, "Asha", 500], ["", "", ""]]);
@@ -23,7 +23,7 @@ test("blank amount means paid in full; text is refused", () => {
 test("names the problems with a row", () => {
   assert.deepEqual(rowErrors({ plan: "Gold", name: "", phone: "", amountPaid: "" }), ["Phone is required"]);
   assert.deepEqual(rowErrors({ plan: "Gold", name: "", phone: "12", amountPaid: "" }), ["Phone number is not valid"]);
-  assert.deepEqual(rowErrors({ plan: "Gold", name: "", phone: "9876543210", amountPaid: "x" }), ["Amount paid is not a number"]);
+  assert.deepEqual(rowErrors({ plan: "Gold", name: "", phone: "9876543210", amountPaid: "x" }), ["Balance is not a number"]);
   assert.deepEqual(rowErrors({ plan: "Gold", name: "", phone: "9876543210", amountPaid: "" }), []);
 });
 
@@ -248,4 +248,31 @@ test("an unlabelled column of different names is the name, but a repeating plan 
   ]);
 
   assert.deepEqual(rows.map((row) => row.name), ["Asha Verma", "Ravi Shah", "Meera Rao"]);
+});
+
+test("a balance may be negative, written as -120, (120) or 120-", () => {
+  assert.equal(parseAmountPaid("-120"), -120);
+  assert.equal(parseAmountPaid("(50)"), -50);
+  assert.equal(parseAmountPaid("120-"), -120);
+  assert.equal(parseAmountPaid("−₹1,200"), -1200);
+  assert.deepEqual(rowErrors({ plan: "Gold", name: "", phone: "9876543210", amountPaid: "-120" }), []);
+  assert.deepEqual(rowErrors({ plan: "Gold", name: "", phone: "9876543210", amountPaid: "abc" }), ["Balance is not a number"]);
+});
+
+test("a part-used balance is amber and shows what is due to reach the plan", () => {
+  assert.deepEqual(membershipMoney(1000, "500"), { price: 1000, balance: 500, paid: 500, debt: 0, due: 500, creditAfterPayment: 0, level: "amber", capped: false });
+  assert.deepEqual(membershipMoney(1000, ""), { price: 1000, balance: 1000, paid: 1000, debt: 0, due: 0, creditAfterPayment: 0, level: "ok", capped: false });
+});
+
+test("a negative balance is red: the plan is due in full and the overdraft comes off the first payment", () => {
+  assert.deepEqual(membershipMoney(1000, "-120"), { price: 1000, balance: -120, paid: 0, debt: 120, due: 1000, creditAfterPayment: 880, level: "red", capped: false });
+  assert.deepEqual(enrollmentAmounts(1000, "-120"), { amount: 1000, amountPaid: 0, openingUsed: 120 });
+  assert.deepEqual(enrollmentAmounts(1000, "500"), { amount: 1000, amountPaid: 500, openingUsed: 0 });
+  assert.deepEqual(enrollmentAmounts(1000, ""), { amount: null, amountPaid: null, openingUsed: 0 });
+  assert.equal(membershipMoney(100, "-250").creditAfterPayment, 0);
+});
+
+test("a balance above the plan price is capped at the price", () => {
+  assert.deepEqual(membershipMoney(1000, "5000"), { price: 1000, balance: 5000, paid: 1000, debt: 0, due: 0, creditAfterPayment: 0, level: "ok", capped: true });
+  assert.deepEqual(enrollmentAmounts(1000, "5000"), { amount: 1000, amountPaid: 1000, openingUsed: 0 });
 });
