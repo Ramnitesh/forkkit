@@ -7,6 +7,7 @@ import Modal from "@/components/ui/modal";
 import { toggleGrant } from "@/components/business/team/helpers";
 import PermissionMatrix from "@/components/business/team/permission-matrix";
 import SelectField from "@/components/common/select-field";
+import JobTitleField from "@/components/business/team/job-title-field";
 import FormField from "@/components/common/form-field";
 
 export default function EditMemberDialog({
@@ -67,17 +68,18 @@ export default function EditMemberDialog({
             <SelectField form label="Outlet" value={editForm.outletId || ""} onChange={(next) => setEditForm({ ...editForm, outletId: next })} options={[["", "Any / all outlets"], ...outlets.map((o) => [o.id, o.name])]} />
           )}
 
-          <FormField label="Responsibility" htmlFor="edit-resp">
+          <JobTitleField id="edit-resp" value={editForm.responsibility} onChange={(responsibility) => setEditForm({ ...editForm, responsibility })} />
+
+          <FormField label="Commission (%)" htmlFor="edit-commission">
             <Input
-              id="edit-resp"
-              placeholder="e.g. hair stylist, kitchen, front desk"
-              value={editForm.responsibility || ""}
-              onChange={(e) =>
-                setEditForm({
-                  ...editForm,
-                  responsibility: e.target.value,
-                })
-              }
+              id="edit-commission"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              placeholder="e.g. 10 (optional)"
+              value={editForm.commissionRate ?? ""}
+              onChange={(e) => setEditForm({ ...editForm, commissionRate: e.target.value })}
               className="h-10"
             />
           </FormField>

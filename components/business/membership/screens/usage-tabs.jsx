@@ -9,6 +9,7 @@ import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import { formatMembershipDate, inr } from "../utils";
+import PaymentHistory from "./payment-history";
 
 const muted = (value) => <span className="text-muted-foreground">{value}</span>;
 const money = (value) => <span className="tabular-nums text-foreground">{inr(value)}</span>;
@@ -85,7 +86,8 @@ export function UsageList({ usage, orderDetailsHref, balanceLabel = "Credit bala
       itemLabel="entries"
       empty={{ icon: ShoppingBag, title: "No benefits used yet." }}
       pagination={pagination}
-      onRowClick={(e) => e.orderId && router.push(orderDetailsHref(e.orderId))}
+      onRowClick={(e) => router.push(orderDetailsHref(e.orderId))}
+      isRowClickable={(e) => Boolean(e.orderId)}
       renderCard={(e) =>
         isPayment(e) ? (
           <div>
@@ -233,9 +235,13 @@ export default function UsageTabs({ usage, orderDetailsHref }) {
           <ReceiptText className="hidden h-4 w-4 sm:block" />
           <span className="truncate">Usage History</span>
         </TabsTrigger>
+        <TabsTrigger value="paid" className={trigger}>
+          <Wallet className="hidden h-4 w-4 sm:block" />
+          <span className="truncate">Payment History</span>
+        </TabsTrigger>
         <TabsTrigger value="payments" className={trigger}>
           <Wallet className="hidden h-4 w-4 sm:block" />
-          <span className="truncate">Linked Payments</span>
+          <span className="truncate">Wallet Payments</span>
         </TabsTrigger>
         {usage.isShared && (
           <TabsTrigger value="shares" className={trigger}>
@@ -246,6 +252,9 @@ export default function UsageTabs({ usage, orderDetailsHref }) {
       </TabsList>
       <TabsContent value="usage" className="mt-3">
         <UsageList usage={usage} orderDetailsHref={orderDetailsHref} />
+      </TabsContent>
+      <TabsContent value="paid" className="mt-3">
+        <PaymentHistory usage={usage} />
       </TabsContent>
       <TabsContent value="payments" className="mt-3">
         <PaymentsList usage={usage} />

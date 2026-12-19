@@ -12,6 +12,7 @@ export default function StatCard({
   className = "",
   large = false,
   hint,
+  valueClassName = "",
 }) {
   const displayValue =
     value === null || value === undefined || value === "" ? "0" : String(value);
@@ -35,11 +36,11 @@ export default function StatCard({
       </div>
 
       <p
-        className={
+        className={`${
           large
-            ? "mt-1 min-w-0 break-words text-2xl font-semibold text-foreground tabular-nums"
-            : "mt-1 min-w-0 break-words text-[10px] font-medium leading-tight text-foreground tabular-nums sm:text-[11px]"
-        }
+            ? "mt-1 min-w-0 break-words text-2xl font-semibold tabular-nums"
+            : "mt-1 min-w-0 break-words text-[10px] font-medium leading-tight tabular-nums sm:text-[11px]"
+        } ${valueClassName || "text-foreground"}`}
         title={displayValue}
       >
         {displayValue}

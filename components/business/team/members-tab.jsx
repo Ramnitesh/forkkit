@@ -1,9 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
 import DataList from "@/components/common/data-list";
 import { useClientPagination } from "@/components/common/use-client-pagination";
-import { MemberCard, memberActions, memberColumns } from "@/components/business/team/member-columns";
+import { MemberCard, memberColumns } from "@/components/business/team/member-columns";
 
 export default function MembersTab({
   members,
@@ -14,6 +15,7 @@ export default function MembersTab({
   removeMember,
 }) {
   const { pageRows, pagination } = useClientPagination(members);
+  const router = useRouter();
 
   return (
     <div className="space-y-3 sm:space-y-6">
@@ -31,8 +33,8 @@ export default function MembersTab({
         columns={memberColumns({ me, outlets })}
         rows={pageRows}
         renderCard={(member) => <MemberCard member={member} me={me} outlets={outlets} />}
-        rowActions={(member) => memberActions(member, { openEdit, toggleActive, removeMember })}
         pagination={pagination}
+        onRowClick={(member) => router.push(`/business/team/${member.id}`)}
         itemLabel="members"
         empty={{ icon: Users, title: "No team members yet", description: "Add your first staff member or manager." }}
       />

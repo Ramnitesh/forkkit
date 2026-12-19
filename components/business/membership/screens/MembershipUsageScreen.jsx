@@ -14,12 +14,13 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import RowActions from "@/components/common/row-actions";
 import { memberActions } from "../member-actions";
 import UsageTabs from "./usage-tabs";
 
 import { formatMembershipDate, inr } from "../utils";
+import StatCard from "@/components/common/stat-card";
+import DetailHeaderCard from "@/components/common/detail-header-card";
 import ListSkeleton from "@/components/common/list-skeleton";
 import StatusBadge from "@/components/common/status-badge";
 
@@ -110,54 +111,33 @@ export default function MembershipUsageScreen({
       <div className="mb-4">
         <UsageActions onClose={onClose} onAllPlans={onAllPlans} />
       </div>
-      <Card className="overflow-hidden rounded-xl border border-neutral-200 shadow-none">
-        <div className="p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Membership details
-              </p>
-              <h1 className="mt-1 break-words text-xl font-bold text-foreground sm:text-2xl">
-                {membership.customerName || membership.customerPhone}
-              </h1>
-              <p className="mt-1 break-words text-sm font-semibold text-rose-600">
-                <Crown className="mr-1.5 inline h-4 w-4 align-[-2px]" />
-                {membership.planName}
-                {usage.isShared ? " · shared" : ""}
-              </p>
-              <p className="mt-0.5 break-words text-xs text-muted-foreground">
-                <CalendarDays className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />
-                {formatMembershipDate(membership.startedAt)} →{" "}
-                {formatMembershipDate(membership.expiresAt)} · {membership.usesCount || 0}{" "}
-                uses
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <StatusBadge tone={active ? "success" : "neutral"} className="capitalize">
-                {membership.status}
-              </StatusBadge>
-              <RowActions actions={actions} showLabel />
-            </div>
-          </div>
-        </div>
-      </Card>
+      <DetailHeaderCard
+        label="Membership details"
+        title={membership.customerName || membership.customerPhone}
+        lines={[
+          { icon: Crown, text: `${membership.planName}${usage.isShared ? " · shared" : ""}` },
+          {
+            icon: CalendarDays,
+            text: `${formatMembershipDate(membership.startedAt)} → ${formatMembershipDate(membership.expiresAt)} · ${membership.usesCount || 0} uses`,
+          },
+        ]}
+        status={
+          <StatusBadge tone={active ? "success" : "neutral"} className="capitalize">
+            {membership.status}
+          </StatusBadge>
+        }
+        actions={<RowActions actions={actions} showLabel />}
+      />
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
-        {stats.map(({ label, value, icon: Icon }) => (
-          <Card key={label} className="p-3 shadow-none sm:p-4">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <Icon className="h-3.5 w-3.5 shrink-0 text-rose-600 sm:h-4 sm:w-4" />
-              <p className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">
-                {label}
-              </p>
-            </div>
-            <p
-              className={`mt-1.5 min-w-0 break-words text-base font-bold sm:mt-2 sm:text-lg ${label === "Discount saved" ? "text-green-700" : label === "Overdrawn" ? "text-danger" : "text-foreground"}`}
-              title={value}
-            >
-              {value}
-            </p>
-          </Card>
+        {stats.map(({ label, value, icon }) => (
+          <StatCard
+            key={label}
+            icon={icon}
+            label={label}
+            value={value}
+            valueClassName={label === "Discount saved" ? "text-green-700" : label === "Overdrawn" ? "text-danger" : undefined}
+          />
         ))}
       </div>
 

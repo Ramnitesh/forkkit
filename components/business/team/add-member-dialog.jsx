@@ -7,6 +7,7 @@ import Modal from "@/components/ui/modal";
 import { toggleGrant } from "@/components/business/team/helpers";
 import PermissionMatrix from "@/components/business/team/permission-matrix";
 import SelectField from "@/components/common/select-field";
+import JobTitleField from "@/components/business/team/job-title-field";
 import FormField from "@/components/common/form-field";
 
 export default function AddMemberDialog({
@@ -58,20 +59,7 @@ export default function AddMemberDialog({
             <SelectField form label="Outlet" value={form.outletId} onChange={(next) => setForm({ ...form, outletId: next })} options={[["", "Any / all outlets"], ...outlets.map((o) => [o.id, o.name])]} />
           )}
 
-          <FormField label="Responsibility (optional)" htmlFor="add-resp">
-            <Input
-              id="add-resp"
-              placeholder="e.g. hair stylist, kitchen, front desk"
-              value={form.responsibility}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  responsibility: e.target.value,
-                })
-              }
-              className="h-10"
-            />
-          </FormField>
+          <JobTitleField id="add-resp" value={form.responsibility} onChange={(responsibility) => setForm({ ...form, responsibility })} />
         </div>
 
         {form.role === "staff" && (

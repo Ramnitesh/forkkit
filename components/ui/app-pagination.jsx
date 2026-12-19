@@ -31,6 +31,10 @@ export default function AppPagination({
   const canNext = safePage < safeTotalPages;
   const showPager = safeTotalPages > 1;
   const showSize = typeof onPageSizeChange === "function";
+  /* A list can start on a size that is not in the menu (e.g. 5); keep it listed so the box is never blank. */
+  const sizes = pageSizeOptions.includes(Number(pageSize))
+    ? pageSizeOptions
+    : [...pageSizeOptions, Number(pageSize)].sort((a, b) => a - b);
 
   if (!alwaysShow && !showPager && !showSize) return null;
 
@@ -76,7 +80,7 @@ export default function AppPagination({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {pageSizeOptions.map((size) => (
+              {sizes.map((size) => (
                 <SelectItem key={size} value={String(size)}>
                   {size} / page
                 </SelectItem>

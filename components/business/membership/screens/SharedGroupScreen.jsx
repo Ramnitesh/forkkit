@@ -1,11 +1,11 @@
 "use client";
 
 import { BackLink } from "@/components/common/back-link";
-import { BadgeIndianRupee, CircleDollarSign, Receipt, RefreshCw, Trash2, Wallet, XCircle } from "lucide-react";
+import { BadgeIndianRupee, CalendarDays, CircleDollarSign, Crown, Receipt, RefreshCw, Trash2, Wallet, XCircle } from "lucide-react";
 import StatCard from "@/components/common/stat-card";
 
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import RowActions from "@/components/common/row-actions";
+import DetailHeaderCard from "@/components/common/detail-header-card";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import AppPagination from "@/components/ui/app-pagination";
 
@@ -63,44 +63,30 @@ export default function SharedGroupScreen({
     <div className="w-full min-w-0 space-y-4">
       <BackLink onClick={onBack}>Back</BackLink>
 
-      <Card className="p-4 shadow-none sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="break-words text-lg font-bold text-foreground">{group.name}</h1>
-              <TermStatus status={term.status} />
-            </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {plan.name} · {term.memberCount} member{term.memberCount === 1 ? "" : "s"} · {termDates(term)}
-            </p>
-            {group.description && <p className="mt-1 text-xs text-muted-foreground">{group.description}</p>}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => onRenew(group)}>
-              <RefreshCw className="mr-1 h-3.5 w-3.5" />
-              Renew
-            </Button>
-            {term.status === "active" && (
-              <Button size="sm" variant="outline" onClick={() => onAction({ type: "cancel-shared", group })}>
-                <XCircle className="mr-1 h-3.5 w-3.5" />
-                Cancel
-              </Button>
-            )}
-            <Button size="sm" variant="outline" onClick={() => onAction({ type: "delete-shared", group })} className="text-danger">
-              <Trash2 className="mr-1 h-3.5 w-3.5" />
-              Delete
-            </Button>
-          </div>
-        </div>
-
+      <DetailHeaderCard
+        label="Shared membership details"
+        title={group.name}
+        lines={[
+          { icon: Crown, text: `${plan.name} · ${term.memberCount} member${term.memberCount === 1 ? "" : "s"}` },
+          { icon: CalendarDays, text: [termDates(term), group.description].filter(Boolean).join(" · ") },
+        ]}
+        status={<TermStatus status={term.status} />}
+        actions={
+          <RowActions
+            actions={[
+              { label: "Renew", icon: RefreshCw, onSelect: () => onRenew(group) },
+              term.status === "active" && { label: "Cancel", icon: XCircle, onSelect: () => onAction({ type: "cancel-shared", group }) },
+              { label: "Delete", icon: Trash2, onSelect: () => onAction({ type: "delete-shared", group }), destructive: true },
+            ]}
+          />
+        }
+      >
         {term.due > 0 && term.status === "active" && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Collect the group due with “Add funds” on a member.
-          </p>
+          <p className="mt-2 text-xs text-muted-foreground">Collect the group due with “Add funds” on a member.</p>
         )}
-      </Card>
+      </DetailHeaderCard>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {stats.map(([icon, label, value]) => (
           <StatCard key={label} icon={icon} label={label} value={value} />
         ))}
@@ -114,12 +100,18 @@ export default function SharedGroupScreen({
           <TabsTrigger value="usage" className="min-w-0 flex-1 text-xs sm:flex-none sm:text-sm">
             Usage History
           </TabsTrigger>
+          <TabsTrigger value="payments" className="min-w-0 flex-1 text-xs sm:flex-none sm:text-sm">
+            Payment History
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="members" className="mt-3">
           {members(term, false)}
         </TabsContent>
         <TabsContent value="usage" className="mt-3">
           <GroupUsage membershipId={term.members[0]?.id} orderDetailsHref={orderDetailsHref} />
+        </TabsContent>
+        <TabsContent value="payments" className="mt-3">
+          <GroupUsage view="payments" membershipId={term.members[0]?.id} orderDetailsHref={orderDetailsHref} />
         </TabsContent>
       </Tabs>
 
@@ -131,7 +123,24 @@ export default function SharedGroupScreen({
               <summary className="cursor-pointer px-3 py-2.5 text-xs text-foreground">
                 {termDates(run)} · {run.status} · {inr(run.funded)} paid · {inr(run.used)} used
               </summary>
-              <div className="border-t border-border p-2">{members(run, run.status !== "active")}</div>
+              <div className="border-t border-border p-2">
+                <Tabs defaultValue="members">
+                  <TabsList aria-label="Term sections" className="flex h-auto w-full sm:inline-flex sm:w-auto">
+                    <TabsTrigger value="members" className="min-w-0 flex-1 text-xs sm:flex-none sm:text-sm">
+                      Members
+                    </TabsTrigger>
+                    <TabsTrigger value="payments" className="min-w-0 flex-1 text-xs sm:flex-none sm:text-sm">
+                      Payment History
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="members" className="mt-2">
+                    {members(run, run.status !== "active")}
+                  </TabsContent>
+                  <TabsContent value="payments" className="mt-2">
+                    <GroupUsage view="payments" membershipId={run.members[0]?.id} orderDetailsHref={orderDetailsHref} />
+                  </TabsContent>
+                </Tabs>
+              </div>
             </details>
           ))}
           <AppPagination {...olderPages.pagination} onPageSizeChange={undefined} itemLabel="terms" className="border-t-0 px-0" />

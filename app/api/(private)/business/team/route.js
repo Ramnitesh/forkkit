@@ -44,7 +44,7 @@ export async function GET(request) {
         `
           SELECT
             id, name, email, phone, role, permissions, "isActive",
-            "outletId", responsibility, "createdAt"
+            "outletId", responsibility, "commissionRate", "createdAt"
           FROM users
           WHERE "tenantId" = $1
           ORDER BY "createdAt" ASC

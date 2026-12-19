@@ -144,6 +144,7 @@ export default function useTeamMembers({ confirm }) {
       role: member.role,
       outletId: member.outletId || "",
       responsibility: member.responsibility || "",
+      commissionRate: member.commissionRate ?? "",
     });
 
     setEditPerms(
@@ -194,6 +195,7 @@ export default function useTeamMembers({ confirm }) {
           role: editForm.role,
           outletId: editForm.outletId || undefined,
           responsibility: editForm.responsibility.trim() || undefined,
+          commissionRate: editForm.commissionRate === "" ? null : Number(editForm.commissionRate),
           permissions: editForm.role === "manager" ? [] : editPerms,
         }),
       });
@@ -246,7 +248,7 @@ export default function useTeamMembers({ confirm }) {
         confirmText: "Remove member",
       }))
     ) {
-      return;
+      return false;
     }
 
     try {
@@ -261,8 +263,10 @@ export default function useTeamMembers({ confirm }) {
 
       toast.success("Member removed");
       loadMembers();
+      return true;
     } catch (error) {
       toast.error(error.message);
+      return false;
     }
   };
 

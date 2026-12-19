@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import ErrorAlert from "@/components/common/error-alert";
 import ListSkeleton from "@/components/common/list-skeleton";
 import { UsageList } from "./usage-tabs";
+import PaymentHistory from "./payment-history";
 
-export default function GroupUsage({ membershipId, orderDetailsHref }) {
+/* view: "usage" (the default) or "payments" - the same loaded term, shown as its uses or its payments. */
+export default function GroupUsage({ membershipId, orderDetailsHref, view = "usage" }) {
   const [usage, setUsage] = useState(null);
   const [error, setError] = useState("");
 
@@ -38,5 +40,6 @@ export default function GroupUsage({ membershipId, orderDetailsHref }) {
 
   if (error) return <ErrorAlert>{error}</ErrorAlert>;
   if (!usage) return <ListSkeleton />;
+  if (view === "payments") return <PaymentHistory usage={usage} />;
   return <UsageList usage={usage} orderDetailsHref={orderDetailsHref} balanceLabel="Group credit balance" />;
 }

@@ -118,11 +118,17 @@ export default function DataList({
   renderCard,
   rowActions,
   onRowClick,
+  isRowClickable,
   pagination,
   itemLabel = "items",
   bare = false,
 }) {
   if (loading && !rows.length) return <ListSkeleton />;
+
+  /* A clickable row always shows a right arrow; the action column carries it when there is one. */
+  /* `isRowClickable(row)` lets a list open only some rows (the rest get no arrow and no hover). */
+  const opens = (row) => Boolean(onRowClick) && (!isRowClickable || isRowClickable(row));
+  const arrowColumn = Boolean(onRowClick) && !(rowActions && columns.some((column) => ACTION_KEYS.has(column.key)));
 
   if (!rows.length) {
     return error ? <ErrorAlert>{error}</ErrorAlert> : <EmptyState {...empty} className={cn(bare && "border-0 bg-transparent", empty?.className)} />;
@@ -137,11 +143,18 @@ export default function DataList({
           {rows.map((row) => (
             <li
               key={row[rowKey]}
-              className={cn(ROW, onRowClick && CLICKABLE)}
-              {...openOn(row, onRowClick)}
+              className={cn(ROW, opens(row) && CLICKABLE)}
+              {...openOn(row, opens(row) ? onRowClick : null)}
             >
               {rowActions ? (
-                <ActionCard columns={columns} row={row} renderCard={renderCard} actions={rowActions(row)} opens={Boolean(onRowClick)} />
+                <ActionCard columns={columns} row={row} renderCard={renderCard} actions={rowActions(row)} opens={opens(row)} />
+              ) : opens(row) ? (
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    {renderCard ? renderCard(row) : <DefaultCard columns={columns} row={row} />}
+                  </div>
+                  <Arrow />
+                </div>
               ) : renderCard ? (
                 renderCard(row)
               ) : (
@@ -163,20 +176,26 @@ export default function DataList({
                     {column.header}
                   </TableHead>
                 ))}
+                {arrowColumn && <TableHead className="w-10 px-2" aria-hidden="true" />}
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((row) => (
-                <TableRow key={row[rowKey]} className={cn(onRowClick && CLICKABLE)} {...openOn(row, onRowClick)}>
+                <TableRow key={row[rowKey]} className={cn(opens(row) && CLICKABLE)} {...openOn(row, opens(row) ? onRowClick : null)}>
                   {columns.map((column) => (
                     <TableCell key={column.key} className={cn("px-4 py-3", column.className)}>
                       {rowActions && ACTION_KEYS.has(column.key) ? (
-                        <TableActions column={column} row={row} actions={rowActions(row)} opens={Boolean(onRowClick)} />
+                        <TableActions column={column} row={row} actions={rowActions(row)} opens={opens(row)} />
                       ) : (
                         column.cell(row)
                       )}
                     </TableCell>
                   ))}
+                  {arrowColumn && (
+                    <TableCell className="w-10 px-2 py-3">
+                      {opens(row) && <Arrow />}
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>

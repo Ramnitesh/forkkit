@@ -96,7 +96,6 @@ export function memberColumns({ me, outlets }) {
     },
     { key: "role", header: "Role", cell: (member) => <Role member={member} /> },
     { key: "work", header: "Outlet and access", cell: (member) => <Work member={member} outlets={outlets} /> },
-    { key: "actions", header: "Actions", className: "text-right" },
   ];
 }
 
