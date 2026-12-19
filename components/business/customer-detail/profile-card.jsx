@@ -2,7 +2,9 @@
 
 /* The customer's name, contact details and actions, or the edit form. */
 
-import { Crown, Edit3, Loader2, Mail, Phone, QrCode } from "lucide-react";
+import { CalendarDays, Crown, Edit3, Loader2, MessageCircle, Phone, QrCode, ShieldCheck, ShieldOff } from "lucide-react";
+import DetailHeaderCard from "@/components/common/detail-header-card";
+import RowActions from "@/components/common/row-actions";
 import StatusBadge from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -45,6 +47,44 @@ export function CustomerProfileCard({
       )}
     </div>
   );
+
+  if (!editing) {
+    const digits = phone.replace(/\D/g, "");
+    const actions = [
+      { label: "Call", icon: Phone, onSelect: () => (window.location.href = `tel:${phone}`) },
+      { label: "WhatsApp", icon: MessageCircle, onSelect: () => window.open(`https://web.whatsapp.com/send?phone=${digits}`, "_blank", "noopener,noreferrer") },
+      { label: "Edit", icon: Edit3, onSelect: startEditing },
+      onShowQr && { label: "QR", icon: QrCode, onSelect: onShowQr },
+      {
+        label: customer.isActive === false ? "Activate" : "Deactivate",
+        icon: customer.isActive === false ? ShieldCheck : ShieldOff,
+        onSelect: toggleActive,
+        destructive: customer.isActive !== false,
+      },
+    ];
+    return (
+      <DetailHeaderCard
+        label="Customer details"
+        title={customer.name || "Unnamed customer"}
+        lines={[
+          { icon: Phone, text: [customer.phone, customer.email].filter(Boolean).join(" · ") },
+          membershipEnabled && activeMembership
+            ? { icon: Crown, text: `${activeMembership.planName} member · valid until ${date(activeMembership.expiresAt)}` }
+            : null,
+          {
+            icon: CalendarDays,
+            text: `Joined ${date(customer.createdAt)} · Source ${customer.source || "-"} · Last seen ${getTimeAgo(customer.lastSeenAt)}`,
+          },
+        ]}
+        status={
+          <StatusBadge tone={customer.isActive === false ? "danger" : "success"}>
+            {customer.isActive === false ? "Inactive" : "Active"}
+          </StatusBadge>
+        }
+        actions={<RowActions actions={actions} showLabel />}
+      />
+    );
+  }
 
   return (
     <Card className="border-border shadow-none">
@@ -102,106 +142,7 @@ export function CustomerProfileCard({
             </Button>
           </div>
         </div>
-      ) : (
-        <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            {avatar}
-            <div className="min-w-0">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                <h1 className="min-w-0 truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                  {customer.name || "Unnamed customer"}
-                </h1>
-                <StatusBadge tone={customer.isActive === false ? "danger" : "success"}>
-                  {customer.isActive === false ? "Inactive" : "Active"}
-                </StatusBadge>
-              </div>
-              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                <span className="inline-flex min-w-0 items-center gap-1">
-                  <Phone className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{customer.phone}</span>
-                </span>
-                {customer.email && (
-                  <span className="inline-flex min-w-0 items-center gap-1">
-                    <Mail className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{customer.email}</span>
-                  </span>
-                )}
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs">
-                <span className="flex items-baseline gap-1.5">
-                  <span className="text-muted-foreground">Joined</span>
-                  <span className="font-semibold text-foreground">
-                    {date(customer.createdAt)}
-                  </span>
-                </span>
-                <span className="flex items-baseline gap-1.5">
-                  <span className="text-muted-foreground">Source</span>
-                  <span className="font-semibold capitalize text-foreground">
-                    {customer.source || "-"}
-                  </span>
-                </span>
-                <span className="flex items-baseline gap-1.5">
-                  <span className="text-muted-foreground">Last seen</span>
-                  <span className="font-semibold text-foreground">
-                    {getTimeAgo(customer.lastSeenAt)}
-                  </span>
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
-            <div className="contents">
-              <Button asChild size="sm" className="h-10 sm:h-9">
-                <a href={`tel:${phone}`}>
-                  <Phone className="mr-1.5 h-3.5 w-3.5" />
-                  Call
-                </a>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="h-10 sm:h-9"
-              >
-                <a
-                  href={`https://web.whatsapp.com/send?phone=${phone.replace(/\D/g, "")}`}
-                  rel="noopener noreferrer"
-                >
-                  WhatsApp
-                </a>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-10 sm:h-9"
-                onClick={startEditing}
-              >
-                <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                Edit
-              </Button>
-              {onShowQr && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-10 sm:h-9"
-                  onClick={onShowQr}
-                >
-                  <QrCode className="mr-1.5 h-3.5 w-3.5" />
-                  QR
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                className={`h-10 sm:h-9 ${customer.isActive === false ? "text-success" : "text-danger"}`}
-                onClick={toggleActive}
-              >
-                {customer.isActive === false ? "Activate" : "Deactivate"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      ) : null}
     </Card>
   );
 }

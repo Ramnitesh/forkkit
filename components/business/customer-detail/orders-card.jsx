@@ -3,7 +3,6 @@
 /* The customer's orders, a page at a time. */
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { withReturnTo } from "@/lib/orders/invoice-share";
 import { date, inr, orderStatusTone, paymentSourceLabel } from "./format";
@@ -110,7 +109,6 @@ export function CustomerOrders({
                   </div>
                 )}
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
             </div>
           </div>
         </Link>

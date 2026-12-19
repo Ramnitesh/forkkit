@@ -19,6 +19,7 @@ import {
   Boxes,
   Building2,
   Contact,
+  UserRound,
   Sparkles,
   ShieldOff,
   Gift,
@@ -59,6 +60,7 @@ import ActivityTracker from "@/components/analytics/ActivityTracker";
 import BusinessErrorTracker from "@/components/analytics/BusinessErrorTracker";
 import AppHeader from "@/components/business/header/app-header";
 import { RequiredPinDialog } from "@/components/business/auth/login-pin";
+import NavGroup from "@/components/business/layout/nav-group";
 import { useSidebarCompact } from "@/hooks/use-sidebar-compact";
 import { FeatureStory } from "@/components/business/features/feature-story";
 import { StoryRing } from "@/components/business/features/story-ring";
@@ -501,7 +503,7 @@ export default function BusinessLayout({ children }) {
    */
   const isAccommodation = isAccommodationBusiness(tenant);
 
-  const NavItem = ({ href, icon: Icon, children }) => {
+  const NavItem = ({ href, icon: Icon, children, sub = false }) => {
     /* Belt-and-braces: never render a link this user cannot follow. */
     if (!canAccessBusinessRoute(href, user)) return null;
 
@@ -512,7 +514,9 @@ export default function BusinessLayout({ children }) {
       <Link
         href={href}
         title={compact ? String(children) : undefined}
-        className={`flex flex-1 items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors lg:group-data-[compact=true]/shell:justify-center lg:group-data-[compact=true]/shell:px-0 ${
+        className={`flex flex-1 items-center gap-3 rounded-lg py-2.5 text-sm font-medium transition-colors lg:group-data-[compact=true]/shell:justify-center lg:group-data-[compact=true]/shell:px-0 ${
+          sub ? "pl-9 pr-4 lg:group-data-[compact=true]/shell:pl-0" : "px-4"
+        } ${
           active
             ? "bg-primary/10 text-primary font-semibold"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -526,6 +530,31 @@ export default function BusinessLayout({ children }) {
       </Link>
     );
   };
+
+  /* Called as a function (not as <Component/>) so the group keeps its open/closed state between renders.
+     A main menu with sub menus: items are [href, icon, label] (false = not available). Empty groups vanish. */
+  const navMenu = ({ icon, label, items }) => {
+    const shown = items.filter(Boolean).filter(([href]) => canAccessBusinessRoute(href, user));
+    if (!shown.length) return null;
+    const inGroup = shown.some(([href]) => pathname === href || pathname?.startsWith(`${href}/`));
+    return (
+      <NavGroup
+        icon={icon}
+        label={label}
+        active={inGroup}
+        pathname={pathname}
+        items={shown.map(([href, itemIcon, itemLabel]) => ({ href, icon: itemIcon, label: itemLabel }))}
+      >
+        {shown.map(([href, itemIcon, itemLabel]) => (
+          <NavItem key={href} href={href} icon={itemIcon} sub>
+            {itemLabel}
+          </NavItem>
+        ))}
+      </NavGroup>
+    );
+  };
+
+  const isService = isServiceTemplate(tenant?.template);
 
   return (
     <div
@@ -699,93 +728,52 @@ export default function BusinessLayout({ children }) {
           <NavItem href="/business" icon={LayoutDashboard}>
             Dashboard
           </NavItem>
-          {canAccess(permissions, "products", "read") && (
-            <NavItem href="/business/categories" icon={FolderTree}>
-              Categories
-            </NavItem>
-          )}
-          {canAccess(permissions, "products", "read") && (
-            <NavItem href="/business/products" icon={Package}>
-              {isServiceTemplate(tenant?.template) ? "Services" : "Products"}
-            </NavItem>
-          )}
-          {canAccess(permissions, "orders", "read") && (
-            <NavItem href="/business/orders" icon={ClipboardList}>
-              {isServiceTemplate(tenant?.template) ? "Appointments" : "Orders"}
-            </NavItem>
-          )}
-          {/*
-            Returns appears only once the business has switched them on in
-            Settings, so the menu reflects what the storefront actually offers.
-            The page itself is reachable directly and can enable them too.
-          */}
-          {canAccess(permissions, "orders", "read") &&
-            resolveReturnSettings(tenant).enabled && (
-              <NavItem href="/business/returns" icon={RotateCcw}>
-                Returns
-              </NavItem>
-            )}
-          {canAccess(permissions, "resources", "read") &&
-            (hasModule("bookings") || isAccommodation) && (
-              <NavItem href="/business/resources" icon={Armchair}>
-                Resources
-              </NavItem>
-            )}
-          {canAccess(permissions, "inventory", "read") &&
-            hasModule("inventory") && (
-              <NavItem href="/business/inventory" icon={Boxes}>
-                Inventory
-              </NavItem>
-            )}
+          {navMenu({
+            icon: Package,
+            label: "Catalog",
+            items: [
+              canAccess(permissions, "products", "read") && ["/business/categories", FolderTree, "Categories"],
+              canAccess(permissions, "products", "read") && ["/business/products", Package, isService ? "Services" : "Products"],
+              canAccess(permissions, "inventory", "read") && hasModule("inventory") && ["/business/inventory", Boxes, "Inventory"],
+              canAccess(permissions, "resources", "read") && (hasModule("bookings") || isAccommodation) && ["/business/resources", Armchair, "Resources"],
+            ],
+          })}
+          {/* Returns appears only once the business has switched them on in Settings, so the menu matches what the storefront offers. */}
+          {navMenu({
+            icon: ClipboardList,
+            label: "Sales",
+            items: [
+              canAccess(permissions, "orders", "read") && ["/business/orders", ClipboardList, isService ? "Appointments" : "Orders"],
+              canAccess(permissions, "orders", "read") && resolveReturnSettings(tenant).enabled && ["/business/returns", RotateCcw, "Returns"],
+              canAccess(permissions, "invoices", "read") && hasModule("invoices") && ["/business/invoices", ReceiptText, "Invoices"],
+            ],
+          })}
           {canAccess(permissions, "outlets", "read") &&
             hasModule("multiOutlet") && (
               <NavItem href="/business/outlets" icon={Building2}>
                 Outlets
               </NavItem>
             )}
-          {canAccess(permissions, "customers", "read") &&
-            hasModule("customers") && (
-              <NavItem href="/business/customers" icon={Contact}>
-                Customers
-              </NavItem>
-            )}
           {/*
-           * The customer-facing modules (Wallet, Membership, Referral Rewards) get
-           * sidebar entries of their own. They are also reachable from the
-           * Feature page's Manage panel - that is where the activation that
-           * unlocks them lives - but those pages hold live data a business
-           * works from daily (balances, tiers, who has qualified), so
-           * burying them behind a settings panel makes a paid feature look
-           * like it did not activate.
+           * Wallet, Membership and Referral Rewards are customer features, so they sit
+           * under Customers as sub menus (indented). They still have their own routes and
+           * feature/permission checks - and if Customers itself is not available they
+           * show as normal top-level items instead of disappearing.
            *
            * Note the deliberate key asymmetry: the permission key is `wallet`
            * while the feature key is `customerWallet`. hasModule() reads the
            * feature mirror; canAccess() reads the permission grant.
            */}
-          {canAccess(permissions, "wallet", "read") &&
-            hasModule("customerWallet") && (
-              <NavItem href="/business/wallet" icon={Wallet}>
-                Wallet
-              </NavItem>
-            )}
-          {canAccess(permissions, "membership", "read") &&
-            hasModule("membership") && (
-              <NavItem href="/business/membership" icon={Crown}>
-                Membership
-              </NavItem>
-            )}
-          {canAccess(permissions, "coupons", "read") &&
-            hasModule("coupons") && (
-              <NavItem href="/business/coupons" icon={Gift}>
-                Referral Rewards
-              </NavItem>
-            )}
-          {canAccess(permissions, "invoices", "read") &&
-            hasModule("invoices") && (
-              <NavItem href="/business/invoices" icon={ReceiptText}>
-                Invoices
-              </NavItem>
-            )}
+          {navMenu({
+            icon: Contact,
+            label: "Customer Hub",
+            items: [
+              canAccess(permissions, "customers", "read") && hasModule("customers") && ["/business/customers", UserRound, "Customers"],
+              canAccess(permissions, "wallet", "read") && hasModule("customerWallet") && ["/business/wallet", Wallet, "Wallet"],
+              canAccess(permissions, "membership", "read") && hasModule("membership") && ["/business/membership", Crown, "Membership"],
+              canAccess(permissions, "coupons", "read") && hasModule("coupons") && ["/business/coupons", Gift, "Referral Rewards"],
+            ],
+          })}
           {/*
            * "staff" is in the list on purpose: a staff member reaches
            * this page for the Attendance tab, so hiding it from them

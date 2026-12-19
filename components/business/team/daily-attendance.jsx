@@ -30,22 +30,22 @@ export default function DailyAttendance({
 }) {
   return (
     <div className="space-y-4 sm:space-y-6">
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-2 shadow-sm sm:w-fit">
+      <div className="flex w-fit max-w-full items-center gap-1.5 rounded-xl border border-border bg-card p-1.5 shadow-sm sm:gap-2 sm:p-2">
         <Label
           htmlFor="att-date"
-          className="px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
+          className="sr-only px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground sm:not-sr-only"
         >
           Date
         </Label>
 
-        <div className="relative flex-1 sm:flex-none">
+        <div className="relative">
           <CalendarDays className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="att-date"
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="h-8 w-full border-0 bg-muted pl-8 pr-1 text-[11px] font-semibold shadow-none focus-visible:ring-0 sm:w-40"
+            className="h-8 w-[8.75rem] border-0 bg-muted pl-8 pr-1 text-[11px] font-semibold shadow-none focus-visible:ring-0 sm:w-40"
           />
         </div>
 
@@ -54,7 +54,7 @@ export default function DailyAttendance({
           size="sm"
           variant="outline"
           onClick={() => setDate(today())}
-          className="h-8 border-primary/10 bg-primary/5 px-2 text-[10px] font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+          className="h-8 shrink-0 border-primary/10 bg-primary/5 px-2 text-[10px] font-semibold text-primary hover:bg-primary/10 hover:text-primary"
         >
           Today
         </Button>

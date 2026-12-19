@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 /*
  * The card at the top of every details screen (team member, membership, shared group):
  * a small label, the title, one highlighted line, one quiet line, then the status and
- * actions on the right. Each line takes an icon so the screens read the same.
+ * actions on the right - on every screen width, never wrapped below. Each line takes an icon so the screens read the same.
  *
  * lines: [{ icon, text }] - the first is the highlighted line, the rest are quiet.
  */
@@ -12,7 +12,7 @@ export default function DetailHeaderCard({ label, title, titleAddon, lines = [],
   return (
     <Card className="overflow-hidden rounded-xl border border-neutral-200 shadow-none">
       <div className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             {label ? <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p> : null}
             <h1 className="mt-1 flex flex-wrap items-center gap-2 break-words text-xl font-bold text-foreground sm:text-2xl">
@@ -33,7 +33,7 @@ export default function DetailHeaderCard({ label, title, titleAddon, lines = [],
             ))}
           </div>
           {status || actions ? (
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {status}
               {actions}
             </div>
