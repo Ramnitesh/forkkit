@@ -359,7 +359,7 @@ export default function PosCart({
     <Button
       type="button"
       variant={viewingPaid ? "outline" : "primary"}
-      className={`h-11 w-full rounded-xl text-sm font-bold disabled:opacity-50 ${
+      className={`h-auto min-h-11 w-full whitespace-normal rounded-xl py-2 text-sm font-bold disabled:opacity-50 ${
         viewingPaid ? "border-success/40 bg-success-surface text-success hover:bg-success-surface/80" : ""
       }`}
       title={viewingPaid ? "View payment history" : undefined}
@@ -382,11 +382,10 @@ export default function PosCart({
           {"Nothing to pay · Cancelled"}
         </span>
       ) : alreadyPaid && !isTopUp ? (
-        <span className="flex items-center gap-1.5">
-          <History className="h-4 w-4" />
-          {`Payment charged ${inr(pricing.total)}${paidModeLabel ? ` • ${paidModeLabel}` : ""}`}
+        <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-center">
+          <History className="h-4 w-4 shrink-0" />
+          {`History ${inr(pricing.total)}${paidModeLabel ? ` • ${paidModeLabel}` : ""}`}
           <span className="ml-1 flex items-center text-[10px] font-semibold uppercase tracking-wide opacity-80">
-            History
             <ChevronRight className="h-3.5 w-3.5" />
           </span>
         </span>
