@@ -61,9 +61,9 @@ export function useMembershipImport({ plans, defaultPlan, onImported }) {
       if (group.planChoice !== "new" || !key || found.has(key)) continue;
 
       const existing = plans.find((plan) => planKey(plan.name) === key) || null;
-      const spec = { price: "0", durationDays: "365", discountPercent: group.option.discountPercent || "0", ...specEdits[key] };
+      const spec = { price: "", durationDays: "365", discountPercent: group.option.discountPercent || "0", ...specEdits[key] };
 
-      found.set(key, { key, name: group.row.plan, existing, spec, errors: existing ? [] : planSpecErrors(spec) });
+      found.set(key, { key, name: group.row.plan, existing, price: existing?.price, spec, errors: existing ? [] : planSpecErrors(spec) });
     }
 
     /* A new plan with the same discount % as an existing or earlier plan is likely a duplicate of it. */

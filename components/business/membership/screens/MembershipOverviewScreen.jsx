@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import CustomerGroupsSection from "../components/CustomerGroupsSection";
 import MembershipStatCards from "../components/MembershipStatCards";
 import PlanCard from "../components/PlanCard";
-import { creditBalance } from "../utils";
+import { activeMemberCounts, creditBalance } from "../utils";
 import EmptyState from "@/components/common/empty-state";
 
 export default function MembershipOverviewScreen({
@@ -20,7 +20,6 @@ export default function MembershipOverviewScreen({
   onNewGroup,
   onDeleteGroup,
   onEditPlan,
-  onDeletePlan,
   onOpenPlanDetail,
   onAddCustomer,
   onImport,
@@ -59,8 +58,8 @@ export default function MembershipOverviewScreen({
               key={plan.id}
               plan={plan}
               creditLeft={creditBalance(memberships, plan.id)}
+              members={activeMemberCounts(memberships, plan.id)}
               onEdit={onEditPlan}
-              onDelete={onDeletePlan}
               onMoreDetails={onOpenPlanDetail}
             />
           ))}

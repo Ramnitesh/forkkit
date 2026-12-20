@@ -10,6 +10,13 @@ export const creditBalance = (memberships = [], planId) =>
     )
     .reduce((total, m) => total + Number(m.remaining || 0), 0);
 
+/* Active members of a plan: those enrolled on their own and those in a shared group. */
+export function activeMemberCounts(memberships = [], planId) {
+  const active = memberships.filter((m) => m.status === "active" && String(m.planId) === String(planId));
+  const shared = active.filter((m) => m.sharedRunId).length;
+  return { total: active.length, shared, individual: active.length - shared };
+}
+
 export function formatMembershipDate(value) {
   if (!value) return "-";
 

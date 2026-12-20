@@ -1,13 +1,13 @@
 "use client";
 
-import { ChevronRight, Crown, Pencil, Trash2 } from "lucide-react";
+import { ChevronRight, Crown, Pencil } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 
 import { inr } from "../utils";
 import RowActions from "@/components/common/row-actions";
 
-export default function PlanCard({ plan, onEdit, onDelete, onMoreDetails, creditLeft = 0 }) {
+export default function PlanCard({ plan, onEdit, onMoreDetails, creditLeft = 0, members = { total: 0, individual: 0, shared: 0 } }) {
   const scoped =
     (plan.applicableProductIds?.length || 0) > 0 ||
     (plan.applicableCategoryIds?.length || 0) > 0;
@@ -40,7 +40,6 @@ export default function PlanCard({ plan, onEdit, onDelete, onMoreDetails, credit
             label={`Actions for ${plan.name}`}
             actions={[
               { label: "Edit", icon: Pencil, onSelect: () => onEdit?.(plan) },
-              { label: "Delete", icon: Trash2, onSelect: () => onDelete?.(plan.id), destructive: true },
             ]}
           />
         </div>
@@ -60,6 +59,15 @@ export default function PlanCard({ plan, onEdit, onDelete, onMoreDetails, credit
         </div>
         <p className="mt-2 text-xs font-semibold text-foreground">
           Credit balance: {inr(creditLeft)}
+        </p>
+        <p className="mt-1 text-xs font-semibold text-foreground">
+          Active members: {members.total}
+          {members.total > 0 && (
+            <span className="font-normal text-muted-foreground">
+              {" "}
+              ({members.individual} individual · {members.shared} shared)
+            </span>
+          )}
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
           Applies to{" "}

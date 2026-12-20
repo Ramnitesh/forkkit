@@ -358,8 +358,19 @@ export default function MembershipPanel({ embedded = false }) {
     }
   }
 
-  async function deletePlan(planId) {
-    await post({ action: "delete-plan", planId }, "Plan deleted");
+  async function deletePlan(plan) {
+    if (
+      !(await confirm({
+        title: `Delete ${plan?.name || "this plan"}?`,
+        message: "The plan will be removed. A plan that has members cannot be deleted.",
+        confirmText: "Delete plan",
+      }))
+    ) {
+      return;
+    }
+
+    const done = await post({ action: "delete-plan", planId: plan.id }, "Plan deleted");
+    if (done) closePlanDetail();
   }
 
   async function cancelMembership(membershipId) {
@@ -658,6 +669,7 @@ export default function MembershipPanel({ embedded = false }) {
           activeTab={tabParam}
           onTabChange={(tab) => updateQuery({ members: tab === "shared" ? "shared" : null })}
           onEdit={openPlanDialog}
+          onDelete={deletePlan}
           products={products}
           categories={categories}
           onOpenGroup={(groupId) => updateQuery({ groupId, members: "shared" }, { push: true })}
@@ -672,7 +684,6 @@ export default function MembershipPanel({ embedded = false }) {
           onNewGroup={() => setShowGroup(true)}
           onDeleteGroup={deleteGroup}
           onEditPlan={openPlanDialog}
-          onDeletePlan={deletePlan}
           onOpenPlanDetail={openPlanDetail}
           onAddCustomer={() => setShowAddCustomer(true)}
           onImport={() => setImportFor({ plan: null })}

@@ -13,6 +13,7 @@ import {
   Pencil,
   Percent,
   Search,
+  Trash2,
   User,
   Users,
   Wallet,
@@ -55,6 +56,7 @@ export default function MembershipPlanDetailScreen({
   onTabChange,
   onOpenGroup,
   onEdit,
+  onDelete,
   products = [],
   categories = [],
 }) {
@@ -107,6 +109,7 @@ export default function MembershipPlanDetailScreen({
     { label: "Enroll in sharing", icon: Users, onSelect: () => onEnrollShared?.(plan.id) },
     { label: "Import members", icon: ImportIcon, onSelect: () => onImport?.(plan) },
     { label: "View plan details", icon: Info, onSelect: () => setInfoOpen(true) },
+    onDelete && { label: "Delete plan", icon: Trash2, onSelect: () => onDelete(plan), destructive: true },
   ];
 
   const activeCount = planMemberships.filter((m) => m.status === "active").length;

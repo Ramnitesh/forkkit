@@ -57,6 +57,7 @@ function PlanReview({ planList, changeSpec, renamePlan, mergePlan }) {
             {plan.existing ? (
               <p className="text-sm font-medium text-foreground">
                 {plan.name} <span className="text-xs font-normal text-success">Existing plan</span>
+                {plan.price != null && <span className="ml-2 text-xs font-normal text-muted-foreground">Price {money(Number(plan.price))}</span>}
               </p>
             ) : (
               <>
