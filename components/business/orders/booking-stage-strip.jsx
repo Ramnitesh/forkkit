@@ -42,7 +42,7 @@ export function BookingStageStrip({
               STAGE_HINTS[stage.key] || "Workflow step";
             const widthClass = isActive
               ? "flex-1 min-w-max shrink-0"
-              : "flex-1 min-w-[54px]";
+              : "flex-1 min-w-[54px] sm:min-w-[96px]";
 
             return (
               <button
@@ -61,14 +61,14 @@ export function BookingStageStrip({
                     : `bg-card border border-border ${theme.hover} shadow-none`
                 }`}
               >
-                <div className="flex w-full items-center justify-center gap-2 sm:justify-between">
+                <div className="flex w-full min-w-0 items-center justify-center gap-2 sm:justify-between">
                   <span
-                    className={`hidden items-center text-[10px] font-semibold uppercase tracking-wider sm:flex ${isActive ? theme.text : "text-muted-foreground/60"}`}
+                    className={`hidden min-w-0 items-center truncate text-[10px] font-semibold uppercase tracking-wider sm:flex ${isActive ? theme.text : "text-muted-foreground/60"}`}
                   >
                     {kicker}
                   </span>
                   <span
-                    className={`rounded-full border px-1 py-0 text-[9px] font-bold tabular-nums sm:px-2 sm:py-0.5 sm:text-[11px] ${isActive ? theme.badgeActive : theme.badge}`}
+                    className={`shrink-0 rounded-full border px-1 py-0 text-[9px] font-bold tabular-nums sm:px-2 sm:py-0.5 sm:text-[11px] ${isActive ? theme.badgeActive : theme.badge}`}
                   >
                     {count}
                   </span>
@@ -80,7 +80,7 @@ export function BookingStageStrip({
                   {stage.label}
                 </span>
                 <span
-                  className={`mt-0.5 hidden text-[10px] font-medium sm:block sm:text-[11px] ${isActive ? theme.text : "text-muted-foreground"}`}
+                  className={`mt-0.5 hidden w-full truncate text-[10px] font-medium sm:block sm:text-[11px] ${isActive ? theme.text : "text-muted-foreground"}`}
                 >
                   {hint}
                 </span>
