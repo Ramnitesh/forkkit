@@ -277,9 +277,9 @@ export default function TenantDetail({ tenantId }) {
         ) : (
           <>
             <Tabs value={tab} onValueChange={setTab} className="mb-6">
-              <TabsList>
+              <TabsList aria-label="Store details" className="flex h-auto w-full justify-start overflow-x-auto sm:inline-flex sm:w-auto">
                 {TABS.map((entry) => (
-                  <TabsTrigger key={entry.key} value={entry.key}>
+                  <TabsTrigger key={entry.key} value={entry.key} className="shrink-0">
                     {entry.label}
                   </TabsTrigger>
                 ))}
@@ -318,7 +318,7 @@ export default function TenantDetail({ tenantId }) {
 
             {tab === "overview" && (
               <>
-                <div className="mb-4 flex items-center justify-between gap-3">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="font-semibold text-foreground">Store contact</h3>
                     <p className="text-xs text-muted-foreground mt-1">Admin can correct business mobile numbers and contact details.</p>

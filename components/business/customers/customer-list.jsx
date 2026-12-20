@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Clock3, Crown, Wallet } from "lucide-react";
+import { Clock3, Crown, Wallet } from "lucide-react";
 
 import StatusBadge from "@/components/common/status-badge";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
@@ -201,25 +201,22 @@ export const customerColumns = [
 
 export function CustomerCard({ customer }) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <Profile customer={customer} />
-          </div>
-          <div className="shrink-0 text-right">
-            <p className="text-sm font-semibold text-foreground">{inr(customer.walletBalance)}</p>
-            <p className="text-xs text-muted-foreground">{customer.points || 0} pts</p>
-          </div>
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <Profile customer={customer} />
         </div>
-        <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-          <p className="text-muted-foreground">Last seen {formatTimeAgo(lastSeenOf(customer))}</p>
-          <p className="text-right font-semibold text-foreground">
-            {customer.ordersCount || 0} orders · {inr(customer.lifetimeSpend)}
-          </p>
+        <div className="shrink-0 text-right">
+          <p className="text-sm font-semibold text-foreground">{inr(customer.walletBalance)}</p>
+          <p className="text-xs text-muted-foreground">{customer.points || 0} pts</p>
         </div>
       </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
-    </div>
+      <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+        <p className="text-muted-foreground">Last seen {formatTimeAgo(lastSeenOf(customer))}</p>
+        <p className="text-right font-semibold text-foreground">
+          {customer.ordersCount || 0} orders · {inr(customer.lifetimeSpend)}
+        </p>
+      </div>
+    </>
   );
 }

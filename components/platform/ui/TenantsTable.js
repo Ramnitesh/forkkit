@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, MapPin, MessageCircle, Phone, Store } from "lucide-react";
+import { MapPin, MessageCircle, Phone, Store } from "lucide-react";
 
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
@@ -191,7 +191,6 @@ function columnsFor() {
         );
       },
     },
-    { key: "action", header: "Action", className: "text-right" },
   ];
 }
 
@@ -200,7 +199,7 @@ export default function TenantsTable({ tenants, onView, loading, pagination, sea
     <DataList
       columns={columnsFor()}
       rows={tenants}
-      rowActions={(tenant) => [{ label: "View", icon: Eye, onSelect: () => onView(tenant) }]}
+      onRowClick={onView}
       loading={loading}
       pagination={pagination}
       itemLabel="stores"
