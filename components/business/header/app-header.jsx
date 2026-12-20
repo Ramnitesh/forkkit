@@ -147,6 +147,8 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
             posActions={posActions}
             canUsePos={canUsePos}
             isOrdersPage={isOrdersPage}
+            tenantId={tenant?.id}
+            tenant={tenant}
           />
 
           {/* NOTIFICATIONS */}

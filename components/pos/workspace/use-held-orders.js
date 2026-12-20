@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { toast } from "sonner";
 import {
   cartLineFromOrderItem,
@@ -9,7 +9,6 @@ import {
   recordKindLabel,
 } from "@/components/pos/shared/pos-utils";
 import { getRecordKind } from "@/lib/auth/record-access";
-import { updateOrder } from "@/lib/pos/api";
 import {
   cartSnapshot,
   DEFAULT_TAX_RATE,
@@ -53,6 +52,13 @@ export function useHeldOrders({
   draft,
   clearCart,
   setHeldOrders,
+  heldOrders,
+  stashCurrentCart,
+  restoreLocalHeld,
+  dropLocalHeld,
+  unmarkHeld,
+  loading,
+  localHeld,
 }) {
   const applyRecall = useCallback(
     (order) => {
@@ -100,6 +106,11 @@ export function useHeldOrders({
           represented.add(resourceId);
         }
       }
+
+      // The bill on screen, if it was never saved, is set aside in Held items.
+      stashCurrentCart?.();
+      /* Opened in the register, so it is no longer "held". */
+      if (order?.id) unmarkHeld?.(order.id);
 
       // A recall replaces the whole ticket: discard queued writes from the
       // bill that was on screen, and treat the recalled record as clean.
@@ -161,6 +172,7 @@ export function useHeldOrders({
         const params = new URLSearchParams(searchParams.toString());
 
         params.delete("id");
+        params.delete("recallHeld");
         params.delete("newOrder");
         params.set("view", "pos");
         params.set("orderId", order.id);
@@ -180,6 +192,8 @@ export function useHeldOrders({
       searchParams,
       markSavedCartSnapshot,
       markSavedEditSnapshot,
+      stashCurrentCart,
+      unmarkHeld,
     ],
   );
 
@@ -191,6 +205,22 @@ export function useHeldOrders({
   const recallOrder = useCallback(
     (order) => {
       if (charging) return false;
+
+      if (order?.isLocal) {
+        setConfirmAction({
+          title: "Open this draft in the register?",
+          description: cart.length
+            ? "The current POS will be set aside and this draft kept on this device will be opened."
+            : "This draft kept on this device will be opened in the register.",
+          confirmLabel: "Open draft",
+          onConfirm: () => {
+            setConfirmAction(null);
+            setHeldOpen(false);
+            restoreLocalHeld(order);
+          },
+        });
+        return true;
+      }
 
       const typeLabel = recordKindLabel(order?.mode).toLowerCase();
       const description = cart.length
@@ -212,43 +242,68 @@ export function useHeldOrders({
 
       return true;
     },
-    [applyRecall, cart.length, charging, hasUnsavedChanges],
+    [applyRecall, cart.length, charging, hasUnsavedChanges, restoreLocalHeld],
   );
 
-  const performDiscard = useCallback(
-    async (order) => {
-      try {
-        await updateOrder(order.id, { status: "cancelled" });
+  /*
+   * "Recall" in the header's held list lands here with ?recallHeld=<id>: open that item once the
+   * register has loaded, with no extra confirmation (the register was just opened).
+   */
+  const recallId = searchParams?.get("recallHeld");
+  useEffect(() => {
+    if (loading || !recallId) return;
 
-        if (draft?.id === order.id) clearCart();
+    const strip = () => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("recallHeld");
+      router.replace(`/business/orders?${params.toString()}`, { scroll: false });
+    };
 
-        setHeldOrders((current) =>
-          current.filter((item) => item.id !== order.id),
-        );
-        toast.success("Held order cancelled");
-      } catch (error) {
-        toast.error(error.message);
-      }
-    },
-    [charging, draft?.id, clearCart],
-  );
+    const local = (localHeld || []).find((entry) => entry.id === recallId);
+    if (local) {
+      restoreLocalHeld(local);
+      strip();
+      return;
+    }
 
+    const record = (heldOrders || []).find((order) => String(order.id) === recallId);
+    if (record) {
+      applyRecall(record);
+    } else {
+      toast.error("That held item is no longer available");
+      strip();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, recallId]);
+
+  /*
+   * The x on a held item only takes it off the Held items list, after a confirmation. A record stays as it
+   * is (still pending in the orders list); a draft kept on this device is deleted for good.
+   */
   const discardHeld = useCallback(
     (order) => {
       if (charging) return;
+      const draftOnly = Boolean(order?.isLocal);
 
       setConfirmAction({
-        title: "Cancel this held order?",
-        description: `${order?.token || "This held order"} will be marked cancelled.`,
-        confirmLabel: "Cancel order",
+        title: draftOnly ? "Delete this draft?" : "Remove from held items?",
+        description: draftOnly
+          ? "It is only kept on this device and will be deleted."
+          : `${order?.token || "This item"} will be taken off the held list. The order itself is not cancelled.`,
+        confirmLabel: draftOnly ? "Delete draft" : "Remove",
         onConfirm: () => {
           setConfirmAction(null);
-          setHeldOpen(false);
-          performDiscard(order);
+          if (draftOnly) {
+            dropLocalHeld(order.id);
+            toast.success("Draft deleted");
+          } else {
+            unmarkHeld?.(order.id);
+            toast.success("Removed from held items");
+          }
         },
       });
     },
-    [charging, performDiscard],
+    [charging, dropLocalHeld, unmarkHeld],
   );
 
   return { recallOrder, discardHeld };

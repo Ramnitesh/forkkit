@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { History, Search, Trash2 } from "lucide-react";
+import { History, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,7 +31,9 @@ export function HeldOrdersDialog({
 
   const stageLabel = useCallback(
     (order) =>
-      getStatusLabel(
+      order?.isLocal
+        ? "Draft"
+        : getStatusLabel(
         statusConfig,
         kindForMode(order?.mode),
         order?.status,
@@ -66,8 +68,8 @@ export function HeldOrdersDialog({
         <DialogHeader>
           <DialogTitle>Held items</DialogTitle>
           <DialogDescription>
-            Recall a parked order, booking or appointment. Pending records from
-            the list also appear here.
+            Recall an order, booking or appointment you put on hold. Unsaved
+            drafts kept on this device appear here too.
           </DialogDescription>
         </DialogHeader>
 
@@ -101,8 +103,19 @@ export function HeldOrdersDialog({
                   key={order.id}
                   className="flex items-center gap-2 rounded-xl border border-border px-2.5 py-2"
                 >
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7 shrink-0 text-muted-foreground hover:text-danger"
+                    onClick={() => onDiscard(order)}
+                    aria-label="Remove held item"
+                    title="Remove held item"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-[10px] font-bold text-primary">
-                    {order.token || "—"}
+                    {order.isLocal ? "Draft" : order.token || "—"}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="flex min-w-0 items-center gap-1 truncate text-[11px] font-semibold text-foreground">
@@ -136,23 +149,12 @@ export function HeldOrdersDialog({
                   <Button
                     type="button"
                     size="sm"
-                    variant="secondary"
-                    className="h-7 px-2 text-[10px]"
+                    className="h-7 px-2.5 text-[10px]"
                     onClick={() => {
                       if (onRecall(order) !== false) onOpenChange(false);
                     }}
                   >
                     Recall
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="secondary"
-                    className="h-7 w-7"
-                    onClick={() => onDiscard(order)}
-                    aria-label="Discard held item"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               );

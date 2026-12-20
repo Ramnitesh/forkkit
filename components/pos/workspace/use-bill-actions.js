@@ -26,6 +26,10 @@ export function useBillActions({
   mode,
   clearCart,
   reloadHeld,
+  stashCurrentCart,
+  markHeld,
+  router,
+  searchParams,
 }) {
   const handleKot = useCallback(async () => {
     if (busy || charging) return;
@@ -261,17 +265,46 @@ export function useBillActions({
     setBusy(true);
 
     try {
+      /*
+       * A bill that was never saved is held on this device only - no record is created until it is
+       * recalled and saved or charged. A bill that is already a saved record is updated and marked held.
+       */
+      if (!draft?.id) {
+        if (!stashCurrentCart?.()) throw new Error("Add at least one item");
+        toast.success(`${recordKindLabel(mode)} held on this device`);
+        clearCart();
+        return;
+      }
+
       const order = await ensureDraft({ tokenize: true });
+      markHeld?.(order.id);
 
       toast.success(`${recordKindLabel(mode)} ${order.token || ""} held`);
       clearCart();
       reloadHeld();
+
+      /*
+       * A record opened with ?orderId= counts as "open in the register" and is hidden from Held items,
+       * so leave that address once it has been put on hold.
+       */
+      if (searchParams?.get("orderId")) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("orderId");
+        params.delete("id");
+        router.replace(`/business/orders?${params.toString()}`, { scroll: false });
+      }
     } catch (error) {
-      toast.error(error.message);
+      /* Could not save it online: keep the bill on this device so it is not lost. */
+      if (stashCurrentCart?.({ force: true })) {
+        toast.warning("Could not save online - kept on this device in Held items");
+        clearCart();
+      } else {
+        toast.error(error.message);
+      }
     } finally {
       setBusy(false);
     }
-  }, [busy, charging, ensureDraft, clearCart, reloadHeld, mode]);
+  }, [busy, charging, ensureDraft, clearCart, reloadHeld, mode, stashCurrentCart, markHeld, draft?.id, router, searchParams]);
 
   return {
     handleKot,

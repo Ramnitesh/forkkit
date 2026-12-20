@@ -25,6 +25,7 @@ import { useBillActions } from "@/components/pos/workspace/use-bill-actions";
 import { usePaidBill } from "@/components/pos/workspace/use-paid-bill";
 import { useCharge } from "@/components/pos/workspace/use-charge";
 import { useHeldOrders } from "@/components/pos/workspace/use-held-orders";
+import { useLocalHeld } from "@/components/pos/workspace/use-local-held";
 import { useOrderSave } from "@/components/pos/workspace/use-order-save";
 import { useNewOrder } from "@/components/pos/workspace/use-new-order";
 import { useRegisterControls } from "@/components/pos/workspace/use-register-controls";
@@ -210,6 +211,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   Object.assign(pos, useCartPricing(pos));
   Object.assign(pos, useDraftPayload(pos));
   Object.assign(pos, useCartActions(pos));
+  Object.assign(pos, useLocalHeld(pos));
   Object.assign(pos, useBillActions(pos));
   Object.assign(pos, usePaidBill(pos));
   Object.assign(pos, useCharge(pos));

@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import useHeldCount from "@/components/business/header/use-held-count";
+import HeldItemsModal from "@/components/business/header/held-items-modal";
 import { Expand, MonitorSmartphone, PauseCircle, Plus, Shrink } from "lucide-react";
 
 export default function HeaderActions({
@@ -8,9 +11,32 @@ export default function HeaderActions({
   posActions,
   canUsePos,
   isOrdersPage,
+  tenantId,
+  tenant,
 }) {
+  const [heldOpen, setHeldOpen] = useState(false);
+  const heldCount = useHeldCount(tenantId);
+  /* On the POS screen the POS publishes its own held button; elsewhere it shows once something is held. */
+  const showHeldHere = canUsePos && !posActions && heldCount > 0;
+
   return (
     <>
+      {showHeldHere && (
+        <button
+          type="button"
+          onClick={() => setHeldOpen(true)}
+          className="relative flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
+          title="Held orders"
+          aria-label="Held orders"
+        >
+          <PauseCircle className="h-[17px] w-[17px]" />
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+            {heldCount}
+          </span>
+        </button>
+      )}
+      <HeldItemsModal open={heldOpen} onOpenChange={setHeldOpen} tenant={tenant} tenantId={tenantId} />
+
       {/* Primary create action */}
       {headerAction && (
         <>
