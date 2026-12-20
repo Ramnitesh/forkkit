@@ -1,13 +1,13 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import AppPagination from "@/components/ui/app-pagination";
+import DataList from "@/components/common/data-list";
 import EmptyState from "@/components/common/empty-state";
 import ListSkeleton from "@/components/common/list-skeleton";
 import { Button } from "@/components/ui/button";
 import { categoryGroups } from "./category-groups";
-import { ProductCards } from "./product-cards";
-import { ProductTable } from "./product-table";
+import { CategoryHeading, EmptyCategory } from "./category-heading";
+import { ProductIdentity, ProductPrice, ProductStock, productActions, stockOf } from "./product-cells";
 
 /* The catalog, laid out like the orders list and grouped by category. */
 export function ProductList({
@@ -57,29 +57,52 @@ export function ProductList({
     );
   }
 
-  const view = {
-    groups,
-    labels,
-    openEdit,
-    openNewInCat,
-    addDisabled,
-    identity: { cats, salonMode, stockMode, hasProductBarcode },
-    actionProps: {
-      showPrint: !salonMode && hasProductBarcode,
-      onPrint: openLabelCustomizer,
-      onCopy: openCopy,
-      onEdit: openEdit,
-      onDelete: del,
-    },
+  const identity = { cats, salonMode, stockMode, hasProductBarcode };
+  const actionProps = {
+    showPrint: !salonMode && hasProductBarcode,
+    onPrint: openLabelCustomizer,
+    onCopy: openCopy,
+    onEdit: openEdit,
+    onDelete: del,
   };
 
-  return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <ProductCards {...view} />
-      <ProductTable {...view} />
-      {pagination.totalItems > 0 && (
-        <AppPagination {...pagination} itemLabel={labels.items.toLowerCase()} className="bg-muted/50" />
-      )}
+  const columns = [
+    { key: "product", header: salonMode ? "Service" : "Product", cell: (product) => <ProductIdentity product={product} {...identity} /> },
+    ...(stockMode ? [{ key: "stock", header: "Stock", cell: (product) => <ProductStock product={product} stockMode={stockMode} /> }] : []),
+    { key: "price", header: "Price", className: "text-right", cell: (product) => <ProductPrice product={product} /> },
+    { key: "actions", header: "Actions", className: "text-right" },
+  ];
+
+  /* On a narrow list the stock sits under the name instead of in its own column. */
+  const card = (product) => (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0 flex-1">
+        <ProductIdentity product={product} {...identity}>
+          {stockOf(product, stockMode).tracked && <ProductStock product={product} stockMode={stockMode} />}
+        </ProductIdentity>
+      </div>
+      <div className="shrink-0 text-right">
+        <ProductPrice product={product} />
+      </div>
     </div>
+  );
+
+  const sections = groups.map((group) => ({
+    key: group.category?.id || "uncategorised",
+    rows: group.rows,
+    heading: <CategoryHeading group={group} onAdd={openNewInCat} addDisabled={addDisabled} />,
+    emptyNote: <EmptyCategory group={group} onAdd={openNewInCat} labels={labels} />,
+  }));
+
+  return (
+    <DataList
+      columns={columns}
+      groups={sections}
+      renderCard={card}
+      rowActions={(product) => productActions(product, actionProps)}
+      onRowClick={openEdit}
+      pagination={pagination}
+      itemLabel={labels.items.toLowerCase()}
+    />
   );
 }

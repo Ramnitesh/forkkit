@@ -1,10 +1,9 @@
 "use client";
 
 import { Briefcase } from "lucide-react";
-import AppPagination from "@/components/ui/app-pagination";
+import DataList from "@/components/common/data-list";
 import { STAGE_THEMES, DEFAULT_STAGE_THEME, STAGE_HINTS } from "./stage-theme";
-import { BookingCards } from "./booking-cards";
-import { BookingTable } from "./booking-table";
+import { BookingCard, bookingColumns, bookingKey, bookingRowActions } from "./booking-columns";
 
 export function BookingList({
   resourceActiveStage,
@@ -23,6 +22,8 @@ export function BookingList({
   bookingSteps,
   openInvoice,
 }) {
+  const columns = bookingColumns({ stages, bookingSteps, isSalon });
+  const rows = paged.map(({ booking }, index) => ({ ...booking, rowKey: bookingKey(booking, index) }));
   return (
     <main className="bg-card rounded-xl border border-border shadow-none overflow-hidden">
       <div className="flex flex-col justify-between gap-2 border-b border-border bg-gradient-to-r from-white to-orange-50/40 px-5 py-3.5 sm:flex-row sm:items-center">
@@ -56,31 +57,28 @@ export function BookingList({
           matching items
         </div>
       </div>
-      <BookingCards
-        paged={paged}
-        openResourceBookingOrder={openResourceBookingOrder}
-        isSalon={isSalon}
-      />
-      <BookingTable
-        paged={paged}
-        stages={stages}
-        bookingSteps={bookingSteps}
-        openResourceBookingOrder={openResourceBookingOrder}
-        isSalon={isSalon}
-        openInvoice={openInvoice}
-      />
-      <AppPagination
-        page={resourceSafePage}
-        totalPages={resourceTotalPages}
-        totalItems={visible.length}
-        pageSize={resourcePageSize}
-        onPageChange={setResourcePage}
-        onPageSizeChange={(size) => {
-          setResourcePageSize(size);
-          setResourcePage(1);
-        }}
+      <DataList
+        bare
+        rowKey="rowKey"
+        columns={columns}
+        rows={rows}
+        renderCard={(booking) => <BookingCard booking={booking} isSalon={isSalon} />}
+        rowActions={(booking) => bookingRowActions({ booking, stages, openInvoice })}
+        onRowClick={(booking) => openResourceBookingOrder({ orderId: booking.orderId || booking.id })}
+        isRowClickable={(booking) => Boolean(booking.orderId || booking.id)}
         itemLabel="bookings"
-        className="bg-muted/50"
+        empty={{ title: "No bookings in this stage" }}
+        pagination={{
+          page: resourceSafePage,
+          totalPages: resourceTotalPages,
+          totalItems: visible.length,
+          pageSize: resourcePageSize,
+          onPageChange: setResourcePage,
+          onPageSizeChange: (size) => {
+            setResourcePageSize(size);
+            setResourcePage(1);
+          },
+        }}
       />
     </main>
   );

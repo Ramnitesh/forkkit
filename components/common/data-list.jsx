@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import AppPagination from "@/components/ui/app-pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import EmptyState from "@/components/common/empty-state";
@@ -8,6 +9,7 @@ import ListSkeleton from "@/components/common/list-skeleton";
 import { cn } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
 import RowActions from "@/components/common/row-actions";
+import { useFitLayout } from "@/hooks/use-fit-layout";
 
 const ROW = "px-3 py-2.5 transition-colors";
 const CLICKABLE = "cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
@@ -106,11 +108,14 @@ function ActionCard({ columns, row, renderCard, actions, opens }) {
  *             column, which then needs no cell, and sit beside the phone card.
  * empty:   props for <EmptyState>
  * pagination: props for <AppPagination>; leave out for a list shown in full.
+ * groups:  optional [{ key, heading, emptyNote, rows }] instead of `rows`: the rows come in sections,
+ *          each under a full-width heading (and a note when the section has no rows).
  * bare:    for a list that already sits inside a card.
  */
 export default function DataList({
   columns,
-  rows,
+  rows = [],
+  groups,
   rowKey = "id",
   loading = false,
   error,
@@ -123,14 +128,24 @@ export default function DataList({
   itemLabel = "items",
   bare = false,
 }) {
-  if (loading && !rows.length) return <ListSkeleton />;
+  /*
+   * The compact rows push their left and right content to opposite edges, so on a list that is
+   * wide but not yet "table wide" they leave a big gap between the two. So the table takes over
+   * early (about 80px a column, between 520 and 720px) and scrolls sideways if it is a little tight.
+   */
+  const fitRef = useFitLayout(Math.min(720, Math.max(520, columns.length * 80)));
+
+  const sections = groups || [{ key: "all", rows }];
+  const hasRows = groups ? groups.length > 0 : rows.length > 0;
+
+  if (loading && !hasRows) return <ListSkeleton />;
 
   /* A clickable row always shows a right arrow; the action column carries it when there is one. */
   /* `isRowClickable(row)` lets a list open only some rows (the rest get no arrow and no hover). */
   const opens = (row) => Boolean(onRowClick) && (!isRowClickable || isRowClickable(row));
   const arrowColumn = Boolean(onRowClick) && !(rowActions && columns.some((column) => ACTION_KEYS.has(column.key)));
 
-  if (!rows.length) {
+  if (!hasRows) {
     return error ? <ErrorAlert>{error}</ErrorAlert> : <EmptyState {...empty} className={cn(bare && "border-0 bg-transparent", empty?.className)} />;
   }
 
@@ -138,9 +153,13 @@ export default function DataList({
     <>
       <ErrorAlert>{error}</ErrorAlert>
 
-      <div className={cn("overflow-hidden rounded-xl border border-border bg-card", bare && "rounded-none border-0 bg-transparent")}>
-        <ul className="divide-y divide-border lg:hidden">
-          {rows.map((row) => (
+      <div ref={fitRef} className={cn("group/fit overflow-hidden rounded-xl border border-border bg-card", bare && "rounded-none border-0 bg-transparent")}>
+        <ul className="divide-y divide-border group-data-[fit=table]/fit:hidden">
+          {sections.map((section) => (
+            <Fragment key={section.key}>
+              {section.heading && <li className="bg-muted/70 px-3 py-2">{section.heading}</li>}
+              {section.emptyNote && !section.rows.length && <li className="px-3 py-4">{section.emptyNote}</li>}
+            {section.rows.map((row) => (
             <li
               key={row[rowKey]}
               className={cn(ROW, opens(row) && CLICKABLE)}
@@ -162,9 +181,11 @@ export default function DataList({
               )}
             </li>
           ))}
+            </Fragment>
+          ))}
         </ul>
 
-        <div className="hidden lg:block">
+        <div className="hidden group-data-[fit=table]/fit:block">
           <Table>
             <TableHeader className="bg-muted">
               <TableRow>
@@ -180,7 +201,23 @@ export default function DataList({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row) => (
+              {sections.map((section) => (
+                <Fragment key={section.key}>
+                  {section.heading && (
+                    <TableRow className="bg-muted/70 hover:bg-muted/70">
+                      <TableCell colSpan={columns.length + (arrowColumn ? 1 : 0)} className="px-4 py-2">
+                        {section.heading}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {section.emptyNote && !section.rows.length && (
+                    <TableRow>
+                      <TableCell colSpan={columns.length + (arrowColumn ? 1 : 0)} className="px-4 py-4">
+                        {section.emptyNote}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                {section.rows.map((row) => (
                 <TableRow key={row[rowKey]} className={cn(opens(row) && CLICKABLE)} {...openOn(row, opens(row) ? onRowClick : null)}>
                   {columns.map((column) => (
                     <TableCell key={column.key} className={cn("px-4 py-3", column.className)}>
@@ -197,6 +234,8 @@ export default function DataList({
                     </TableCell>
                   )}
                 </TableRow>
+              ))}
+                </Fragment>
               ))}
             </TableBody>
           </Table>
