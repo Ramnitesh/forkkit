@@ -108,6 +108,14 @@ export function useMembershipImport({ plans, defaultPlan, onImported }) {
     return [...found.values()];
   }, [groups, planList, plans, defaultPlan]);
 
+  const memberCounts = useMemo(() => {
+    const counts = {};
+    for (const group of reviewed) {
+      if (group.planChoice === "new") counts[planKey(group.row.plan)] = (counts[planKey(group.row.plan)] || 0) + 1;
+    }
+    return counts;
+  }, [reviewed]);
+
   const planInvalid = planList.filter((plan) => plan.errors.length).length;
   const invalid = reviewed.filter((group) => group.errors.length).length + planInvalid;
   const ready = reviewed.filter((group) => !group.errors.length && !group.repeated).length;
@@ -159,8 +167,9 @@ export function useMembershipImport({ plans, defaultPlan, onImported }) {
   };
 
   /* Removes a duplicate new plan: its members move to the plan it duplicates. */
-  const mergePlan = (plan) => {
-    const target = plan.duplicateOf;
+  /* Moves every member of a new plan onto another plan (an existing one by id, or another new one by name), which drops the plan. */
+  const mergePlan = (plan, chosen) => {
+    const target = chosen || plan.duplicateOf;
     if (!target) return;
 
     setGroups((current) =>
@@ -225,5 +234,5 @@ export function useMembershipImport({ plans, defaultPlan, onImported }) {
     setStatus("done");
   };
 
-  return { columns, groups: cards, planList, newPlanChoices, status, saveProgress, error, outcome, invalid, ready, reset, readFile, changeGroup, chooseOption, removeGroup, changeSpec, renamePlan, mergePlan, save };
+  return { columns, groups: cards, planList, memberCounts, newPlanChoices, status, saveProgress, error, outcome, invalid, ready, reset, readFile, changeGroup, chooseOption, removeGroup, changeSpec, renamePlan, mergePlan, save };
 }

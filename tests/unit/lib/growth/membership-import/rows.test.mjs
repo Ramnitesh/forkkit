@@ -276,3 +276,12 @@ test("a balance above the plan price is capped at the price", () => {
   assert.deepEqual(membershipMoney(1000, "5000"), { price: 1000, balance: 5000, paid: 1000, debt: 0, due: 0, creditAfterPayment: 0, level: "ok", capped: true });
   assert.deepEqual(enrollmentAmounts(1000, "5000"), { amount: 1000, amountPaid: 1000, openingUsed: 0 });
 });
+
+test("amount columns: wallet / new value come first so they are selected by default", () => {
+  const rows = rowsFromTable([
+    ["Mobile", "Old Value", "New Value", "Wallet Amount", "Scheme Name", "Transaction Amount"],
+    ["9876543210", "100", "400", "450", "Gold", "300"],
+  ]);
+  const [group] = groupRows(rows);
+  assert.deepEqual(group.options.map((option) => option.amountPaid), ["450", "400", "300", "100"]);
+});

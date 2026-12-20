@@ -136,6 +136,7 @@ export function ReviewTable({ rows, counts, categories = [], chooseForMatches, f
       <ImportReviewList
         rows={rows}
         itemLabel="products"
+        searchText={(row) => [row.name, row.category, row.price, row.discountPrice, row.barcode, row.description, row.product?.name].filter(Boolean).join(" ")}
         renderRow={(row) => <ReviewRow row={row} categories={categories} {...rowProps} />}
       />
     </div>

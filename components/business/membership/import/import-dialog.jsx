@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Download, Loader2, Trash2, Upload, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import Modal from "@/components/ui/modal";
 import { ImportProgress } from "@/components/common/import-progress";
 import { ImportReviewList } from "@/components/common/import-review-list";
 import { MAX_FILE_ROWS } from "@/lib/core/chunked-import";
-import { parseAmountPaid, planKey } from "@/lib/growth/membership-import/rows.mjs";
+import { membershipMoney, parseAmountPaid, planKey, rowPhone } from "@/lib/growth/membership-import/rows.mjs";
 import { ACCEPTED_FILES } from "@/lib/business/customer-import/sheet";
 
 import { useMembershipImport } from "./use-membership-import";
@@ -39,8 +40,58 @@ const money = (value) => `${Number(value) < 0 ? "-" : ""}₹${Math.abs(Number(va
 
 const amountLabel = (amount) => (amount === "" ? "Full plan" : money(parseAmountPaid(amount)));
 
+/* Plans a removed plan's members can move to: the store's plans and the other new plans in the file. */
+function moveChoices(plan, planList, plans) {
+  const fromStore = plans.map((item) => ({ value: `id:${item.id}`, label: item.name, target: { id: item.id, name: item.name } }));
+  const fromFile = planList.filter((item) => !item.existing && item.key !== plan.key).map((item) => ({ value: `new:${item.key}`, label: `${item.name} (new)`, target: { name: item.name } }));
+  return [...fromStore, ...fromFile];
+}
+
+/* Remove a duplicate plan. When members are linked to it, they must be moved to a plan the owner picks first. */
+function RemovePlan({ plan, members, choices, mergePlan }) {
+  const [open, setOpen] = useState(false);
+  const suggested = plan.duplicateOf.id ? `id:${plan.duplicateOf.id}` : choices.find((item) => item.label.startsWith(plan.duplicateOf.name))?.value;
+  const [picked, setPicked] = useState(suggested || "");
+
+  if (!members) {
+    return (
+      <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => mergePlan(plan)} aria-label={`Remove ${plan.name}`}>
+        <X className="mr-1 h-3.5 w-3.5" />
+        Remove
+      </Button>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => setOpen(true)} aria-label={`Remove ${plan.name}, move ${members} members first`}>
+        <X className="mr-1 h-3.5 w-3.5" />
+        Remove
+      </Button>
+    );
+  }
+
+  const target = choices.find((item) => item.value === picked)?.target;
+
+  return (
+    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-end">
+      <label className="block min-w-0">
+        <span className="mb-1 block text-[11px] font-medium text-muted-foreground">Move {members} {members === 1 ? "member" : "members"} to</span>
+        <select className={selectClass} value={picked} onChange={(event) => setPicked(event.target.value)}>
+          <option value="">Choose a plan</option>
+          {choices.map((item) => (
+            <option key={item.value} value={item.value}>{item.label}</option>
+          ))}
+        </select>
+      </label>
+      <Button type="button" size="sm" disabled={!target} onClick={() => mergePlan(plan, target)}>Move and remove</Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+    </div>
+  );
+}
+
 /* The plans named in the file: ones the store has, and new ones the owner can rename, price, or remove as duplicates. */
-function PlanReview({ planList, changeSpec, renamePlan, mergePlan }) {
+function PlanReview({ planList, memberCounts, plans, changeSpec, renamePlan, mergePlan }) {
   const field = (plan, name, label) => (
     <label className="block min-w-0">
       <span className="mb-1 block text-[11px] font-medium text-muted-foreground">{label}</span>
@@ -67,15 +118,12 @@ function PlanReview({ planList, changeSpec, renamePlan, mergePlan }) {
                     <Input className="h-9" value={plan.name} onChange={(event) => renamePlan(plan.key, event.target.value)} />
                   </label>
                   {plan.duplicateOf && (
-                    <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => mergePlan(plan)} aria-label={`Remove ${plan.name}, use ${plan.duplicateOf.name}`}>
-                      <X className="mr-1 h-3.5 w-3.5" />
-                      Remove
-                    </Button>
+                    <RemovePlan plan={plan} members={memberCounts[plan.key] || 0} choices={moveChoices(plan, planList, plans)} mergePlan={mergePlan} />
                   )}
                 </div>
                 {plan.duplicateOf && (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Looks like a duplicate: “{plan.duplicateOf.name}” {plan.duplicateOf.id ? "(existing) " : ""}also gives {plan.duplicateOf.percent}% off. Remove moves its members there.
+                    Looks like a duplicate: “{plan.duplicateOf.name}” {plan.duplicateOf.id ? "(existing) " : ""}also gives {plan.duplicateOf.percent}% off. Remove asks where to move its members first.
                   </p>
                 )}
                 <div className="mt-2 grid gap-2 sm:grid-cols-3">
@@ -157,6 +205,12 @@ function ReviewRow({ group, plans, newPlans, changeGroup, chooseOption, removeGr
   const percentMismatch =
     chosen && group.option.discountPercent !== "" && Number(chosen.discountPercent) !== Number(group.option.discountPercent);
 
+  const customIndex = group.options.findIndex((option) => option.custom);
+  const pickCustom = () => {
+    if (customIndex >= 0) return changeGroup(group.key, { selected: customIndex });
+    changeGroup(group.key, { options: [...group.options, { ...group.option, amountPaid: "", date: "", custom: true }], selected: group.options.length });
+  };
+
   const input = (label, value, onChange, className = "") => (
     <label className={`block min-w-0 ${className}`}>
       <span className="mb-1 block text-[11px] font-medium text-muted-foreground">{label}</span>
@@ -173,19 +227,41 @@ function ReviewRow({ group, plans, newPlans, changeGroup, chooseOption, removeGr
 
       {group.options.length > 1 ? (
         <fieldset className="mt-3">
-          <legend className="text-xs font-medium text-foreground">This number has {group.options.length} amounts, newest first. Choose the one to use:</legend>
+          <legend className="text-xs font-medium text-foreground">This number has {group.options.length - (customIndex >= 0 ? 1 : 0)} amounts, newest first. Choose the one to use:</legend>
           <div className="mt-1 max-h-[50dvh] space-y-0.5 overflow-y-auto rounded-lg border border-border p-1">
-            {group.options.map((option, index) => (
-              <label key={optionLabel(option)} className={`flex cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-sm text-foreground hover:bg-muted/60 sm:items-center sm:py-1.5 ${group.selected === index ? "bg-muted" : ""}`}>
-                <input type="radio" className="mt-1 shrink-0 sm:mt-0" name={`amount-${group.key}`} checked={group.selected === index} onChange={() => chooseOption(group.key, index)} />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
-                  <span className="shrink-0 font-semibold sm:w-24">{amountLabel(option.amountPaid)}</span>
-                  <span className="min-w-0 flex-1 break-words text-xs text-muted-foreground sm:truncate sm:text-sm">
-                  {[option.date ? formatDate(option.date) : "No date", option.discountPercent !== "" && `${Number(option.discountPercent) || 0}%`, option.plan].filter(Boolean).join(" · ")}
+            {group.options.map((option, index) => {
+              if (option.custom) return null;
+              const m = membershipMoney(group.money.price, option.amountPaid);
+              return (
+                <label key={index} className={`flex cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-sm text-foreground hover:bg-muted/60 sm:items-center sm:py-1.5 ${group.selected === index ? "bg-muted" : ""}`}>
+                  <input type="radio" className="mt-1 shrink-0 sm:mt-0" name={`amount-${group.key}`} checked={group.selected === index} onChange={() => chooseOption(group.key, index)} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
+                    <span className="shrink-0 font-semibold sm:w-24">{amountLabel(option.amountPaid)}</span>
+                    <span className="min-w-0 flex-1 break-words text-xs text-muted-foreground sm:truncate sm:text-sm">
+                      {[option.date ? formatDate(option.date) : "No date", option.discountPercent !== "" && `${Number(option.discountPercent) || 0}%`, option.plan].filter(Boolean).join(" · ")}
+                    </span>
+                    <span className={`shrink-0 text-xs ${m.level === "red" ? "text-danger" : m.level === "amber" ? "text-warning" : "text-muted-foreground"}`}>
+                      {m.level === "red" ? `Overdrawn ${money(m.debt)} · due ${money(m.due)}` : `Balance ${money(m.paid)}${m.due > 0 ? ` · due ${money(m.due)}` : ""}`}
+                    </span>
                   </span>
-                </span>
+                </label>
+              );
+            })}
+            <div className={`flex flex-col gap-2 rounded-md px-2 py-2 sm:flex-row sm:items-center ${customIndex >= 0 && group.selected === customIndex ? "bg-muted" : ""}`}>
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-foreground">
+                <input type="radio" className="shrink-0" name={`amount-${group.key}`} checked={customIndex >= 0 && group.selected === customIndex} onChange={pickCustom} />
+                Custom amount
               </label>
-            ))}
+              {customIndex >= 0 && (
+                <Input
+                  className="h-8 sm:max-w-[12rem]"
+                  inputMode="decimal"
+                  placeholder="e.g. 500 or -120 (blank = full plan)"
+                  value={group.options[customIndex].amountPaid}
+                  onChange={(event) => changeGroup(group.key, { options: group.options.map((option, index) => (index === customIndex ? { ...option, amountPaid: event.target.value } : option)) })}
+                />
+              )}
+            </div>
           </div>
         </fieldset>
       ) : (
@@ -247,6 +323,13 @@ function ReviewRow({ group, plans, newPlans, changeGroup, chooseOption, removeGr
       </div>
     </li>
   );
+}
+
+/* Everything a member card can be found by: name, phone, every amount, and the plan names (in the file and chosen). */
+function memberSearchText(group, plans) {
+  const chosen = plans.find((plan) => plan.id === group.planChoice);
+  const amounts = group.options.flatMap((option) => [option.amountPaid, option.plan, option.discountPercent && `${option.discountPercent}%`, option.date]);
+  return [group.name, group.phone, rowPhone(group.row), chosen?.name, group.planChoice === "new" && group.newName, group.row.plan, ...amounts].filter(Boolean).join(" ");
 }
 
 /* plans: the store's existing plans. defaultPlan: the plan to use for rows that name none. */
@@ -311,10 +394,11 @@ export function MembershipImportDialog({ open, onClose, plans = [], defaultPlan 
       ) : reviewing ? (
         <div className="space-y-5">
           <ColumnsFound columns={state.columns} />
-          <PlanReview planList={state.planList} changeSpec={state.changeSpec} renamePlan={state.renamePlan} mergePlan={state.mergePlan} />
+          <PlanReview planList={state.planList} memberCounts={state.memberCounts} plans={plans} changeSpec={state.changeSpec} renamePlan={state.renamePlan} mergePlan={state.mergePlan} />
           <ImportReviewList
             rows={state.groups}
             itemLabel="members"
+            searchText={(group) => memberSearchText(group, plans)}
             renderRow={(group) => <ReviewRow group={group} plans={plans} newPlans={newPlans} changeGroup={state.changeGroup} chooseOption={state.chooseOption} removeGroup={state.removeGroup} />}
           />
         </div>

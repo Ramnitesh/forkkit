@@ -163,6 +163,7 @@ export function ImportDialog({ open, onClose, onImported }) {
         <ImportReviewList
           rows={rows}
           itemLabel="customers"
+          searchText={(row) => [row.name, row.phone, row.email].filter(Boolean).join(" ")}
           renderRow={(row) => <ReviewRow row={row} changeRow={state.changeRow} removeRow={state.removeRow} />}
         />
         </div>
