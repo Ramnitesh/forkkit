@@ -72,10 +72,18 @@ const nextConfig = {
         ],
       },
       {
-        source: "/(.*)",
+        source: "/((?!t/).*)",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+      /* Storefronts may be framed by our own dashboard (Theme Settings preview). */
+      {
+        source: "/t/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
         ],
       },
     );

@@ -24,7 +24,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { resolveStayTimes } from "@/lib/business/business-hours";
 import { CalendarDays, Sparkles } from "lucide-react";
-import IndociaFooter from "@/components/slug/common/indocia-footer";
+import StoreFooter from "@/components/slug/common/store-footer";
 import { getGoogleMapsUrl, getTenantUrl } from "@/lib/business/navigation";
 import { openExternalUrl, whatsappNumber as waNumber } from "@/lib/core/phone";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
@@ -497,7 +497,7 @@ export function HotelTemplate({
         previewMode={previewMode}
       />
 
-      <IndociaFooter primaryColor={t.primaryColor} />
+      <StoreFooter t={t} flush />
 
       {/* =====================================================
           STICKY MOBILE ACTION

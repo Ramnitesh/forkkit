@@ -14,6 +14,8 @@ import { getTenantOrigin } from "@/lib/business/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { ALLOWED_TEMPLATES, getTemplateLabel } from "@/lib/storefront/templates";
 import { productHasOptions } from "@/lib/catalog/product-options";
+import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
+import { applyThemeDraft } from "@/lib/storefront/theme-preview";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
   getFirstTouchAttribution,
@@ -27,6 +29,7 @@ import {
 export default function StorefrontPage({ initialData }) {
   const { slug } = useParams();
   const { openProduct } = useStorefrontSession();
+  const { draft: themeDraft } = useTenantTheme();
 
   /* =======================================================
      STOREFRONT DATA
@@ -276,17 +279,22 @@ export default function StorefrontPage({ initialData }) {
   ========================================================= */
 
   const scopedData = useMemo(() => {
-    if (!data || !outletId || outlets.length <= 1) {
-      return data;
+    /* Unsaved Theme Settings values (preview iframe only; never persisted). */
+    const themed = data
+      ? { ...data, tenant: applyThemeDraft(data.tenant, themeDraft) }
+      : data;
+
+    if (!themed || !outletId || outlets.length <= 1) {
+      return themed;
     }
 
     return {
-      ...data,
-      products: (data.products || []).filter(
+      ...themed,
+      products: (themed.products || []).filter(
         (p) => !p.outletId || p.outletId === outletId,
       ),
     };
-  }, [data, outletId, outlets.length]);
+  }, [data, themeDraft, outletId, outlets.length]);
 
   /* =========================================================
      LOADING
@@ -306,7 +314,8 @@ export default function StorefrontPage({ initialData }) {
     );
   }
 
-  const t = data.tenant;
+  /* Unsaved logo/banner from the Theme Settings preview (never persisted). */
+  const t = applyThemeDraft(data.tenant, themeDraft);
 
   /* =========================================================
      SCROLL TO CATEGORY

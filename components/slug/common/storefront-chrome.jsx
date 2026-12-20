@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { usePathname } from "next/navigation";
 
 import { useCart } from "@/lib/storefront/cart-store";
 
+import { useTenantTheme } from "./tenant-theme-provider";
+import { applyThemeDraft } from "@/lib/storefront/theme-preview";
 import StorefrontHeader from "./storefront-header";
 import StorefrontMoreSheet from "./storefront-more-sheet";
 import StorefrontCartBar from "./storefront-cart-bar";
@@ -33,8 +35,12 @@ function isBareRoute(pathname, slug) {
  * The storefront shell: one sticky header at every breakpoint plus the profile
  * menu. Only the chrome is client; everything below it stays server-rendered.
  */
-export default function StorefrontChrome({ slug, store }) {
+export default function StorefrontChrome({ slug, store: savedStore }) {
   const pathname = usePathname();
+
+  /* Unsaved logo from the Theme Settings preview, if this is that iframe. */
+  const { draft } = useTenantTheme();
+  const store = useMemo(() => applyThemeDraft(savedStore, draft), [savedStore, draft]);
 
   const [moreOpen, setMoreOpen] = useState(false);
   /*

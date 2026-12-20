@@ -10,7 +10,7 @@ export default function QuickInfo({
   totalProducts,
 }) {
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-7 md:px-6">
+    <section className="mx-auto max-w-7xl px-3 pt-7 md:px-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
           <div

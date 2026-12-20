@@ -288,6 +288,7 @@ export default function BusinessSettings() {
     verifyingPhoneOtp,
     paymentsAdvancedOpen,
     setPaymentsAdvancedOpen,
+    savedSlug,
   };
 
   // =========================================================

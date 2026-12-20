@@ -41,7 +41,7 @@ export default function GallerySection({
           />
         )}
 
-        <div className="mx-auto flex max-w-6xl justify-end px-4 pt-2 md:px-8">
+        <div className="mx-auto flex max-w-7xl justify-end px-3 pt-2 md:px-4">
           <Button
             type="button"
             variant="outline"

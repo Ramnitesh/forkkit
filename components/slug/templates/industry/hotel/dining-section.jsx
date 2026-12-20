@@ -24,7 +24,7 @@ export default function DiningSection({
         id="dining"
         className="scroll-mt-40 border-y border-slate-200 bg-white py-12"
       >
-        <div className="mx-auto max-w-6xl px-4 md:px-8">
+        <div className="mx-auto max-w-7xl px-3 md:px-4">
           <SectionHeading
             eyebrow="Dining"
             title="Food menu"

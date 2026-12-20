@@ -41,7 +41,7 @@ export default function CategorySections({
         ref={(element) => {
           catRefs.current[category.id] = element;
         }}
-        className="mb-10 scroll-mt-24 sm:mb-12"
+        className="mb-6 scroll-mt-48 last:mb-0 sm:mb-8 lg:scroll-mt-36"
       >
         <div className="mb-4 flex items-end justify-between gap-3">
           <div className="min-w-0">
@@ -55,7 +55,7 @@ export default function CategorySections({
           </span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3 sm:gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-3">
           <AnimatePresence mode="popLayout">
             {products.map((product, index) => {
               const discountPercent = getDiscountPercent(product);
@@ -92,10 +92,10 @@ export default function CategorySections({
                   className="min-w-0"
                 >
                   <Card
-                    className={`group h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 sm:rounded-3xl ${product.available ? "hover:-translate-y-1 hover:shadow-xl" : "opacity-75"}`}
+                    className={`group h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 ${product.available ? "hover:-translate-y-1 hover:shadow-xl" : "opacity-75"}`}
                   >
-                    <div className="flex gap-3 p-3 sm:flex-col sm:gap-0 sm:p-0">
-                      <div className="relative h-[112px] w-[112px] shrink-0 overflow-hidden rounded-xl bg-slate-50 sm:h-44 sm:w-full sm:rounded-none sm:p-3">
+                    <div className="flex gap-3 p-3">
+                      <div className="relative h-[112px] w-[112px] shrink-0 overflow-hidden rounded-xl bg-slate-50">
                         <Link
                           href={productHref}
                           onClick={(event) =>
@@ -133,7 +133,7 @@ export default function CategorySections({
                         </Link>
 
                         {discountPercent > 0 && product.available && (
-                          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-rose-600 px-2 py-1 text-[9px] font-extrabold text-white shadow-sm sm:bottom-3 sm:left-3">
+                          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-rose-600 px-2 py-1 text-[9px] font-extrabold text-white shadow-sm">
                             {discountPercent}% OFF
                           </span>
                         )}
@@ -146,7 +146,7 @@ export default function CategorySections({
                         )}
                         {typeMode === "gender" &&
                           displayType !== "all" && (
-                            <span className="absolute left-1.5 top-1.5 rounded-full bg-white/95 px-2 py-1 text-[9px] font-bold text-slate-700 shadow-sm sm:left-3 sm:top-3">
+                            <span className="absolute left-1.5 top-1.5 rounded-full bg-white/95 px-2 py-1 text-[9px] font-bold text-slate-700 shadow-sm">
                               {displayType === "men"
                                 ? productLabel.labels[0]
                                 : displayType === "women"
@@ -155,7 +155,7 @@ export default function CategorySections({
                             </span>
                           )}
                         {typeMode === "diet" && (
-                          <span className="absolute left-1.5 top-1.5 rounded-lg bg-white/95 p-1.5 shadow-sm sm:left-3 sm:top-3">
+                          <span className="absolute left-1.5 top-1.5 rounded-lg bg-white/95 p-1.5 shadow-sm">
                             <DietSymbol
                               diet={displayType}
                               title={
@@ -168,34 +168,34 @@ export default function CategorySections({
                         )}
                         {badgeList(product.badges).length > 0 &&
                           product.available && (
-                            <span className="absolute right-1.5 top-1.5 max-w-[75%] truncate rounded-full bg-amber-500 px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-white shadow-sm sm:right-3 sm:top-3">
+                            <span className="absolute right-1.5 top-1.5 max-w-[75%] truncate rounded-full bg-amber-500 px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-white shadow-sm">
                               {badgeList(product.badges).join(" · ")}
                             </span>
                           )}
                       </div>
 
-                      <div className="flex min-w-0 flex-1 flex-col justify-between sm:p-4">
+                      <div className="flex min-w-0 flex-1 flex-col justify-between">
                         <div className="min-w-0">
                           <Link
                             href={productHref}
                             onClick={(event) =>
                               showProduct(event, product, category.icon)
                             }
-                            className={`line-clamp-2 text-sm font-extrabold leading-snug tracking-tight sm:text-base ${product.available ? "text-slate-900 hover:underline" : "text-slate-500"}`}
+                            className={`line-clamp-2 text-sm font-extrabold leading-snug tracking-tight ${product.available ? "text-slate-900 hover:underline" : "text-slate-500"}`}
                           >
                             {product.name}
                           </Link>
                           {product.description && (
-                            <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-slate-500 sm:mt-2 sm:text-xs">
+                            <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-slate-500">
                               {product.description}
                             </p>
                           )}
                         </div>
 
-                        <div className="mt-2 flex flex-wrap items-end justify-between gap-2 sm:mt-4">
+                        <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-baseline gap-2">
-                              <span className="text-base font-black text-slate-900 sm:text-lg">
+                              <span className="text-base font-black text-slate-900">
                                 {inr(
                                   product.discountPrice ||
                                     product.price,

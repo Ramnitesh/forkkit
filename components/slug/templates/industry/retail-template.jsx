@@ -36,26 +36,22 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  BadgePercent,
-  Check,
   Heart,
   Search,
   ShoppingBag,
   Sparkles,
-  Truck,
   X,
 } from "lucide-react";
 
-import IndociaFooter from "@/components/slug/common/indocia-footer";
+import StoreFooter from "@/components/slug/common/store-footer";
 import { useWishlistStore } from "@/lib/storefront/wishlist-store";
 import { getTenantUrl } from "@/lib/business/navigation";
 import { productRef } from "@/lib/catalog/product-slug";
-import { isCodEnabled } from "@/lib/payments/payment-settings";
-import { resolveReturnSettings } from "@/lib/business/return-settings";
 import { whatsappNumber as waNumber } from "@/lib/core/phone";
 import { useCartQty } from "./shared/cart-qty";
 import { WishlistRow } from "./shared/wishlist-row";
-import { ContactCard, ProductCard, SectionHeading } from "./shared/ui";
+import { ProductCard, SectionHeading } from "./shared/ui";
+import CtaFactsSection from "@/components/slug/common/cta-facts-section";
 
 /* =========================================================
    HELPERS
@@ -81,24 +77,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
   const categories = data?.categories || [];
   const products = data?.products || [];
 
-  /*
-   * Storefront promises, derived from what the business actually configured.
-   * Buying and refund claims used to be hardcoded, which meant the strip could
-   * advertise COD or returns the store had switched off. Both now come from
-   * the same resolvers the cart and order pages read.
-   */
-  const returnSettings = resolveReturnSettings(t);
-
-  const announcements = [
-    "New arrivals every week",
-    ...(returnSettings.enabled
-      ? [
-          `${returnSettings.windowDays}-day easy returns`,
-          ...(returnSettings.policy ? [returnSettings.policy] : []),
-        ]
-      : []),
-    ...(isCodEnabled(t) ? ["Cash on delivery"] : []),
-  ];
+  const announcements = ["New arrivals every week"];
 
   const router = useRouter();
 
@@ -300,7 +279,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
         className="text-white"
         style={{ backgroundColor: t.primaryColor || "#4f46e5" }}
       >
-        <div className="mx-auto flex max-w-6xl items-center gap-3 overflow-x-auto px-4 py-2 md:px-8">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 overflow-x-auto px-3 py-2 md:px-4">
           <span className="shrink-0 rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-black uppercase tracking-wide">
             Offers
           </span>
@@ -320,7 +299,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
           STICKY SEARCH + SECTION NAV
       ===================================================== */}
       <div className="sticky top-14 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto max-w-6xl px-4 md:px-8">
+        <div className="mx-auto max-w-7xl px-3 md:px-4">
           <form
             onSubmit={submitSearch}
             className="flex items-center gap-2 py-2.5"
@@ -385,7 +364,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
       {categories.length > 0 && (
         <section
           id="shop-category"
-          className="mx-auto max-w-6xl scroll-mt-40 px-4 pt-12 md:px-8"
+          className="mx-auto max-w-7xl scroll-mt-40 px-3 pt-12 md:px-4"
         >
           <SectionHeading eyebrow="Browse" title="Shop by category" />
 
@@ -424,7 +403,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
           id="new-arrivals"
           className="mt-12 scroll-mt-40 border-y border-slate-200 bg-white py-12"
         >
-          <div className="mx-auto max-w-6xl px-4 md:px-8">
+          <div className="mx-auto max-w-7xl px-3 md:px-4">
             <SectionHeading
               eyebrow="Just in"
               title="New arrivals"
@@ -460,7 +439,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
           FEATURED COLLECTION BANNER
       ===================================================== */}
       <section id="featured" className="scroll-mt-40 py-12">
-        <div className="mx-auto max-w-6xl px-4 md:px-8">
+        <div className="mx-auto max-w-7xl px-3 md:px-4">
           <div
             className="relative overflow-hidden rounded-3xl px-6 py-12 text-center text-white md:py-16"
             style={{
@@ -498,7 +477,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
           id="trending"
           className="scroll-mt-40 border-y border-slate-200 bg-white py-12"
         >
-          <div className="mx-auto max-w-6xl px-4 md:px-8">
+          <div className="mx-auto max-w-7xl px-3 md:px-4">
             <SectionHeading
               eyebrow="Loved by customers"
               title="Trending products"
@@ -529,7 +508,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
       ===================================================== */}
       {deals.length > 0 && (
         <section id="offers" className="scroll-mt-40 py-12">
-          <div className="mx-auto max-w-6xl px-4 md:px-8">
+          <div className="mx-auto max-w-7xl px-3 md:px-4">
             <SectionHeading
               eyebrow="Limited time"
               title="Offers of the day"
@@ -563,7 +542,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
           id="wishlist"
           className="scroll-mt-40 border-y border-rose-100 bg-rose-50/40 py-12"
         >
-          <div className="mx-auto max-w-6xl px-4 md:px-8">
+          <div className="mx-auto max-w-7xl px-3 md:px-4">
             <SectionHeading
               eyebrow={`${wishlistProducts.length} saved`}
               title="Your wishlist"
@@ -602,7 +581,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
       ===================================================== */}
       <section
         id="catalogue"
-        className="mx-auto max-w-6xl scroll-mt-40 px-4 pb-20 pt-12 md:px-8"
+        className="mx-auto max-w-7xl scroll-mt-40 px-3 pb-20 pt-12 md:px-4"
       >
         <SectionHeading eyebrow="Curated for you" title="All products" />
 
@@ -638,50 +617,9 @@ export function RetailTemplate({ data, slug, quickAdd }) {
         </div>
       </section>
 
-      {/* =====================================================
-          ABOUT / CONTACT
-      ===================================================== */}
-      <section
-        id="contact"
-        className="scroll-mt-40 border-t border-slate-200 bg-white py-14"
-      >
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 md:grid-cols-2 md:px-8">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
-              About
-            </p>
+      <CtaFactsSection t={t} id="contact" />
 
-            <h2 className="mt-2 text-2xl font-black text-slate-900">
-              {t.name}
-            </h2>
-
-            {t.tagline && (
-              <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-500">
-                {t.tagline}
-              </p>
-            )}
-
-            <ul className="mt-5 space-y-2 text-sm text-slate-600">
-              <li className="flex items-center gap-2">
-                <Truck className="h-4 w-4 text-slate-400" />
-                Local delivery & pickup
-              </li>
-              <li className="flex items-center gap-2">
-                <BadgePercent className="h-4 w-4 text-slate-400" />
-                Save on every offer
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-slate-400" />
-                100% genuine products
-              </li>
-            </ul>
-          </div>
-
-          <ContactCard t={t} />
-        </div>
-      </section>
-
-      <IndociaFooter primaryColor={t.primaryColor} />
+      <StoreFooter t={t} flush />
     </main>
   );
 }

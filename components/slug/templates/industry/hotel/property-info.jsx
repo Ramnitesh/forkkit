@@ -11,7 +11,7 @@ export default function PropertyInfo({
   propertyAmenities,
 }) {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-4 md:px-8">
+    <section className="mx-auto max-w-7xl px-3 py-4 md:px-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-black text-slate-900 md:text-3xl">
           {t.name}

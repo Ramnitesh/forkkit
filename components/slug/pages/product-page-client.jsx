@@ -332,7 +332,7 @@ export default function ProductDetail({ initialData }) {
 
   return (
     <div className="min-h-screen bg-neutral-50 pb-6">
-      <div className="container mx-auto px-4 py-6">
+      <div className="mx-auto w-full max-w-7xl px-3 py-6 md:px-4">
         {/* =====================================================
             BACK
         ===================================================== */}

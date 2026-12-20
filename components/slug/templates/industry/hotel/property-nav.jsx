@@ -13,7 +13,7 @@ export default function PropertyNav({
 }) {
   return (
     <div className="sticky top-14 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 md:px-8">
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-3 md:px-4">
         <button
           type="button"
           onClick={() => setPropertyMenuOpen(true)}

@@ -45,7 +45,6 @@ import { useStorefrontSession } from "@/components/slug/common/storefront-sessio
 import {
   BookingButton,
   CategoryRail,
-  ContactCard,
   Footer,
   Hero,
   ProductCard,
@@ -139,7 +138,7 @@ export function LocalServicesTemplate({
 
       <section
         id="services"
-        className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 pt-12 md:px-8"
+        className="mx-auto max-w-7xl scroll-mt-24 px-3 pb-16 pt-12 md:px-4"
       >
         <SectionHeading
           eyebrow="Services"

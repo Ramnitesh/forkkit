@@ -254,7 +254,7 @@ export default function RetailProductPage() {
   if (loading) {
     return (
       <main className="min-h-screen overflow-x-clip bg-stone-50 text-slate-900">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 md:grid-cols-2 md:px-8">
+        <div className="mx-auto grid max-w-7xl gap-8 px-3 py-8 md:grid-cols-2 md:px-4">
           <div className="aspect-square animate-pulse rounded-3xl bg-white" />
           <div className="space-y-4">
             <div className="h-8 w-2/3 animate-pulse rounded-full bg-white" />
@@ -291,7 +291,7 @@ export default function RetailProductPage() {
 
   return (
     <main className="min-h-screen overflow-x-clip bg-stone-50 text-slate-900">
-      <div className="mx-auto max-w-6xl px-4 py-6 md:px-8">
+      <div className="mx-auto max-w-7xl px-3 py-6 md:px-4">
         <nav className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
           <Link
             href={getTenantUrl(slug, "")}

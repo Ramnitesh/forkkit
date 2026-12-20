@@ -237,7 +237,7 @@ export default function OrderPage({
 
   return (
     <main className="min-h-screen bg-neutral-50 pb-32">
-      <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
+      <section className="mx-auto max-w-7xl px-3 md:px-4 py-12 md:py-16">
         <div className="mt-2 mb-2">
           <p
             className="text-sm font-bold uppercase tracking-[0.18em]"
@@ -264,7 +264,7 @@ export default function OrderPage({
           SEARCH
       ===================================================== */}
 
-      <div className="container relative z-10 max-w-6xl -mt-6 px-4">
+      <div className="relative mx-auto w-full z-10 max-w-7xl -mt-6 px-3 md:px-4">
         <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-xl">
           <Search className="ml-2 h-5 w-5 text-neutral-400" />
 
@@ -285,7 +285,7 @@ export default function OrderPage({
       ===================================================== */}
 
       {typeMode && (
-        <section className="mx-auto max-w-6xl px-4 pt-4">
+        <section className="mx-auto max-w-7xl px-3 md:px-4 pt-4">
           <LabelChips t={t} value={dietFilter} onChange={setDietFilter} />
         </section>
       )}
@@ -296,7 +296,7 @@ export default function OrderPage({
 
       {categories.length > 0 && (
         <div className="sticky top-14 z-20 mt-6 border-b bg-white/90 backdrop-blur">
-          <div className="container max-w-6xl px-4 py-2">
+          <div className="mx-auto w-full max-w-7xl px-3 md:px-4 py-2">
             {/* =================================================
                 MOBILE
             ================================================= */}
@@ -487,7 +487,7 @@ export default function OrderPage({
           PRODUCTS
       ===================================================== */}
 
-      <div className="container max-w-6xl px-4 py-8 pb-32">
+      <div className="mx-auto w-full max-w-7xl px-3 md:px-4 py-8 pb-32">
         {products.length === 0 ? (
           <div className="rounded-3xl bg-white px-6 py-16 text-center shadow-sm">
             <div className="text-4xl">🍽️</div>

@@ -1,7 +1,7 @@
-import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
 
 import { getPublicTenant } from "@/lib/storefront/storefront-data";
+import { tenantIconResponse } from "@/lib/storefront/tenant-icon-response";
 import { getTenantIconImageUrl } from "@/lib/business/tenant-icon-image";
 
 /*
@@ -24,7 +24,7 @@ function readableOn(color) {
   return brightness < 150 ? "#ffffff" : "#0f172a";
 }
 
-export async function GET() {
+export async function GET(request) {
   const requestHeaders = await headers();
 
   const host = requestHeaders.get("host") || "";
@@ -52,53 +52,12 @@ export async function GET() {
 
   const fallbackLetter = businessName.charAt(0).toUpperCase();
 
-  return new ImageResponse(
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-        backgroundColor: primaryColor,
-      }}
-    >
-      {/* Square and full-bleed: iOS and Android round it themselves. */}
-      {logo ? (
-        <img
-          src={logo}
-          width="180"
-          height="180"
-          alt=""
-          style={{
-            /* Edge to edge: iOS rounds the corners itself, so no border is left. */
-            width: "100%",
-            height: "100%",
-            objectFit: "contain",
-          }}
-        />
-      ) : (
-        <span
-          style={{
-            color: readableOn(primaryColor),
-            fontFamily: "Arial, Helvetica, sans-serif",
-            fontSize: 96,
-            fontWeight: 800,
-            lineHeight: 1,
-            letterSpacing: "-2px",
-          }}
-        >
-          {fallbackLetter}
-        </span>
-      )}
-    </div>,
-    {
-      width: 180,
-      height: 180,
-      headers: {
-        "Cache-Control": "public, max-age=3600",
-      },
-    },
-  );
+  return tenantIconResponse({
+    logo,
+    primaryColor,
+    letter: fallbackLetter,
+    textColor: readableOn(primaryColor),
+    fit: "contain",
+    rounded: new URL(request.url).searchParams.get("shape") === "round",
+  });
 }

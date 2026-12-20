@@ -46,7 +46,6 @@ import {
 import {
   BookingButton,
   CategoryRail,
-  ContactCard,
   Footer,
   Hero,
   ProductCard,
@@ -128,7 +127,7 @@ export function SalonTemplate({
 
       <section
         id="services"
-        className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-10 pt-12 md:px-8"
+        className="mx-auto max-w-7xl scroll-mt-24 px-3 pb-10 pt-12 md:px-4"
       >
         <SectionHeading
           eyebrow="Our services"
@@ -272,7 +271,7 @@ export function SalonTemplate({
       </section>
 
       <section id="contact" className="scroll-mt-24 py-14">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 md:grid-cols-2 md:px-8">
+        <div className="mx-auto max-w-7xl px-3 md:px-4">
           <div className="flex flex-col justify-center">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
               About
@@ -295,8 +294,6 @@ export function SalonTemplate({
               </div>
             )}
           </div>
-
-          <ContactCard t={t} />
         </div>
       </section>
 

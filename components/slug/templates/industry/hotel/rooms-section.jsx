@@ -27,7 +27,7 @@ export default function RoomsSection({
   return (
     <section
       id="rooms"
-      className="mx-auto max-w-6xl scroll-mt-40 px-4 py-12 md:px-8"
+      className="mx-auto max-w-7xl scroll-mt-40 px-3 py-12 md:px-4"
     >
       <SectionHeading eyebrow="Rooms & stays" title="Available rooms" />
 

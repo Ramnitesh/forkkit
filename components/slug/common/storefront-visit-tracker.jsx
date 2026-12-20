@@ -74,6 +74,9 @@ export default function StorefrontVisitTracker({ slug }) {
   useEffect(() => {
     if (!slug) return;
 
+    /* The dashboard's theme preview is not a real visit. */
+    if (new URLSearchParams(window.location.search).has("themePreview")) return;
+
     if (typeof navigator !== "undefined" && navigator.doNotTrack === "1") {
       return;
     }

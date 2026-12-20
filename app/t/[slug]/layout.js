@@ -272,6 +272,7 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
 
   let icon = `/t/${encodeURIComponent(slug)}/icon?${iconVersion}`;
+  let tabIcon = `/t/${encodeURIComponent(slug)}/tab-icon?${iconVersion}`;
 
   try {
     const requestHeaders = await headers();
@@ -320,6 +321,11 @@ export async function generateMetadata({ params }) {
       ? `/icon?${iconVersion}`
       : `/t/${encodeURIComponent(slug)}/icon?${iconVersion}`;
 
+    /* Browser-tab icon: same image, slightly rounded corners. */
+    tabIcon = isTenantSubdomain
+      ? `/icon?shape=round&${iconVersion}`
+      : `/t/${encodeURIComponent(slug)}/tab-icon?${iconVersion}`;
+
     const canonicalUrl = `https://${slug}.${ROOT_DOMAIN}`;
 
     const title = seoTitle
@@ -347,8 +353,8 @@ export async function generateMetadata({ params }) {
       },
 
       icons: {
-        icon,
-        shortcut: icon,
+        icon: tabIcon,
+        shortcut: tabIcon,
         apple: [{ url: icon, sizes: "180x180", type: "image/png" }],
       },
 

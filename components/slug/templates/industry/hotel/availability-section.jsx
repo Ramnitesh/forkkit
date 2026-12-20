@@ -22,7 +22,7 @@ export default function AvailabilitySection({
       id="availability"
       className="scroll-mt-40 border-y border-slate-200 bg-white py-6"
     >
-      <div className="mx-auto max-w-6xl px-4 md:px-8">
+      <div className="mx-auto max-w-7xl px-3 md:px-4">
         <div className="mb-3 flex items-center gap-2">
           <CalendarDays
             className="h-4 w-4"

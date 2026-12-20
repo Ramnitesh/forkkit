@@ -50,7 +50,7 @@ export default function RestaurantHero({
         {/* HEADER */}
 
         <div className="absolute left-0 right-0 top-0">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 md:px-6">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-3 py-5 md:px-4">
             <div className="flex items-center gap-3">
               {t.logo && (
                 <div className="h-14 w-14 overflow-hidden rounded-2xl border-2 border-white/80 bg-white shadow-xl md:h-16 md:w-16">
@@ -90,7 +90,7 @@ export default function RestaurantHero({
         {/* HERO CONTENT */}
 
         <div className="absolute bottom-0 left-0 right-0">
-          <div className="mx-auto max-w-6xl px-4 pb-8 md:px-6 md:pb-10">
+          <div className="mx-auto max-w-7xl px-3 pb-8 md:px-4 md:pb-10">
             <div className="flex flex-wrap items-center gap-2 text-xs text-white">
               {/* RATING */}
 
@@ -151,7 +151,7 @@ export default function RestaurantHero({
           ACTION BUTTONS
       ================================================= */}
 
-      <div className="relative z-10 mx-auto -mt-6 max-w-6xl px-4 md:px-6">
+      <div className="relative z-10 mx-auto -mt-6 max-w-7xl px-3 md:px-4">
         <div className="grid grid-cols-3 gap-2 rounded-3xl bg-white p-2 shadow-2xl md:gap-3 md:p-3">
           {/* DELIVERY */}
 

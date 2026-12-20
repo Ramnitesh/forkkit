@@ -20,7 +20,7 @@ export default function PopularSection({
 }) {
   return (
     popularProducts.length > 0 && (
-      <section className="mx-auto max-w-6xl px-4 pt-10 md:px-6">
+      <section className="mx-auto max-w-7xl px-3 pt-10 md:px-4">
         <div className="mb-5 flex items-end justify-between">
           <div>
             <p

@@ -76,7 +76,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
 
   return (
     <main className="min-h-screen bg-neutral-50 pb-12">
-      <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
+      <section className="mx-auto max-w-7xl px-3 md:px-4 py-12 md:py-16">
         <p
           className="text-sm font-bold uppercase tracking-[0.18em]"
           style={{
@@ -104,7 +104,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
           storefronts feel identical.
       ===================================================== */}
 
-      <div className="container relative z-10 max-w-6xl -mt-6 px-4">
+      <div className="relative mx-auto w-full z-10 max-w-7xl -mt-6 px-3 md:px-4">
         <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-xl">
           <Search className="ml-2 h-5 w-5 shrink-0 text-neutral-400" />
 
@@ -120,7 +120,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
       </div>
 
       {productLabel.enabled && (
-        <section className="mx-auto max-w-6xl px-4 pt-4">
+        <section className="mx-auto max-w-7xl px-3 md:px-4 pt-4">
           <LabelChips
             t={t}
             value={labelFilter}
@@ -130,7 +130,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
       )}
 
       {categories.length > 0 && (
-        <section className="mx-auto mt-4 max-w-6xl px-4">
+        <section className="mx-auto mt-4 max-w-7xl px-3 md:px-4">
           <div className="flex gap-2 overflow-x-auto pb-2">
             <button
               type="button"
@@ -177,7 +177,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
         </section>
       )}
 
-      <section className="mx-auto max-w-6xl px-4 pt-4">
+      <section className="mx-auto max-w-7xl px-3 md:px-4 pt-4">
         {filteredServices.length === 0 ? (
           <div className="rounded-3xl bg-white p-10 text-center">
             <div className="text-4xl">✨</div>
@@ -283,7 +283,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
         )}
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pt-12">
+      <section className="mx-auto max-w-7xl px-3 md:px-4 pt-12">
         <div
           className="rounded-3xl p-7 text-white md:p-10"
           style={{

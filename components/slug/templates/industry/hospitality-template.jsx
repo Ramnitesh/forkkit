@@ -45,7 +45,6 @@ import {
 import {
   BookingButton,
   CategoryRail,
-  ContactCard,
   Footer,
   Hero,
   ProductCard,
@@ -121,7 +120,7 @@ export function HospitalityTemplate({
 
       <section
         id="spaces"
-        className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 pt-12 md:px-8"
+        className="mx-auto max-w-7xl scroll-mt-24 px-3 pb-16 pt-12 md:px-4"
       >
         <SectionHeading eyebrow="Accommodation" title="Available spaces" />
 
@@ -155,7 +154,7 @@ export function HospitalityTemplate({
       </section>
 
       <section className="border-t border-slate-200 bg-white py-14">
-        <div className="mx-auto max-w-6xl px-4 md:px-8">
+        <div className="mx-auto max-w-7xl px-3 md:px-4">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
             Host your event
           </p>

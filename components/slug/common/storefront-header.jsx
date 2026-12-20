@@ -110,7 +110,17 @@ export default function StorefrontHeader({
     return () => window.removeEventListener("scroll", onScroll);
   }, [overlay]);
 
-  const onLight = !overlay || scrolled;
+  /*
+   * Over the banner the bar is transparent with white text. Everywhere else
+   * it is solid in the store's primary colour, and every foreground colour
+   * (text, icons, borders, hovers) follows getReadableColor so any brand
+   * colour stays legible.
+   */
+  const onBanner = overlay && !scrolled;
+  const barColor = primary || "#111827";
+  const fg = getReadableColor(barColor);
+  const fgIsLight = fg === "#ffffff";
+  const lightText = onBanner || fgIsLight;
 
   /*
    * Today's opening hours, shown under the name. Resolved after mount so the
@@ -150,19 +160,29 @@ export default function StorefrontHeader({
     canUseStorefrontBookings({ bookingsEnabled: hasBookingsFeature });
 
   const iconButton = `grid h-10 w-10 shrink-0 place-items-center rounded-full transition ${
-    onLight ? "hover:bg-neutral-100" : "text-white hover:bg-white/15"
+    onBanner
+      ? "text-white hover:bg-white/15"
+      : fgIsLight
+        ? "hover:bg-white/15"
+        : "hover:bg-black/10"
   }`;
 
+  const solidBorder = fgIsLight ? "border-white/15" : "border-black/10";
+
   const headerClass = overlay
-    ? scrolled
-      ? "fixed inset-x-0 top-0 z-[100] border-b border-neutral-200 bg-white/95 backdrop-blur"
-      : "fixed inset-x-0 top-0 z-[100] bg-gradient-to-b from-black/60 via-black/30 to-transparent"
-    : "sticky top-0 z-[100] border-b border-neutral-200 bg-white/95 backdrop-blur";
+    ? onBanner
+      ? "fixed inset-x-0 top-0 z-[100] bg-gradient-to-b from-black/60 via-black/30 to-transparent"
+      : `fixed inset-x-0 top-0 z-[100] border-b ${solidBorder}`
+    : `sticky top-0 z-[100] border-b ${solidBorder}`;
+
+  const headerStyle = onBanner
+    ? undefined
+    : { background: barColor, color: fg };
 
   return (
     <>
-      <header className={headerClass}>
-        <div className="mx-auto flex min-h-14 max-w-6xl items-center gap-2 px-4 py-2 md:px-6">
+      <header className={headerClass} style={headerStyle}>
+        <div className="mx-auto flex min-h-14 max-w-7xl items-center gap-2 px-3 py-2 md:px-4">
           <Link
             href={getTenantUrl(slug, "")}
             className="flex min-w-0 shrink items-center gap-2"
@@ -173,14 +193,14 @@ export default function StorefrontHeader({
               <img
                 src={store.logo}
                 alt=""
-                className={`h-8 w-8 shrink-0 rounded-full object-cover ${onLight ? "" : "ring-2 ring-white/80"}`}
+                className={`h-8 w-8 shrink-0 rounded-full object-cover ${onBanner ? "ring-2 ring-white/80" : fgIsLight ? "ring-2 ring-white/60" : "ring-2 ring-black/20"}`}
               />
             ) : (
               <span
                 className="grid h-8 w-8 shrink-0 place-items-center rounded-full"
                 style={{
-                  background: primary,
-                  color: getReadableColor(primary),
+                  background: onBanner ? barColor : fg,
+                  color: onBanner ? fg : barColor,
                 }}
               >
                 <Store className="h-4 w-4" />
@@ -189,14 +209,14 @@ export default function StorefrontHeader({
 
             <span className="flex min-w-0 flex-col">
               <span
-                className={`max-w-[8rem] truncate text-sm font-black leading-tight sm:max-w-[12rem] ${onLight ? "text-neutral-900" : "text-white"}`}
+                className={`max-w-[8rem] truncate text-sm font-black leading-tight sm:max-w-[12rem] ${onBanner ? "text-white" : ""}`}
               >
                 {name}
               </span>
 
               {showDeliveryAddress && hoursLabel !== "Open 24 hours" && (
                 <span
-                  className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${onLight ? "text-neutral-500" : "text-white/80"}`}
+                  className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${onBanner ? "text-white/80" : "opacity-80"}`}
                   title={defaultAddress.line}
                 >
                   Deliver to {defaultAddress.line}
@@ -207,7 +227,7 @@ export default function StorefrontHeader({
                 ((!showDeliveryAddress && !hideHours) ||
                   hoursLabel === "Open 24 hours") && (
                   <span
-                    className={`whitespace-normal break-words text-[11px] leading-tight ${onLight ? "text-neutral-500" : "text-white/80"}`}
+                    className={`whitespace-normal break-words text-[11px] leading-tight ${onBanner ? "text-white/80" : "opacity-80"}`}
                   >
                     {hoursLabel}
                   </span>
@@ -244,8 +264,8 @@ export default function StorefrontHeader({
                   <span
                     className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold"
                     style={{
-                      background: primary,
-                      color: getReadableColor(primary),
+                      background: onBanner ? barColor : fg,
+                      color: onBanner ? fg : barColor,
                     }}
                   >
                     {totalItems}
@@ -274,7 +294,7 @@ export default function StorefrontHeader({
 
             <StorefrontAccountButton
               primaryColor={primary}
-              light={!onLight}
+              light={lightText}
               onPress={onOpenMore}
             />
           </div>

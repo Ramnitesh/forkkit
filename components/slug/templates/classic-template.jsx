@@ -15,11 +15,9 @@ import { BOOKINGS_KEY } from "@/lib/business/modules";
 import { isDayOpenAllDay, isOpenAroundTheClock } from "@/lib/business/business-hours";
 import StoreHero from "./classic/store-hero";
 import SearchFilters from "./classic/search-filters";
-import CategoryNav from "./classic/category-nav";
 import RoomSection from "./classic/room-section";
 import CategorySections from "./classic/category-sections";
-import CartSummary from "./classic/cart-summary";
-import StoreFooter from "./classic/store-footer";
+import StoreFooter from "@/components/slug/common/store-footer";
 import { detectServiceType } from "./classic/classic-helpers";
 import { storeNow } from "@/lib/core/store-time.mjs";
 
@@ -31,14 +29,11 @@ export default function ClassicTemplate({
   setQ,
   activeCat,
   setActiveCat,
-  dietFilter,
-  setDietFilter,
   items,
   cartCounts,
   quickAdd,
   removeItem,
   updateQty,
-  onCheckout,
 }) {
   const t = data?.tenant || {};
   const isSalon = isServiceTemplate(t.template);
@@ -131,6 +126,28 @@ export default function ClassicTemplate({
     openProduct({ productId: product.id, catIcon });
   };
 
+  /*
+   * Type filter (veg / non-veg, men / women...) is multi-select here: no
+   * selection shows everything, otherwise a product shows when its type is
+   * one of the chosen ones.
+   */
+  const [activeTypes, setActiveTypes] = useState([]);
+  const toggleType = (value) =>
+    setActiveTypes((current) =>
+      current.includes(value)
+        ? current.filter((v) => v !== value)
+        : [...current, value],
+    );
+  const clearTypes = () => setActiveTypes([]);
+
+  /* Category filter, also multi-select: none chosen shows every category. */
+  const [selectedCats, setSelectedCats] = useState([]);
+  const toggleCat = (id) =>
+    setSelectedCats((current) =>
+      current.includes(id) ? current.filter((v) => v !== id) : [...current, id],
+    );
+  const clearCats = () => setSelectedCats([]);
+
   const filterConfig = typeMode
     ? {
         first: {
@@ -167,6 +184,11 @@ export default function ClassicTemplate({
     filtered[c.id] = [];
   });
 
+  const categoryCounts = {};
+  catalogCategories.forEach((c) => {
+    categoryCounts[c.id] = 0;
+  });
+
   data.products.forEach((p) => {
     if (
       searchTerm &&
@@ -180,36 +202,25 @@ export default function ClassicTemplate({
       const serviceType = detectServiceType(p);
 
       if (
-        dietFilter === filterConfig.first.value &&
-        serviceType !== filterConfig.first.value &&
-        serviceType !== "unisex"
-      ) {
-        return;
-      }
-
-      if (
-        dietFilter === filterConfig.second.value &&
-        serviceType !== filterConfig.second.value &&
-        serviceType !== "unisex"
+        activeTypes.length &&
+        serviceType !== "unisex" &&
+        !activeTypes.includes(serviceType)
       ) {
         return;
       }
     } else if (typeMode === "diet" && filterConfig) {
       const diet = normalizeProductValue(p?.diet, productLabel.kind);
 
-      if (
-        dietFilter === filterConfig.first.value &&
-        diet !== filterConfig.first.value
-      ) {
+      if (activeTypes.length && !activeTypes.includes(diet)) {
         return;
       }
+    }
 
-      if (
-        dietFilter === filterConfig.second.value &&
-        diet !== filterConfig.second.value
-      ) {
-        return;
-      }
+    /* Counts shown in the filter ignore the category selection itself. */
+    if (p.categoryId in categoryCounts) categoryCounts[p.categoryId] += 1;
+
+    if (selectedCats.length && !selectedCats.includes(p.categoryId)) {
+      return;
     }
 
     if (filtered[p.categoryId]) {
@@ -231,22 +242,6 @@ export default function ClassicTemplate({
   });
 
   const visibleItemCount = visibleProductCount + visibleRooms.length;
-
-  // Derive the cart summary from the existing cart state; no duplicate cart state.
-  const cartItemCount = (items || []).reduce(
-    (total, item) => total + Math.max(0, Number(item.qty) || 0),
-    0,
-  );
-  const cartSubtotal = (items || []).reduce((total, item) => {
-    const unitPrice = Number(
-      item.discountPrice ??
-        item.unitPrice ??
-        item.price ??
-        item.finalPrice ??
-        0,
-    );
-    return total + unitPrice * Math.max(0, Number(item.qty) || 0);
-  }, 0);
 
   /*
    * Reserve goes to the real booking page when the bookings add-on is
@@ -311,14 +306,6 @@ export default function ClassicTemplate({
 
   const primaryColor = t.primaryColor || "#334155";
   const readablePrimary = getReadableColor(primaryColor);
-  const cartUnitPrice = (item) =>
-    Number(
-      item.discountPrice ??
-        item.unitPrice ??
-        item.price ??
-        item.finalPrice ??
-        0,
-    ) || 0;
 
   return (
     <div className="min-h-screen">
@@ -335,8 +322,9 @@ export default function ClassicTemplate({
         setQ={setQ}
         activeCat={activeCat}
         setActiveCat={setActiveCat}
-        dietFilter={dietFilter}
-        setDietFilter={setDietFilter}
+        activeTypes={activeTypes}
+        onToggleType={toggleType}
+        onClearTypes={clearTypes}
         filterConfig={filterConfig}
         typeMode={typeMode}
         isAccommodation={isAccommodation}
@@ -344,29 +332,14 @@ export default function ClassicTemplate({
         primaryColor={primaryColor}
         readablePrimary={readablePrimary}
         catalogCategories={catalogCategories}
-        filtered={filtered}
-        visibleItemCount={visibleItemCount}
-        scrollToCat={scrollToCat}
+        categoryCounts={categoryCounts}
+        selectedCats={selectedCats}
+        onToggleCat={toggleCat}
+        onClearCats={clearCats}
       />
 
-      {/* Store content: category navigation, catalogue and cart */}
-      <div className="mx-auto grid max-w-[1500px] grid-cols-1 gap-6 px-3 pb-32 pt-7 sm:px-6 sm:pt-9 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-7 lg:px-10 xl:grid-cols-[230px_minmax(0,1fr)_300px]">
-        {/* Desktop category navigation */}
-        <CategoryNav
-          activeCat={activeCat}
-          scrollToCat={scrollToCat}
-          dietFilter={dietFilter}
-          setDietFilter={setDietFilter}
-          filterConfig={filterConfig}
-          typeMode={typeMode}
-          primaryColor={primaryColor}
-          readablePrimary={readablePrimary}
-          catalogCategories={catalogCategories}
-          filtered={filtered}
-          visibleProductCount={visibleProductCount}
-          visibleItemCount={visibleItemCount}
-        />
-
+      {/* Store content: the catalogue (filters live in the Filter button) */}
+      <div className="mx-auto max-w-7xl px-3 pb-4 pt-5 sm:px-4 sm:pt-6">
         {/* Main catalogue */}
         <main className="min-w-0">
           {searchTerm && visibleItemCount === 0 && (
@@ -421,17 +394,6 @@ export default function ClassicTemplate({
             readablePrimary={readablePrimary}
           />
         </main>
-
-        {/* Desktop cart summary */}
-        <CartSummary
-          items={items}
-          cartItemCount={cartItemCount}
-          cartSubtotal={cartSubtotal}
-          cartUnitPrice={cartUnitPrice}
-          onCheckout={onCheckout}
-          primaryColor={primaryColor}
-          readablePrimary={readablePrimary}
-        />
       </div>
 
       {/* Store information and contact footer */}

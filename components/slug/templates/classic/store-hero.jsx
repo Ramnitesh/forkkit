@@ -26,7 +26,7 @@ export default function StoreHero({
       <div className="absolute inset-0 bg-gradient-to-b from-slate-950/25 via-slate-950/35 to-slate-950/85" />
       <div className="absolute inset-x-0 top-0 h-px bg-white/20" />
 
-      <div className="relative mx-auto flex min-h-[330px] max-w-[1500px] flex-col items-center justify-end px-4 py-12 text-center sm:min-h-[390px] sm:px-8 sm:py-16 lg:min-h-[430px]">
+      <div className="relative mx-auto flex min-h-[330px] max-w-[1500px] flex-col items-center justify-end px-4 pb-4 pt-20 text-center sm:min-h-[390px] sm:px-8 sm:pb-5 sm:pt-24 lg:min-h-[430px]">
         <div className="flex w-full max-w-4xl flex-col items-center">
           <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-white/70 sm:text-xs">
             Welcome to
@@ -41,7 +41,7 @@ export default function StoreHero({
           )}
 
           {(t.phone || t.address || !hideHours) && (
-            <div className="mt-7 flex w-full max-w-3xl flex-wrap items-center justify-center gap-2 border-t border-white/20 pt-5 sm:mt-8 sm:gap-3 sm:pt-6">
+            <div className="mt-5 flex w-full max-w-3xl flex-wrap items-center justify-center gap-2 border-t border-white/20 pt-4 sm:mt-6 sm:gap-3 sm:pt-4">
               {!hideHours && (
                 <WeeklyHoursPopup businessHours={t.businessHours}>
                   <button

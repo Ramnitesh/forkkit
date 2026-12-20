@@ -11,6 +11,7 @@
    The layout components are colocated under ./industry/*.
 */
 
+import StoreFooter from "@/components/slug/common/store-footer";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,9 +20,7 @@ import {
   ChevronRight,
   Heart,
   MapPin,
-  MessageCircle,
   Minus,
-  Phone,
   Plus,
   Star,
 } from "lucide-react";
@@ -29,7 +28,7 @@ import { supportsBookings, supportsOrders } from "@/lib/business/business-capabi
 import { BOOKINGS_KEY } from "@/lib/business/modules";
 import { badgeList } from "@/lib/business/badges";
 import { getGoogleMapsUrl, getTenantUrl } from "@/lib/business/navigation";
-import { normalizePhone, whatsappNumber as waNumber } from "@/lib/core/phone";
+import { whatsappNumber as waNumber } from "@/lib/core/phone";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { formatInr } from "../../common/format-currency";
 
@@ -100,8 +99,8 @@ export function Hero({ t, fallback, children }) {
 
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
-      <div className="absolute inset-x-0 bottom-0 p-5 md:px-10 md:py-8">
-        <div className="mx-auto max-w-6xl">
+      <div className="absolute inset-x-0 bottom-0 px-3 py-5 md:px-4 md:py-8">
+        <div className="mx-auto max-w-7xl">
           <h1 className="text-3xl font-black leading-tight text-white md:text-5xl">
             {t.name}
           </h1>
@@ -135,7 +134,7 @@ export function QuickActions({ t, actions }) {
   if (!actions?.length) return null;
 
   return (
-    <div className="relative z-10 mx-auto -mt-7 max-w-6xl px-4 md:px-8">
+    <div className="relative z-10 mx-auto -mt-7 max-w-7xl px-3 md:px-4">
       <div className="grid grid-cols-2 gap-2 rounded-3xl bg-white p-2 shadow-2xl sm:grid-cols-4 md:gap-3 md:p-3">
         {actions.map((a, i) => {
           const active = i === 0;
@@ -513,60 +512,7 @@ export function ProductCard({
 }
 
 export function Footer({ t }) {
-  return (
-    <footer className="border-t border-slate-200 bg-stone-50 py-8 text-center">
-      <p className="text-sm text-slate-400">
-        © {new Date().getFullYear()} {t.name}. All rights reserved.
-      </p>
-    </footer>
-  );
-}
-
-export function ContactCard({ t }) {
-  return (
-    <div className="rounded-3xl bg-slate-950 p-6 text-white">
-      <h3 className="text-lg font-bold">Get in touch</h3>
-      <p className="mt-2 text-sm text-white/60">
-        Have a question? Message us on WhatsApp and we&apos;ll reply right away.
-      </p>
-
-      <div className="mt-4 space-y-2">
-        {t.whatsappNumber && (
-          <a
-            href={`https://wa.me/${waNumber(t.whatsappNumber)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-          >
-            <MessageCircle className="h-4 w-4" />
-            WhatsApp
-          </a>
-        )}
-
-        {t.phone && (
-          <a
-            href={`tel:${normalizePhone(t.phone)}`}
-            className="flex items-center gap-2 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-          >
-            <Phone className="h-4 w-4" />
-            Call {t.phone}
-          </a>
-        )}
-
-        {t.address && (
-          <a
-            href={getGoogleMapsUrl(t.name, t.address)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-start gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm hover:underline"
-          >
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{t.address}</span>
-          </a>
-        )}
-      </div>
-    </div>
-  );
+  return <StoreFooter t={t} />;
 }
 
 /**
@@ -594,10 +540,11 @@ export function BookingButton({
   ent,
   label = "Book now",
   previewMode,
+  className,
 }) {
   if (ent.bookings) {
     return (
-      <Button asChild size="lg">
+      <Button asChild size="lg" className={className}>
         <a href={getTenantUrl(slug, "/booking")}>
           <CalendarDays className="h-5 w-5" />
           {label}
@@ -611,7 +558,12 @@ export function BookingButton({
   );
 
   return (
-    <Button asChild size="lg" variant={previewMode ? "secondary" : "default"}>
+    <Button
+      asChild
+      size="lg"
+      variant={previewMode ? "secondary" : "default"}
+      className={className}
+    >
       <a
         href={
           t.whatsappNumber

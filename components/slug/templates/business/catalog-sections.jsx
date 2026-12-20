@@ -26,7 +26,7 @@ export function BusinessCatalog({
           FEATURED PRODUCTS
       ===================================================== */}
       {featuredProducts.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-20 md:px-8 md:py-28">
+        <section className="mx-auto max-w-7xl px-3 py-20 md:px-4 md:py-28">
           <div className="mb-8 flex items-end justify-between gap-4">
             <div>
               <p
@@ -142,7 +142,7 @@ export function BusinessCatalog({
       ===================================================== */}
       {categories.length > 0 && (
         <section className="bg-white py-20 md:py-28">
-          <div className="mx-auto max-w-7xl px-4 md:px-8">
+          <div className="mx-auto max-w-7xl px-3 md:px-4">
             <div className="mb-10 text-center">
               <p
                 className="text-sm font-bold uppercase tracking-[0.18em]"
@@ -222,7 +222,7 @@ export function BusinessCatalog({
           IMAGE GALLERY
       ===================================================== */}
       {uniqueImages.length > 1 && (
-        <section className="mx-auto max-w-7xl px-4 py-20 md:px-8 md:py-28">
+        <section className="mx-auto max-w-7xl px-3 py-20 md:px-4 md:py-28">
           <div className="mb-10">
             <p
               className="text-sm font-bold uppercase tracking-[0.18em]"

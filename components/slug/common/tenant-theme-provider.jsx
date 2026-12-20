@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+
+import { THEME_PREVIEW_MESSAGE, THEME_PREVIEW_PARAM } from "@/lib/storefront/theme-preview";
 
 /*
  * Tenant brand theme, resolved from the URL slug.
@@ -29,6 +31,7 @@ const FALLBACK_THEME = {
   primary: "#111827",
   accent: "#111827",
   tint: "#f9fafb",
+  draft: null,
   template: null,
   industry: null,
   storefrontPro: false,
@@ -71,10 +74,37 @@ export function TenantThemeProvider({
   bookingsEnabled,
   children,
 }) {
+  /*
+   * Unsaved theme values pushed by the dashboard's Theme Settings preview.
+   * Only honoured when this page is the preview iframe (`?themePreview=1`,
+   * framed by the same origin), and never persisted, so the published
+   * storefront is untouched.
+   */
+  const [draft, setDraft] = useState(null);
+
+  useEffect(() => {
+    if (window.parent === window) return undefined;
+    if (new URLSearchParams(window.location.search).get(THEME_PREVIEW_PARAM) !== "1") {
+      return undefined;
+    }
+
+    const onMessage = (event) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type !== THEME_PREVIEW_MESSAGE) return;
+      setDraft(event.data.theme || null);
+    };
+
+    window.addEventListener("message", onMessage);
+    window.parent.postMessage({ type: `${THEME_PREVIEW_MESSAGE}:ready` }, window.location.origin);
+
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
   const value = useMemo(
     () => ({
-      primary: primary || FALLBACK_THEME.primary,
-      accent: accent || FALLBACK_THEME.accent,
+      primary: draft?.primary || primary || FALLBACK_THEME.primary,
+      accent: draft?.accent || accent || FALLBACK_THEME.accent,
+      draft,
       tint: tint || FALLBACK_THEME.tint,
       template: template || FALLBACK_THEME.template,
       industry: industry || FALLBACK_THEME.industry,
@@ -82,6 +112,7 @@ export function TenantThemeProvider({
       bookingsEnabled: bookingsEnabled === true,
     }),
     [
+      draft,
       primary,
       accent,
       tint,

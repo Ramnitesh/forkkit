@@ -5,7 +5,7 @@ import { getReadableColor } from "@/lib/utils";
 export default function IndociaFooter({ primaryColor }) {
   return (
     <div
-      className="mt-8 border-t px-4 py-5 text-center"
+      className="mt-3 border-t px-4 py-4 text-center"
       style={{
         backgroundColor: primaryColor || "#111827",
         color: getReadableColor(primaryColor || "#111827"),

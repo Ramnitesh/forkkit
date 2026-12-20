@@ -13,7 +13,7 @@ import QuickInfo from "./restaurant/quick-info";
 import PopularSection from "./restaurant/popular-section";
 import MenuFilters from "./restaurant/menu-filters";
 import RestaurantProductCard from "./restaurant/product-card";
-import RestaurantAbout from "./restaurant/restaurant-about";
+import RestaurantFooter from "./restaurant/restaurant-footer";
 import { storeNow } from "@/lib/core/store-time.mjs";
 
 const formatTodayHours = (businessHours) => {
@@ -215,7 +215,7 @@ export default function RestaurantTemplate({
 
       <section
         id="restaurant-menu"
-        className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-32 pt-12 md:px-6"
+        className="mx-auto max-w-7xl scroll-mt-24 px-3 pb-32 pt-12 md:px-4"
       >
         {/* MENU HEADER */}
 
@@ -352,10 +352,10 @@ export default function RestaurantTemplate({
       </section>
 
       {/* =====================================================
-          ABOUT RESTAURANT
+          RESTAURANT FOOTER
       ===================================================== */}
 
-      <RestaurantAbout t={t} />
+      <RestaurantFooter t={t} slug={slug} />
 
       {/* =====================================================
           STYLES

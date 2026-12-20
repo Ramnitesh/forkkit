@@ -247,7 +247,7 @@ export default function ShopPage() {
 
   return (
     <main className="min-h-screen overflow-x-clip bg-stone-50 text-slate-900">
-      <div className="mx-auto max-w-6xl px-4 py-6 md:px-8">
+      <div className="mx-auto max-w-7xl px-3 py-6 md:px-4">
         <nav className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
           <Link
             href={getTenantUrl(slug, "")}
