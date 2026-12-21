@@ -3,7 +3,9 @@
  * from app/api/(private)/platform/route.js after it has checked the permission.
  * A handler returns nothing when the action is not one of its own.
  */
+import { randomInt } from "node:crypto";
 import { normalizePhone } from "@/lib/core/phone";
+import { clearLoginPinFailures, hashLoginPin, LOGIN_PIN_LENGTH } from "@/lib/auth/login-pin";
 import { isPlatformSuperAdmin } from "@/lib/platform/platform-permissions";
 import { json } from "@/api/_lib/platform/shared";
 
@@ -178,6 +180,34 @@ export async function usersPut(context) {
       success: true,
       user: result.rows[0] || null,
     });
+  }
+
+  /* =====================================================
+     GENERATE LOGIN PIN
+     A new random PIN replaces any existing one and lifts a lockout. It is
+     returned once, for the admin to pass on; only its hash is stored.
+   ===================================================== */
+
+  if (action === "generate-user-pin") {
+    const { userId } = body;
+
+    if (!userId) return json({ error: "userId is required." }, 400);
+
+    if (await isProtectedAdmin(db, context.auth.user, userId)) {
+      return json({ error: "Only a full-access admin can change a platform admin's PIN." }, 403);
+    }
+
+    const pin = String(randomInt(0, 10 ** LOGIN_PIN_LENGTH)).padStart(LOGIN_PIN_LENGTH, "0");
+    const { rowCount } = await db.query(`UPDATE users SET "loginPinHash" = $1 WHERE id = $2`, [
+      hashLoginPin(pin),
+      userId,
+    ]);
+
+    if (!rowCount) return json({ error: "User not found." }, 404);
+
+    await clearLoginPinFailures(db, "users", userId);
+
+    return json({ success: true, pin });
   }
 
   /* =====================================================

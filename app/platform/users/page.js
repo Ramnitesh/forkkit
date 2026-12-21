@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import UsersTable from "@/components/platform/ui/UsersTable";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import Modal from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 export default function PlatformUsersPage() {
   const [users, setUsers] = useState([]);
@@ -22,6 +24,9 @@ export default function PlatformUsersPage() {
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+
+  const [generating, setGenerating] = useState(false);
+  const [newPin, setNewPin] = useState("");
 
   const loadUsers = useCallback(async (showLoader = true) => {
     try {
@@ -82,6 +87,24 @@ export default function PlatformUsersPage() {
     }
   }
 
+  async function generatePin() {
+    if (!editing?.id) return;
+    try {
+      setGenerating(true);
+      setSaveError("");
+      const data = await platformApi("generate-user-pin", {
+        method: "PUT",
+        body: { userId: editing.id },
+      });
+      setNewPin(data.pin);
+      toast.success("New PIN generated");
+    } catch (err) {
+      setSaveError(err?.message || "Unable to generate a PIN.");
+    } finally {
+      setGenerating(false);
+    }
+  }
+
   return (
     <main className="p-4 sm:p-6 lg:p-8">
       <PageHeader
@@ -105,6 +128,7 @@ export default function PlatformUsersPage() {
         searching={Boolean(search.trim())}
         onEdit={(user) => {
           setSaveError("");
+          setNewPin("");
           setEditing({ id: user.id, name: user.name || "", phone: user.phone || "", role: user.role, tenantName: user.tenantName });
         }}
       />
@@ -125,6 +149,22 @@ export default function PlatformUsersPage() {
             </FormField>
             <FormField label="Phone number" htmlFor="user-phone" hint="This is the user's login/mobile number.">
               <Input id="user-phone" value={editing.phone} onChange={(e) => setEditing((s) => ({ ...s, phone: e.target.value }))} placeholder="e.g. 9876543210" />
+            </FormField>
+            <FormField
+              label="Login PIN"
+              htmlFor="user-pin"
+              hint="Generating replaces the current PIN. It is shown once; share it with the user."
+            >
+              <div className="flex items-center gap-3">
+                <Button type="button" variant="outline" onClick={generatePin} disabled={generating || saving}>
+                  {generating ? "Generating..." : "Generate PIN"}
+                </Button>
+                {newPin && (
+                  <span id="user-pin" className="font-mono text-lg font-semibold tracking-widest text-foreground">
+                    {newPin}
+                  </span>
+                )}
+              </div>
             </FormField>
           </div>
         </Modal>

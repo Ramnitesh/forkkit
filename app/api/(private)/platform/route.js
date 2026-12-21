@@ -362,6 +362,7 @@ export async function PUT(request) {
           "change-subscription",
           "update-user-role",
           "update-user",
+          "generate-user-pin",
           "update-tenant",
           "update-plan",
           "update-feature",
