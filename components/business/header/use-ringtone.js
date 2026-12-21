@@ -65,11 +65,16 @@ export default function useRingtone({ isDashboard }) {
     }
 
     activeOscillatorsRef.current.forEach((oscillator) => {
+      // Disconnect first: it silences a note that is queued but not yet playing.
       try {
-        oscillator.stop();
         oscillator.disconnect();
       } catch {
-        // Oscillator may already be stopped.
+        // Already disconnected.
+      }
+      try {
+        oscillator.stop();
+      } catch {
+        // Already stopped.
       }
     });
 
@@ -99,11 +104,11 @@ export default function useRingtone({ isDashboard }) {
 
       if (!context) return;
 
-      const play = (volume) => {
+      const play = (volume, offset = 0) => {
         RING_PATTERN.forEach(({ frequency, start, duration }) => {
           const oscillator = context.createOscillator();
           const gain = context.createGain();
-          const playAt = context.currentTime + start;
+          const playAt = context.currentTime + offset + start;
 
           oscillator.type = "triangle";
           oscillator.frequency.value = frequency;
@@ -146,17 +151,17 @@ export default function useRingtone({ isDashboard }) {
 
       if (ringTimerRef.current || ringTimeoutRef.current) return;
 
+      // Every burst of the minute is queued on the audio clock at once. A tab
+      // the user has left is slowed down (timers can fire only once a minute),
+      // but queued sound is not, so the ring keeps its rhythm in the background.
       const playRingBurst = () => {
-        const running = context.state === "running";
-        if (running) play(0.22);
+        if (context.state === "running") {
+          ringTimerRef.current = null;
+          for (let offset = 0; offset < 60; offset += 2.5) play(0.22, offset);
+          return;
+        }
 
-        ringTimerRef.current = setTimeout(
-          () => {
-            ringTimerRef.current = null;
-            playRingBurst();
-          },
-          running ? 2500 : 500,
-        );
+        ringTimerRef.current = setTimeout(playRingBurst, 500);
       };
 
       ringTimeoutRef.current = setTimeout(stopRing, 60000);
