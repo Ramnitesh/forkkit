@@ -37,6 +37,7 @@ import {
   BedDouble,
   ChevronsLeftRight,
   ChevronsRightLeft,
+  MonitorSmartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/common/loading-screen";
@@ -556,6 +557,14 @@ export default function BusinessLayout({ children }) {
 
   const isService = isServiceTemplate(tenant?.template);
 
+  /* Same rule as the header's New POS button. */
+  const canUsePos =
+    ["owner", "manager", "super_admin"].includes(String(user?.role || "").toLowerCase()) ||
+    (canAccess(permissions, "orders", "read") &&
+      canAccess(permissions, "orders", "create") &&
+      canAccess(permissions, "orders", "edit") &&
+      canAccess(permissions, "products", "read"));
+
   return (
     <div
       data-compact={compact}
@@ -743,6 +752,7 @@ export default function BusinessLayout({ children }) {
             icon: ClipboardList,
             label: "Sales",
             items: [
+              canUsePos && ["/business/orders?view=pos&newOrder=1", MonitorSmartphone, "New POS"],
               canAccess(permissions, "orders", "read") && ["/business/orders", ClipboardList, isService ? "Appointments" : "Orders"],
               canAccess(permissions, "orders", "read") && resolveReturnSettings(tenant).enabled && ["/business/returns", RotateCcw, "Returns"],
               canAccess(permissions, "invoices", "read") && hasModule("invoices") && ["/business/invoices", ReceiptText, "Invoices"],
