@@ -37,7 +37,7 @@ test("the payment screen opens, takes a cash payment and shows it afterwards", a
   await page.keyboard.press("Escape");
   await expect(receipt).toHaveCount(0);
 
-  const charged = page.getByRole("button", { name: /^Payment charged ₹/ });
+  const charged = page.getByRole("button", { name: /^History ₹/ });
   await expect(charged).toBeVisible();
   await charged.click();
 

@@ -45,7 +45,7 @@ test("platform stores: search, sort, empty result and opening a store", async ({
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("name");
   await search.fill("sunrise");
   await expect(page.getByRole("row")).toHaveCount(2);
-  await page.getByRole("button", { name: "View" }).click();
+  await page.getByRole("row").nth(1).click();
   await expect(page.getByText(ACCOUNTS.stores.cafe.slug).last()).toBeVisible();
 
   await page.goto("/platform/stores");

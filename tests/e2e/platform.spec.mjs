@@ -17,7 +17,7 @@ test("platform analytics: traffic, visitor journeys and store activity", async (
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("searchbox", { name: "Search visitors" })).toBeVisible();
   await page.getByRole("row").nth(1).click();
-  await expect(page.getByRole("button", { name: "Back to visitors" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Visitors", exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
 
   await page.getByRole("button", { name: "Tenant activity" }).click();
@@ -86,7 +86,7 @@ test("platform dialogs and tabs", async ({ page }) => {
   }
 
   await page.goto("/platform/stores", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "View" }).first().click();
+  await page.getByRole("row").nth(1).click();
   await expect(page).toHaveURL(/\/platform\/stores\/[^/]+$/);
   for (const tab of ["Overview", "Users", "Feature Activation History", "Follow-up", "Send Message", "Bulk Data", "Features", "Access", "Activity"]) {
     await page.getByRole("tab", { name: tab }).click();
