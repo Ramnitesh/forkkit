@@ -25,10 +25,10 @@ export default function PropertyInfo({
           href={mapsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1.5 flex items-start gap-1.5 text-sm text-slate-500 hover:underline"
+          className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-input bg-secondary px-4 py-2 text-xs font-semibold text-secondary-foreground transition hover:bg-secondary/80"
         >
-          <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-          {t.address}
+          <MapPin className="h-4 w-4 shrink-0" />
+          Get directions
         </a>
       )}
 

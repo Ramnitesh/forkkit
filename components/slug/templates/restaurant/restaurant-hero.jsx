@@ -136,10 +136,10 @@ export default function RestaurantHero({
                   href={getGoogleMapsUrl(t.name, t.address)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 flex items-start gap-2 text-xs text-white/80 hover:underline md:text-sm"
+                  className="mt-3 inline-flex min-h-10 max-w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/12 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition hover:border-white/40 hover:bg-white/20"
                 >
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{t.address}</span>
+                  <MapPin className="h-4 w-4 shrink-0 text-white/80" />
+                  Get directions
                 </a>
               )}
             </div>

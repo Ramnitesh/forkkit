@@ -101,11 +101,9 @@ export function BusinessHero({
                     rel="noopener noreferrer"
                     className="block cursor-pointer"
                   >
-                    <span className="inline-flex max-w-full items-start gap-1 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
+                    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
                       <MapPin className="h-3.5 w-3.5 shrink-0" />
-                      <span className="min-w-0 whitespace-normal break-words">
-                        {t.address}
-                      </span>
+                      Get directions
                     </span>
                   </a>
                 )}

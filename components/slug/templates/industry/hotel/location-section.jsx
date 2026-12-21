@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { ChevronRight, MapPin } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { SectionHeading } from "../shared/ui";
 
 /* Address, directions and map. */
@@ -21,21 +21,11 @@ export default function LocationSection({
           <div>
             {t.address ? (
               <>
-                <a
-                  href={mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-start gap-2 text-sm leading-7 text-slate-600 hover:underline"
-                >
-                  <MapPin className="mt-1 h-4 w-4 shrink-0 text-slate-400" />
-                  {t.address}
-                </a>
-
                 {mapsUrl && (
                   <Button
                     asChild
                     variant="outline"
-                    className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    className="border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     <a
                       href={mapsUrl}
