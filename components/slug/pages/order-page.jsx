@@ -1,19 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import {
-  Search,
-  Plus,
-  Minus,
-  ChevronDown,
-  Check,
-} from "lucide-react";
+import { Plus, Minus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
@@ -21,10 +14,8 @@ import { normalizeProductValue } from "@/lib/catalog/product-types";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { badgeList } from "@/lib/business/badges";
 import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
-import {
-  LabelChips,
-  productLabelValueText,
-} from "@/components/slug/common/product-label";
+import { productLabelValueText } from "@/components/slug/common/product-label";
+import SearchFilters from "@/components/slug/templates/classic/search-filters";
 
 import { getTenantUrl } from "@/lib/business/navigation";
 import { productRef } from "@/lib/catalog/product-slug";
@@ -96,14 +87,40 @@ export default function OrderPage({
   const { openProduct } = useStorefrontSession();
 
   const [q, setQ] = useState("");
-  const [activeCat, setActiveCat] = useState("all");
-  const [dietFilter, setDietFilter] = useState("all");
-  const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
   const [expandedCats, setExpandedCats] = useState({});
   const CATEGORY_LIMIT = 10;
   const router = useRouter();
 
-  const catRefs = useRef({});
+  /*
+   * Same one search bar as the classic template: the type filter
+   * (veg / non-veg, men / women) and the categories are both multi-select and
+   * sit behind its Filter button. Nothing chosen shows everything.
+   */
+  const [activeTypes, setActiveTypes] = useState([]);
+  const toggleType = (value) =>
+    setActiveTypes((current) =>
+      current.includes(value)
+        ? current.filter((v) => v !== value)
+        : [...current, value],
+    );
+  const [selectedCats, setSelectedCats] = useState([]);
+  const toggleCat = (id) =>
+    setSelectedCats((current) =>
+      current.includes(id) ? current.filter((v) => v !== id) : [...current, id],
+    );
+
+  const filterConfig = typeMode
+    ? {
+        first: { value: productLabel.values[0], label: productLabel.labels[0] },
+        second: {
+          value: productLabel.values[1],
+          label: productLabel.labels[1],
+        },
+      }
+    : null;
+
+  const primaryColor = t.primaryColor || "#111827";
+  const readablePrimary = getReadableColor(primaryColor);
 
   /* =========================================================
      FILTER PRODUCTS
@@ -111,8 +128,11 @@ export default function OrderPage({
 
   const filtered = {};
 
+  const categoryCounts = {};
+
   categories.forEach((category) => {
     filtered[category.id] = [];
+    categoryCounts[category.id] = 0;
   });
 
   products.forEach((product) => {
@@ -130,69 +150,34 @@ export default function OrderPage({
 
     if (
       typeMode === "gender" &&
-      ["men", "women"].includes(dietFilter) &&
-      productType !== dietFilter &&
-      productType !== "unisex"
+      activeTypes.length &&
+      productType !== "unisex" &&
+      !activeTypes.includes(productType)
     ) {
       return;
     }
 
     if (
       typeMode === "diet" &&
-      ["veg", "nonveg"].includes(dietFilter) &&
-      productType !== dietFilter
+      activeTypes.length &&
+      !activeTypes.includes(productType)
     ) {
       return;
     }
 
     const categoryId = product.categoryId || product.category?.id;
 
+    /* Counts in the filter ignore the category selection itself. */
+    if (categoryId in categoryCounts) categoryCounts[categoryId] += 1;
+
+    if (selectedCats.length && !selectedCats.includes(categoryId)) {
+      return;
+    }
+
     if (filtered[categoryId]) {
       filtered[categoryId].push(product);
     }
   });
-
-  /* =========================================================
-     ACTIVE CATEGORY
-  ========================================================= */
-
-  const activeCategory =
-    activeCat === "all"
-      ? {
-          id: "all",
-          name: "All categories",
-          icon: "🍽️",
-        }
-      : categories.find((c) => c.id === activeCat) || {
-          id: "all",
-          name: "All categories",
-          icon: "🍽️",
-        };
-
-  /* =========================================================
-     CATEGORY SCROLL
-  ========================================================= */
-
-  const scrollToCat = (categoryId) => {
-    setActiveCat(categoryId);
-    setMobileCategoryOpen(false);
-
-    if (categoryId === "all") {
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
-
-      return;
-    }
-
-    setTimeout(() => {
-      catRefs.current[categoryId]?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 50);
-  };
 
   /* =========================================================
      GET ACTUAL CART LINE
@@ -261,227 +246,26 @@ export default function OrderPage({
       </section>
 
       {/* =====================================================
-          SEARCH
+          SEARCH + FILTERS (one bar, as in the classic template)
       ===================================================== */}
 
-      <div className="relative mx-auto w-full z-10 max-w-7xl -mt-6 px-3 md:px-4">
-        <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-xl">
-          <Search className="ml-2 h-5 w-5 text-neutral-400" />
-
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search products..."
-            className="border-0 shadow-none focus-visible:ring-0"
-          />
-        </div>
-      </div>
-
-      {/* =====================================================
-          LABEL FILTER (All + the store's two options)
-
-          Same chips, alignment and behaviour as the services page so
-          the Men / Women and Veg / Non-Veg filters never swap sides.
-      ===================================================== */}
-
-      {typeMode && (
-        <section className="mx-auto max-w-7xl px-3 md:px-4 pt-4">
-          <LabelChips t={t} value={dietFilter} onChange={setDietFilter} />
-        </section>
-      )}
-
-      {/* =====================================================
-          CATEGORY NAVIGATION
-      ===================================================== */}
-
-      {categories.length > 0 && (
-        <div className="sticky top-14 z-20 mt-6 border-b bg-white/90 backdrop-blur">
-          <div className="mx-auto w-full max-w-7xl px-3 md:px-4 py-2">
-            {/* =================================================
-                MOBILE
-            ================================================= */}
-
-            <div className="relative md:hidden">
-              <button
-                type="button"
-                onClick={() => setMobileCategoryOpen((previous) => !previous)}
-                className="flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-sm font-semibold shadow-sm"
-                style={{
-                  borderColor: mobileCategoryOpen
-                    ? getReadableColor(t.primaryColor || "#111827")
-                    : "#e5e7eb",
-                  backgroundColor: t.primaryColor || "#111827",
-                }}
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-lg">{activeCategory.icon}</span>
-
-                  <span
-                    className="truncate"
-                    style={{
-                      color: getReadableColor(t.primaryColor || "#111827"),
-                    }}
-                  >
-                    {activeCategory.name}
-                  </span>
-                </div>
-
-                <ChevronDown
-                  className={`h-5 w-5 shrink-0 transition-transform ${ mobileCategoryOpen ? "rotate-180" : "" }`}
-                  style={{
-                    color: getReadableColor(t.primaryColor || "#111827"),
-                  }}
-                />
-              </button>
-
-              <AnimatePresence>
-                {mobileCategoryOpen && (
-                  <motion.div
-                    initial={{
-                      opacity: 0,
-                      y: -5,
-                      scale: 0.98,
-                    }}
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                      scale: 1,
-                    }}
-                    exit={{
-                      opacity: 0,
-                      y: -5,
-                      scale: 0.98,
-                    }}
-                    className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[60vh] overflow-y-auto rounded-2xl border bg-white p-2 shadow-2xl"
-                  >
-                    {/* ALL */}
-
-                    <button
-                      type="button"
-                      onClick={() => scrollToCat("all")}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm ${ activeCat === "all" ? "font-semibold" : "text-slate-700 hover:bg-slate-50" }`}
-                      style={
-                        activeCat === "all"
-                          ? {
-                              backgroundColor: `${
-                                t.primaryColor || "#111827"
-                              }12`,
-                              color: getReadableTextColor(
-                                t.primaryColor || "#111827",
-                              ),
-                            }
-                          : undefined
-                      }
-                    >
-                      <span className="flex items-center gap-3">
-                        <span className="text-lg">🍽️</span>
-
-                        <span>All categories</span>
-                      </span>
-
-                      {activeCat === "all" && (
-                        <Check
-                          className="h-4 w-4"
-                          style={{
-                            backgroundColor: t.primaryColor || "#111827",
-                            color: getReadableColor(
-                              t.primaryColor || "#111827",
-                            ),
-                          }}
-                        />
-                      )}
-                    </button>
-
-                    {/* CATEGORIES */}
-
-                    {categories.map((category) => (
-                      <button
-                        type="button"
-                        key={category.id}
-                        onClick={() => scrollToCat(category.id)}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm ${ activeCat === category.id ? "font-semibold" : "text-slate-700 hover:bg-slate-50" }`}
-                        style={
-                          activeCat === category.id
-                            ? {
-                                backgroundColor: `${
-                                  t.primaryColor || "#111827"
-                                }12`,
-                                color: getReadableTextColor(
-                                  t.primaryColor || "#111827",
-                                ),
-                              }
-                            : undefined
-                        }
-                      >
-                        <span className="flex items-center gap-3">
-                          <span className="text-lg">{category.icon}</span>
-
-                          <span>{category.name}</span>
-                        </span>
-
-                        {activeCat === category.id && (
-                          <Check
-                            className="h-4 w-4"
-                            style={{
-                              backgroundColor: t.primaryColor || "#111827",
-                              color: getReadableColor(
-                                t.primaryColor || "#111827",
-                              ),
-                            }}
-                          />
-                        )}
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* =================================================
-                DESKTOP
-            ================================================= */}
-
-            <div className="hidden items-center gap-2 overflow-x-auto py-1 no-scrollbar md:flex">
-              <button
-                type="button"
-                onClick={() => scrollToCat("all")}
-                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${ activeCat === "all" ? "text-white shadow" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200" }`}
-                style={
-                  activeCat === "all"
-                    ? {
-                        background: t.primaryColor || "#111827",
-                        color: getReadableColor(t.primaryColor || "#111827"),
-                      }
-                    : undefined
-                }
-              >
-                🍽️ All
-              </button>
-
-              {categories.map((category) => (
-                <button
-                  type="button"
-                  key={category.id}
-                  onClick={() => scrollToCat(category.id)}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${ activeCat === category.id ? "text-white shadow" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200" }`}
-                  style={
-                    activeCat === category.id
-                      ? {
-                          background: t.primaryColor || "#111827",
-                          color: getReadableColor(t.primaryColor || "#111827"),
-                        }
-                      : undefined
-                  }
-                >
-                  <span className="mr-1">{category.icon}</span>
-
-                  {category.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      <SearchFilters
+        q={q}
+        setQ={setQ}
+        setActiveCat={() => {}}
+        activeTypes={activeTypes}
+        onToggleType={toggleType}
+        onClearTypes={() => setActiveTypes([])}
+        filterConfig={filterConfig}
+        typeMode={typeMode}
+        primaryColor={primaryColor}
+        readablePrimary={readablePrimary}
+        catalogCategories={categories}
+        categoryCounts={categoryCounts}
+        selectedCats={selectedCats}
+        onToggleCat={toggleCat}
+        onClearCats={() => setSelectedCats([])}
+      />
 
       {/* =====================================================
           PRODUCTS
@@ -501,10 +285,6 @@ export default function OrderPage({
         ) : (
           <>
             {categories.map((category) => {
-              if (activeCat !== "all" && activeCat !== category.id) {
-                return null;
-              }
-
               const categoryProducts = filtered[category.id] || [];
 
               if (!categoryProducts.length) {
@@ -519,9 +299,6 @@ export default function OrderPage({
               return (
                 <section
                   key={category.id}
-                  ref={(element) => {
-                    catRefs.current[category.id] = element;
-                  }}
                   className="mb-10 scroll-mt-24"
                 >
                   {/* CATEGORY TITLE */}
@@ -897,12 +674,13 @@ export default function OrderPage({
                   Try another search or category.
                 </p>
 
-                {(q || dietFilter !== "all") && (
+                {(q || activeTypes.length > 0 || selectedCats.length > 0) && (
                   <button
                     type="button"
                     onClick={() => {
                       setQ("");
-                      setDietFilter("all");
+                      setActiveTypes([]);
+                      setSelectedCats([]);
                     }}
                     className="mt-5 rounded-xl px-4 py-2 text-sm font-bold text-white"
                     style={{

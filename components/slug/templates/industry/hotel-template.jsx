@@ -550,8 +550,6 @@ export function HotelTemplate({
         tenant={t}
         categories={menuCategories}
         products={menuProducts}
-        labelFilter={dietFilter}
-        onLabelFilterChange={setDietFilter}
         onAdd={addMenu}
         onOpen={openMenu}
         counts={counts}

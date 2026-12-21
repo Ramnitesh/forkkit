@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Sheet,
   SheetClose,
@@ -10,12 +9,14 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useCart } from "@/lib/storefront/cart-store";
 import { getTenantUrl } from "@/lib/business/navigation";
 import { formatInr } from "../shared/ui";
-import { LabelChips, filterByProductLabel } from "@/components/slug/common/product-label";
-import MenuChip from "./menu-chip";
+import { normalizeProductValue } from "@/lib/catalog/product-types";
+import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
+import { getReadableColor } from "@/lib/utils";
+import SearchFilters from "../../classic/search-filters";
 import MenuCard from "./menu-card";
 
 /* The full-screen food menu. */
@@ -26,8 +27,6 @@ export default function HotelFoodMenuSheet({
   tenant,
   categories,
   products,
-  labelFilter,
-  onLabelFilterChange,
   onAdd,
   onOpen,
   counts,
@@ -37,25 +36,73 @@ export default function HotelFoodMenuSheet({
   const { items } = useCart();
 
   const [q, setQ] = useState("");
-  const [activeCat, setActiveCat] = useState("all");
 
-  const filtered = useMemo(() => {
-    let list = filterByProductLabel(tenant, products, labelFilter);
+  /*
+   * The classic template's one search bar: the type filter (veg / non-veg...)
+   * and the categories are multi-select behind its Filter button, and nothing
+   * chosen shows everything.
+   */
+  const [activeTypes, setActiveTypes] = useState([]);
+  const [selectedCats, setSelectedCats] = useState([]);
 
-    if (activeCat !== "all") {
-      list = list.filter((p) => p.categoryId === activeCat);
-    }
+  const toggle = (setter) => (value) =>
+    setter((current) =>
+      current.includes(value)
+        ? current.filter((v) => v !== value)
+        : [...current, value],
+    );
 
+  const productLabel = resolveProductLabel(tenant);
+  const typeMode = productLabel.enabled ? productLabel.kind : null;
+  const filterConfig = typeMode
+    ? {
+        first: { value: productLabel.values[0], label: productLabel.labels[0] },
+        second: {
+          value: productLabel.values[1],
+          label: productLabel.labels[1],
+        },
+      }
+    : null;
+
+  const primaryColor = tenant.primaryColor || "#1e293b";
+  const readablePrimary = getReadableColor(primaryColor);
+
+  const { filtered, categoryCounts } = useMemo(() => {
     const term = q.trim().toLowerCase();
+    const counts = Object.fromEntries(categories.map((c) => [c.id, 0]));
+    const list = [];
 
-    if (term) {
-      list = list.filter((p) =>
-        `${p.name || ""} ${p.description || ""}`.toLowerCase().includes(term),
-      );
+    for (const p of products) {
+      if (
+        term &&
+        !`${p.name || ""} ${p.description || ""}`.toLowerCase().includes(term)
+      ) {
+        continue;
+      }
+
+      if (typeMode && activeTypes.length) {
+        const type = normalizeProductValue(p.diet, typeMode);
+
+        if (
+          !(typeMode === "gender" && type === "unisex") &&
+          !activeTypes.includes(type)
+        ) {
+          continue;
+        }
+      }
+
+      /* Counts in the filter ignore the category selection itself. */
+      if (p.categoryId in counts) counts[p.categoryId] += 1;
+
+      if (selectedCats.length && !selectedCats.includes(p.categoryId)) {
+        continue;
+      }
+
+      list.push(p);
     }
 
-    return list;
-  }, [products, activeCat, q, labelFilter, tenant]);
+    return { filtered: list, categoryCounts: counts };
+  }, [products, categories, q, typeMode, activeTypes, selectedCats]);
 
   const cartCount = items.reduce((sum, item) => sum + Number(item.qty || 0), 0);
 
@@ -99,44 +146,23 @@ export default function HotelFoodMenuSheet({
           Browse and add dishes from {tenant.name}
         </SheetDescription>
 
-        <div className="border-b border-slate-200 bg-white px-4 py-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-
-            <Input
-              value={q}
-              onChange={(event) => setQ(event.target.value)}
-              placeholder="Search food items..."
-              className="h-10 rounded-full pl-9"
-            />
-          </div>
-
-          <LabelChips
-            t={tenant}
-            value={labelFilter}
-            onChange={onLabelFilterChange}
-            className="mt-3"
-          />
-
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-            <MenuChip
-              active={activeCat === "all"}
-              onClick={() => setActiveCat("all")}
-            >
-              All
-            </MenuChip>
-
-            {categories.map((category) => (
-              <MenuChip
-                key={category.id}
-                active={activeCat === category.id}
-                onClick={() => setActiveCat(category.id)}
-              >
-                {category.name}
-              </MenuChip>
-            ))}
-          </div>
-        </div>
+        <SearchFilters
+          q={q}
+          setQ={setQ}
+          setActiveCat={() => {}}
+          activeTypes={activeTypes}
+          onToggleType={toggle(setActiveTypes)}
+          onClearTypes={() => setActiveTypes([])}
+          filterConfig={filterConfig}
+          typeMode={typeMode}
+          primaryColor={primaryColor}
+          readablePrimary={readablePrimary}
+          catalogCategories={categories}
+          categoryCounts={categoryCounts}
+          selectedCats={selectedCats}
+          onToggleCat={toggle(setSelectedCats)}
+          onClearCats={() => setSelectedCats([])}
+        />
 
         <div className="flex-1 overflow-y-auto bg-stone-50 px-4 py-4">
           {filtered.length === 0 ? (

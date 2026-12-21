@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Check, SlidersHorizontal, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -31,6 +31,17 @@ export default function SearchFilters({
   onClearCats,
 }) {
   const [headerHeight, setHeaderHeight] = useState(56);
+
+  /*
+   * Inside a modal (the hotel food menu sheet) the popup has to render within
+   * that dialog: a modal dialog blocks clicks on anything portaled outside it.
+   */
+  const barRef = useRef(null);
+  const [popupContainer, setPopupContainer] = useState(null);
+
+  useEffect(() => {
+    setPopupContainer(barRef.current?.closest('[role="dialog"]') || null);
+  }, []);
 
   useEffect(() => {
     const header = document.querySelector("header");
@@ -93,6 +104,7 @@ export default function SearchFilters({
 
   return (
     <div
+      ref={barRef}
       className="sticky z-30 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur"
       style={{ top: headerHeight }}
     >
@@ -148,6 +160,7 @@ export default function SearchFilters({
 
           <PopoverContent
             align="end"
+            container={popupContainer}
             className="max-h-[70vh] w-64 overflow-y-auto rounded-xl p-2"
           >
             {showTypes && (
