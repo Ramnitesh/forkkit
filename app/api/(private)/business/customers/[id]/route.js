@@ -1,4 +1,4 @@
-import { amountDueSql, creditLeftSql, groupDueSql, overdrawnSql } from "@/lib/growth/membership-balance";
+import { amountDueSql, creditLeftSql, groupDueSql, overdrawnSql, runFundedSql, runLeftSql, runUsedSql } from "@/lib/growth/membership-balance";
 import { getDb } from "@/lib/core/mongodb";
 import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 
@@ -118,6 +118,9 @@ export async function GET(request, { params }) {
             ${overdrawnSql("m")} AS "overdrawn",
             ${amountDueSql("m")} AS "due",
             ${groupDueSql("m", "p.price")} AS "groupDue",
+            ${runFundedSql("m")}::float8 AS "groupFunded",
+            ${runUsedSql("m")} AS "groupUsed",
+            ${runLeftSql("m")} AS "groupLeft",
             (
               SELECT jsonb_build_object(
                 'id', u.id,
