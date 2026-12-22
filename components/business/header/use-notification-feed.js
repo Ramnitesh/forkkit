@@ -8,6 +8,7 @@ import {
   notificationBody,
 } from "./notification-format";
 import NotificationToast from "./notification-toast";
+import { isOwnAction } from "@/lib/messaging/notification-actor";
 import { toastStyles } from "./toast-styles";
 import { usePushRefresh } from "@/components/common/use-push-refresh";
 
@@ -19,6 +20,7 @@ export default function useNotificationFeed({
   stopRing,
   bellOpen,
   setBellOpen,
+  currentUserId = null,
 }) {
   const [feed, setFeed] = useState({ notifications: [], unread: 0 });
   const seenIdsRef = useRef(null);
@@ -86,10 +88,13 @@ export default function useNotificationFeed({
    * Announce fresh notifications.
    */
   const announce = (fresh) => {
-    const loud = fresh.filter((notification) =>
-      ["order", "payment", "booking", "cancellation"].includes(
-        notification.type,
-      ),
+    /* An action the signed-in user took themselves is in the list, but not announced. */
+    const loud = fresh.filter(
+      (notification) =>
+        ["order", "payment", "booking", "cancellation"].includes(
+          notification.type,
+        ) &&
+        !isOwnAction(notification, currentUserId),
     );
 
     if (!loud.length) return;

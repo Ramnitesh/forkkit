@@ -68,6 +68,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     stopRing,
     bellOpen,
     setBellOpen,
+    currentUserId: user?.id,
   });
 
   /*
