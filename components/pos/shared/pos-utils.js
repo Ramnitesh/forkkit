@@ -289,6 +289,7 @@ export function paymentLabel(method) {
   if (method === "membership") return "Membership";
   if (method === "wallet") return "Wallet";
   if (method === "cash") return "Cash";
+  if (method === "outstanding") return "Outstanding";
 
   return "Other";
 }

@@ -46,7 +46,7 @@ export async function GET(request, { params }) {
     const { rows: customerRows } = await db.query(
       `
         SELECT
-          c.id, c.phone, c.name, c.email, c.source, c."walletBalance",
+          c.id, c.phone, c.name, c.email, c.source, c."walletBalance", c."outstandingAmount",
           c.points, c."lifetimeSpend", c."isActive", c."createdAt", c."lastSeenAt",
           mp.name AS "membershipName",
           cm."expiresAt" AS "membershipExpiresAt"
@@ -85,7 +85,7 @@ export async function GET(request, { params }) {
           SELECT
             id, mode, total, subtotal, "deliveryFee", status,
             "paymentType", "paymentStatus", "paymentSource",
-            "walletApplied", "paymentAmount", items, "createdAt",
+            "walletApplied", "paymentAmount", payments, "duesCollected", items, "createdAt",
             "scheduledAt", notes
           FROM orders
           WHERE "customerId" = $1
@@ -176,6 +176,18 @@ export async function GET(request, { params }) {
       .filter((coupon) => coupon.sharerCreditedAt)
       .reduce((sum, coupon) => sum + Number(coupon.sharerRewardAmount || 0), 0);
 
+    /* What moved the customer's outstanding, newest first. */
+    const { rows: outstandingEntries } = await db.query(
+      `
+        SELECT id, "orderId", kind, amount, "balanceAfter", method, note, "createdAt"
+        FROM customer_outstanding_entries
+        WHERE "customerId" = $1 AND "tenantId" = $2
+        ORDER BY "createdAt" DESC
+        LIMIT 25
+      `,
+      [id, user.tenantId],
+    );
+
     return json({
       customer,
       orders: orders.rows.map((order) => ({
@@ -183,6 +195,7 @@ export async function GET(request, { params }) {
         items: normalizeOrderItems(order.items),
       })),
       walletTransactions: wallet.rows,
+      outstandingEntries,
       memberships: memberships.rows,
       sharedBy,
       redeemer,

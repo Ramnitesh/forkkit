@@ -373,6 +373,9 @@ export default function CustomerInvoicePage() {
   const walletDeducted = Number(settlement?.wallet?.deducted || 0);
   const membershipDeducted = Number(settlement?.membership?.deducted || 0);
   const separatelyPaid = Number(settlement?.paymentAmount || 0);
+  const onAccount = Number(settlement?.outstanding?.onAccount || 0);
+  const duesCleared = Number(settlement?.outstanding?.duesCollected || 0);
+  const customerOwes = Number(settlement?.outstanding?.customerBalance || 0);
 
   /*
    * The invoice link is the one shareable URL customers keep, so the Pay Now
@@ -660,10 +663,12 @@ export default function CustomerInvoicePage() {
           <div className="flex justify-between gap-2 text-neutral-700">
             <span>PAYMENT SOURCE:</span>
             <span className="text-right font-bold uppercase text-neutral-950">
-              {String(settlement?.paymentSource || "external").replaceAll(
-                "_",
-                " ",
-              )}
+              {settlement?.paymentStatusLabel === "Outstanding"
+                ? "on account"
+                : String(settlement?.paymentSource || "external").replaceAll(
+                    "_",
+                    " ",
+                  )}
             </span>
           </div>
           {settlement?.paymentType && (
@@ -678,11 +683,13 @@ export default function CustomerInvoicePage() {
             <div className="flex justify-between gap-2 text-neutral-700">
               <span>PAYMENT STATUS:</span>
               <span className="text-right font-bold uppercase text-neutral-950">
-                {settlement.paymentStatus}
+                {settlement.paymentStatusLabel || settlement.paymentStatus}
               </span>
             </div>
           )}
-          {(invoice.payments || []).map((payment, index) => (
+          {(invoice.payments || [])
+            .filter((payment) => payment.method !== "outstanding")
+            .map((payment, index) => (
             <div
               key={`${payment.method}-${index}`}
               className="flex justify-between gap-2 text-neutral-700"
@@ -693,6 +700,24 @@ export default function CustomerInvoicePage() {
               </span>
             </div>
           ))}
+          {onAccount > 0 && (
+            <div className="flex justify-between gap-2 text-neutral-700">
+              <span>ON ACCOUNT (OUTSTANDING):</span>
+              <span className="font-bold text-neutral-950">{inr(onAccount)}</span>
+            </div>
+          )}
+          {duesCleared > 0 && (
+            <div className="flex justify-between gap-2 text-neutral-700">
+              <span>PREVIOUS OUTSTANDING CLEARED:</span>
+              <span className="font-bold text-neutral-950">{inr(duesCleared)}</span>
+            </div>
+          )}
+          {(onAccount > 0 || duesCleared > 0 || customerOwes > 0) && (
+            <div className="flex justify-between gap-2 border-t border-dotted border-neutral-300 pt-1 font-bold text-neutral-950">
+              <span>CUSTOMER OUTSTANDING BALANCE:</span>
+              <span>{inr(customerOwes)}</span>
+            </div>
+          )}
           {(invoice.payments || []).map((payment, index) =>
             Number(payment.tendered || 0) > 0 ? (
               <div

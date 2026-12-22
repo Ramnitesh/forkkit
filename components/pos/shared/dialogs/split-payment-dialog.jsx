@@ -23,6 +23,7 @@ export function SplitPaymentDialog({
   total,
   initial = [],
   onSave,
+  allowOutstanding = false,
 }) {
   const [rows, setRows] = useState([]);
   const [baseline, setBaseline] = useState("");
@@ -115,7 +116,7 @@ export function SplitPaymentDialog({
                 }
                 className="h-9 w-28 rounded-lg border border-border bg-card px-2 text-xs"
               >
-                {["cash", "upi", "card"].map((method) => (
+                {["cash", "upi", "card", ...(allowOutstanding ? ["outstanding"] : [])].map((method) => (
                   <option key={method} value={method}>
                     {paymentLabel(method)}
                   </option>

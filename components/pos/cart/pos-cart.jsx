@@ -30,6 +30,7 @@ import AttachedResources from "./parts/attached-resources";
 import { getOrderBill } from "@/lib/payments/order-bill";
 import { resolvePaymentSettings } from "@/lib/payments/payment-settings";
 import PaymentPanel from "./parts/payment-panel";
+import { previousDuesFor } from "@/lib/pos/customer-dues";
 import PaymentScreen from "./parts/payment-screen";
 import PaymentProofDialog from "./parts/payment-proof-dialog";
 import CartLine from "./parts/cart-line";
@@ -244,9 +245,17 @@ export default function PosCart({
   const lockEdits = Boolean(editLocked);
   const hasSplit = splitPayments?.length > 0;
 
-  const chargeAmount = isTopUp
+  const billAmount = isTopUp
     ? Number(topUpDue || 0)
     : Math.max(0, pricing.total - (pricing.pointsValue || 0));
+
+  /* The customer's earlier outstanding is collected with a fresh bill. */
+  const previousDues = previousDuesFor({
+    customer,
+    paymentMode,
+    blocked: isTopUp || isCompletedDraft || isCancelledDraft || alreadyPaid || billAmount <= 0,
+  });
+  const chargeAmount = Math.round((billAmount + previousDues) * 100) / 100;
 
   const splitTotal = (splitPayments || []).reduce(
     (sum, payment) => sum + Number(payment.amount || 0),
@@ -403,6 +412,10 @@ export default function PosCart({
     splitTotal,
     splitMismatch,
     chargeAmount,
+    billAmount,
+    previousDues,
+    hasCustomer: Boolean(customer?.id || customer?.phone),
+    customerOutstanding: Number(customer?.outstandingAmount || 0),
     onOpenSplit,
     onClearSplit,
     onOpenInvoice,

@@ -5,6 +5,7 @@ import { membershipPayable } from "@/lib/growth/membership-balance";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { orderPaidTotal, orderBalanceDue } from "@/lib/payments/order-payments";
+import { previousDuesFor } from "@/lib/pos/customer-dues";
 import { inr } from "@/components/pos/shared/pos-utils";
 import { resolveStatusOnPayment } from "@/lib/pos/pos-settings";
 import { updateOrder } from "@/lib/pos/api";
@@ -33,6 +34,7 @@ export function useCharge({
   statusKind,
   tenant,
   customer,
+  setCustomer,
   saveGeneration,
   draftRef,
   setDraft,
@@ -208,6 +210,14 @@ export function useCharge({
       splitPayments.length === 0 &&
       ["membership", "wallet"].includes(paymentMode);
 
+    /* The customer's earlier outstanding rides on a fresh bill's collection. */
+    const dues = previousDuesFor({
+      customer,
+      paymentMode,
+      blocked: topUp || collectingOnCompleted || freeOrder,
+    });
+    const payable = Math.round((chargeTotal + dues) * 100) / 100;
+
     /*
      * A pot draw increases `walletApplied`, and the business side reads a
      * record with wallet money as pot-paid. That is right when the earlier
@@ -235,11 +245,11 @@ export function useCharge({
           : [
               {
                 method: paymentMode,
-                amount: chargeTotal,
+                amount: payable,
                 ...(paymentMode === "cash"
                   ? {
-                      tendered: Number(tender || chargeTotal),
-                      change: Math.max(0, Number(tender || 0) - chargeTotal),
+                      tendered: Number(tender || payable),
+                      change: Math.max(0, Number(tender || 0) - payable),
                     }
                   : {}),
               },
@@ -251,7 +261,7 @@ export function useCharge({
         0,
       );
 
-      if (Math.abs(allocated - chargeTotal) > 0.01) {
+      if (Math.abs(allocated - payable) > 0.01) {
         toast.error("Payments do not add up to the total");
         return;
       }
@@ -268,7 +278,7 @@ export function useCharge({
         paymentMode === "cash" &&
         splitPayments.length === 0 &&
         tender !== "" &&
-        Number(tender) + 0.01 < chargeTotal
+        Number(tender) + 0.01 < payable
       ) {
         toast.error("Cash received is less than the total");
         return;
@@ -376,10 +386,10 @@ export function useCharge({
           if (
             paymentMode === "cash" &&
             tender !== "" &&
-            Number(tender) + 0.01 < serverTotal
+            Number(tender) + 0.01 < serverTotal + dues
           ) {
             toast.error(
-              `Cash received is less than the updated total of ${inr(serverTotal)}`,
+              `Cash received is less than the updated total of ${inr(serverTotal + dues)}`,
             );
             return;
           }
@@ -390,13 +400,13 @@ export function useCharge({
               : [
                   {
                     method: paymentMode,
-                    amount: serverTotal,
+                    amount: serverTotal + dues,
                     ...(paymentMode === "cash"
                       ? {
-                          tendered: Number(tender || serverTotal),
+                          tendered: Number(tender || serverTotal + dues),
                           change: Math.max(
                             0,
-                            Number(tender || 0) - serverTotal,
+                            Number(tender || 0) - (serverTotal + dues),
                           ),
                         }
                       : {}),
@@ -452,7 +462,10 @@ export function useCharge({
       }
 
       const externalPaid = payments
-        .filter((payment) => payment.method !== "membership")
+        .filter(
+          (payment) =>
+            payment.method !== "membership" && payment.method !== "outstanding",
+        )
         .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
 
       /*
@@ -496,6 +509,7 @@ export function useCharge({
           }
         : {
             payments,
+            ...(dues > 0 ? { duesCollected: dues } : {}),
             paymentType: splitPayments.length > 0 ? "split" : paymentMode,
             paymentAmount: Math.round(externalPaid * 100) / 100,
             paymentStatus: "paid",
@@ -581,6 +595,27 @@ export function useCharge({
       setLastPaidBill(successOrder);
       setSuccessOpen(true);
 
+      /* The customer's outstanding moved with this bill; show the new figure. */
+      if (
+        customer?.id &&
+        (dues > 0 || payments.some((payment) => payment.method === "outstanding"))
+      ) {
+        const settledOnAccount = payments
+          .filter((payment) => payment.method === "outstanding")
+          .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        const owedBefore = Number(customer.outstandingAmount || 0);
+
+        setCustomer((previous) =>
+          previous?.id === customer.id
+            ? {
+                ...previous,
+                outstandingAmount:
+                  Math.round(Math.max(0, owedBefore - dues + settledOnAccount) * 100) / 100,
+              }
+            : previous,
+        );
+      }
+
       if (restMethod === "cash" && restAmount > 0.01 || payments.some((payment) => payment.method === "cash")) {
         kickCashDrawer().catch(() => {});
       }
@@ -612,6 +647,8 @@ export function useCharge({
     walletInfo?.balance,
     draft,
     draft?.status,
+    customer,
+    setCustomer,
     mode,
     statusConfig,
     statusKind,

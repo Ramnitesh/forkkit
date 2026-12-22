@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Banknote, CreditCard, Crown, Loader2, Lock, Smartphone, Wallet } from "lucide-react";
+import { Banknote, CreditCard, Crown, HandCoins, Loader2, Lock, Smartphone, Wallet } from "lucide-react";
 import { inr } from "@/components/pos/shared/pos-utils";
 import { featureDetailsHref } from "@/lib/growth/feature-upgrade";
 
@@ -11,6 +11,8 @@ const PAYMENT_METHODS = [
   { id: "card", label: "Card", icon: CreditCard },
   { id: "membership", label: "Membership", icon: Crown },
   { id: "wallet", label: "Wallet", icon: Wallet },
+  /* Pay later: the bill goes on the customer's account. */
+  { id: "outstanding", label: "Outstanding", icon: HandCoins },
 ];
 
 /* Payment rails whose feature must be enabled before they can be used. */
@@ -19,7 +21,7 @@ const FEATURE_HELP = {
   wallet: { featureKey: "customerWallet", label: "Customer Wallet" },
 };
 
-/* The five ways to pay. */
+/* The ways to pay. */
 export default function PaymentMethodGrid({
   membershipFeatureEnabled,
   walletFeatureEnabled,
@@ -34,9 +36,11 @@ export default function PaymentMethodGrid({
   isTopUp,
   isCancelledDraft,
   lockEdits,
+  hasCustomer = false,
+  customerOutstanding = 0,
 }) {
   return (
-    <div className="grid grid-cols-5 gap-1">
+    <div className="grid grid-cols-3 gap-1 sm:grid-cols-6">
       {PAYMENT_METHODS.map((method) => {
         const Icon = method.icon;
         const help = FEATURE_HELP[method.id] || null;
@@ -83,7 +87,9 @@ export default function PaymentMethodGrid({
             ? !membershipAvailable
             : method.id === "wallet"
               ? !walletAvailable
-              : false);
+              : method.id === "outstanding"
+                ? !hasCustomer
+                : false);
 
         /*
          * For settled orders, highlight the method actually
@@ -128,7 +134,11 @@ export default function PaymentMethodGrid({
               )
               : method.id === "wallet" && walletAvailable
                 ? inr(walletBalance)
-                : null}
+                : method.id === "outstanding" && !hasCustomer
+                  ? <span className="text-[9px] font-normal">Add customer</span>
+                  : method.id === "outstanding" && customerOutstanding > 0
+                    ? <span className="text-danger">{inr(customerOutstanding)} owed</span>
+                    : null}
           </button>
         );
       })}

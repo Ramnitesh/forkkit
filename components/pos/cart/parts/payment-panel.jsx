@@ -20,6 +20,10 @@ export default function PaymentPanel({
   splitTotal,
   splitMismatch,
   chargeAmount,
+  billAmount = 0,
+  previousDues = 0,
+  hasCustomer = false,
+  customerOutstanding = 0,
   onOpenSplit,
   onClearSplit,
   onOpenInvoice,
@@ -168,7 +172,26 @@ export default function PaymentPanel({
             isTopUp={isTopUp}
             isCancelledDraft={isCancelledDraft}
             lockEdits={lockEdits}
+            hasCustomer={hasCustomer}
+            customerOutstanding={customerOutstanding}
           />
+
+          {previousDues > 0 && (!alreadyPaid || isTopUp) ? (
+            <div className="space-y-0.5 rounded-lg border border-danger/20 bg-danger/5 px-2.5 py-1.5 text-xs">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span>This bill</span>
+                <span className="font-semibold tabular-nums">{inr(billAmount)}</span>
+              </div>
+              <div className="flex items-center justify-between text-danger">
+                <span>Previous outstanding</span>
+                <span className="font-semibold tabular-nums">{inr(previousDues)}</span>
+              </div>
+              <div className="flex items-center justify-between border-t border-danger/20 pt-0.5 font-bold text-foreground">
+                <span>Total to collect</span>
+                <span className="tabular-nums">{inr(chargeAmount)}</span>
+              </div>
+            </div>
+          ) : null}
 
           {cancelledTookMoney ? (
             <p className="flex items-center justify-center gap-1 rounded-lg bg-info-surface px-2 py-1.5 text-xs font-semibold text-info">

@@ -38,7 +38,17 @@ export function usePosCustomer({ setCustomer, setMembership, setMemberships, set
     setAccountsLoading(true);
 
     const wallet = apiJson(`/api/business/customers/${customerId}/wallet`)
-      .then((data) => current() && setWalletInfo(data.wallet || data))
+      .then((data) => {
+        if (!current()) return;
+        const info = data.wallet || data;
+        setWalletInfo(info);
+        // The customer's outstanding, fresh: the next bill collects it too.
+        setCustomer((previous) =>
+          previous && previous.id === customerId
+            ? { ...previous, outstandingAmount: Number(info.outstandingAmount || 0) }
+            : previous,
+        );
+      })
       .catch(() => {});
 
     const membership = modulesRef.current.includes("membership")

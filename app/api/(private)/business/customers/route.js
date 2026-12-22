@@ -83,6 +83,16 @@ export async function GET(request) {
       );
     }
 
+    /* Customers holding wallet money (the Wallets stat on the list). */
+    if (url.searchParams.get("wallet") === "1") {
+      conditions.push('c."walletBalance" > 0');
+    }
+
+    /* Customers who owe money (the Outstanding stat on the list). */
+    if (url.searchParams.get("outstanding") === "1") {
+      conditions.push('c."outstandingAmount" > 0.009');
+    }
+
     if (["order", "booking", "signup", "walkin"].includes(source)) {
       params.push(source);
 
@@ -133,6 +143,7 @@ export async function GET(request) {
           c.email,
           c.source,
           c."walletBalance",
+          c."outstandingAmount",
           c.points,
           c."lifetimeSpend",
           c."isActive",
@@ -190,7 +201,9 @@ export async function GET(request) {
       `
         SELECT
           COUNT(*)::int AS total,
-          COUNT(*) FILTER (WHERE "walletBalance" > 0)::int AS "walletHolders"
+          COUNT(*) FILTER (WHERE "walletBalance" > 0)::int AS "walletHolders",
+          COUNT(*) FILTER (WHERE "outstandingAmount" > 0.009)::int AS "outstandingCustomers",
+          COALESCE(SUM("outstandingAmount") FILTER (WHERE "outstandingAmount" > 0.009), 0) AS "outstandingTotal"
         FROM customers
         WHERE "tenantId" = $1
       `,
@@ -215,6 +228,8 @@ export async function GET(request) {
       stats: {
         total: Number(statsRows[0]?.total || 0),
         walletHolders: Number(statsRows[0]?.walletHolders || 0),
+        outstandingCustomers: Number(statsRows[0]?.outstandingCustomers || 0),
+        outstandingTotal: Math.round(Number(statsRows[0]?.outstandingTotal || 0) * 100) / 100,
         members: Number(memberRows[0]?.members || 0),
       },
     });

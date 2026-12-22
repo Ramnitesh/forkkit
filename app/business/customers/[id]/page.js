@@ -1,7 +1,7 @@
 "use client";
 
 import { BackLink } from "@/components/common/back-link";
-import { Crown, ReceiptText, Wallet } from "lucide-react";
+import { Crown, HandCoins, ReceiptText, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -11,6 +11,8 @@ import { goBackInApp } from "@/lib/business/navigation";
 import { useTenantStore } from "@/lib/business/tenant-store";
 import { CustomerProfileCard } from "@/components/business/customer-detail/profile-card";
 import { CustomerMetrics } from "@/components/business/customer-detail/metrics";
+import { OutstandingHistory } from "@/components/business/customer-detail/outstanding-history";
+import { CollectOutstandingDialog } from "@/components/business/customer-detail/collect-outstanding-dialog";
 import { CustomerMemberships } from "@/components/business/customer-detail/memberships-card";
 import { CustomerOrders } from "@/components/business/customer-detail/orders-card";
 import { WalletHistory } from "@/components/business/customer-detail/wallet-history";
@@ -43,6 +45,7 @@ export default function CustomerDetailsPage() {
 
   const qrEnabled = enabledModules?.includes("customerQr") === true;
   const [qrOpen, setQrOpen] = useState(false);
+  const [collectOpen, setCollectOpen] = useState(false);
   const business = useTenantStore((state) => state.tenant);
 
   const [detail, setDetail] = useState(null);
@@ -225,12 +228,21 @@ export default function CustomerDetailsPage() {
         detail={detail}
         walletEnabled={walletEnabled}
         membershipEnabled={membershipEnabled}
+        onCollectOutstanding={() => setCollectOpen(true)}
+      />
+
+      <CollectOutstandingDialog
+        open={collectOpen}
+        onClose={() => setCollectOpen(false)}
+        customer={customer}
+        onDone={load}
       />
 
       {(() => {
         const tabs = [
           membershipEnabled && ["membership", "Membership", Crown],
           walletEnabled && ["wallet", "Wallet", Wallet],
+          ["outstanding", "Outstanding", HandCoins],
           ["orders", "Recent orders", ReceiptText],
         ].filter(Boolean);
         const current = tabs.some(([key]) => key === tab) ? tab : tabs[0][0];
@@ -266,6 +278,10 @@ export default function CustomerDetailsPage() {
                 <WalletHistory detail={detail} />
               </TabsContent>
             )}
+
+            <TabsContent value="outstanding" className="mt-3">
+              <OutstandingHistory id={id} detail={detail} />
+            </TabsContent>
 
             <TabsContent value="orders" className="mt-3">
               <CustomerOrders

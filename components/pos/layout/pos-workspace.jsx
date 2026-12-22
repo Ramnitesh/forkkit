@@ -24,6 +24,7 @@ import { useCartActions } from "@/components/pos/workspace/use-cart-actions";
 import { useBillActions } from "@/components/pos/workspace/use-bill-actions";
 import { usePaidBill } from "@/components/pos/workspace/use-paid-bill";
 import { useCharge } from "@/components/pos/workspace/use-charge";
+import { previousDuesFor } from "@/lib/pos/customer-dues";
 import { useHeldOrders } from "@/components/pos/workspace/use-held-orders";
 import { useLocalHeld } from "@/components/pos/workspace/use-local-held";
 import { useOrderSave } from "@/components/pos/workspace/use-order-save";
@@ -680,8 +681,16 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         total={
           !showingPaidBill && topUpActive
             ? topUpDue
-            : Math.max(0, pricing.total - (pricing.pointsValue || 0))
+            : Math.max(0, pricing.total - (pricing.pointsValue || 0)) +
+              previousDuesFor({
+                customer,
+                paymentMode,
+                blocked:
+                  showingPaidBill ||
+                  ["completed", "cancelled"].includes(String(draft?.status || "").toLowerCase()),
+              })
         }
+        allowOutstanding={Boolean(customer?.id || customer?.phone)}
         initial={splitPayments}
         onSave={setSplitPayments}
       />

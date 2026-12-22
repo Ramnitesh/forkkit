@@ -340,7 +340,7 @@ export async function PATCH(request, { params }) {
   const tracking = await applyTrackingNote(edit);
   if (tracking.error) return err(tracking.error, tracking.status);
 
-  const payment = await applyPayment({ ...edit, membership, recomputedTotal });
+  const payment = await applyPayment({ ...edit, membership, recomputedTotal, effectiveCustomerId });
   if (payment.error) return err(payment.error, payment.status);
 
   const allowed = await checkStaffAndOutlet(edit);

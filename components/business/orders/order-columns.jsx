@@ -15,6 +15,8 @@ export const itemCountOf = (order) =>
   Array.isArray(order.items) ? order.items.reduce((sum, item) => sum + Number(item?.qty || 1), 0) : 0;
 
 function paymentLabel(payment) {
+  /* A bill on the customer's account says so ("Outstanding", "Part paid"). */
+  if (payment.tone) return payment.label;
   if (PAYMENT_LABELS[payment.key]) return PAYMENT_LABELS[payment.key];
   return ["refunded", "wallet", "membership"].includes(payment.key) ? payment.label : "Unpaid";
 }
@@ -24,7 +26,7 @@ export function PaymentPill({ order, small = false }) {
   return (
     <span
       className={`inline-flex rounded-full border font-semibold leading-none ${small ? "px-1.5 py-0.5 text-[9px]" : "px-2.5 py-0.5 text-xs"} ${
-        PAYMENT_STATE_STYLES[payment.key] || PAYMENT_STATE_STYLES.unpaid
+        PAYMENT_STATE_STYLES[payment.tone || payment.key] || PAYMENT_STATE_STYLES.unpaid
       }`}
     >
       {paymentLabel(payment)}

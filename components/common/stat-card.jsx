@@ -13,15 +13,19 @@ export default function StatCard({
   large = false,
   hint,
   valueClassName = "",
+  onClick,
+  active = false,
 }) {
   const displayValue =
     value === null || value === undefined || value === "" ? "0" : String(value);
   const resolvedLabelTitle =
     labelTitle || (typeof label === "string" ? label : undefined);
 
-  return (
+  const card = (
     <Card
-      className={`w-full overflow-hidden border-border bg-card p-2.5 shadow-none sm:p-3 ${className}`}
+      className={`w-full overflow-hidden border-border bg-card p-2.5 shadow-none sm:p-3 ${
+        active ? "border-primary ring-2 ring-primary/30" : ""
+      } ${onClick ? "transition hover:border-primary/40" : ""} ${className}`}
     >
       <div className="flex min-w-0 items-center gap-1.5">
         {Icon ? (
@@ -47,5 +51,19 @@ export default function StatCard({
       </p>
       {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
     </Card>
+  );
+
+  /* A clickable tile (a filter) is a real button, so the keyboard reaches it. */
+  return onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className="block w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      {card}
+    </button>
+  ) : (
+    card
   );
 }

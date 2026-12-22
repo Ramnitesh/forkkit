@@ -168,7 +168,14 @@ export const customerColumns = [
   {
     key: "spend",
     header: "Total spent",
-    cell: (customer) => <p className="text-sm font-semibold text-foreground">{inr(customer.lifetimeSpend)}</p>,
+    cell: (customer) => (
+      <>
+        <p className="text-sm font-semibold text-foreground">{inr(customer.lifetimeSpend)}</p>
+        {Number(customer.outstandingAmount) > 0 && (
+          <p className="mt-0.5 text-xs font-semibold text-danger">{inr(customer.outstandingAmount)} owed</p>
+        )}
+      </>
+    ),
   },
   {
     key: "activity",

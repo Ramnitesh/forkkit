@@ -23,6 +23,7 @@ export const PAYMENT_STATE_STYLES = {
   refunded: "border-warning/30 bg-warning-surface text-warning-foreground",
   nothing: "border-border bg-muted text-muted-foreground",
   partial: "border-warning/30 bg-warning-surface text-warning-foreground",
+  outstanding: "border-warning/30 bg-warning-surface text-warning-foreground",
   pending: "border-border bg-muted text-muted-foreground",
   wallet: "border-info/30 bg-info-surface text-info-foreground",
   membership: "border-primary/30 bg-primary/10 text-primary",

@@ -5,11 +5,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { withReturnTo } from "@/lib/orders/invoice-share";
-import { date, inr, orderStatusTone, paymentSourceLabel } from "./format";
+import { date, inr, onAccountKind, orderStatusTone, paymentSourceLabel } from "./format";
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
 
-const paymentTone = (order) => (String(order.paymentStatus).toLowerCase() === "paid" ? "success" : "danger");
+const paymentTone = (order) =>
+  onAccountKind(order) === "part"
+    ? "warning"
+    : String(order.paymentStatus).toLowerCase() === "paid"
+      ? "success"
+      : "danger";
+
+/* A part paid bill (some of it on the customer's account) says so. */
+const paymentStatusText = (order) =>
+  onAccountKind(order) === "part" ? "Part paid" : order.paymentStatus;
 
 function itemsSummary(order) {
   const items = Array.isArray(order.items) ? order.items : [];
@@ -52,19 +61,20 @@ export function CustomerOrders({
     {
       key: "payment",
       header: "Payment",
-      cell: (o) =>
-        o.paymentStatus ? (
+      cell: (o) => {
+        if (!o.paymentStatus) return "-";
+
+        return (
           <div className="inline-flex flex-col items-center text-center">
             <StatusBadge tone={paymentTone(o)} className="capitalize">
-              {o.paymentStatus}
+              {paymentStatusText(o)}
             </StatusBadge>
             {paymentSourceLabel(o) && (
               <p className="mt-1 text-xs text-muted-foreground">{paymentSourceLabel(o)}</p>
             )}
           </div>
-        ) : (
-          "-"
-        ),
+        );
+      },
     },
     { key: "total", header: "Total", className: "text-right", cell: (o) => <span className="font-bold tabular-nums">{inr(o.total)}</span> },
   ];
@@ -101,7 +111,7 @@ export function CustomerOrders({
                 {order.paymentStatus && (
                   <div className="mt-1 inline-flex flex-col items-center text-center">
                     <StatusBadge tone={paymentTone(order)} className="capitalize">
-                      {order.paymentStatus}
+                      {paymentStatusText(order)}
                     </StatusBadge>
                     {paymentSourceLabel(order) && (
                       <p className="mt-0.5 text-[11px] text-muted-foreground">{paymentSourceLabel(order)}</p>

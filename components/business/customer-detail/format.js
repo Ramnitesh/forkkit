@@ -59,12 +59,33 @@ export const getTimeAgo = (date) => {
  * or an outside method (UPI, Cash, Card...). A wallet part plus an outside
  * remainder reads "Wallet + UPI". Empty when the order is not paid.
  */
+/*
+ * Is any of the bill on the customer's account? "part" when some of it was also
+ * paid (cash, wallet...), "full" when none was; null when none is on account.
+ */
+export const onAccountKind = (order) => {
+  const rows = Array.isArray(order.payments) ? order.payments : [];
+  const onAccount = rows.some((row) => row?.method === "outstanding" && Number(row.amount) > 0);
+
+  if (!onAccount || String(order.paymentStatus || "").toLowerCase() !== "paid") return null;
+
+  /* Cash taken for the customer's earlier dues is not part of this bill. */
+  const paidNow =
+    Math.max(0, Number(order.paymentAmount || 0) - Number(order.duesCollected || 0)) +
+    Math.max(0, Number(order.walletApplied || 0));
+
+  return paidNow > 0.009 ? "part" : "full";
+};
+
 export const paymentSourceLabel = (order) => {
   if (String(order.paymentStatus || "").toLowerCase() !== "paid") return "";
 
   const source = String(order.paymentSource || "").toLowerCase();
   const method = String(order.paymentType || "").trim();
   const wallet = Number(order.walletApplied) > 0;
+
+  /* Part of the bill left on the customer's account reads like any other source. */
+  if (onAccountKind(order)) return "Outstanding";
 
   if (source === "membership") return "Membership";
   if (source === "wallet") return method && !wallet ? `Wallet · ${method}` : "Wallet";

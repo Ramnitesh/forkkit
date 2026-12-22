@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Contact, Crown, FileUp, ImportIcon, UserRound, Wallet } from "lucide-react";
+import { Contact, Crown, FileUp, HandCoins, ImportIcon, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,8 @@ export default function BusinessCustomersPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [membershipFilter, setMembershipFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
+  const [outstandingOnly, setOutstandingOnly] = useState(false);
+  const [walletOnly, setWalletOnly] = useState(false);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -159,9 +161,13 @@ export default function BusinessCustomersPage() {
 
       if (sourceFilter) params.set("source", sourceFilter);
 
+      if (outstandingOnly) params.set("outstanding", "1");
+
+      if (walletOnly) params.set("wallet", "1");
+
       return params.toString();
     },
-    [term, page, pageSize, statusFilter, membershipFilter, sourceFilter],
+    [term, page, pageSize, statusFilter, membershipFilter, sourceFilter, outstandingOnly, walletOnly],
   );
 
   const load = useCallback(async () => {
@@ -217,11 +223,29 @@ export default function BusinessCustomersPage() {
     };
   }
 
+  /*
+   * The stat cards are one choice: picking one clears the others, picking the
+   * one already on (or Total) goes back to all customers.
+   */
+  function pickStat(stat) {
+    const on =
+      (stat === "wallet" && walletOnly) ||
+      (stat === "member" && membershipFilter === "member") ||
+      (stat === "outstanding" && outstandingOnly);
+
+    setWalletOnly(!on && stat === "wallet");
+    setOutstandingOnly(!on && stat === "outstanding");
+    setMembershipFilter(!on && stat === "member" ? "member" : membershipFilter === "member" ? "" : membershipFilter);
+    setPage(1);
+  }
+
   function clearFilters() {
     setSearch("");
     setStatusFilter("");
     setMembershipFilter("");
     setSourceFilter("");
+    setOutstandingOnly(false);
+    setWalletOnly(false);
     setPage(1);
   }
 
@@ -328,22 +352,45 @@ export default function BusinessCustomersPage() {
   const visibleCustomers = data?.customers || [];
 
   const hasFilters = Boolean(
-    search || statusFilter || membershipFilter || sourceFilter,
+    search || statusFilter || membershipFilter || sourceFilter || outstandingOnly || walletOnly,
   );
 
   return (
     <div className="w-full min-w-0">
       {/* Stats */}
-      <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-5 sm:gap-3">
-        <StatCard icon={UserRound} label="Total" value={stats.total || 0} />
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-5 sm:grid-cols-4 sm:gap-3">
+        {/* Every stat is a filter: click to list just those customers, click again to go back to all. */}
+        <StatCard
+          icon={UserRound}
+          label="Total"
+          value={stats.total || 0}
+          onClick={() => pickStat(null)}
+        />
 
         <StatCard
           icon={Wallet}
           label="Wallets"
           value={stats.walletHolders || 0}
+          active={walletOnly}
+          onClick={() => pickStat("wallet")}
         />
 
-        <StatCard icon={Crown} label="Gold club" value={stats.members || 0} />
+        <StatCard
+          icon={Crown}
+          label="Membership club"
+          value={stats.members || 0}
+          active={membershipFilter === "member"}
+          onClick={() => pickStat("member")}
+        />
+
+        <StatCard
+          icon={HandCoins}
+          label="Outstanding"
+          value={`₹${Number(stats.outstandingTotal || 0).toLocaleString("en-IN")} (${stats.outstandingCustomers || 0})`}
+          valueClassName={stats.outstandingTotal > 0 ? "text-danger" : "text-foreground"}
+          active={outstandingOnly}
+          onClick={() => pickStat("outstanding")}
+        />
       </div>
 
       {/* Search, filters and export */}

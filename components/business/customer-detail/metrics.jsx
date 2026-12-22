@@ -7,6 +7,7 @@ import {
   CircleDollarSign,
   CreditCard,
   Crown,
+  HandCoins,
   Lock,
   ShoppingBag,
   Wallet,
@@ -25,6 +26,42 @@ function Metric({ label, value, icon: Icon, tone = "text-foreground" }) {
       <p className={`mt-2 truncate text-xl font-bold tracking-tight ${tone}`}>
         {value}
       </p>
+    </div>
+  );
+}
+
+/* What the customer owes, with a way to collect it right here. */
+function OutstandingMetric({ amount, onCollect }) {
+  const owes = Number(amount || 0) > 0.009;
+
+  return (
+    <div
+      className={`min-w-0 rounded-xl border p-3.5 shadow-none sm:p-4 ${
+        owes ? "border-danger/30 bg-danger/5" : "border-border bg-card"
+      }`}
+    >
+      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <HandCoins className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">Outstanding</span>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <p
+          className={`min-w-0 truncate text-xl font-bold tracking-tight ${
+            owes ? "text-danger" : "text-foreground"
+          }`}
+        >
+          {inr(amount)}
+        </p>
+        {owes && onCollect ? (
+          <button
+            type="button"
+            onClick={onCollect}
+            className="shrink-0 rounded-md bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground hover:bg-primary/90"
+          >
+            Collect
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -75,6 +112,7 @@ export function CustomerMetrics({
   detail,
   walletEnabled,
   membershipEnabled,
+  onCollectOutstanding,
 }) {
   /* Credit still left across the memberships that are active now. */
   const membershipBalance = (detail.memberships || [])
@@ -82,7 +120,7 @@ export function CustomerMetrics({
     .reduce((sum, membership) => sum + Number(membership.remaining || 0), 0);
 
   return (
-    <section className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 xl:grid-cols-5">
+    <section className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 xl:grid-cols-6">
       <Metric
         label="Lifetime spend"
         value={inr(customer.lifetimeSpend)}
@@ -127,6 +165,10 @@ export function CustomerMetrics({
           featureKey="membership"
         />
       )}
+      <OutstandingMetric
+        amount={customer.outstandingAmount}
+        onCollect={onCollectOutstanding}
+      />
       <Metric
         label="Orders placed"
         value={detail.orders?.length || 0}

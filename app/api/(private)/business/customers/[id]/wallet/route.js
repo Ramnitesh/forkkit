@@ -39,7 +39,7 @@ export async function GET(request, { params }) {
     const { rows } = await db.query(
       `
         SELECT
-          c.id, c.name, c."walletBalance", c.points,
+          c.id, c.name, c."walletBalance", c."outstandingAmount", c.points,
           m."amountPaid", m."discountReceived"
         FROM customers c
         LEFT JOIN LATERAL (
@@ -89,6 +89,8 @@ export async function GET(request, { params }) {
         name: rows[0].name || null,
         balance: Math.max(0, Number(rows[0].walletBalance || 0)),
         points: Math.max(0, Number(rows[0].points || 0)),
+        /* What this customer owes; added to their next bill when it is collected. */
+        outstandingAmount: Math.max(0, Number(rows[0].outstandingAmount || 0)),
         membershipAvailable,
       },
     });

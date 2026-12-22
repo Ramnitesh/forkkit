@@ -3,6 +3,8 @@ import { ensureSchema, getDb } from "@/lib/core/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { normalizeOrderItems } from "@/lib/orders/order-items";
+import { getOrderPaymentState } from "@/lib/payments/order-payment-state";
+import { outstandingRowsTotal } from "@/lib/payments/customer-outstanding";
 
 /**
  * GET /api/tenant/:slug/invoice/:id
@@ -75,6 +77,9 @@ export async function GET(request, { params }) {
           o."paymentType",
           o."paymentAmount",
           o."paymentStatus",
+          o.payments,
+          o."duesCollected",
+          o.status AS "orderStatus",
           o."pointsEarned",
           o."pointsRedeemed",
           o.discount AS "pointsDiscount",
@@ -161,6 +166,7 @@ export async function GET(request, { params }) {
             SELECT
               c.points,
               c."walletBalance",
+              c."outstandingAmount",
               (
                 SELECT COUNT(*)::int
                 FROM invoices visit
@@ -324,6 +330,24 @@ export async function GET(request, { params }) {
         paymentType: order.paymentType || null,
         paymentAmount: Number(order.paymentAmount || 0),
         paymentStatus: order.paymentStatus || null,
+        /*
+         * A bill left on the customer's account: "Outstanding" or "Part paid"
+         * instead of "paid", what is on account, the earlier outstanding this
+         * payment cleared, and what the customer owes now.
+         */
+        paymentStatusLabel: (() => {
+          const state = getOrderPaymentState({
+            ...order,
+            status: order.orderStatus,
+            total: invoice.total,
+          });
+          return state.tone ? state.label : null;
+        })(),
+        outstanding: {
+          onAccount: outstandingRowsTotal(order.payments),
+          duesCollected: Number(order.duesCollected || 0),
+          customerBalance: Number(customerSummary.outstandingAmount || 0),
+        },
       },
     });
   } catch (e) {
