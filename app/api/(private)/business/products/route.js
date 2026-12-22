@@ -26,6 +26,32 @@ import { withDisplayName, withDisplayNames } from "@/lib/catalog/display-names";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 
+/*
+ * `?view=pos`: what the register reads and nothing more. Only the first image
+ * is ever shown, the register's search needs a description but not a long one,
+ * and label/expiry data, ratings, badges and slugs are never used there.
+ */
+function slimForRegister(product) {
+  const {
+    tenantId: _tenantId,
+    slug: _slug,
+    rating: _rating,
+    badges: _badges,
+    manufacturingDate: _manufacturingDate,
+    expiryDate: _expiryDate,
+    labelConfig: _labelConfig,
+    ...rest
+  } = product;
+
+  return {
+    ...rest,
+    images: Array.isArray(product.images) ? product.images.slice(0, 1) : product.images,
+    description: product.description
+      ? String(product.description).slice(0, 300)
+      : product.description,
+  };
+}
+
 export async function GET(request) {
   const { user, error } = await requirePermission(request, "products", "read");
 
@@ -211,7 +237,9 @@ export async function GET(request) {
         });
 
     const response = {
-      products: withDisplayNames(products),
+      products: withDisplayNames(
+        searchParams.get("view") === "pos" ? products.map(slimForRegister) : products,
+      ),
       categories: withDisplayNames(
         categoryResult.rows.map((category) => ({
           ...category,
