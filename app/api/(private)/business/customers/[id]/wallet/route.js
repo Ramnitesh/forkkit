@@ -4,6 +4,8 @@ import { getDb } from "@/lib/core/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
 import { getActiveFeatures } from "@/lib/growth/features";
+import { getStaffRecordScope } from "@/lib/auth/staff-access";
+import { VISIT_FILTER_SQL } from "@/lib/business/customer-visits";
 
 /**
  * GET /api/business/customers/:id/wallet
@@ -40,6 +42,12 @@ export async function GET(request, { params }) {
       `
         SELECT
           c.id, c.name, c."walletBalance", c."outstandingAmount", c.points,
+          (
+            SELECT COUNT(*)::int FROM orders v
+            WHERE v."customerId" = c.id AND v."tenantId" = c."tenantId"
+              AND ${VISIT_FILTER_SQL("v")}
+              AND ($3::text IS NULL OR v."assignedStaffId" = $3)
+          ) AS "visitsCount",
           m."amountPaid", m."discountReceived"
         FROM customers c
         LEFT JOIN LATERAL (
@@ -55,7 +63,7 @@ export async function GET(request, { params }) {
           AND c."isActive" = true
         LIMIT 1
       `,
-      [id, user.tenantId],
+      [id, user.tenantId, await getStaffRecordScope(user)],
     );
 
     if (!rows[0]) {
@@ -91,6 +99,8 @@ export async function GET(request, { params }) {
         points: Math.max(0, Number(rows[0].points || 0)),
         /* What this customer owes; added to their next bill when it is collected. */
         outstandingAmount: Math.max(0, Number(rows[0].outstandingAmount || 0)),
+        /* Past bills at this business, for the visit history on the POS card. */
+        visitsCount: Number(rows[0].visitsCount || 0),
         membershipAvailable,
       },
     });

@@ -10,11 +10,10 @@ import {
   MapPin,
   Phone,
   Star,
-  Instagram,
-  Facebook,
   MessageCircleMore,
   ChevronRight,
 } from "lucide-react";
+import { Facebook, Instagram } from "@/components/common/brand-icons";
 import { getGoogleMapsUrl } from "@/lib/business/navigation";
 import { normalizePhone, whatsappNumber as waNumber } from "@/lib/core/phone";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";

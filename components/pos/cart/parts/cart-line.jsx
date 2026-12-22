@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Minus, Package, Plus, StickyNote, Trash2 } from "lucide-react";
+import { CheckCircle2, Minus, Package, Plus, StickyNote, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import OrderItemOptions from "@/components/business/orders/OrderItemOptions";
@@ -55,8 +55,18 @@ export default function CartLine({
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card p-2 shadow-none">
-      <div className="flex items-start gap-2">
+    <div className="relative rounded-xl border border-border bg-card p-2 pl-3 shadow-none">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onRemove(item.lineId)}
+          className="absolute left-0 top-1/2 z-10 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition hover:border-danger/40 hover:bg-danger-surface hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+          aria-label="Remove item"
+          title="Remove item"
+        >
+          <X className="h-2.5 w-2.5" />
+        </button>
         <button
           type="button"
           onClick={() => onPreview?.(item)}
@@ -106,9 +116,6 @@ export default function CartLine({
                 </span>
               ) : null}
             </div>
-            <span className="shrink-0 text-[11px] font-black text-foreground">
-              {inr(Number(item.unitPrice || 0) * Number(item.qty || 0))}
-            </span>
           </div>
           <p className="mt-0.5 text-[9px] text-muted-foreground/60">
             {inr(item.unitPrice)} each
@@ -133,7 +140,19 @@ export default function CartLine({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0">
+          <button
+            type="button"
+            onClick={() =>
+              onNotes(item.lineId, { _editingNotes: !editingNotes })
+            }
+            disabled={savingNotes || disabled}
+            className="rounded-md p-1 text-muted-foreground/60 hover:bg-muted hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label={item.notes ? "Edit note" : "Add note"}
+            title={item.notes ? "Edit note" : "Add note"}
+          >
+            <StickyNote className="h-3.5 w-3.5" />
+          </button>
           <div className="flex items-center rounded-lg border border-border bg-muted/80">
             <button
               type="button"
@@ -159,29 +178,11 @@ export default function CartLine({
               <Plus className="h-3 w-3" />
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              onNotes(item.lineId, { _editingNotes: !editingNotes })
-            }
-            disabled={savingNotes || disabled}
-            className="rounded-md p-1 text-muted-foreground/60 hover:bg-muted hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label={item.notes ? "Edit note" : "Add note"}
-            title={item.notes ? "Edit note" : "Add note"}
-          >
-            <StickyNote className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => onRemove(item.lineId)}
-            className="rounded-md p-1 text-muted-foreground/60 hover:bg-danger-surface hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Remove item"
-            title="Remove item"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          <span className="min-w-[3.25rem] shrink-0 pl-1.5 text-right text-[11px] font-black text-foreground">
+            {inr(Number(item.unitPrice || 0) * Number(item.qty || 0))}
+          </span>
         </div>
+
       </div>
 
       {editingNotes && (
@@ -203,14 +204,14 @@ export default function CartLine({
               }
             }}
             placeholder="Item note (e.g. no onion)"
-            className="h-7 rounded-lg text-[10px]"
+            className="h-7 min-h-0 rounded-lg py-0 text-[10px]"
             disabled={savingNotes}
           />
           <Button
             type="button"
             variant="secondary"
             size="sm"
-            className="h-7 min-w-[48px] px-2 text-[9px]"
+            className="h-7 min-w-[48px] gap-0.5 px-2 text-[9px]"
             onClick={saveNotes}
             disabled={savingNotes}
           >
@@ -221,7 +222,7 @@ export default function CartLine({
               </span>
             ) : (
               <>
-                <CheckCircle2 className="mr-1 h-3 w-3" />
+                <CheckCircle2 className="h-3 w-3" />
                 Done
               </>
             )}

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { WhatsAppIcon } from "@/components/landing/whatsapp-support-button";
 import { supportWhatsappUrl } from "@/lib/core/contact";
-import { Facebook, Instagram, Linkedin } from "lucide-react";
+import { Facebook, Instagram, Linkedin } from "@/components/common/brand-icons";
 import { INDUSTRIES } from "@/lib/business/industries";
 
 export function Navbar({ config }) {

@@ -7,13 +7,16 @@ import {
   HandCoins,
   MapPin,
   PencilLine,
+  PersonWalking,
   Plus,
   StickyNote,
-  Trash2,
   UserRound,
   Wallet,
+  X,
 } from "lucide-react";
+import { useState } from "react";
 import { inr } from "@/components/pos/shared/pos-utils";
+import { CustomerVisitsDialog } from "@/components/pos/shared/dialogs/customer-visits-dialog";
 import { formatSchedule } from "./cart-helpers";
 
 const untilDate = (value) =>
@@ -46,12 +49,28 @@ export default function CustomerCard({
         Number(customer.outstandingAmount) > 0),
   );
   const canExpand = hasCustomerDetails || hasAccountInfo;
+  const [visitsOpen, setVisitsOpen] = useState(false);
+  const hasVisits = Boolean(customer?.id && Number(customer.visitsCount) > 0);
 
   return (
     customer ? (
-      <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2 transition-all">
+      <div className="relative rounded-xl border border-primary/15 bg-primary/5 px-3 py-2 transition-all">
         <div className="flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex min-w-0 items-center gap-2.5 sm:shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setDetailsExpanded(false);
+                onClearCustomer();
+              }}
+              disabled={controlsDisabled}
+              className="absolute -left-2.5 -top-2.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition hover:border-destructive/40 hover:bg-destructive hover:text-destructive-foreground active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label="Remove customer"
+              title="Remove customer"
+            >
+              <X className="h-3 w-3" />
+            </button>
+
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold tracking-wide text-primary-foreground">
               {(customer.name || customer.phone || "C")
                 .slice(0, 2)
@@ -100,6 +119,18 @@ export default function CustomerCard({
               </button>
             )}
 
+            {hasVisits && (
+              <button
+                type="button"
+                onClick={() => setVisitsOpen(true)}
+                aria-label={`Visit history (${Number(customer.visitsCount)})`}
+                title={`Visit history (${Number(customer.visitsCount)})`}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-input bg-secondary text-secondary-foreground transition hover:bg-secondary/80 active:scale-95"
+              >
+                <PersonWalking className="h-4 w-4" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onPickCustomer}
@@ -108,19 +139,6 @@ export default function CustomerCard({
               aria-label="Change customer"
             >
               <PencilLine className="h-3.5 w-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDetailsExpanded(false);
-                onClearCustomer();
-              }}
-              disabled={controlsDisabled}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-input bg-secondary text-secondary-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
-              aria-label="Remove customer"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -185,6 +203,12 @@ export default function CustomerCard({
             )}
           </div>
         )}
+
+        <CustomerVisitsDialog
+          open={visitsOpen}
+          onOpenChange={setVisitsOpen}
+          customer={customer}
+        />
       </div>
     ) : (
       <button

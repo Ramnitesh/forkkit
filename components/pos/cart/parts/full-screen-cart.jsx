@@ -39,7 +39,7 @@ export default function FullScreenCart({
               </p>
               <p className="truncate text-[11px] text-muted-foreground">
                 {cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)}{" "}
-                items · {modeLabel(mode)}
+                items{mode ? ` · ${modeLabel(mode)}` : ""}
               </p>
             </div>
           </div>
@@ -60,7 +60,7 @@ export default function FullScreenCart({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-8 gap-1 rounded-lg px-2.5 text-[10px]"
+              className="h-8 gap-1 rounded-lg px-2.5 text-[10px] lg:hidden"
               onClick={onOpenProducts}
               disabled={controlsDisabled || !onOpenProducts}
             >

@@ -484,7 +484,7 @@ export default function PosCart({
         tenant={tenant}
         cart={billLines}
         attached={attached}
-        mode={mode}
+        mode={posConfig?.showModes === false ? null : mode}
         linePayments={linePayments}
         previewItem={previewItem}
         setPreviewItem={setPreviewItem}
@@ -501,7 +501,7 @@ export default function PosCart({
 
   return (
     <aside className="flex h-full min-h-0 w-full flex-1 flex-col border-t border-border bg-card lg:w-[430px] lg:flex-none lg:border-l lg:border-border lg:shadow-none xl:w-[480px] 2xl:w-[520px]">
-      <div className="shrink-0 border-b border-border px-3 py-1.5 sm:px-4 sm:py-2.5">
+      <div className="shrink-0 px-3 py-1.5 sm:px-4 sm:py-2.5">
         <div className="space-y-1 pb-1 sm:space-y-2 sm:pb-2.5">
           {lockEdits && canUnlockEdit && onUnlockEdit ? (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-warning/20 bg-warning-surface px-2 py-1.5">
@@ -539,20 +539,13 @@ export default function PosCart({
           />
         </div>
 
-        <div className="flex items-center justify-between border-t border-border pt-1 sm:pt-2.5">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/5 text-primary sm:h-8 sm:w-8 sm:rounded-xl">
-              <ReceiptText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold leading-tight text-foreground sm:text-sm">
-                Current order
-              </p>
-              <p className="truncate text-[10px] text-muted-foreground sm:text-[11px]">
-                {itemCount}{" "}
-                items · {modeLabel(mode)}
-              </p>
-            </div>
+        <div className="flex items-center justify-between border-t border-border pt-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <ReceiptText className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <p className="truncate text-xs font-semibold text-foreground">
+              {itemCount} {itemCount === 1 ? "item" : "items"}
+              {posConfig?.showModes === false ? "" : ` · ${modeLabel(mode)}`}
+            </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -560,7 +553,7 @@ export default function PosCart({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-7 gap-1 rounded-lg px-2 text-[10px]"
+              className="h-6 gap-1 rounded-lg px-2 text-[10px]"
               onClick={() => setItemsFullScreen((value) => !value)}
               aria-label={
                 itemsFullScreen ? "Exit full screen" : "Expand current order"
@@ -573,7 +566,7 @@ export default function PosCart({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-7 gap-1 rounded-lg px-2 text-[10px]"
+              className="h-6 gap-1 rounded-lg px-2 text-[10px] lg:hidden"
               onClick={onOpenProducts}
               disabled={controlsDisabled || !onOpenProducts}
             >

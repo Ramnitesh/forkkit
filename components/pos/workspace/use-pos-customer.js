@@ -45,7 +45,11 @@ export function usePosCustomer({ setCustomer, setMembership, setMemberships, set
         // The customer's outstanding, fresh: the next bill collects it too.
         setCustomer((previous) =>
           previous && previous.id === customerId
-            ? { ...previous, outstandingAmount: Number(info.outstandingAmount || 0) }
+            ? {
+                ...previous,
+                outstandingAmount: Number(info.outstandingAmount || 0),
+                visitsCount: Number(info.visitsCount || 0),
+              }
             : previous,
         );
       })
