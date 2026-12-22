@@ -1,4 +1,4 @@
-import { Trash2, ShieldCheck, ShieldOff, Phone, Building2, Briefcase, Pencil } from "lucide-react";
+import { Trash2, ShieldCheck, ShieldOff, Phone, Building2, Briefcase, Pencil, KeyRound } from "lucide-react";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import { normalizePhone } from "@/lib/core/phone";
 import StatusBadge from "@/components/common/status-badge";
@@ -8,11 +8,12 @@ import StatusBadge from "@/components/common/status-badge";
 const ROLE_TONES = { owner: "warning", manager: "info" };
 const ACCESS_NOTES = { manager: "Full access to every feature", owner: "Full administrative permissions" };
 
-export function memberActions(member, { openEdit, toggleActive, removeMember }) {
+export function memberActions(member, { openEdit, toggleActive, removeMember, generatePin }) {
   if (member.role === "owner" || member.role === "super_admin") return [];
   const off = member.isActive === false;
   return [
     { label: "Edit member", icon: Pencil, onSelect: () => openEdit(member) },
+    { label: "Generate PIN", icon: KeyRound, onSelect: () => generatePin(member) },
     { label: off ? "Activate" : "Deactivate", icon: off ? ShieldCheck : ShieldOff, onSelect: () => toggleActive(member) },
     { label: "Delete", icon: Trash2, onSelect: () => removeMember(member), destructive: true },
   ];

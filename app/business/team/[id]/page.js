@@ -9,6 +9,7 @@ import { goBackInApp } from "@/lib/business/navigation";
 import MemberDetails from "@/components/business/team/member-details";
 import EditMemberDialog from "@/components/business/team/edit-member-dialog";
 import { memberActions } from "@/components/business/team/member-columns";
+import useMemberPin from "@/components/business/team/member-pin-dialog";
 import useTeamMembers from "@/components/business/team/use-team-members";
 
 export default function TeamMemberPage() {
@@ -18,6 +19,7 @@ export default function TeamMemberPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const team = useTeamMembers({ confirm });
   const { members, loadMembers } = team;
+  const pin = useMemberPin({ confirm });
 
   useEffect(() => {
     loadMembers();
@@ -32,6 +34,7 @@ export default function TeamMemberPage() {
   const actions = member
     ? memberActions(member, {
         openEdit: team.openEdit,
+        generatePin: pin.generate,
         toggleActive: async (m) => {
           await team.toggleActive(m);
           refresh();
@@ -62,6 +65,7 @@ export default function TeamMemberPage() {
           setEditPerms={team.setEditPerms}
         />
       )}
+      {pin.dialog}
       {confirmDialog}
     </div>
   );
