@@ -61,3 +61,17 @@ test("a replayed punch between in and out is ignored", () => {
   const rec = applyPunch({ checkIn: "09:00", checkOut: "18:00" }, "12:00");
   assert.equal(rec.changed, false);
 });
+
+test("parseAttLog reads a USB export with padded PINs and a larger limit", () => {
+  const lines = [];
+  for (let i = 0; i < 1500; i += 1) {
+    const min = String(i % 60).padStart(2, "0");
+    lines.push(`      7\t2026-12-22 09:${min}:00\t1\t0\t0\t0`);
+  }
+  const body = lines.join("\r\n") + "\r\n";
+
+  assert.equal(parseAttLog(body).length, 1000);
+  const all = parseAttLog(body, 3000);
+  assert.equal(all.length, 1500);
+  assert.equal(all[0].pin, "7");
+});

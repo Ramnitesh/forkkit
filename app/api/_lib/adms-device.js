@@ -40,7 +40,11 @@ export async function requireAdmsDevice(request) {
     [serial, new Date().toISOString()],
   );
 
-  if (!rows[0]) return refuse();
+  if (!rows[0]) {
+    /* Helps debug a mistyped serial; nothing from the request is stored. */
+    console.warn(`ADMS request from unregistered serial ${serial.slice(0, 20)}`);
+    return refuse();
+  }
 
   /* A business that has not bought (or let lapse) the feature stores nothing. */
   const enabled = await getTenantEnabledModules(rows[0].tenantId);

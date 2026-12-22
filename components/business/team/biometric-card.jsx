@@ -36,6 +36,7 @@ export default function BiometricCard({
   saveTeamSettings,
 }) {
   const bio = useBiometric();
+  const host = typeof window === "undefined" ? "" : window.location.hostname;
   const [form, setForm] = useState({ name: "", serialNumber: "" });
 
   const add = async () => {
@@ -82,6 +83,21 @@ export default function BiometricCard({
                   : "never connected"}
               </div>
             </div>
+            <Button size="sm" variant="secondary" asChild>
+              <label className="cursor-pointer">
+                Import file
+                <input
+                  type="file"
+                  accept=".dat,.txt,.csv"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) await bio.importFile(d.id, await file.text());
+                  }}
+                />
+              </label>
+            </Button>
             <StatusBadge tone={d.active ? "success" : "neutral"}>
               {d.active ? "Active" : "Paused"}
             </StatusBadge>
@@ -119,12 +135,37 @@ export default function BiometricCard({
           </Button>
         </div>
 
-        <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-          On the device, open Comm. &gt; Cloud Server Setting and set the server
-          address to this site&apos;s domain, port 80 (or 443 if the device
-          supports HTTPS). Enrol each person&apos;s finger on the device, then
-          enter the same ID below.
-        </p>
+        <div className="space-y-1 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
+          <p className="font-medium text-foreground">
+            Point the device at Indocia (the device does this, not this page)
+          </p>
+          <p>
+            On the device: Menu &gt; Comm. &gt; Cloud Server Setting (or ADMS).
+          </p>
+          <ul className="list-disc space-y-0.5 pl-4">
+            <li>
+              Server address: <b className="text-foreground">{host || "your Indocia domain"}</b>{" "}
+              (no https://)
+            </li>
+            <li>
+              Server port: <b className="text-foreground">80</b> (443 only if the
+              device supports HTTPS)
+            </li>
+            <li>Enable domain name: on</li>
+          </ul>
+          <p>
+            USB-only models (for example ZKTeco LX50) cannot connect: export
+            attendance to a USB drive and use Import file on the device above.
+          </p>
+          <p>
+            Then enrol each person&apos;s finger and enter the same user ID
+            under Fingerprint IDs below. A device shows &quot;last seen&quot;
+            here once it connects.
+          </p>
+          <Button size="sm" variant="secondary" onClick={bio.reload}>
+            Check connection
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-2">

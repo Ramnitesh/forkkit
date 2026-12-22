@@ -12,10 +12,14 @@ if (!url || !new URL(url).pathname.includes("test")) {
   throw new Error("Set TEST_DATABASE_URL to a disposable database with 'test' in its name");
 }
 process.env.DATABASE_URL = url;
+process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.invalid";
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 
 const { getDb, ensureSchema } = await import("../../../lib/core/mongodb.js");
 const { applyMigrations } = await import("../../../lib/core/migration-runner.mjs");
 const cdata = await import("../../../app/api/(public)/adms/iclock/cdata/route.js");
+const importRoute = await import("../../../app/api/(private)/business/team/biometric/devices/[id]/import/route.js");
+const { signToken } = await import("../../../lib/auth/jwt.mjs");
 const getrequest = await import("../../../app/api/(public)/adms/iclock/getrequest/route.js");
 const { replayUnmatchedPunches } = await import("../../../lib/business/biometric-ingest.js");
 
@@ -156,4 +160,34 @@ test("tables other than ATTLOG are acknowledged and ignored", async () => {
   const res = await push(SN1, ["USER PIN=1\tName=x"], "OPERLOG");
   assert.equal(res.status, 200);
   assert.equal(await res.text(), "OK");
+});
+
+test("importing a USB export applies punches, twice adds nothing, and another business's device is 404", async () => {
+  const day = "2026-12-26";
+  const owner = signToken({ userId: "o", tenantId: T1, role: "owner", aud: "business" });
+  const send = (deviceId, punchFile, token = owner) =>
+    importRoute.POST(
+      new Request("https://example.test/import", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ punchFile }),
+      }),
+      { params: Promise.resolve({ id: deviceId }) },
+    );
+  const file = `      77\t${day} 09:00:00\t1\t0\r\n      77\t${day} 17:30:00\t1\t0\r\n`;
+
+  const first = await send(`${ID}d1`, file);
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).stored, 2);
+
+  const rec = await record(STAFF1, day);
+  assert.equal(rec.checkIn, "09:00");
+  assert.equal(rec.checkOut, "17:30");
+
+  const again = await (await send(`${ID}d1`, file)).json();
+  assert.equal(again.stored, 0);
+  assert.equal(again.duplicates, 2);
+
+  assert.equal((await send(`${ID}d2`, file)).status, 404);
+  assert.equal((await send(`${ID}d1`, "nothing useful")).status, 400);
 });

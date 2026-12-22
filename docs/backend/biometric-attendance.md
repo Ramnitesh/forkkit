@@ -34,6 +34,32 @@ lapsed feature never locks staff out.
 6. Optional: turn on **Require fingerprint device** to stop self check-in from
    staff logins. Manager and owner overrides keep working.
 
+## USB-only models (e.g. ZKTeco LX50)
+Some models have no network (the LX50 manual lists USB host only) and cannot
+push. Use the file import instead:
+1. On the device: Menu > USB Disk > Download > Attendance Data, with a USB drive
+   plugged in. This writes a text file of punches (`*_attlog.dat`).
+2. Team & Staff > Settings > Fingerprint attendance > **Import file** on the device.
+3. Attendance appears after the import, not live. Importing the same file again
+   adds nothing. Import at least daily, or leave "Require device" off, because
+   that setting stops staff checking in from their own login.
+For live attendance, use a model whose spec lists TCP/IP with ADMS / Push.
+
+## Troubleshooting
+Registering a serial in Indocia only allows it; the **device** must be pointed
+at our server (Cloud Server Setting) before anything arrives.
+- Device not "last seen": it cannot reach the server. A local `npm run dev` is
+  not reachable from the device; use the deployed domain, or the computer's LAN
+  IP with port 3000 on the same Wi-Fi.
+- Port 80 redirecting to HTTPS: many ZKTeco firmwares do not follow it, so
+  `/iclock/*` must be served over plain HTTP (a hosting rule, not app code).
+- Serial mismatch: it must equal the device's serial exactly. The server logs
+  `ADMS request from unregistered serial ...` for unknown serials.
+- Seen but no attendance: the member's Fingerprint ID must equal the device user
+  ID and be saved. Punches from unassigned IDs are listed and applied once
+  assigned. The Fingerprint Attendance feature must be active.
+- No Cloud Server / ADMS menu: the model is offline-only and not supported.
+
 ## Security notes
 - The device sends only its serial number as credential, over plain HTTP on most
   models. Treat serials as secret-like. An unregistered or paused serial gets

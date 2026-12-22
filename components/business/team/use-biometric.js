@@ -68,12 +68,36 @@ export default function useBiometric() {
     members,
     unmatched,
     loading,
+    reload: load,
     addDevice: (form) =>
       run(() => call("/devices", "POST", form), () => "Device added"),
     removeDevice: (id) =>
       run(() => call(`/devices/${id}`, "DELETE"), () => "Device removed"),
     toggleDevice: (id, isActive) =>
       run(() => call(`/devices/${id}`, "PATCH", { isActive })),
+    /* Sends an exported attendance file in slices; returns the totals. */
+    importFile: async (deviceId, text) => {
+      const lines = String(text || "").split(/\r?\n/).filter((l) => l.trim());
+      const total = { read: 0, stored: 0, duplicates: 0, unmatched: 0 };
+
+      try {
+        for (let i = 0; i < lines.length; i += 2000) {
+          const r = await call(`/devices/${deviceId}/import`, "POST", {
+            punchFile: lines.slice(i, i + 2000).join("\n"),
+          });
+          for (const k of Object.keys(total)) total[k] += r[k] || 0;
+        }
+        toast.success(
+          `${total.stored} new punches imported` +
+            (total.unmatched ? `, ${total.unmatched} for IDs not assigned yet` : ""),
+        );
+        await load();
+        return total;
+      } catch (error) {
+        toast.error(error.message);
+        return null;
+      }
+    },
     savePin: (userId, biometricPin) =>
       run(
         () => call("/pins", "PATCH", { userId, biometricPin }),
