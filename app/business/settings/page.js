@@ -253,7 +253,10 @@ export default function BusinessSettings() {
   );
 
   /* Desktops show the first section until one is picked; phones the list. */
-  const section = activeTab || (canManageBusiness ? "business" : "profile");
+  const hiddenSections = form.showOrdersSection === false ? ["orders"] : [];
+  const requestedSection = hiddenSections.includes(activeTab) ? "" : activeTab;
+  const section =
+    requestedSection || (canManageBusiness ? "business" : "profile");
 
   /* A step into a section gets a history entry, so Back returns to the list. */
   const openSection = (value) => {
@@ -309,6 +312,7 @@ export default function BusinessSettings() {
             section={section}
             isBusy={isBusy}
             onSelect={openSection}
+            hidden={hiddenSections}
             className={`lg:sticky lg:top-20 lg:block ${activeTab ? "hidden" : ""}`}
           />
         )}

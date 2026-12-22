@@ -69,11 +69,19 @@ export const SECTION_DETAILS = {
 };
 
 /* The section menu: a side menu on desktop, a full-screen list on phones. */
-export function SettingsNav({ section, isBusy, onSelect, className = "" }) {
+export function SettingsNav({
+  section,
+  isBusy,
+  onSelect,
+  hidden = [],
+  className = "",
+}) {
   return (
     <nav aria-label="Settings sections" className={className}>
       <ul className="overflow-hidden rounded-xl border border-border bg-card lg:space-y-1 lg:p-2">
-        {[...OWNER_SETTINGS_SECTIONS, "profile"].map((value) => {
+        {[...OWNER_SETTINGS_SECTIONS, "profile"]
+          .filter((value) => !hidden.includes(value))
+          .map((value) => {
           const { label, description, icon: Icon } = SECTION_DETAILS[value];
           const active = value === section;
 

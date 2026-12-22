@@ -62,6 +62,20 @@ export function useStoreOptions({ t, setBusinessField }) {
   }, [posModeDefaults]);
 
   /*
+   * Returns only make sense for businesses that hand over goods. Salons, spas,
+   * gyms, pet grooming and accommodation sell time or stays, so the setting
+   * is not offered to them.
+   */
+  const acceptsReturns =
+    !posModeDefaults?.isService &&
+    !["beauty-personal-care", "health-fitness", "spaces-accommodation"].includes(
+      posModeDefaults?.group,
+    );
+
+  /* The Orders & delivery section is shown only when it has something in it. */
+  const showOrdersSection = posModeOptions.length > 0 || acceptsReturns;
+
+  /*
    * The preparation estimate drives food order timings (pickup, delivery,
    * dine-in). Use the tenant's industry when it is set - a legacy store can
    * still be on the default food template - and only fall back to the POS
@@ -147,6 +161,8 @@ export function useStoreOptions({ t, setBusinessField }) {
     isStay,
     productLabel,
     posModeOptions,
+    acceptsReturns,
+    showOrdersSection,
     showPrepTime,
     statusConfig,
     selectedPosModes,

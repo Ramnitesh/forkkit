@@ -6,7 +6,13 @@ import { StoreReturns } from "./store-returns";
 
 /* How orders are taken, delivered and sent back. */
 export function OrdersSection(props) {
-  const { isBusy, posModeOptions, returnSettings, setReturnSettings } = props;
+  const {
+    isBusy,
+    posModeOptions,
+    acceptsReturns,
+    returnSettings,
+    setReturnSettings,
+  } = props;
 
   return (
     <div className="space-y-4">
@@ -19,13 +25,15 @@ export function OrdersSection(props) {
         </SettingsCard>
       )}
 
-      <SettingsCard title="Returns">
-        <StoreReturns
-          returnSettings={returnSettings}
-          isBusy={isBusy}
-          setReturnSettings={setReturnSettings}
-        />
-      </SettingsCard>
+      {acceptsReturns && (
+        <SettingsCard title="Returns">
+          <StoreReturns
+            returnSettings={returnSettings}
+            isBusy={isBusy}
+            setReturnSettings={setReturnSettings}
+          />
+        </SettingsCard>
+      )}
     </div>
   );
 }
