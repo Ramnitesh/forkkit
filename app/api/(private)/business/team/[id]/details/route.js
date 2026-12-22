@@ -28,7 +28,7 @@ export async function GET(request, { params }) {
     const db = getDb();
     const { id } = await params;
     const days = Math.min(Math.max(Number(new URL(request.url).searchParams.get("days")) || 30, 1), 365);
-    const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    const since = days <= 1 ? indiaDate() : new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
 
     const { rows: members } = await db.query(
       `SELECT id, name, email, phone, role, permissions, "isActive", "outletId",

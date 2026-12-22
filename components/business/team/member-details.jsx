@@ -18,6 +18,7 @@ import { token } from "@/components/business/team/helpers";
 import CommissionTab from "@/components/business/team/commission-tab";
 
 const PERIODS = [
+  [1, "Today"],
   [7, "7 days"],
   [30, "30 days"],
   [90, "90 days"],
@@ -192,7 +193,7 @@ export default function MemberDetails({ memberId, actions = null, refreshKey = 0
           <Header member={data.member} outletName={data.outletName} actions={actions} />
 
           <div className="mt-6 flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Last {days} days</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{days === 1 ? "Today" : `Last ${days} days`}</p>
             <div className="flex gap-1.5">
               {PERIODS.map(([value, label]) => (
                 <button

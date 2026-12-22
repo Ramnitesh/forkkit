@@ -36,6 +36,20 @@ export default function CartLine({
       ? item.image
       : item.image?.url || item.image?.src || item.image?.imageUrl || "";
   const showImage = Boolean(imageUrl) && !imgFailed;
+  const [editingPrice, setEditingPrice] = useState(false);
+  const [priceDraft, setPriceDraft] = useState("");
+  /* Rooms, tables and chairs are priced by their booking, and paid lines are locked. */
+  const canEditPrice = !disabled && !item._resource && paidStatus !== "paid";
+
+  const commitPrice = () => {
+    const next = Math.max(0, Number(priceDraft));
+
+    setEditingPrice(false);
+
+    if (!Number.isFinite(next) || priceDraft === "" || next === Number(item.unitPrice || 0)) return;
+
+    onNotes(item.lineId, { unitPrice: next, price: next, priceOverridden: true });
+  };
 
   useEffect(() => {
     setImgFailed(false);
@@ -121,9 +135,40 @@ export default function CartLine({
               ) : null}
             </div>
           </div>
-          <p className="mt-0.5 text-[9px] text-muted-foreground/60">
-            {inr(item.unitPrice)} each
-          </p>
+          {editingPrice ? (
+            <Input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              autoFocus
+              value={priceDraft}
+              onChange={(event) => setPriceDraft(event.target.value)}
+              onBlur={commitPrice}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Escape") setEditingPrice(false);
+              }}
+              aria-label={`Price of ${item.name || "item"}`}
+              className="mt-0.5 h-6 w-24 px-1.5 text-[11px]"
+            />
+          ) : canEditPrice ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPriceDraft(String(Number(item.unitPrice || 0)));
+                setEditingPrice(true);
+              }}
+              className="mt-0.5 block text-left text-[9px] text-muted-foreground/60 underline decoration-dotted underline-offset-2 hover:text-foreground"
+              title="Change the price of this item"
+            >
+              {inr(item.unitPrice)} each{item.priceOverridden ? " (edited)" : ""}
+            </button>
+          ) : (
+            <p className="mt-0.5 text-[9px] text-muted-foreground/60">
+              {inr(item.unitPrice)} each
+            </p>
+          )}
           <OrderItemOptions
             item={item}
             messageLabel={messageLabel}

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toPng } from "html-to-image";
+import { toast } from "sonner";
 import QRCode from "qrcode";
 import { Crown, Download, Loader2, ScanLine } from "lucide-react";
 import Modal from "@/components/ui/modal";
@@ -29,6 +31,8 @@ export function CustomerQrModal({
 }) {
   const [image, setImage] = useState("");
   const [layout, setLayout] = useState("horizontal");
+  const [saving, setSaving] = useState(false);
+  const cardRef = useRef(null);
   const vertical = layout === "vertical";
   const code = givenCode || buildCustomerQrCode(customer?.id);
   /* The hero is always the business's own colour, wherever the card opens. */
@@ -49,7 +53,42 @@ export function CustomerQrModal({
     };
   }, [open, code]);
 
-  const fileName = `${(customer?.name || "customer").replace(/\s+/g, "-")}-qr.png`;
+  const fileName = `${(customer?.name || "customer").replace(/\s+/g, "-")}-qr-card.png`;
+
+  /* Saves the whole card (logo, name, membership, QR), not just the QR. */
+  async function downloadCard() {
+    if (!cardRef.current || saving) return;
+    setSaving(true);
+
+    try {
+      const node = cardRef.current;
+      const width = node.offsetWidth;
+      const height = node.offsetHeight;
+      /* Fix the size outright: the on-screen card sizes itself by aspect ratio,
+         which the capture does not reproduce, and it came out half height. */
+      const dataUrl = await toPng(node, {
+        pixelRatio: 3,
+        cacheBust: true,
+        width,
+        height,
+        style: {
+          width: `${width}px`,
+          height: `${height}px`,
+          maxWidth: "none",
+          aspectRatio: "auto",
+          margin: "0",
+        },
+      });
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = fileName;
+      link.click();
+    } catch {
+      toast.error("Could not download the card. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <Modal
@@ -65,10 +104,9 @@ export function CustomerQrModal({
           <Button variant="outline" onClick={onClose}>
             Close
           </Button>
-          <Button asChild disabled={!image}>
-            <a href={image || undefined} download={fileName}>
-              <Download className="mr-1.5 h-4 w-4" /> Download QR
-            </a>
+          <Button onClick={downloadCard} disabled={!image || saving}>
+            {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
+            Download card
           </Button>
         </>
       }
@@ -92,6 +130,7 @@ export function CustomerQrModal({
 
       {/* A standard bank-card shape: 85.6 x 54 mm, landscape or portrait. */}
       <div
+        ref={cardRef}
         className={`mx-auto flex w-full flex-col justify-between overflow-hidden rounded-2xl p-4 shadow-lg ${vertical ? "max-w-[14rem]" : "max-w-[22rem]"}`}
         style={{
           aspectRatio: vertical ? "54 / 85.6" : "85.6 / 54",

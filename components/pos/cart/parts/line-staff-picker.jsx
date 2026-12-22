@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, UserRound } from "lucide-react";
+import { Check, UserRound, X } from "lucide-react";
 import {
   Command,
   CommandEmpty,
@@ -87,7 +87,7 @@ export function LineStaffPicker({
 
   const choose = (id) => {
     /* The default staff is "no tag of its own", so the line keeps following the bill. */
-    onChange(id === defaultStaffId ? undefined : id);
+    onChange(!id || id === defaultStaffId ? undefined : id);
     setOpen(false);
   };
 
@@ -121,6 +121,18 @@ export function LineStaffPicker({
                 ? "Add staff in Team & Staff to tag them here."
                 : "No staff found."}
             </CommandEmpty>
+            {staffId ? (
+              <CommandItem
+                value="__clear_staff__ none remove unassign"
+                onSelect={() => choose("")}
+                className="text-xs text-muted-foreground"
+              >
+                <X className="mr-2 h-3.5 w-3.5" />
+                <span className="flex-1 truncate">
+                  {defaultStaffId ? "Remove tag (use bill's staff)" : "No staff (remove tag)"}
+                </span>
+              </CommandItem>
+            ) : null}
             {staff.map((member) => (
               <CommandItem
                 key={member.id}

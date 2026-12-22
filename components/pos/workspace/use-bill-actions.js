@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { printKitchenTicket, printOrderBill } from "@/lib/pos/print";
-import { buildInvoiceShareUrl } from "@/lib/orders/invoice-share";
+import { absoluteInvoiceUrl, buildInvoiceShareUrl } from "@/lib/orders/invoice-share";
 import { canEditRecord } from "@/lib/orders/order-status";
 import { orderBalanceDue } from "@/lib/payments/order-payments";
 import { formatInvoiceWhatsAppMessage, resolvePaymentSettings } from "@/lib/payments/payment-settings";
@@ -211,7 +211,7 @@ export function useBillActions({
   const handleOpenInvoice = useCallback(async () => {
     try {
       const invoiceUrl = await resolveInvoiceSharePath();
-      const absolute = new URL(invoiceUrl, window.location.origin).href;
+      const absolute = absoluteInvoiceUrl(invoiceUrl, tenant?.slug);
       const href = `${absolute}${absolute.includes("?") ? "&" : "?"}print=1`;
       window.open(href, "_blank", "noopener");
     } catch (error) {
@@ -222,7 +222,7 @@ export function useBillActions({
   const handleSendInvoice = useCallback(async () => {
     try {
       const invoicePath = await resolveInvoiceSharePath();
-      const invoiceHref = new URL(invoicePath, window.location.origin).href;
+      const invoiceHref = absoluteInvoiceUrl(invoicePath, tenant?.slug);
       const order = draft || success || {};
       const name = order.customer?.name || customer?.name || "Customer";
       const invoiceLabel =

@@ -18,3 +18,11 @@ test("the time is India clock time in 24-hour HH:MM", () => {
 test("month and year roll over in India time", () => {
   assert.equal(indiaDate(new Date("2026-12-31T19:00:00Z")), "2027-01-01");
 });
+
+test("indiaWindowStart: one day starts at India midnight, more days roll back", async () => {
+  const { indiaWindowStart } = await import("../../../../lib/core/india-time.mjs");
+  const now = new Date("2026-12-23T20:00:00Z");
+
+  assert.equal(indiaWindowStart(1, now), "2026-12-23T18:30:00.000Z");
+  assert.equal(indiaWindowStart(7, now), "2026-12-16T20:00:00.000Z");
+});

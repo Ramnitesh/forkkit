@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { inr } from "@/components/pos/shared/pos-utils";
-import { buildInvoiceShareUrl } from "@/lib/orders/invoice-share";
+import { absoluteInvoiceUrl, buildInvoiceShareUrl } from "@/lib/orders/invoice-share";
 import { buildWhatsAppUrl, openExternalUrl, whatsappNumber } from "@/lib/core/phone";
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
@@ -51,7 +51,7 @@ export function PaymentSuccessDialog({
   );
   const invoiceHref =
     sharePath && typeof window !== "undefined"
-      ? `${window.location.origin}${sharePath}`
+      ? absoluteInvoiceUrl(sharePath, resolvedTenantSlug)
       : sharePath;
   const customerPhone = whatsappNumber(order?.customer?.phone);
 

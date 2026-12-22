@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Contact, Crown, FileUp, HandCoins, ImportIcon, UserRound, Wallet } from "lucide-react";
+import { Contact, Crown, HandCoins, ImportIcon, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -287,73 +287,6 @@ export default function BusinessCustomersPage() {
     }
   }
 
-  async function exportCustomers() {
-    let rows = visibleCustomers;
-
-    try {
-      const token = localStorage.getItem("indocia-token");
-
-      const res = await fetch(
-        `/api/business/customers?${customerQuery(false)}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-
-      if (res.ok) {
-        const payload = await res.json();
-
-        if (Array.isArray(payload.customers)) {
-          rows = payload.customers;
-        }
-      }
-    } catch {
-      rows = visibleCustomers;
-    }
-
-    const columns = [
-      ["Name", (customer) => customer.name || ""],
-      ["Phone", (customer) => customer.phone || ""],
-      ["Email", (customer) => customer.email || ""],
-      ["Membership", (customer) => customer.membershipName || ""],
-      [
-        "Last seen",
-        (customer) => formatDate(customer.lastSeenAt || customer.createdAt),
-      ],
-      ["Orders", (customer) => customer.ordersCount || 0],
-      ["Lifetime spend", (customer) => customer.lifetimeSpend || 0],
-      ...(walletEnabled
-        ? [
-            ["Wallet balance", (customer) => customer.walletBalance || 0],
-            ["Points", (customer) => customer.points || 0],
-          ]
-        : []),
-    ];
-
-    const escapeCsv = (value) => `"${String(value).replaceAll('"', '""')}"`;
-
-    const csv = [
-      columns.map(([label]) => escapeCsv(label)).join(","),
-      ...rows.map((customer) =>
-        columns.map(([, value]) => escapeCsv(value(customer))).join(","),
-      ),
-    ].join("\r\n");
-
-    const url = URL.createObjectURL(
-      new Blob(["\uFEFF", csv], {
-        type: "text/csv;charset=utf-8",
-      }),
-    );
-
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "customers.csv";
-    link.click();
-
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
-
   const stats = data?.stats || {};
   const visibleCustomers = data?.customers || [];
 
@@ -454,17 +387,6 @@ export default function BusinessCustomersPage() {
         >
           <ImportIcon className="h-4 w-4" />
           <span className="hidden sm:inline">Import</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={exportCustomers}
-          aria-label="Export customers"
-          className="h-11 w-11 shrink-0 gap-0 p-0 sm:w-auto sm:gap-1.5 sm:px-3"
-        >
-          <FileUp className="h-4 w-4" />
-          <span className="hidden sm:inline">Export</span>
         </Button>
       </div>
 

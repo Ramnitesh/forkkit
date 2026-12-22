@@ -265,6 +265,7 @@ export function orderItemsFromCart(cart) {
     qty: Number(item.qty || 1),
     unitPrice: Number(item.unitPrice || 0),
     ...(item.notes ? { notes: item.notes } : {}),
+    ...(item.priceOverridden ? { priceOverridden: true } : {}),
     ...(item.staffId ? { staffId: item.staffId } : {}),
     ...(item.variantId ? { variantId: item.variantId } : {}),
     ...(item.variantKey ? { variantKey: item.variantKey } : {}),

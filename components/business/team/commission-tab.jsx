@@ -217,16 +217,16 @@ export default function CommissionTab({ memberId, refreshKey = 0, self = false }
       {self && work && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Last {days} days</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{days === 1 ? "Today" : `Last ${days} days`}</p>
             <div className="flex gap-1.5">
-              {[7, 30, 90].map((value) => (
+              {[1, 7, 30, 90].map((value) => (
                 <button
                   key={value}
                   type="button"
                   onClick={() => setDays(value)}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${days === value ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
                 >
-                  {value} days
+                  {value === 1 ? "Today" : `${value} days`}
                 </button>
               ))}
             </div>
