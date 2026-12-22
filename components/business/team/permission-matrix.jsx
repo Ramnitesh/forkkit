@@ -21,7 +21,10 @@ import {
 } from "lucide-react";
 import { PERMISSION_ACTIONS } from "@/lib/auth/permissions";
 import { GRANTABLE } from "@/components/business/team/constants";
-import { hasGrant, grantedModuleCount } from "@/components/business/team/helpers";
+import { hasGrant } from "@/components/business/team/helpers";
+import { availablePermissions } from "@/lib/auth/permission-features";
+import { isAccommodationBusiness } from "@/lib/bookings/accommodation";
+import { useTenantStore } from "@/lib/business/tenant-store";
 
 const PERMISSION_ICONS = {
   orders: ShoppingBag,
@@ -61,6 +64,13 @@ export default function PermissionMatrix({ perms, onToggle, compact = false }) {
     },
   };
 
+  /* Only the features this business has switched on can be given to a team member. */
+  const tenant = useTenantStore((state) => state.tenant);
+  const features = availablePermissions(GRANTABLE, tenant?.enabledModules, {
+    isAccommodation: isAccommodationBusiness(tenant),
+  });
+  const grantedCount = features.filter((mod) => hasGrant(perms, mod.key, "read")).length;
+
   /* Feature icon component (from permissions catalog) */
   const FeatureIcon = PERMISSION_ICONS;
 
@@ -81,13 +91,13 @@ export default function PermissionMatrix({ perms, onToggle, compact = false }) {
         </div>
 
         <span className="shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-2 py-1 text-[9px] font-semibold text-muted-foreground sm:text-[10px]">
-          {grantedModuleCount(perms)} of {GRANTABLE.length} enabled
+          {grantedCount} of {features.length} enabled
         </span>
       </div>
 
       {/* Feature rows */}
       <div className="divide-y divide-border">
-        {GRANTABLE.map((mod) => (
+        {features.map((mod) => (
           <div
             key={mod.key}
             className="flex min-w-0 items-center gap-2 px-2.5 py-2.5 transition-colors hover:bg-muted/20 sm:gap-3 sm:px-4 sm:py-3"
