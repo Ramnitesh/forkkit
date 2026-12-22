@@ -46,6 +46,10 @@ export function RegisterPanes({
   setTaxRate,
   changeQty,
   changeNotes,
+  staffList,
+  canAssignStaff,
+  isStaffUser,
+  assignedStaffId,
   saveItemNote,
   setCustomerOpen,
   clearCustomer,
@@ -134,6 +138,10 @@ export function RegisterPanes({
         setTaxRate={setTaxRate}
         changeQty={changeQty}
         changeNotes={changeNotes}
+        staffList={staffList}
+        canAssignStaff={canAssignStaff}
+        isStaffUser={isStaffUser}
+        assignedStaffId={assignedStaffId}
         saveItemNote={saveItemNote}
         setCustomerOpen={setCustomerOpen}
         clearCustomer={clearCustomer}

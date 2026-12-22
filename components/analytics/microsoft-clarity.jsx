@@ -29,11 +29,20 @@ function applyTags(clarity, pathname) {
 
   const area = areaFromPathname(pathname);
 
-  if (area) clarity("setTag", "area", area);
+  /* Clarity's command for a custom tag is "set"; an unknown command throws inside Clarity. */
+  try {
+    if (area) clarity("set", "area", area);
+  } catch (error) {
+    console.warn("[MicrosoftClarity] could not tag the area", error);
+  }
 
   const tenant = tenantFromLocation(pathname);
 
-  if (tenant) clarity("setTag", "tenant", tenant);
+  try {
+    if (tenant) clarity("set", "tenant", tenant);
+  } catch (error) {
+    console.warn("[MicrosoftClarity] could not tag the store", error);
+  }
 }
 
 export default function MicrosoftClarity() {

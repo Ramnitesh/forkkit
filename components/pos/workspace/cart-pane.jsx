@@ -33,6 +33,10 @@ export function CartPane({
   setTaxRate,
   changeQty,
   changeNotes,
+  staffList,
+  canAssignStaff,
+  isStaffUser,
+  assignedStaffId,
   saveItemNote,
   setCustomerOpen,
   clearCustomer,
@@ -101,6 +105,9 @@ export function CartPane({
         onRemove={(id) => changeQty(id, 0)}
         onNotes={changeNotes}
         onSaveNotes={saveItemNote}
+        staffList={staffList}
+        canAssignStaff={canAssignStaff}
+        defaultStaffId={assignedStaffId}
         onPickCustomer={() => setCustomerOpen(true)}
         onClearCustomer={clearCustomer}
         onToggleMembership={() => {
@@ -151,7 +158,10 @@ export function CartPane({
         editLocked={registerEditLocked}
         readOnly={readOnlyOrderView}
         canUnlockEdit={
-          !readOnlyOrderView && isCompletedDraft && !completedEditUnlocked
+          !readOnlyOrderView &&
+          !isStaffUser &&
+          isCompletedDraft &&
+          !completedEditUnlocked
         }
         onUnlockEdit={() => setCompletedEditUnlocked(true)}
       />

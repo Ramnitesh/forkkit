@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Banknote, Briefcase, CalendarCheck, CalendarDays, Clock, Percent, ReceiptText, Wallet } from "lucide-react";
+import Link from "next/link";
 import DetailHeaderCard from "@/components/common/detail-header-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ListSkeleton from "@/components/common/list-skeleton";
@@ -14,6 +15,7 @@ import { inr } from "@/components/pos/shared/pos-utils";
 import { normalizePhone } from "@/lib/core/phone";
 import { DAY_LABELS } from "@/components/business/team/constants";
 import { token } from "@/components/business/team/helpers";
+import CommissionTab from "@/components/business/team/commission-tab";
 
 const PERIODS = [
   [7, "7 days"],
@@ -72,6 +74,14 @@ function ShiftsTab({ shifts }) {
   );
 }
 
+const whenTime = (v) =>
+  v
+    ? new Date(v).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })
+    : "-";
+const orderRef = (id) => `#${String(id || "").slice(0, 8).toUpperCase()}`;
+
+const orderHref = (id) => `/business/orders?type=all&view=pos&orderId=${encodeURIComponent(id)}`;
+
 const itemsText = (r) =>
   r.items.map((i) => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name)).join(", ") || r.mode || "Record";
 
@@ -79,9 +89,17 @@ const payLabel = (r) =>
   String(r.paymentStatus).toLowerCase() === "unpaid" && r.collected > 0 ? `Part ${inr(r.collected)}` : r.paymentStatus;
 
 const recordColumns = (labels) => [
-  { key: "date", header: "Date", cell: (r) => <span className="text-sm">{when(r.scheduledAt || r.createdAt)}</span> },
-  { key: "what", header: labels.records, cell: (r) => <span className="text-sm font-semibold text-foreground">{itemsText(r)}</span> },
-  { key: "client", header: labels.client, cell: (r) => <span className="text-sm text-muted-foreground">{r.customerName || "-"}</span> },
+  { key: "date", header: "Date", cell: (r) => <span className="whitespace-nowrap text-sm">{whenTime(r.scheduledAt || r.createdAt)}</span> },
+  { key: "what", header: labels.records, cell: (r) => (
+      <span className="text-sm font-semibold text-foreground">
+        <Link href={orderHref(r.id)} className="text-primary hover:underline">
+          {orderRef(r.id)}
+        </Link>{" "}
+        {itemsText(r)}
+      </span>
+    ),
+  },
+  { key: "client", header: "Customer", cell: (r) => <span className="text-sm text-muted-foreground">{r.customerName || "-"}</span> },
   { key: "total", header: "Amount", className: "text-right", cell: (r) => <span className="text-sm font-bold">{inr(r.total)}</span> },
   {
     key: "payment",
@@ -101,9 +119,14 @@ function RecordCard({ r }) {
   return (
     <div className="flex items-start justify-between gap-3 text-sm">
       <div className="min-w-0">
-        <p className="truncate font-semibold text-foreground">{itemsText(r)}</p>
+        <p className="truncate font-semibold text-foreground">
+          <Link href={orderHref(r.id)} className="text-primary hover:underline">
+            {orderRef(r.id)}
+          </Link>{" "}
+          {itemsText(r)}
+        </p>
         <p className="text-xs text-muted-foreground">
-          {when(r.scheduledAt || r.createdAt)}
+          {whenTime(r.scheduledAt || r.createdAt)}
           {r.customerName ? ` · ${r.customerName}` : ""}
           {r.paymentMethod ? ` · ${r.paymentMethod}` : ""}
         </p>
@@ -202,6 +225,10 @@ export default function MemberDetails({ memberId, actions = null, refreshKey = 0
                 <ReceiptText className="hidden h-4 w-4 sm:block" />
                 <span className="truncate">{labels.records} &amp; Payments</span>
               </TabsTrigger>
+              <TabsTrigger value="commission" className={trigger}>
+                <Percent className="hidden h-4 w-4 sm:block" />
+                <span className="truncate">Commission</span>
+              </TabsTrigger>
               <TabsTrigger value="attendance" className={trigger}>
                 <CalendarCheck className="hidden h-4 w-4 sm:block" />
                 <span className="truncate">Attendance</span>
@@ -213,6 +240,9 @@ export default function MemberDetails({ memberId, actions = null, refreshKey = 0
             </TabsList>
             <TabsContent value="work" className="mt-3">
               <Records data={data} />
+            </TabsContent>
+            <TabsContent value="commission" className="mt-3">
+              <CommissionTab memberId={memberId} refreshKey={refreshKey} />
             </TabsContent>
             <TabsContent value="attendance" className="mt-3">
               <AttendanceTab att={att} />

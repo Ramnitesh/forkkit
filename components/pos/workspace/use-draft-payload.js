@@ -30,6 +30,7 @@ export function useDraftPayload({
   membershipTender,
   outletId,
   canAssignStaff,
+  isStaffUser,
   assignedStaffId,
   busy,
   charging,
@@ -130,7 +131,10 @@ export function useDraftPayload({
         resourceId: resourceIds[0] || null,
         resourceIds,
         resourceQuantities,
-        ...(canAssignStaff ? { assignedStaffId: assignedStaffId || null } : {}),
+        /* A staff member with no assignee yet leaves it to the server, which assigns them. */
+        ...(canAssignStaff && (assignedStaffId || !isStaffUser)
+          ? { assignedStaffId: assignedStaffId || null }
+          : {}),
       };
     },
     [
@@ -146,6 +150,7 @@ export function useDraftPayload({
       membership?.id,
       outletId,
       canAssignStaff,
+      isStaffUser,
       assignedStaffId,
       isBookingRegister,
     ],

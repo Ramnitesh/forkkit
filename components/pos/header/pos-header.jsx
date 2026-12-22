@@ -114,7 +114,7 @@ export default function PosHeader({
                   onClick={onStatusClick}
                   disabled={statusDisabled}
                   className={cn(
-                    "inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-default",
+                    "inline-flex shrink-0 items-center rounded-full border px-2 py-1 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-default",
                     statusStyle,
                   )}
                   aria-label={
@@ -137,7 +137,7 @@ export default function PosHeader({
                   ) : null}
                 </button>
               ) : (
-                <span className="inline-flex shrink-0 items-center rounded-full border border-warning/20 bg-warning-surface px-1.5 py-0.5 text-[9px] font-semibold text-warning-foreground">
+                <span className="inline-flex shrink-0 items-center rounded-full border border-warning/20 bg-warning-surface px-2 py-1 text-[10px] font-semibold text-warning-foreground">
                   New
                   <ChevronDown
                     className="ml-0.5 h-3 w-3 text-muted-foreground/40"

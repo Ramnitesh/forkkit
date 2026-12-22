@@ -37,6 +37,8 @@ export function useNewOrder({
   cart,
   hasUnsavedChanges,
   setConfirmAction,
+  cartRef,
+  setCart,
 }) {
   /*
    * Assignment can be chosen before the first save (it rides along with the
@@ -56,6 +58,29 @@ export function useNewOrder({
 
       const nextStaffId = value === "__unassigned" ? "" : value;
       const previousStaffId = assignedStaffId;
+
+      /*
+       * Handing the bill to someone else must not move the services already on
+       * it: lines with no tag of their own stay with the staff member who had
+       * the bill. (The owner is not on the roster and has no commission, so
+       * lines are left to follow whoever the bill goes to.)
+       */
+      if (
+        previousStaffId &&
+        previousStaffId !== nextStaffId &&
+        staffList.some((member) => member.id === previousStaffId)
+      ) {
+        const lines = cartRef?.current || cart || [];
+
+        if (lines.some((line) => !line.staffId && !line._resource)) {
+          const frozen = lines.map((line) =>
+            line.staffId || line._resource ? line : { ...line, staffId: previousStaffId },
+          );
+
+          if (cartRef) cartRef.current = frozen;
+          setCart?.(frozen);
+        }
+      }
 
       setAssignedStaffId(nextStaffId);
 

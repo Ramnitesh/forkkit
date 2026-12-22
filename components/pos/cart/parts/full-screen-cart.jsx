@@ -24,6 +24,9 @@ export default function FullScreenCart({
   onRemove,
   onNotes,
   onSaveNotes,
+  staffList,
+  staffNames,
+  defaultStaffId,
 }) {
   return (
     <aside className="fixed inset-0 z-50 flex min-h-0 flex-col overflow-hidden bg-card">
@@ -96,6 +99,9 @@ export default function FullScreenCart({
                 onRemove={onRemove}
                 onNotes={onNotes}
                 onSaveNotes={onSaveNotes}
+                staffList={staffList}
+                staffNames={staffNames}
+                defaultStaffId={defaultStaffId}
                 onPreview={setPreviewItem}
                 disabled={controlsDisabled}
                 payment={linePayments ? linePayments.get(item.lineId) : null}

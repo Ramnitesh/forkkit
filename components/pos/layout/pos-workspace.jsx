@@ -159,11 +159,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   const isStaffUser = String(user?.role || "").toLowerCase() === "staff";
 
+  /* Staff follow what the owner granted them on the Team page: they assign and tag only with orders edit access. */
   const canAssignStaff =
     teamsEnabled &&
-    ["owner", "manager", "super_admin"].includes(
+    ["owner", "manager", "super_admin", "staff"].includes(
       String(user?.role || "").toLowerCase(),
-    );
+    ) &&
+    hasPermission(user, "orders", "edit");
 
   /*
    * Each hook takes what it needs from `pos` and adds what it makes, so the
@@ -204,6 +206,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     saleMode,
     bookingMode,
     canAssignStaff,
+    isStaffUser,
+    teamsEnabled,
   };
   Object.assign(pos, useRegisterState(pos));
   Object.assign(pos, useUnsavedGuard(pos));
@@ -558,6 +562,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         setTaxRate={setTaxRate}
         changeQty={changeQty}
         changeNotes={changeNotes}
+        staffList={staffList}
+        canAssignStaff={canAssignStaff}
+        isStaffUser={isStaffUser}
+        assignedStaffId={assignedStaffId}
         saveItemNote={saveItemNote}
         setCustomerOpen={setCustomerOpen}
         clearCustomer={clearCustomer}

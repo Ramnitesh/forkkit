@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users, Clock, UserCheck, Settings } from "lucide-react";
+import { Users, Clock, UserCheck, Settings, Percent } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { resolveTeamSettings } from "@/lib/business/team-settings";
@@ -15,6 +15,8 @@ import useAttendanceHistory from "@/components/business/team/use-attendance-hist
 import useSelfAttendance from "@/components/business/team/use-self-attendance";
 import useTeamSettings from "@/components/business/team/use-team-settings";
 import useNewMemberHeaderAction from "@/components/business/team/use-new-member-header-action";
+import { hasPermission } from "@/lib/auth/permissions";
+import CommissionTab from "@/components/business/team/commission-tab";
 import TeamTabs from "@/components/business/team/team-tabs";
 import MembersTab from "@/components/business/team/members-tab";
 import SettingsTab from "@/components/business/team/settings-tab";
@@ -180,6 +182,9 @@ export default function BusinessTeamPage() {
       : []),
     ...(isManager ? [{ id: "shifts", label: "Shifts", icon: Clock }] : []),
     { id: "attendance", label: "Attendance", icon: UserCheck },
+    ...((role === "staff" || role === "manager") && hasPermission(me, "orders", "read")
+      ? [{ id: "earnings", label: "My earnings", icon: Percent }]
+      : []),
     ...(isManager
       ? [{ id: "settings", label: "Settings", icon: Settings }]
       : []),
@@ -231,6 +236,13 @@ export default function BusinessTeamPage() {
           shiftsFor={shiftsFor}
           shiftCount={shiftCount}
         />
+      )}
+
+      {/* ============ MY EARNINGS ============ */}
+      {tab === "earnings" && (
+        <div className="mx-auto max-w-6xl">
+          <CommissionTab self />
+        </div>
       )}
 
       {/* ============ ATTENDANCE ============ */}

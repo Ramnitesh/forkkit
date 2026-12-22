@@ -49,6 +49,7 @@ export function useRegisterLoad({
   setMembership,
   setWalletInfo,
   canAssignStaff,
+  teamsEnabled,
   setStaffList,
   setPrinterReady,
   paymentMode,
@@ -230,7 +231,8 @@ export function useRegisterLoad({
   }, [outletId, loadOrderId, markSavedCartSnapshot, markSavedEditSnapshot]);
 
   useEffect(() => {
-    if (!canAssignStaff) {
+    /* Everyone on a team-enabled store needs the names, to read who is tagged on a line. */
+    if (!canAssignStaff && !teamsEnabled) {
       setStaffList([]);
       return;
     }
@@ -257,7 +259,7 @@ export function useRegisterLoad({
     return () => {
       active = false;
     };
-  }, [canAssignStaff]);
+  }, [canAssignStaff, teamsEnabled]);
 
   useEffect(() => {
     setPrinterReady(hasSavedPrinter());

@@ -94,7 +94,10 @@ export default function useNotificationFeed({
         ["order", "payment", "booking", "cancellation"].includes(
           notification.type,
         ) &&
-        !isOwnAction(notification, currentUserId),
+        !isOwnAction(notification, currentUserId) &&
+        /* An assignment pops up only for the person it was assigned to. */
+        (!notification.meta?.assignedTo ||
+          notification.meta.assignedTo === currentUserId),
     );
 
     if (!loud.length) return;

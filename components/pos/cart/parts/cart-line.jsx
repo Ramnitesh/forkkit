@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import OrderItemOptions from "@/components/business/orders/OrderItemOptions";
 import { inr } from "@/components/pos/shared/pos-utils";
+import { LineStaffPicker } from "./line-staff-picker";
 
 /* One line of the bill, with its quantity, note and remove controls. */
 export default function CartLine({
@@ -13,6 +14,9 @@ export default function CartLine({
   messageLabel = "Message",
   onQtyChange,
   onRemove,
+  staffList = null,
+  staffNames = null,
+  defaultStaffId = "",
   onNotes,
   onSaveNotes,
   onPreview,
@@ -140,49 +144,68 @@ export default function CartLine({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0">
-          <button
-            type="button"
-            onClick={() =>
-              onNotes(item.lineId, { _editingNotes: !editingNotes })
-            }
-            disabled={savingNotes || disabled}
-            className="rounded-md p-1 text-muted-foreground/60 hover:bg-muted hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label={item.notes ? "Edit note" : "Add note"}
-            title={item.notes ? "Edit note" : "Add note"}
-          >
-            <StickyNote className="h-3.5 w-3.5" />
-          </button>
-          <div className="flex items-center rounded-lg border border-border bg-muted/80">
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() =>
-                onQtyChange(item.lineId, Math.max(0, Number(item.qty) - 1))
-              }
-              className="flex h-6 w-6 items-center justify-center rounded-l-lg text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Decrease quantity"
-            >
-              <Minus className="h-3 w-3" />
-            </button>
-            <span className="w-5 text-center text-[11px] font-bold text-foreground">
-              {item.qty}
-            </span>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onQtyChange(item.lineId, Number(item.qty) + 1)}
-              className="flex h-6 w-6 items-center justify-center rounded-r-lg text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Increase quantity"
-            >
-              <Plus className="h-3 w-3" />
-            </button>
-          </div>
-          <span className="min-w-[3.25rem] shrink-0 pl-1.5 text-right text-[11px] font-black text-foreground">
+        {/* Amount on top; the controls sit under it, all round and one height. */}
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <span className="text-[13px] font-extrabold tabular-nums leading-none text-foreground">
             {inr(Number(item.unitPrice || 0) * Number(item.qty || 0))}
           </span>
-        </div>
 
+          <div className="flex items-center gap-1.5">
+            {!item._resource && (staffList || item.staffId || defaultStaffId) && (
+              <LineStaffPicker
+                staffId={item.staffId}
+                defaultStaffId={defaultStaffId}
+                staff={staffList || staffNames || []}
+                readOnly={!staffList}
+                disabled={disabled}
+                onChange={(staffId) => onNotes(item.lineId, { staffId })}
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                onNotes(item.lineId, { _editingNotes: !editingNotes })
+              }
+              disabled={savingNotes || disabled}
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                item.notes
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "border-border bg-muted text-muted-foreground hover:text-primary"
+              }`}
+              aria-label={item.notes ? "Edit note" : "Add note"}
+              title={item.notes ? "Edit note" : "Add note"}
+            >
+              <StickyNote className="h-3 w-3" />
+            </button>
+
+            <div className="flex h-6 items-center rounded-full border border-border bg-muted/60">
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() =>
+                  onQtyChange(item.lineId, Math.max(0, Number(item.qty) - 1))
+                }
+                className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Decrease quantity"
+              >
+                <Minus className="h-3 w-3" />
+              </button>
+              <span className="min-w-4 text-center text-[11px] font-bold tabular-nums text-foreground">
+                {item.qty}
+              </span>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onQtyChange(item.lineId, Number(item.qty) + 1)}
+                className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Increase quantity"
+              >
+                <Plus className="h-3 w-3" />
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       {editingNotes && (

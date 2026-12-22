@@ -15,6 +15,7 @@ export default function StatCard({
   valueClassName = "",
   onClick,
   active = false,
+  action = null,
 }) {
   const displayValue =
     value === null || value === undefined || value === "" ? "0" : String(value);
@@ -39,16 +40,19 @@ export default function StatCard({
         </p>
       </div>
 
+      <div className="mt-1 flex min-w-0 items-center justify-between gap-2">
       <p
         className={`${
           large
-            ? "mt-1 min-w-0 break-words text-2xl font-semibold tabular-nums"
-            : "mt-1 min-w-0 break-words text-[10px] font-medium leading-tight tabular-nums sm:text-[11px]"
+            ? "min-w-0 break-words text-2xl font-semibold tabular-nums"
+            : "min-w-0 break-words text-[10px] font-medium leading-tight tabular-nums sm:text-[11px]"
         } ${valueClassName || "text-foreground"}`}
         title={displayValue}
       >
         {displayValue}
       </p>
+      {action}
+      </div>
       {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
     </Card>
   );

@@ -3,7 +3,11 @@ import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { deleteOrderReturningStock } from "@/lib/orders/inventory";
 import { normalizeOrderItems } from "@/lib/orders/order-items";
-import { getStaffRecordScope, staffScopeAllowsRecord } from "@/lib/auth/staff-access";
+import {
+  getStaffRecordScope,
+  staffScopeAllowsRecord,
+  staffScopeCanEditRecord,
+} from "@/lib/auth/staff-access";
 import { ORDER_PROJECTION, loadBeforeSnapshot } from "@/lib/orders/update/projection";
 import {
   checkReset,
@@ -18,6 +22,7 @@ import {
   applyStatus,
   applyTrackingNote,
   applyStaff,
+  applyHandover,
   applyOutlet,
   applyResources,
 } from "@/lib/orders/update/fields";
@@ -139,10 +144,10 @@ export async function DELETE(request, { params }) {
     return err("Order not found", 404);
   }
 
-  // Enforce the same staff visibility rule as GET/PATCH.
+  // Deleting follows the edit rule: only the assigned staff member may.
   const staffScopeId = await getStaffRecordScope(user);
 
-  if (!staffScopeAllowsRecord(staffScopeId, order)) {
+  if (!staffScopeCanEditRecord(staffScopeId, order)) {
     return err("Order not found", 404);
   }
 
@@ -279,8 +284,15 @@ export async function PATCH(request, { params }) {
    */
   const staffScopeId = await getStaffRecordScope(user);
 
-  if (!staffScopeAllowsRecord(staffScopeId, beforeSnapshot)) {
-    return err("Order not found", 404);
+  if (!staffScopeCanEditRecord(staffScopeId, beforeSnapshot)) {
+    const canView = staffScopeAllowsRecord(staffScopeId, beforeSnapshot);
+
+    return err(
+      canView
+        ? "You can view this bill, but only the staff member it is assigned to can change it."
+        : "Order not found",
+      canView ? 403 : 404,
+    );
   }
 
   /*
@@ -353,6 +365,9 @@ export async function PATCH(request, { params }) {
 
   const staff = await applyStaff(edit);
   if (staff.error) return err(staff.error, staff.status);
+
+  const handover = await applyHandover(edit);
+  if (handover.error) return err(handover.error, handover.status);
 
   const outlet = await applyOutlet({ ...edit, outletCheck });
   if (outlet.error) return err(outlet.error, outlet.status);

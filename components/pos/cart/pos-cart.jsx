@@ -68,6 +68,9 @@ export default function PosCart({
   onRemove,
   onNotes,
   onSaveNotes,
+  staffList,
+  canAssignStaff,
+  defaultStaffId,
   onPickCustomer,
   onClearCustomer,
   onToggleMembership,
@@ -476,6 +479,16 @@ export default function PosCart({
     ? FULFILLMENT.filter((item) => posConfig.modes.includes(item.id))
     : FULFILLMENT;
 
+  /* Service businesses tag the staff who did each service, for their commission. */
+  const showLineStaff =
+    Boolean(canAssignStaff) &&
+    Boolean(
+      posConfig?.requireStaff ||
+        posConfig?.allowAppointments ||
+        posConfig?.isService ||
+        mode === "appointment",
+    );
+
   const hasCustomerDetails = Boolean(posAddress || posSchedule || posNotes);
 
   if (itemsFullScreen) {
@@ -495,6 +508,9 @@ export default function PosCart({
         onRemove={onRemove}
         onNotes={onNotes}
         onSaveNotes={onSaveNotes}
+        staffList={showLineStaff ? staffList || [] : null}
+        staffNames={staffList}
+        defaultStaffId={defaultStaffId}
       />
     );
   }
@@ -615,6 +631,9 @@ export default function PosCart({
                   onRemove={onRemove}
                   onNotes={onNotes}
                   onSaveNotes={onSaveNotes}
+                  staffList={showLineStaff ? staffList || [] : null}
+                  staffNames={staffList}
+                  defaultStaffId={defaultStaffId}
                   onPreview={setPreviewItem}
                   disabled={controlsDisabled}
                   payment={linePayments ? linePayments.get(item.lineId) : null}

@@ -215,6 +215,7 @@ export function cartLineFromOrderItem(item, index = 0) {
     unitPrice: Number(source.unitPrice || source.price || 0),
     qty: Number(source.qty || 1),
     notes: source.notes || "",
+    ...(source.staffId ? { staffId: source.staffId } : {}),
     ...(source.variantId ? { variantId: source.variantId } : {}),
     ...(source.variantKey
       ? { variantKey: source.variantKey }
@@ -264,6 +265,7 @@ export function orderItemsFromCart(cart) {
     qty: Number(item.qty || 1),
     unitPrice: Number(item.unitPrice || 0),
     ...(item.notes ? { notes: item.notes } : {}),
+    ...(item.staffId ? { staffId: item.staffId } : {}),
     ...(item.variantId ? { variantId: item.variantId } : {}),
     ...(item.variantKey ? { variantKey: item.variantKey } : {}),
     ...(item.variantOptionIds
