@@ -8,7 +8,7 @@ import {
   notificationBody,
 } from "./notification-format";
 import NotificationToast from "./notification-toast";
-import { isOwnAction } from "@/lib/messaging/notification-actor";
+import { isForAnotherUser, isOwnAction } from "@/lib/messaging/notification-actor";
 import { toastStyles } from "./toast-styles";
 import { usePushRefresh } from "@/components/common/use-push-refresh";
 
@@ -96,8 +96,7 @@ export default function useNotificationFeed({
         ) &&
         !isOwnAction(notification, currentUserId) &&
         /* An assignment pops up only for the person it was assigned to. */
-        (!notification.meta?.assignedTo ||
-          notification.meta.assignedTo === currentUserId),
+        !isForAnotherUser(notification, currentUserId),
     );
 
     if (!loud.length) return;

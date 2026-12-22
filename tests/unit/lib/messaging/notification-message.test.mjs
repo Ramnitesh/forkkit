@@ -54,3 +54,17 @@ test("other notifications keep their stored title", () => {
     "Test alert",
   );
 });
+
+test("a push for an assignment says it is assigned to you", () => {
+  assert.equal(
+    notificationTitle({ type: "order", orderId: "5bf76efe-1", meta: { assignedTo: "ravi", orderRef: "5BF76EFE" } }),
+    "Order #5BF76EFE assigned to you",
+  );
+});
+
+test("an ordinary order push still reads as a new order", () => {
+  assert.equal(
+    notificationTitle({ type: "order", orderId: "5bf76efe-1", meta: { orderRef: "5BF76EFE" } }),
+    "New order #5BF76EFE",
+  );
+});
