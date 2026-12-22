@@ -1,0 +1,43 @@
+# Fingerprint attendance (ZKTeco / eSSL)
+
+Staff mark attendance on a wall-mounted fingerprint device. The device pushes
+each punch to our server ("ADMS" push), and we write it into `staff_attendance`.
+
+## How punches become attendance
+- First punch of the day = check-in. Later punches move check-out to the latest.
+- Punches within 2 minutes of the last one are ignored (double taps).
+- Device time is read as India time. Set the device clock correctly.
+- Rows written this way have `note = 'biometric'`.
+- A punch from a fingerprint ID nobody owns is stored with a NULL `"userId"`
+  and applied when the ID is assigned (`replayUnmatchedPunches`).
+
+## Setting up a device
+1. On the device, enrol each person's finger and note the **user ID** it assigns.
+2. Team & Staff → Settings → Fingerprint attendance → **Add device**: a name and
+   the **serial number** (device menu: System Info / Device Info).
+3. Same card, **Fingerprint IDs**: enter each member's device user ID and save.
+4. On the device: Comm. / COMM → **Cloud Server Setting** (menu names vary):
+   - Server address: our domain (e.g. `indocia.in`)
+   - Server port: `80` (`443` only if the device supports HTTPS)
+   - Enable domain name / proxy: off
+5. Within a minute the device shows "last seen" in the card. Punch once to test.
+6. Optional: turn on **Require fingerprint device** to stop self check-in from
+   staff logins. Manager and owner overrides keep working.
+
+## Security notes
+- The device sends only its serial number as credential, over plain HTTP on most
+  models. Treat serials as secret-like. An unregistered or paused serial gets
+  403 and nothing is stored. Requests are rate limited per serial and IP.
+- A serial can be registered by one business only.
+
+## Technical
+- Devices hard-code `/iclock/*`; `next.config.js` rewrites it to
+  `/api/adms/iclock/*` (`cdata` handshake and ATTLOG upload, `getrequest` poll).
+- Only the `ATTLOG` table is stored; others are acknowledged and dropped.
+- Tables: `attendance_devices`, `attendance_punches` (unique per device, PIN and
+  time, so retries are safe); `users."biometricPin"`.
+- Code: `lib/business/biometric-attendance.js` (pure rules),
+  `lib/business/biometric-ingest.js` (database),
+  `app/api/_lib/adms-device.js` (device auth).
+- The handshake reply was written from the ADMS protocol, not tested on
+  hardware. Verify on the first real device.

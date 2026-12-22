@@ -86,6 +86,7 @@ test("security migration artifacts are ordered and have down migrations", async 
       "0014_staff_commission_rate",
       "0015_customer_outstanding",
       "0016_staff_commission_entries",
+      "0017_biometric_attendance",
     ],
   );
 

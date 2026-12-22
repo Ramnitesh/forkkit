@@ -37,6 +37,8 @@ Record the current schema surface and data-changing bootstrap operations in
 
 - `staff_shifts`
 - `staff_attendance`
+- `attendance_devices`
+- `attendance_punches`
 - `inventory_items`
 - `stock_movements`
 

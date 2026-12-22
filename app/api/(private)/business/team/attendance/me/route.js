@@ -6,6 +6,7 @@ import { indiaDate, indiaTime } from "@/lib/core/india-time.mjs";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { STAFF_LOGIN_ROLES } from "@/lib/auth/permissions";
+import { resolveTeamSettings } from "@/lib/business/team-settings";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 /**
@@ -43,7 +44,7 @@ export async function GET(request) {
 
     const dayOfWeek = new Date(`${date}T00:00:00`).getDay();
 
-    const [userRow, attendance, shifts, history] = await Promise.all([
+    const [userRow, attendance, shifts, history, tenantRow] = await Promise.all([
       db.query(
         `
           SELECT id, name, role, "outletId", responsibility
@@ -81,9 +82,13 @@ export async function GET(request) {
         `,
         [user.tenantId, user.userId],
       ),
+      db.query(`SELECT "teamSettings" FROM tenants WHERE id = $1 LIMIT 1`, [
+        user.tenantId,
+      ]),
     ]);
 
     return json({
+      requireBiometric: resolveTeamSettings(tenantRow.rows[0]).requireBiometric,
       member: userRow.rows[0] || null,
       today: attendance.rows[0] || null,
       shiftsToday: (shifts.rows || []).filter(
@@ -116,6 +121,15 @@ export async function POST(request) {
     const body = await request.json();
     const invalid = refuseBody(privateBodies.ownAttendance, body);
     if (invalid) return invalid;
+
+    const { rows: tenantRows } = await db.query(
+      `SELECT "teamSettings" FROM tenants WHERE id = $1 LIMIT 1`,
+      [user.tenantId],
+    );
+
+    if (resolveTeamSettings(tenantRows[0]).requireBiometric) {
+      return err("Attendance is marked on the fingerprint device", 403);
+    }
 
     const action = String(body.action || "").trim().toLowerCase();
 

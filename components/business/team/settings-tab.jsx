@@ -2,6 +2,7 @@
 
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import BiometricCard from "@/components/business/team/biometric-card";
 
 export default function SettingsTab({
   teamSettings,
@@ -37,6 +38,12 @@ export default function SettingsTab({
           order details page.
         </p>
       </Card>
+
+      <BiometricCard
+        teamSettings={teamSettings}
+        savingTeamSettings={savingTeamSettings}
+        saveTeamSettings={saveTeamSettings}
+      />
     </div>
   );
 }

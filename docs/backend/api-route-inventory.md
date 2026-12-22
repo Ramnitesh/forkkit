@@ -75,6 +75,11 @@ route handlers.
 | /api/business/team/[id] | business | PATCH, DELETE | requireModule | yes | yes | `app/api/(private)/business/team/[id]/route.js` |
 | /api/business/team/[id]/details | business | GET | requireModule | no | yes | `app/api/(private)/business/team/[id]/details/route.js` |
 | /api/business/team/attendance/me | business | GET, POST | requireModule | yes | yes | `app/api/(private)/business/team/attendance/me/route.js` |
+| /api/business/team/biometric/devices | business | GET, POST | requireModule | yes | yes | `app/api/(private)/business/team/biometric/devices/route.js` |
+| /api/business/team/biometric/devices/[id] | business | PATCH, DELETE | requireModule | yes | yes | `app/api/(private)/business/team/biometric/devices/[id]/route.js` |
+| /api/business/team/biometric/pins | business | GET, PATCH | requireModule | yes | yes | `app/api/(private)/business/team/biometric/pins/route.js` |
+| /api/adms/iclock/cdata | public (device serial) | GET, POST | requireAdmsDevice | no | no | `app/api/(public)/adms/iclock/cdata/route.js` |
+| /api/adms/iclock/getrequest | public (device serial) | GET | requireAdmsDevice | no | no | `app/api/(public)/adms/iclock/getrequest/route.js` |
 | /api/business/tenant | business | PUT | requireAuth | yes | yes | `app/api/(private)/business/tenant/route.js` |
 | /api/business/track | business | GET, POST | none detected | yes | yes | `app/api/(private)/business/track/route.js` |
 | /api/business/upload-image | business | POST | requirePermission | no | yes | `app/api/(private)/business/upload-image/route.js` |

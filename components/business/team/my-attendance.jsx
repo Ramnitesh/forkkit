@@ -93,35 +93,42 @@ export default function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) 
           </div>
         </div>
 
-        <div className="mt-5 flex gap-2">
-          <Button
-            className="flex-1"
-            variant={checkedIn ? "secondary" : "primary"}
-            disabled={checkedIn || selfBusy === "checkIn"}
-            onClick={() => onCheck("checkIn")}
-          >
-            {selfBusy === "checkIn" ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <LogIn className="mr-2 h-4 w-4" />
-            )}
-            {checkedIn ? "Checked in" : "Check in"}
-          </Button>
+        {self.requireBiometric ? (
+          <p className="mt-5 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+            Attendance is marked on the fingerprint device. Place your finger
+            on it when you arrive and when you leave.
+          </p>
+        ) : (
+          <div className="mt-5 flex gap-2">
+            <Button
+              className="flex-1"
+              variant={checkedIn ? "secondary" : "primary"}
+              disabled={checkedIn || selfBusy === "checkIn"}
+              onClick={() => onCheck("checkIn")}
+            >
+              {selfBusy === "checkIn" ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <LogIn className="mr-2 h-4 w-4" />
+              )}
+              {checkedIn ? "Checked in" : "Check in"}
+            </Button>
 
-          <Button
-            className="flex-1"
-            variant={!checkedIn || checkedOut ? "secondary" : "primary"}
-            disabled={!checkedIn || checkedOut || selfBusy === "checkOut"}
-            onClick={() => onCheck("checkOut")}
-          >
-            {selfBusy === "checkOut" ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <LogOut className="mr-2 h-4 w-4" />
-            )}
-            {checkedOut ? "Checked out" : "Check out"}
-          </Button>
-        </div>
+            <Button
+              className="flex-1"
+              variant={!checkedIn || checkedOut ? "secondary" : "primary"}
+              disabled={!checkedIn || checkedOut || selfBusy === "checkOut"}
+              onClick={() => onCheck("checkOut")}
+            >
+              {selfBusy === "checkOut" ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <LogOut className="mr-2 h-4 w-4" />
+              )}
+              {checkedOut ? "Checked out" : "Check out"}
+            </Button>
+          </div>
+        )}
       </Card>
 
       {/* HISTORY */}

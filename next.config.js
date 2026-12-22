@@ -46,6 +46,10 @@ const nextConfig = {
     ];
     return config;
   },
+  /* Fingerprint devices (ZKTeco / eSSL ADMS) hard-code /iclock/* paths. */
+  async rewrites() {
+    return [{ source: "/iclock/:path*", destination: "/api/adms/iclock/:path*" }];
+  },
   async headers() {
     const headers = [];
 
