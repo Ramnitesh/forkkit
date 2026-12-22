@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { parsePhoneNumberFromString } from "libphonenumber-js";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -119,6 +120,30 @@ export function CustomerPickerDialog({
     toast.success(`Added ${customer.name || customer.phone || "customer"}`);
   };
 
+  /*
+   * Nothing in the directory matched what was typed: put it on the bill as a
+   * new customer (a number becomes the phone, anything else the name). The
+   * customer record is created when the bill is saved, as with the form below.
+   */
+  const addFromSearch = () => {
+    const typed = query.trim();
+    const digits = typed.replace(/\D/g, "");
+    const isPhone = digits.length >= 6 && /^[+\d\s()-]+$/.test(typed);
+    const parsed = isPhone ? parsePhoneNumberFromString(typed, "IN") : null;
+
+    onSelect({
+      id: null,
+      name: isPhone ? "" : typed,
+      phone: isPhone
+        ? parsed?.number || (typed.startsWith("+") ? `+${digits}` : digits)
+        : "",
+      points: 0,
+      walletBalance: 0,
+    });
+    onOpenChange(false);
+    toast.success(`Added ${isPhone ? typed : `“${typed}”`} to the bill`);
+  };
+
   const addManual = () => {
     if (!name.trim() && !phone.trim()) {
       toast.error("Enter a name or phone number");
@@ -221,9 +246,30 @@ export function CustomerPickerDialog({
                   </button>
                 ))
               ) : (
-                <p className="py-5 text-center text-xs text-muted-foreground">
-                  {query ? "No matching customers" : "No customers yet"}
-                </p>
+                query.trim() ? (
+                  <button
+                    type="button"
+                    onClick={addFromSearch}
+                    className="flex w-full items-center gap-3 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-3 text-left transition hover:bg-primary/10"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <UserPlus className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-semibold text-foreground">
+                        Add customer
+                      </span>
+                      <span className="block truncate text-[10px] text-muted-foreground">
+                        No match for “{query.trim()}”. Tap to add them to
+                        the bill as a new customer.
+                      </span>
+                    </span>
+                  </button>
+                ) : (
+                  <p className="py-5 text-center text-xs text-muted-foreground">
+                    No customers yet
+                  </p>
+                )
               )}
             </div>
           </>
