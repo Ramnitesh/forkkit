@@ -3,14 +3,23 @@
 import {
   CalendarClock,
   ChevronDown,
+  Crown,
+  HandCoins,
   MapPin,
   PencilLine,
   Plus,
   StickyNote,
   Trash2,
   UserRound,
+  Wallet,
 } from "lucide-react";
+import { inr } from "@/components/pos/shared/pos-utils";
 import { formatSchedule } from "./cart-helpers";
+
+const untilDate = (value) =>
+  value
+    ? `till ${new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+    : "no expiry";
 
 /* The customer on this bill, or the button to add one. */
 export default function CustomerCard({
@@ -22,10 +31,22 @@ export default function CustomerCard({
   hasCustomerDetails,
   detailsExpanded,
   setDetailsExpanded,
+  memberships = [],
+  walletFeatureEnabled = true,
+  membershipFeatureEnabled = true,
   onPickCustomer,
   onClearCustomer,
   controlsDisabled,
 }) {
+  /* Only what the customer actually has; the expand button shows only if there is any. */
+  const hasAccountInfo = Boolean(
+    customer?.id &&
+      ((walletFeatureEnabled && Number(walletInfo?.balance) > 0) ||
+        (membershipFeatureEnabled && memberships.length > 0) ||
+        Number(customer.outstandingAmount) > 0),
+  );
+  const canExpand = hasCustomerDetails || hasAccountInfo;
+
   return (
     customer ? (
       <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2 transition-all">
@@ -41,7 +62,6 @@ export default function CustomerCard({
               <div className="flex items-center gap-1.5">
                 <p className="truncate text-xs font-semibold leading-tight text-foreground">
                   {customer.name || "Customer"}
-                  {customer.name && walletInfo ? ` · ${Number(walletInfo.points || 0)} pts` : ""}
                 </p>
 
                 {customer.points !== undefined && (
@@ -58,7 +78,7 @@ export default function CustomerCard({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {hasCustomerDetails && (
+            {canExpand && (
               <button
                 type="button"
                 onClick={() => setDetailsExpanded((prev) => !prev)}
@@ -105,8 +125,44 @@ export default function CustomerCard({
           </div>
         </div>
 
-        {hasCustomerDetails && detailsExpanded && (
+        {canExpand && detailsExpanded && (
           <div className="mt-2 space-y-1.5 border-t border-primary/15 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+            {customer.id && walletFeatureEnabled && Number(walletInfo?.balance) > 0 && (
+              <p className="flex items-center gap-2">
+                <Wallet className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span>
+                  Wallet <strong className="text-foreground">{inr(walletInfo.balance)}</strong>
+                </span>
+              </p>
+            )}
+
+            {customer.id && membershipFeatureEnabled && memberships.length > 0 && (
+              <div className="flex items-start gap-2">
+                <Crown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                <div className="min-w-0">
+                  {memberships.map((plan) => (
+                    <p key={plan.id} className="break-words">
+                      <strong className="text-foreground">{plan.planName}</strong>
+                      {` · ${inr(plan.remaining)} credit · ${untilDate(plan.expiresAt)}`}
+                      {Number(plan.overdrawn) > 0 && (
+                        <span className="font-semibold text-danger">{` · ${inr(plan.overdrawn)} overdrawn`}</span>
+                      )}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {customer.id && Number(customer.outstandingAmount) > 0 && (
+              <p className="flex items-center gap-2">
+                <HandCoins className="h-3.5 w-3.5 shrink-0 text-danger" />
+                <span>
+                  Outstanding{" "}
+                  <strong className="text-danger">{inr(customer.outstandingAmount)}</strong>
+                </span>
+              </p>
+            )}
+
             {posAddress && (
               <p className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />

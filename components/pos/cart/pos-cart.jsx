@@ -143,6 +143,11 @@ export default function PosCart({
   const [proofOpen, setProofOpen] = useState(false);
   const [itemsFullScreen, setItemsFullScreen] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
+
+  /* A saved customer's wallet and memberships load when they are picked, so the card knows what it has to show. */
+  useEffect(() => {
+    if (customer?.id) onOpenPayment?.();
+  }, [customer?.id]);
   const [previewItem, setPreviewItem] = useState(null);
   const [payOpen, setPayOpen] = useState(false);
   /* Opened to read a collected bill, not to collect: a fresh charge closes the screen instead. */
@@ -525,6 +530,9 @@ export default function PosCart({
             hasCustomerDetails={hasCustomerDetails}
             detailsExpanded={detailsExpanded}
             setDetailsExpanded={setDetailsExpanded}
+            memberships={memberships}
+            walletFeatureEnabled={walletFeatureEnabled}
+            membershipFeatureEnabled={membershipFeatureEnabled}
             onPickCustomer={onPickCustomer}
             onClearCustomer={onClearCustomer}
             controlsDisabled={controlsDisabled}
