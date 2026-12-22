@@ -1,7 +1,7 @@
 "use client";
 
 import { BackLink } from "@/components/common/back-link";
-import { BadgeIndianRupee, CalendarDays, CircleDollarSign, Crown, Receipt, RefreshCw, Trash2, Wallet, XCircle } from "lucide-react";
+import { BadgeIndianRupee, CalendarDays, CircleDollarSign, Crown, Receipt, RefreshCw, Trash2, CreditCard, XCircle } from "lucide-react";
 import StatCard from "@/components/common/stat-card";
 
 import RowActions from "@/components/common/row-actions";
@@ -41,8 +41,8 @@ export default function SharedGroupScreen({
     [BadgeIndianRupee, "Plan price", inr(plan.price)],
     [CircleDollarSign, "Paid", inr(term.funded)],
     [Receipt, "Credit used", inr(term.used)],
-    [Wallet, "Credit left", inr(term.creditLeft)],
-    [Wallet, "Group due", inr(term.due)],
+    [CreditCard, "Credit left", inr(term.creditLeft)],
+    [CreditCard, "Group due", inr(term.due)],
   ];
 
   const olderPages = useClientPagination(group.older, group.id, 5);

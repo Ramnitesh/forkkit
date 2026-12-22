@@ -206,17 +206,19 @@ export const customerColumns = [
   },
 ];
 
-export function CustomerCard({ customer }) {
+export function CustomerCard({ customer, walletEnabled = true }) {
   return (
     <>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <Profile customer={customer} />
         </div>
-        <div className="shrink-0 text-right">
-          <p className="text-sm font-semibold text-foreground">{inr(customer.walletBalance)}</p>
-          <p className="text-xs text-muted-foreground">{customer.points || 0} pts</p>
-        </div>
+        {walletEnabled && (
+          <div className="shrink-0 text-right">
+            <p className="text-sm font-semibold text-foreground">{inr(customer.walletBalance)}</p>
+            <p className="text-xs text-muted-foreground">{customer.points || 0} pts</p>
+          </div>
+        )}
       </div>
       <div className="mt-2 flex items-center justify-between gap-3 text-xs">
         <p className="text-muted-foreground">Last seen {formatTimeAgo(lastSeenOf(customer))}</p>

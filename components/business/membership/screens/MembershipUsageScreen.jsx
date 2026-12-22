@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   Percent,
   ShoppingBag,
+  CreditCard,
   Wallet,
 } from "lucide-react";
 
@@ -23,6 +24,7 @@ import StatCard from "@/components/common/stat-card";
 import DetailHeaderCard from "@/components/common/detail-header-card";
 import ListSkeleton from "@/components/common/list-skeleton";
 import StatusBadge from "@/components/common/status-badge";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
 function UsageActions({ onClose, onAllPlans }) {
   return (
@@ -50,6 +52,7 @@ export default function MembershipUsageScreen({
   onAction,
   onTopup,
 }) {
+  const walletEnabled = useWalletEnabled();
 
   if (loading || !usage) {
     return (
@@ -79,16 +82,16 @@ export default function MembershipUsageScreen({
       value: inr(membership.contributed),
       icon: IndianRupee,
     },
-    { label: "Credit used", value: inr(membership.used), icon: Wallet },
+    { label: "Credit used", value: inr(membership.used), icon: CreditCard },
     {
       label: "Discount saved",
       value: inr(membership.discountSaved),
       icon: Percent,
     },
-    { label: "Credit left", value: inr(membership.remaining), icon: Wallet },
-    ...(Number(membership.overdrawn) > 0 ? [{ label: "Overdrawn", value: inr(membership.overdrawn), icon: Wallet }] : []),
+    { label: "Credit left", value: inr(membership.remaining), icon: CreditCard },
+    ...(Number(membership.overdrawn) > 0 ? [{ label: "Overdrawn", value: inr(membership.overdrawn), icon: CreditCard }] : []),
     ...(due > 0 ? [{ label: usage.isShared ? "Group due" : "Due", value: inr(due), icon: IndianRupee }] : []),
-    ...(Number(membership.walletUsed) > 0 ? [{ label: "Wallet used", value: inr(membership.walletUsed), icon: Wallet }] : []),
+    ...(walletEnabled && Number(membership.walletUsed) > 0 ? [{ label: "Wallet used", value: inr(membership.walletUsed), icon: Wallet }] : []),
     {
       label: "Total spend",
       value: inr(membership.totalSpend),

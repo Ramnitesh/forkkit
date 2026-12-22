@@ -66,7 +66,6 @@ export default function MembershipPanel({ embedded = false }) {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
 
-  const [groupsExpanded, setGroupsExpanded] = useState(false);
 
   /* Plan dialog */
   const [showPlan, setShowPlan] = useState(false);
@@ -679,8 +678,6 @@ export default function MembershipPanel({ embedded = false }) {
           plans={plans}
           memberships={memberships}
           groups={groups}
-          groupsExpanded={groupsExpanded}
-          onToggleGroups={() => setGroupsExpanded((expanded) => !expanded)}
           onNewGroup={() => setShowGroup(true)}
           onDeleteGroup={deleteGroup}
           onEditPlan={openPlanDialog}

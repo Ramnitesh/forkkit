@@ -16,6 +16,7 @@ import FormField from "@/components/common/form-field";
 import SearchInput from "@/components/common/search-input";
 import StatCard from "@/components/common/stat-card";
 import { ImportDialog } from "@/components/business/customers/import/import-dialog";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 import { CustomerCard, customerColumns, formatDate } from "@/components/business/customers/customer-list";
 import { useTenantStore } from "@/lib/business/tenant-store";
 import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
@@ -37,6 +38,7 @@ export default function BusinessCustomersPage() {
   const [membershipFilter, setMembershipFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
   const [outstandingOnly, setOutstandingOnly] = useState(false);
+  const walletEnabled = useWalletEnabled();
   const [walletOnly, setWalletOnly] = useState(false);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -163,11 +165,11 @@ export default function BusinessCustomersPage() {
 
       if (outstandingOnly) params.set("outstanding", "1");
 
-      if (walletOnly) params.set("wallet", "1");
+      if (walletOnly && walletEnabled) params.set("wallet", "1");
 
       return params.toString();
     },
-    [term, page, pageSize, statusFilter, membershipFilter, sourceFilter, outstandingOnly, walletOnly],
+    [term, page, pageSize, statusFilter, membershipFilter, sourceFilter, outstandingOnly, walletOnly, walletEnabled],
   );
 
   const load = useCallback(async () => {
@@ -320,8 +322,12 @@ export default function BusinessCustomersPage() {
       ],
       ["Orders", (customer) => customer.ordersCount || 0],
       ["Lifetime spend", (customer) => customer.lifetimeSpend || 0],
-      ["Wallet balance", (customer) => customer.walletBalance || 0],
-      ["Points", (customer) => customer.points || 0],
+      ...(walletEnabled
+        ? [
+            ["Wallet balance", (customer) => customer.walletBalance || 0],
+            ["Points", (customer) => customer.points || 0],
+          ]
+        : []),
     ];
 
     const escapeCsv = (value) => `"${String(value).replaceAll('"', '""')}"`;
@@ -352,13 +358,13 @@ export default function BusinessCustomersPage() {
   const visibleCustomers = data?.customers || [];
 
   const hasFilters = Boolean(
-    search || statusFilter || membershipFilter || sourceFilter || outstandingOnly || walletOnly,
+    search || statusFilter || membershipFilter || sourceFilter || outstandingOnly || (walletEnabled && walletOnly),
   );
 
   return (
     <div className="w-full min-w-0">
       {/* Stats */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-5 sm:grid-cols-4 sm:gap-3">
+      <div className={`mb-4 grid grid-cols-2 gap-2 sm:mb-5 sm:gap-3 ${walletEnabled ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
         {/* Every stat is a filter: click to list just those customers, click again to go back to all. */}
         <StatCard
           icon={UserRound}
@@ -367,13 +373,15 @@ export default function BusinessCustomersPage() {
           onClick={() => pickStat(null)}
         />
 
-        <StatCard
-          icon={Wallet}
-          label="Wallets"
-          value={stats.walletHolders || 0}
-          active={walletOnly}
-          onClick={() => pickStat("wallet")}
-        />
+        {walletEnabled && (
+          <StatCard
+            icon={Wallet}
+            label="Wallets"
+            value={stats.walletHolders || 0}
+            active={walletOnly}
+            onClick={() => pickStat("wallet")}
+          />
+        )}
 
         <StatCard
           icon={Crown}
@@ -461,11 +469,11 @@ export default function BusinessCustomersPage() {
       </div>
 
       <DataList
-        columns={customerColumns}
+        columns={walletEnabled ? customerColumns : customerColumns.filter((column) => column.key !== "wallet")}
         rows={visibleCustomers}
         loading={loading}
         error={loadError}
-        renderCard={(customer) => <CustomerCard customer={customer} />}
+        renderCard={(customer) => <CustomerCard customer={customer} walletEnabled={walletEnabled} />}
         onRowClick={(customer) => router.push(`/business/customers/${customer.id}`)}
         itemLabel="customers"
         pagination={{

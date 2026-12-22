@@ -9,11 +9,13 @@ import { Label } from "@/components/ui/label";
 import Modal from "@/components/ui/modal";
 
 import { inr } from "../utils";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
 /* Take a payment against what a member still owes on their plan. */
 export default function CollectDueDialog({ membership, busy, onCancel, onConfirm }) {
   const due = Number(membership?.due || 0);
   const [amount, setAmount] = useState(String(due));
+  const walletEnabled = useWalletEnabled();
   const [paymentType, setPaymentType] = useState("manual");
 
   const value = Number(amount);
@@ -24,7 +26,7 @@ export default function CollectDueDialog({ membership, busy, onCancel, onConfirm
   async function submit(event) {
     event.preventDefault();
     if (invalid) return;
-    await onConfirm({ amount: value, paymentType });
+    await onConfirm({ amount: value, paymentType: walletEnabled ? paymentType : "manual" });
   }
 
   return (
@@ -61,6 +63,7 @@ export default function CollectDueDialog({ membership, busy, onCancel, onConfirm
           )}
         </div>
 
+{walletEnabled && (
         <div>
           <Label>Payment</Label>
           <div className="mt-1 grid grid-cols-2 gap-2">
@@ -80,6 +83,7 @@ export default function CollectDueDialog({ membership, busy, onCancel, onConfirm
             ))}
           </div>
         </div>
+)}
       </AsyncSubmitForm>
     </Modal>
   );

@@ -3,89 +3,76 @@
 import { FolderOpen, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import DataList from "@/components/common/data-list";
+import { useClientPagination } from "@/components/common/use-client-pagination";
+import StatusBadge from "@/components/common/status-badge";
 
 import { inr } from "../utils";
 
-export default function CustomerGroupsSection({
-  groups = [],
-  expanded,
-  onToggleExpanded,
-  onDeleteGroup,
-  onNewGroup,
-}) {
+const plural = (count) => `${count} customer${count === 1 ? "" : "s"}`;
+
+const funding = (group) =>
+  group.isShared ? `${inr(group.funded)} / ${inr(group.planPrice || group.funded)}` : "-";
+
+const columns = [
+  {
+    key: "name",
+    header: "Group",
+    cell: (group) => (
+      <span className="flex items-center gap-2">
+        <span className="truncate text-sm font-semibold text-foreground">{group.name}</span>
+        {group.isShared && <StatusBadge tone="info">Shared</StatusBadge>}
+      </span>
+    ),
+  },
+  { key: "members", header: "Customers", cell: (group) => <span className="text-sm">{group.memberCount || 0}</span> },
+  { key: "plan", header: "Plan", cell: (group) => <span className="text-sm text-muted-foreground">{group.planName || "-"}</span> },
+  {
+    key: "funded",
+    header: "Funded",
+    className: "text-right",
+    cell: (group) => <span className="text-sm tabular-nums">{funding(group)}</span>,
+  },
+];
+
+export default function CustomerGroupsSection({ groups = [], onDeleteGroup, onNewGroup }) {
+  const { pageRows, pagination } = useClientPagination(groups);
+
   return (
     <section className="mb-8 border-t pt-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-bold text-foreground">Customer groups</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Organize members and manage shared plans.
-          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Organize members and manage shared plans.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {groups.length > 0 ? (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => onToggleExpanded?.()}
-              className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {expanded ? "Hide groups" : `Show ${groups.length} groups`}
-            </button>
-          ) : null}
-          <Button type="button" variant="outline" size="sm" onClick={onNewGroup}>
-            <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
-            New group
-          </Button>
-        </div>
+        <Button type="button" variant="outline" size="sm" onClick={onNewGroup}>
+          <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
+          New group
+        </Button>
       </div>
-      {groups.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
-          No customer groups yet.
-        </p>
-      ) : (
-        expanded && (
-          <div className="divide-y border-y">
-            {groups.map((group) => (
-              <div
-                key={group.id}
-                className="flex items-center justify-between gap-4 py-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-semibold">
-                      {group.name}
-                    </p>
-                    {group.isShared && (
-                      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
-                        Shared
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {group.memberCount} customer
-                    {group.memberCount === 1 ? "" : "s"}
-                    {group.planName ? ` · ${group.planName}` : ""}
-                    {group.isShared
-                      ? ` · funded ${inr(group.funded)} / ${inr(
-                          group.planPrice || group.funded,
-                        )}`
-                      : ""}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onDeleteGroup?.(group.id)}
-                  aria-label={`Delete ${group.name}`}
-                  className="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+      <DataList
+        columns={columns}
+        rows={pageRows}
+        pagination={pagination}
+        itemLabel="groups"
+        empty={{ icon: FolderOpen, title: "No customer groups yet." }}
+        rowActions={(group) => [
+          { label: "Delete group", icon: Trash2, onSelect: () => onDeleteGroup?.(group.id), destructive: true },
+        ]}
+        renderCard={(group) => (
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 truncate text-sm font-semibold text-foreground">{group.name}</p>
+              {group.isShared && <StatusBadge tone="info">Shared</StatusBadge>}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {plural(group.memberCount || 0)}
+              {group.planName ? ` · ${group.planName}` : ""}
+              {group.isShared ? ` · funded ${funding(group)}` : ""}
+            </p>
           </div>
-        )
-      )}
+        )}
+      />
     </section>
   );
 }

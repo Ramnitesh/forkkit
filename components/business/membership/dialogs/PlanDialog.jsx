@@ -10,6 +10,7 @@ import Modal from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 
 import { EMPTY_PLAN_FORM } from "../constants";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
 function planToForm(plan) {
   if (!plan) return EMPTY_PLAN_FORM;
@@ -48,6 +49,7 @@ export default function PlanDialog({
   categories = [],
   onSubmit,
 }) {
+  const walletEnabled = useWalletEnabled();
   const [form, setForm] = useState(() => planToForm(plan));
   const [query, setQuery] = useState("");
 
@@ -201,6 +203,7 @@ export default function PlanDialog({
               placeholder="∞"
             />
           </div>
+          {walletEnabled && (
           <div>
             <Label>Wallet credit ₹</Label>
             <Input
@@ -213,6 +216,7 @@ export default function PlanDialog({
               placeholder="0"
             />
           </div>
+          )}
         </div>
         <div>
           <Label>Benefits (one per line)</Label>

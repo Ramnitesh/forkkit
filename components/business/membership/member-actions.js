@@ -1,4 +1,4 @@
-import { LogOut, Plus, RefreshCw, Trash2, Wallet, XCircle } from "lucide-react";
+import { LogOut, Plus, RefreshCw, Trash2, IndianRupee, XCircle } from "lucide-react";
 
 /*
  * What can be done to one membership, for the member list and the membership's own page.
@@ -26,7 +26,7 @@ export function memberActions({ membership, shared, onAction, onTopup, groupDue 
     active && { label: "Renew", icon: RefreshCw, onSelect: () => onAction?.({ type: "renew", membership }) },
     Number(membership.due) > 0 && {
       label: "Collect due",
-      icon: Wallet,
+      icon: IndianRupee,
       onSelect: () => onAction?.({ type: "collect-due", membership }),
     },
     active && { label: "Cancel membership", icon: XCircle, onSelect: () => onAction?.({ type: "cancel", membership }) },

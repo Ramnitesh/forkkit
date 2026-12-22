@@ -12,6 +12,7 @@ import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import { inr } from "../utils";
 import AddCustomerDialog from "./AddCustomerDialog";
 import SelectField from "@/components/common/select-field";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
 export default function EnrollDialog({
   open,
@@ -27,6 +28,7 @@ export default function EnrollDialog({
   renewing = null,
 }) {
   const [planId, setPlanId] = useState(initialPlanId || renewing?.planId || "");
+  const walletEnabled = useWalletEnabled();
   const [payment, setPayment] = useState(renewing?.paymentType === "wallet" ? "wallet" : "manual");
   const [groupId, setGroupId] = useState(renewing?.groupId || "");
   const [paidNow, setPaidNow] = useState("");
@@ -69,7 +71,7 @@ export default function EnrollDialog({
     await onSubmit?.({
       planId,
       customerIds: selectedIds,
-      paymentType: payment,
+      paymentType: walletEnabled ? payment : "manual",
       groupId,
       amountPaid: payFull || paidNow === "" ? undefined : paidValue,
     });
@@ -111,6 +113,7 @@ export default function EnrollDialog({
         >
           <SelectField form label="Plan" value={planId} onChange={setPlanId} options={[["", "Select a plan..."], ...plans.map((plan) => [plan.id, `${plan.name} - ${inr(plan.price)}`])]} />
 
+{walletEnabled && (
           <div>
             <Label>Payment</Label>
             <div className="mt-1 grid grid-cols-2 gap-2">
@@ -131,6 +134,7 @@ export default function EnrollDialog({
               </button>
             </div>
           </div>
+)}
 
           {plan && price > 0 && (
             <div>

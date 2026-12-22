@@ -3,13 +3,14 @@
 /* Usage history, linked payments and shares of one membership: tabs over standard paged lists. */
 
 import { useRouter } from "next/navigation";
-import { ReceiptText, ShoppingBag, Users, Wallet } from "lucide-react";
+import { IndianRupee, ReceiptText, ShoppingBag, Users, Wallet } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import { formatMembershipDate, inr } from "../utils";
 import PaymentHistory from "./payment-history";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
 const muted = (value) => <span className="text-muted-foreground">{value}</span>;
 const money = (value) => <span className="tabular-nums text-foreground">{inr(value)}</span>;
@@ -227,6 +228,7 @@ function SharesList({ usage }) {
 }
 
 export default function UsageTabs({ usage, orderDetailsHref }) {
+  const walletEnabled = useWalletEnabled();
   const trigger = "min-w-0 flex-1 gap-1.5 px-2 text-xs sm:flex-none sm:text-sm";
   return (
     <Tabs defaultValue="usage" className="mt-6">
@@ -236,13 +238,15 @@ export default function UsageTabs({ usage, orderDetailsHref }) {
           <span className="truncate">Usage History</span>
         </TabsTrigger>
         <TabsTrigger value="paid" className={trigger}>
-          <Wallet className="hidden h-4 w-4 sm:block" />
+          <IndianRupee className="hidden h-4 w-4 sm:block" />
           <span className="truncate">Payment History</span>
         </TabsTrigger>
-        <TabsTrigger value="payments" className={trigger}>
-          <Wallet className="hidden h-4 w-4 sm:block" />
-          <span className="truncate">Wallet Payments</span>
-        </TabsTrigger>
+        {walletEnabled && (
+          <TabsTrigger value="payments" className={trigger}>
+            <Wallet className="hidden h-4 w-4 sm:block" />
+            <span className="truncate">Wallet Payments</span>
+          </TabsTrigger>
+        )}
         {usage.isShared && (
           <TabsTrigger value="shares" className={trigger}>
             <Users className="hidden h-4 w-4 sm:block" />
@@ -256,9 +260,11 @@ export default function UsageTabs({ usage, orderDetailsHref }) {
       <TabsContent value="paid" className="mt-3">
         <PaymentHistory usage={usage} />
       </TabsContent>
-      <TabsContent value="payments" className="mt-3">
+      {walletEnabled && (
+        <TabsContent value="payments" className="mt-3">
         <PaymentsList usage={usage} />
       </TabsContent>
+      )}
       {usage.isShared && (
         <TabsContent value="shares" className="mt-3">
           <SharesList usage={usage} />

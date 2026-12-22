@@ -11,6 +11,7 @@ import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 
 import { inr } from "../utils";
 import SelectField from "@/components/common/select-field";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
 export default function SharedMembershipDialog({
   open,
@@ -24,6 +25,7 @@ export default function SharedMembershipDialog({
   /* { runId, name, members } - renewing a term, prefilled and editable. */
   renewing = null,
 }) {
+  const walletEnabled = useWalletEnabled();
   const [planId, setPlanId] = useState(initialPlanId || "");
   const [groupId, setGroupId] = useState("");
   const [groupName, setGroupName] = useState("");
@@ -83,7 +85,13 @@ export default function SharedMembershipDialog({
 
   async function handleSubmit(event) {
     event.preventDefault();
-    await onSubmit?.({ planId, contributions, groupId, groupName: groupName.trim(), renewRunId: renewing?.runId });
+    await onSubmit?.({
+      planId,
+      contributions: walletEnabled ? contributions : contributions.map((c) => ({ ...c, paymentType: "manual" })),
+      groupId,
+      groupName: groupName.trim(),
+      renewRunId: renewing?.runId,
+    });
   }
 
   const funded = contributions.reduce(
@@ -130,15 +138,14 @@ export default function SharedMembershipDialog({
             options={[["", "No group"], ...groups.map((group) => [group.id, group.name])]}
           />
           <div>
-            <Label>{groupId ? "Or new group name" : "New group name *"}</Label>
+            <Label>{groupId ? "Or new group name" : "New group name (optional)"}</Label>
             <Input
               value={groupName}
               onChange={(event) => {
                 setGroupName(event.target.value);
                 if (event.target.value) setGroupId("");
               }}
-              placeholder="Family / Corporate"
-              required={!groupId}
+              placeholder={groupId ? "Family / Corporate" : "Left blank, a name like GRP-FAMILY-0007 is made"}
             />
           </div>
         </div>}
@@ -235,6 +242,7 @@ export default function SharedMembershipDialog({
                         })
                       }
                     />
+                    {walletEnabled && (
                     <div className="flex shrink-0 gap-1">
                       <button
                         type="button"
@@ -260,6 +268,7 @@ export default function SharedMembershipDialog({
                         Wallet
                       </button>
                     </div>
+                    )}
                   </div>
                 </div>
               ))}

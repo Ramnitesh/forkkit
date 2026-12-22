@@ -15,8 +15,6 @@ export default function MembershipOverviewScreen({
   plans = [],
   memberships = [],
   groups = [],
-  groupsExpanded,
-  onToggleGroups,
   onNewGroup,
   onDeleteGroup,
   onEditPlan,
@@ -68,8 +66,6 @@ export default function MembershipOverviewScreen({
 
       <CustomerGroupsSection
         groups={groups}
-        expanded={groupsExpanded}
-        onToggleExpanded={onToggleGroups}
         onDeleteGroup={onDeleteGroup}
         onNewGroup={onNewGroup}
       />

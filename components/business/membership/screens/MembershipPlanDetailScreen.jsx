@@ -16,7 +16,6 @@ import {
   Trash2,
   User,
   Users,
-  Wallet,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +31,7 @@ import MemberList from "../components/MemberList";
 import SharedGroupList from "../components/SharedGroupList";
 import { sharedGroups } from "../shared-groups";
 import { creditBalance, inr } from "../utils";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All" },
@@ -60,6 +60,7 @@ export default function MembershipPlanDetailScreen({
   products = [],
   categories = [],
 }) {
+  const walletEnabled = useWalletEnabled();
   const [infoOpen, setInfoOpen] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
   const [memberStatus, setMemberStatus] = useState("all");
@@ -99,7 +100,7 @@ export default function MembershipPlanDetailScreen({
   const limits = [
     plan.maxUsesPerMembership ? `${plan.maxUsesPerMembership} benefits per member` : "No overall use limit",
     plan.maxUsesPerItem ? `${plan.maxUsesPerItem} per item` : "",
-    plan.walletCredit > 0 ? `${inr(plan.walletCredit)} wallet credit` : "",
+    walletEnabled && plan.walletCredit > 0 ? `${inr(plan.walletCredit)} wallet credit` : "",
   ].filter(Boolean);
   const scope = `${scoped ? "Selected products or categories" : "All eligible orders"}${benefitCount > 0 ? ` · ${benefitCount} benefit${benefitCount === 1 ? "" : "s"}` : ""}`;
 
@@ -117,7 +118,7 @@ export default function MembershipPlanDetailScreen({
     [BadgeIndianRupee, "Price", plan.price > 0 ? inr(plan.price) : "Free"],
     [Percent, "Discount", `${plan.discountPercent}% off`],
     [CalendarDays, "Validity", plan.durationDays ? `${plan.durationDays} days` : "No expiry"],
-    [Wallet, "Credit balance", inr(creditBalance(planMemberships))],
+    [Crown, "Credit balance", inr(creditBalance(planMemberships))],
     [Users, "Active members", activeCount],
   ];
 

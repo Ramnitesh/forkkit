@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, FolderOpen, Users, Wallet } from "lucide-react";
+import { CreditCard, Crown, FolderOpen, Users } from "lucide-react";
 
 import StatCard from "@/components/common/stat-card";
 
@@ -30,7 +30,7 @@ export default function MembershipStatCards({ memberships = [], plans = [] }) {
         value={plans.filter((plan) => plan.isActive).length}
       />
       <StatCard
-        icon={Wallet}
+        icon={CreditCard}
         label="Credit balance"
         value={inr(creditBalance(memberships))}
       />

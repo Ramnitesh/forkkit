@@ -2,7 +2,7 @@
 
 /* Every payment received on a membership (or on a shared group's term), with what it covered and where the account stood after it. */
 
-import { Wallet } from "lucide-react";
+import { IndianRupee } from "lucide-react";
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
 import { useClientPagination } from "@/components/common/use-client-pagination";
@@ -84,7 +84,7 @@ export default function PaymentHistory({ usage }) {
         rows={pageRows}
         rowKey="rowId"
         itemLabel="payments"
-        empty={{ icon: Wallet, title: "No payments recorded yet." }}
+        empty={{ icon: IndianRupee, title: "No payments recorded yet." }}
         pagination={pagination}
         renderCard={(p) => (
           <div>

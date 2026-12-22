@@ -13,6 +13,7 @@ import { membershipMoney, parseAmountPaid, planKey, rowPhone } from "@/lib/growt
 import { ACCEPTED_FILES } from "@/lib/business/customer-import/sheet";
 
 import { useMembershipImport } from "./use-membership-import";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
 function downloadTemplate() {
   import("xlsx").then((XLSX) => {
@@ -334,6 +335,7 @@ function memberSearchText(group, plans) {
 
 /* plans: the store's existing plans. defaultPlan: the plan to use for rows that name none. */
 export function MembershipImportDialog({ open, onClose, plans = [], defaultPlan = null, onImported }) {
+  const walletEnabled = useWalletEnabled();
   const state = useMembershipImport({ plans, defaultPlan, onImported });
   const newPlans = state.newPlanChoices;
   const { status } = state;
@@ -424,7 +426,7 @@ export function MembershipImportDialog({ open, onClose, plans = [], defaultPlan 
             </li>
             <li>A phone listed several times, or with several amounts in one cell (like "500, 1000"), shows every amount with its % and plan, and you choose one. Each card also shows the % your file gave.</li>
             <li>A negative balance (like -120) is allowed. It is saved as 0 credit with the overdraft added to what is due, shown in red. A part-used balance is shown in amber, and a blank balance means the full plan.</li>
-            <li>A phone not in your customers is added when the row has a name. Anyone already active on the plan is skipped, not renewed. If a plan gives wallet credit, new members receive it.</li>
+            <li>A phone not in your customers is added when the row has a name. Anyone already active on the plan is skipped, not renewed.{walletEnabled ? " If a plan gives wallet credit, new members receive it." : ""}</li>
           </ul>
           <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={downloadTemplate}>
             <Download className="mr-1.5 h-4 w-4 text-primary" />

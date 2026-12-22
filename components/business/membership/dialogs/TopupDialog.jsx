@@ -7,16 +7,18 @@ import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Modal from "@/components/ui/modal";
+import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
 export default function TopupDialog({ topup, onClose, saving, onSubmit }) {
   const [amount, setAmount] = useState("");
+  const walletEnabled = useWalletEnabled();
   const [payment, setPayment] = useState("manual");
 
   if (!topup) return null;
 
   async function handleSubmit(event) {
     event.preventDefault();
-    await onSubmit?.(amount, payment);
+    await onSubmit?.(amount, walletEnabled ? payment : "manual");
   }
 
   return (
@@ -48,6 +50,7 @@ export default function TopupDialog({ topup, onClose, saving, onSubmit }) {
             required
           />
         </div>
+{walletEnabled && (
         <div>
           <Label>Payment</Label>
           <div className="mt-1 grid grid-cols-2 gap-2">
@@ -68,6 +71,7 @@ export default function TopupDialog({ topup, onClose, saving, onSubmit }) {
             </button>
           </div>
         </div>
+)}
       </AsyncSubmitForm>
     </Modal>
   );

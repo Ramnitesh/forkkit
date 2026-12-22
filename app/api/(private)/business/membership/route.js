@@ -3,6 +3,8 @@ import { getDb } from "@/lib/core/mongodb";
 import { getCounterMemberships } from "@/lib/growth/membership-counter";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
+import { asksForWalletPayment } from "@/lib/growth/wallet-payment-guard";
+import { getTenantEnabledModules } from "@/lib/growth/wallet";
 import {
   enrollCustomerInPlan,
   cleanupDuplicateEnrollments,
@@ -295,6 +297,10 @@ export async function POST(request) {
     const body = await request.json();
     const invalid = refuseBody(privateBodies.membershipAdmin, body);
     if (invalid) return invalid;
+
+    if (asksForWalletPayment(body) && !(await getTenantEnabledModules(tenantId)).includes("customerWallet")) {
+      return err("The customer wallet is not enabled for this business", 400);
+    }
 
     const action = String(body.action || "");
 
