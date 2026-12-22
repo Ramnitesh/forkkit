@@ -161,6 +161,8 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
               markAllRead={markAllRead}
               openNotification={openNotification}
               push={push}
+              previewRing={() => ding({ urgent: false })}
+              closeBell={() => setBellOpen(false)}
             />
           )}
 

@@ -62,6 +62,14 @@ self.addEventListener("push", (event) => {
           tag: String(payload.tag || "indocia-notification"),
           silent: pageIsVisible && !payload.testNotification,
           renotify: true,
+          /*
+           * A web notification cannot carry its own sound: the phone plays
+           * its notification sound for this app. Vibration and a notification
+           * that stays until it is dealt with are what a web page can add, so
+           * a new business order is still noticed when the sound is muted.
+           */
+          vibrate: [250, 100, 250, 100, 250],
+          requireInteraction: !payload.customerNotification,
           data: { link },
         },
       );

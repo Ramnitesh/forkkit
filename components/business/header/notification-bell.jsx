@@ -1,7 +1,8 @@
 "use client";
 
-import { Bell, CheckCheck } from "lucide-react";
-import PushStatus from "./push-status";
+import { useState } from "react";
+import { Bell, CheckCheck, SlidersHorizontal } from "lucide-react";
+import NotificationSettingsModal from "./notification-settings-modal";
 import NotificationList from "./notification-list";
 
 export default function NotificationBell({
@@ -12,7 +13,11 @@ export default function NotificationBell({
   markAllRead,
   openNotification,
   push,
+  previewRing,
+  closeBell,
 }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   return (
     <div className="relative" ref={bellRef}>
       <button
@@ -52,19 +57,31 @@ export default function NotificationBell({
                 )}
               </div>
 
-              {feed.notifications.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                {feed.notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    className="flex items-center gap-1 rounded-md border border-input bg-secondary px-1.5 py-1 text-[10px] font-semibold text-secondary-foreground transition hover:bg-secondary/80"
+                  >
+                    <CheckCheck className="h-3 w-3" />
+                    Mark all read
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={markAllRead}
-                  className="flex items-center gap-1 rounded-md border border-input bg-secondary px-1.5 py-1 text-[10px] font-semibold text-secondary-foreground transition hover:bg-secondary/80"
+                  onClick={() => {
+                    closeBell?.();
+                    setSettingsOpen(true);
+                  }}
+                  aria-label="Notification settings"
+                  title="Notification settings"
+                  className="flex h-6 w-6 items-center justify-center rounded-md text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900"
                 >
-                  <CheckCheck className="h-3 w-3" />
-                  Mark all read
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
                 </button>
-              )}
+              </div>
             </div>
-
-            <PushStatus push={push} />
 
             <NotificationList
               feed={feed}
@@ -73,6 +90,13 @@ export default function NotificationBell({
           </div>
         </div>
       )}
+
+      <NotificationSettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        push={push}
+        previewRing={previewRing}
+      />
     </div>
   );
 }
