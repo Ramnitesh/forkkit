@@ -1,13 +1,14 @@
 import { getDb } from "@/lib/core/mongodb";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
+import { BIOMETRIC_ATTENDANCE_KEY } from "@/lib/business/modules";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 const ROLES = ["owner", "manager", "super_admin"];
 
 /** PATCH - rename, move to another outlet, or pause a device. Body { name?, outletId?, isActive? } */
 export async function PATCH(request, { params }) {
-  const { user, error } = await requireModule(request, "teams", null, "read", ROLES);
+  const { user, error } = await requireModule(request, BIOMETRIC_ATTENDANCE_KEY, null, "read", ROLES);
   if (error) return error;
 
   try {
@@ -63,7 +64,7 @@ export async function PATCH(request, { params }) {
 
 /** DELETE - remove a device and its punch log (attendance already recorded stays). */
 export async function DELETE(request, { params }) {
-  const { user, error } = await requireModule(request, "teams", null, "read", ROLES);
+  const { user, error } = await requireModule(request, BIOMETRIC_ATTENDANCE_KEY, null, "read", ROLES);
   if (error) return error;
 
   try {

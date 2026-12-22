@@ -178,6 +178,20 @@ export const FEATURE_GUIDES = {
       "Scan to add the customer in the POS, with a camera or a barcode scanner",
     ],
   },
+  biometricAttendance: {
+    bestFor:
+      "Choose this if your staff work shifts at the premises and you want attendance that cannot be marked from home or for a colleague.",
+    helps:
+      "Staff punch in and out on a fingerprint device at your outlet. Attendance, check-in and check-out times appear in Team & Staff on their own.",
+    example:
+      "A salon's stylists place a finger on the device at the door. The owner sees who arrived and when, without anyone tapping Check in.",
+    includes: [
+      "Works with ZKTeco and eSSL fingerprint devices (you buy the device)",
+      "Check-in and check-out recorded from the device automatically",
+      "Optionally block self check-in from staff logins",
+      "Several devices, one per outlet or door",
+    ],
+  },
   seo: {
     bestFor:
       "Choose this if you want new customers to find your store and products on Google.",

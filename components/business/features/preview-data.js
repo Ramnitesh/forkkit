@@ -319,6 +319,20 @@ export const FEATURE_PREVIEWS = {
       ["Store account", "Customer shows their QR", "Shown", "Package"],
     ],
   },
+  biometricAttendance: {
+    section: "Fingerprint Attendance",
+    title: "Attendance from the device at your door",
+    stats: [
+      ["Auto", "Check-in and check-out"],
+      ["1 touch", "Per staff member"],
+      ["No", "Buddy punching"],
+    ],
+    rows: [
+      ["Asha Rao", "Punched in at 09:03", "Present", "Check"],
+      ["Front door device", "Last seen a minute ago", "Online", "Clock3"],
+      ["Ravi Kumar", "Punched out at 18:10", "Done", "Check"],
+    ],
+  },
   whatsappConnect: {
     section: "WhatsApp Connect",
     title: "Message customers from your own number",

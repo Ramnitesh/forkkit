@@ -3,6 +3,7 @@ import { v4 as uuid } from "uuid";
 import { getDb } from "@/lib/core/mongodb";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
+import { BIOMETRIC_ATTENDANCE_KEY } from "@/lib/business/modules";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 const ROLES = ["owner", "manager", "super_admin"];
@@ -11,7 +12,7 @@ const SERIAL_RE = /^[A-Za-z0-9]{4,40}$/;
 
 /** GET /api/business/team/biometric/devices - registered fingerprint devices. */
 export async function GET(request) {
-  const { user, error } = await requireModule(request, "teams", null, "read", ROLES);
+  const { user, error } = await requireModule(request, BIOMETRIC_ATTENDANCE_KEY, null, "read", ROLES);
   if (error) return error;
 
   try {
@@ -36,7 +37,7 @@ export async function GET(request) {
 
 /** POST - register a device by the serial number printed on it. Body { name, serialNumber, outletId? } */
 export async function POST(request) {
-  const { user, error } = await requireModule(request, "teams", null, "read", ROLES);
+  const { user, error } = await requireModule(request, BIOMETRIC_ATTENDANCE_KEY, null, "read", ROLES);
   if (error) return error;
 
   try {

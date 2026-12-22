@@ -42,6 +42,13 @@ before(async () => {
   for (const t of [T1, T2]) {
     await db.query(`INSERT INTO tenants (id, slug, name) VALUES ($1, $1, 'Store')`, [t]);
   }
+  for (const t of [T1, T2]) {
+    await db.query(
+      `INSERT INTO feature_activations (id, "tenantId", "featureKey", status, "startedAt", "createdAt")
+       VALUES ($1, $2, 'biometricAttendance', 'active', NOW()::text, NOW()::text)`,
+      [`${t}fa`, t],
+    );
+  }
   await db.query(
     `INSERT INTO users (id, "tenantId", phone, name, role, "biometricPin")
      VALUES ($1, $2, $3, 'Asha', 'staff', '12'), ($4, $5, $6, 'Other', 'staff', '12')`,
@@ -136,6 +143,13 @@ test("a punch from an unmapped PIN is kept, then applied once mapped", async () 
   const rec = await record(STAFF1, day);
   assert.equal(rec.checkIn, "09:30");
   assert.equal(rec.checkOut, "17:45");
+});
+
+test("a business without the feature stores nothing", async () => {
+  await db.query(`DELETE FROM feature_activations WHERE "tenantId" = $1`, [T2]);
+
+  assert.equal((await push(SN2, ["12\t2026-12-25 10:00:00\t0\t1"])).status, 403);
+  assert.equal(await record(STAFF2, "2026-12-25"), undefined);
 });
 
 test("tables other than ATTLOG are acknowledged and ignored", async () => {

@@ -76,6 +76,11 @@ export const FEATURE_MESSAGING = {
     benefit:
       "Add a customer to a POS bill with one scan. No need to say a phone number out loud at the counter.",
   },
+  biometricAttendance: {
+    title: "Attendance That Cannot Be Faked",
+    benefit:
+      "Staff punch in on a fingerprint device at your outlet. No buddy punching, no check-ins from home.",
+  },
   seo: {
     title: "Get Found on Google",
     benefit:

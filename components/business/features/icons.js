@@ -19,6 +19,7 @@ import {
   Search,
   QrCode,
   MessageCircle,
+  Fingerprint,
 } from "lucide-react";
 
 export const ICONS = {
@@ -42,4 +43,5 @@ export const ICONS = {
   Search,
   QrCode,
   MessageCircle,
+  Fingerprint,
 };

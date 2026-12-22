@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/core/mongodb";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
+import { BIOMETRIC_ATTENDANCE_KEY } from "@/lib/business/modules";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 import { replayUnmatchedPunches } from "@/lib/business/biometric-ingest";
 
@@ -13,7 +14,7 @@ const PIN_RE = /^[A-Za-z0-9]{1,32}$/;
  * member owns yet (so they can be mapped).
  */
 export async function GET(request) {
-  const { user, error } = await requireModule(request, "teams", null, "read", ROLES);
+  const { user, error } = await requireModule(request, BIOMETRIC_ATTENDANCE_KEY, null, "read", ROLES);
   if (error) return error;
 
   try {
@@ -51,7 +52,7 @@ export async function GET(request) {
 
 /** PATCH - set or clear one member's device PIN. Body { userId, biometricPin } ("" clears). */
 export async function PATCH(request) {
-  const { user, error } = await requireModule(request, "teams", null, "read", ROLES);
+  const { user, error } = await requireModule(request, BIOMETRIC_ATTENDANCE_KEY, null, "read", ROLES);
   if (error) return error;
 
   try {

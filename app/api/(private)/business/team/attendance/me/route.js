@@ -6,6 +6,8 @@ import { indiaDate, indiaTime } from "@/lib/core/india-time.mjs";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { STAFF_LOGIN_ROLES } from "@/lib/auth/permissions";
+import { BIOMETRIC_ATTENDANCE_KEY } from "@/lib/business/modules";
+import { getTenantEnabledModules } from "@/lib/growth/wallet";
 import { resolveTeamSettings } from "@/lib/business/team-settings";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
@@ -88,7 +90,11 @@ export async function GET(request) {
     ]);
 
     return json({
-      requireBiometric: resolveTeamSettings(tenantRow.rows[0]).requireBiometric,
+      requireBiometric:
+        resolveTeamSettings(tenantRow.rows[0]).requireBiometric &&
+        (await getTenantEnabledModules(user.tenantId)).includes(
+          BIOMETRIC_ATTENDANCE_KEY,
+        ),
       member: userRow.rows[0] || null,
       today: attendance.rows[0] || null,
       shiftsToday: (shifts.rows || []).filter(
@@ -127,7 +133,12 @@ export async function POST(request) {
       [user.tenantId],
     );
 
-    if (resolveTeamSettings(tenantRows[0]).requireBiometric) {
+    const enabled = await getTenantEnabledModules(user.tenantId);
+
+    if (
+      enabled.includes(BIOMETRIC_ATTENDANCE_KEY) &&
+      resolveTeamSettings(tenantRows[0]).requireBiometric
+    ) {
       return err("Attendance is marked on the fingerprint device", 403);
     }
 

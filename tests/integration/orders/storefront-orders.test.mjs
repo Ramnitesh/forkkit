@@ -596,7 +596,9 @@ test("a refused order edit takes no wallet money", async () => {
   const before = await holdings(store);
 
   assert.equal((await edit("owner", { walletDraw: 100, outletId: "nope" })).status, 400);
-  assert.equal((await edit("staff", { walletDraw: 100, assignedStaffId: "someone" })).status, 403);
+  /* With Team & Staff on, staff reach only their own bills, so this bill is not theirs to edit. */
+  await grantFeature({ tenantId: store.tenantId, featureKey: "teams", isComp: true, adminNote: "test" });
+  assert.equal((await edit("staff", { walletDraw: 100, assignedStaffId: "someone" })).status, 404);
   assert.deepEqual(await holdings(store), before);
 
   assert.equal((await edit("owner", { walletDraw: 100, outletId: null })).status, 200);

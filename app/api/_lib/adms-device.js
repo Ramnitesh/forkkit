@@ -1,4 +1,6 @@
 import { getDb } from "@/lib/core/mongodb";
+import { BIOMETRIC_ATTENDANCE_KEY } from "@/lib/business/modules";
+import { getTenantEnabledModules } from "@/lib/growth/wallet";
 import {
   consumeDistributedFixedWindow,
   getRequestIp,
@@ -38,5 +40,12 @@ export async function requireAdmsDevice(request) {
     [serial, new Date().toISOString()],
   );
 
-  return rows[0] ? { device: rows[0] } : refuse();
+  if (!rows[0]) return refuse();
+
+  /* A business that has not bought (or let lapse) the feature stores nothing. */
+  const enabled = await getTenantEnabledModules(rows[0].tenantId);
+
+  return enabled.includes(BIOMETRIC_ATTENDANCE_KEY)
+    ? { device: rows[0] }
+    : refuse();
 }

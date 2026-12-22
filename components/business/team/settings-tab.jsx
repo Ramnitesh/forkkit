@@ -2,6 +2,11 @@
 
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { useTenantStore } from "@/lib/business/tenant-store";
+import { BIOMETRIC_ATTENDANCE_KEY } from "@/lib/business/modules";
+import { FEATURE_DETAILS_PARAM } from "@/lib/growth/feature-upgrade";
 import BiometricCard from "@/components/business/team/biometric-card";
 
 export default function SettingsTab({
@@ -9,6 +14,12 @@ export default function SettingsTab({
   savingTeamSettings,
   saveTeamSettings,
 }) {
+  const hasBiometric = useTenantStore(
+    (state) =>
+      Array.isArray(state.tenant?.enabledModules) &&
+      state.tenant.enabledModules.includes(BIOMETRIC_ATTENDANCE_KEY),
+  );
+
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <Card className="p-5">
@@ -39,11 +50,30 @@ export default function SettingsTab({
         </p>
       </Card>
 
-      <BiometricCard
-        teamSettings={teamSettings}
-        savingTeamSettings={savingTeamSettings}
-        saveTeamSettings={saveTeamSettings}
-      />
+      {hasBiometric ? (
+        <BiometricCard
+          teamSettings={teamSettings}
+          savingTeamSettings={savingTeamSettings}
+          saveTeamSettings={saveTeamSettings}
+        />
+      ) : (
+        <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-bold">Fingerprint attendance</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Staff punch in on a fingerprint device at your outlet. Enable
+              this feature to connect ZKTeco or eSSL devices.
+            </p>
+          </div>
+          <Button asChild>
+            <Link
+              href={`/business/features?${FEATURE_DETAILS_PARAM}=${BIOMETRIC_ATTENDANCE_KEY}`}
+            >
+              Enable feature
+            </Link>
+          </Button>
+        </Card>
+      )}
     </div>
   );
 }

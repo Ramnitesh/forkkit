@@ -11,6 +11,16 @@ each punch to our server ("ADMS" push), and we write it into `staff_attendance`.
 - A punch from a fingerprint ID nobody owns is stored with a NULL `"userId"`
   and applied when the ID is assigned (`replayUnmatchedPunches`).
 
+## Availability and price
+Sold as the **Fingerprint Attendance** feature (`biometricAttendance`, requires
+Teams & Staff), ₹499 a year, editable in /platform/features. It is priced
+below Teams & Staff (₹599) because it only adds an input source to the
+attendance Teams already has, and the business buys the device too. It is recommended
+at signup for industries with floor staff (food, salon/spa, gym, hotel, laundry
+and similar; see `lib/business/industry-setup.js`). Without it active, the
+device endpoints answer 403 and the "require device" setting is ignored, so a
+lapsed feature never locks staff out.
+
 ## Setting up a device
 1. On the device, enrol each person's finger and note the **user ID** it assigns.
 2. Team & Staff → Settings → Fingerprint attendance → **Add device**: a name and

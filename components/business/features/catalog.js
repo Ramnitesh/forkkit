@@ -56,7 +56,7 @@ export const FEATURE_CATEGORIES = [
     key: "operations",
     label: "Bookings & operations",
     description: "Coordinate appointments, staff, resources, and branches.",
-    featureKeys: ["bookings", "teams", "multiOutlet"],
+    featureKeys: ["bookings", "teams", "biometricAttendance", "multiOutlet"],
   },
 ];
 
