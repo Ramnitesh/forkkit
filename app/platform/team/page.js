@@ -208,6 +208,7 @@ export default function PlatformTeamPage() {
           onClose={() => !saving && setModalOpen(false)}
           maxWidth="max-w-3xl"
           onSave={save}
+          requireChanges={Boolean(editing)}
           saving={saving}
           saveLabel={editing ? "Save changes" : "Create member"}
         >

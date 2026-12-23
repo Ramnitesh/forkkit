@@ -33,7 +33,7 @@ export default function CategoryToolbar({
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-50"
+              className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50"
             >
               <ListFilter className="h-3.5 w-3.5" />
               Categories

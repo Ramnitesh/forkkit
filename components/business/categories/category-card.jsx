@@ -40,13 +40,21 @@ export default function CategoryCard({
       Object.values(c.customFlags || {}).filter(Boolean).length >
     0;
 
+  /* The whole card opens the editor; its own buttons, links and menus keep their jobs. */
+  const onCardClick = (event) => {
+    if (!event.currentTarget.contains(event.target)) return; // menu portals bubble through React
+    if (event.target.closest("a,button,[role='menuitem'],[role='menu']")) return;
+    openEdit(c);
+  };
+
   return (
     <div
       {...sort.itemProps(c.id)}
       className="animate-in fade-in slide-in-from-bottom-2 duration-300"
     >
       <Card
-        className={`group h-full p-5 transition ${
+        onClick={onCardClick}
+        className={`group h-full cursor-pointer p-5 transition hover:border-primary/40 ${
           sort.draggingId === c.id ? "border-primary shadow-lg ring-2 ring-primary/30" : ""
         }`}
       >

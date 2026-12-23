@@ -29,6 +29,7 @@ export default function EditMemberDialog({
       maxWidth="max-w-3xl"
       title="Edit team member"
       onSave={saveEdit}
+      requireChanges
       saving={savingEdit}
       saveLabel="Save changes"
       bodyClassName="max-h-[min(72vh,720px)] space-y-4 overflow-y-auto overscroll-contain px-1"

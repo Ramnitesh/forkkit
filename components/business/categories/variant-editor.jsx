@@ -132,7 +132,7 @@ export default function VariantEditor({ f, setF, isService, labels }) {
 
       <div className="space-y-3">
         {(f.customVariants || []).map((v, vi) => (
-          <Card key={vi} className="bg-card p-3">
+          <Card key={v.id || vi} className="bg-card p-3">
             <div className="mb-2 flex items-center gap-2">
               <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">
                 #{vi + 1}
@@ -165,9 +165,18 @@ export default function VariantEditor({ f, setF, isService, labels }) {
               </Button>
             </div>
 
-            <div className="space-y-1.5 border-l-2 border-border pl-2">
+            <div className="ml-5 space-y-1.5 border-l-2 border-border pl-3">
               {v.options.map((o, oi) => (
-                <div key={oi} className="flex items-center gap-2">
+                <div key={o.id || oi} className="flex items-center gap-2">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => removeOption(vi, oi)}
+                    className="h-7 w-7"
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+
                   <Input
                     placeholder={labels.variantOptionPlaceholder}
                     value={o.label}
@@ -179,15 +188,6 @@ export default function VariantEditor({ f, setF, isService, labels }) {
                     }
                     className="h-8 flex-1 text-sm"
                   />
-
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => removeOption(vi, oi)}
-                    className="h-7 w-7"
-                  >
-                    <X className="h-3 w-3" />
-                  </Button>
                 </div>
               ))}
 

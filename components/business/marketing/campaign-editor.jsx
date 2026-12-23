@@ -37,6 +37,7 @@ export function CampaignEditor({
       bodyClassName="p-0 sm:px-0"
       onClose={() => setShowEditor(false)}
       onSave={createCampaign}
+      requireChanges={Boolean(editingId)}
       saveLabel={editingId ? "Update Advertisement" : "Save Advertisement"}
     >
           <div className="grid lg:grid-cols-[420px_1fr]">

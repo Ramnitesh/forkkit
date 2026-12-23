@@ -299,6 +299,12 @@ export function useStorefrontNotifications({ slug, session }) {
         });
         const data = await response.json().catch(() => ({}));
 
+        /* An expired or invalid customer session is not an error to report. */
+        if (response.status === 401 || response.status === 403) {
+          if (!cancelled) setPushState("signed-out");
+          return;
+        }
+
         if (!response.ok) {
           throw new Error(data.error || "Could not check push notifications");
         }

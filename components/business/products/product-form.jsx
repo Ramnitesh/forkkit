@@ -1,6 +1,5 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
 import Modal from "@/components/ui/modal";
 import { Label } from "@/components/ui/label";
 import {
@@ -32,7 +31,6 @@ export function ProductForm({
   onCategoryChange,
   cats,
   currentCat,
-  anyExtra,
   setF,
   stockMode,
   schema,
@@ -58,6 +56,12 @@ export function ProductForm({
   updateVariantCombination,
   updateAddon,
 }) {
+  /* Changing category re-applies its template, which would wipe these. */
+  const hasVariants = (f.variants || []).some((v) => v.name?.trim());
+  const hasAddons = (f.addons || []).some((a) => a.name?.trim());
+  const categoryLocked = hasVariants || hasAddons;
+  const lockedWhat = hasVariants && hasAddons ? "variants and add-ons" : hasVariants ? "variants" : "add-ons";
+
   return (
     <Modal
       open={open}
@@ -73,6 +77,7 @@ export function ProductForm({
       maxWidth="max-w-2xl"
       title={editing ? `Edit ${labels.item.toLowerCase()}` : labels.newItem}
       onSave={save}
+      requireChanges={Boolean(editing)}
       saving={saving}
       saveLabel={editing ? "Save Changes" : labels.addItem}
       bodyClassName="space-y-4"
@@ -85,9 +90,13 @@ export function ProductForm({
         <div>
           <Label>Category *</Label>
 
-          <Select value={f.categoryId} onValueChange={onCategoryChange}>
+          <Select
+            value={f.categoryId}
+            onValueChange={onCategoryChange}
+            disabled={!cats.length || categoryLocked}
+          >
             <SelectTrigger>
-              <SelectValue placeholder="Choose category" />
+              <SelectValue placeholder={cats.length ? "Choose category" : "No categories yet"} />
             </SelectTrigger>
 
             <SelectContent>
@@ -101,17 +110,26 @@ export function ProductForm({
             </SelectContent>
           </Select>
 
-          {currentCat &&
-            (anyExtra ? (
-              <div className="mt-2 text-xs text-primary bg-primary/5 rounded px-2 py-1 inline-flex items-center gap-1">
-                <Sparkles className="h-3 w-3" />
-                {labels.categoryTemplate} "{currentCat.name}"
-              </div>
-            ) : (
-              <div className="mt-2 text-xs text-muted-foreground italic">
-                "{currentCat.name}" {labels.standardFields}
-              </div>
-            ))}
+          {categoryLocked && (
+            <p className="mt-2 text-xs text-danger">
+              The category can't be changed while this item has {lockedWhat}.
+              Remove all {lockedWhat} first, then pick a different category.
+            </p>
+          )}
+
+          {!cats.length && (
+            <p className="mt-2 text-xs text-danger">
+              There are no categories to choose from. Add a category first, then
+              come back to change this one.
+            </p>
+          )}
+
+          {cats.length > 0 && f.categoryId && !currentCat && (
+            <p className="mt-2 text-xs text-danger">
+              This item's current category no longer exists. Pick a new one from
+              the list.
+            </p>
+          )}
         </div>
 
         {/* =================================================
@@ -194,6 +212,32 @@ export function ProductForm({
             />
           </div>
         </div>
+
+        {/* =================================================
+              VARIANTS
+          ================================================= */}
+
+        {schema.showVariants && (
+          <VariantsSection
+            combinationPricingSelected={combinationPricingSelected}
+            labels={labels}
+            f={f}
+            updateVariantOption={updateVariantOption}
+            setF={setF}
+            matrixUndoSnapshot={matrixUndoSnapshot}
+            undoGeneratePriceMatrix={undoGeneratePriceMatrix}
+            generatePriceMatrix={generatePriceMatrix}
+            updateVariantCombination={updateVariantCombination}
+          />
+        )}
+
+        {/* =================================================
+              ADDONS
+          ================================================= */}
+
+        {schema.showAddons && (
+          <AddonsSection labels={labels} f={f} updateAddon={updateAddon} />
+        )}
 
         {/* =================================================
               STOCK (retail only)
@@ -308,8 +352,16 @@ export function ProductForm({
           ================================================= */}
 
         {!salonMode && schema.showCakeMessage && (
-          <div className="grid grid-cols-1 gap-2">
-            <label className="flex items-center gap-3 border rounded-lg p-3 cursor-pointer hover:bg-neutral-50">
+          <div>
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-medium">Custom message</div>
+
+                <div className="text-xs text-muted-foreground">
+                  {productMessage.label}
+                </div>
+              </div>
+
               <Switch
                 checked={f.allowCakeMessage}
                 onCheckedChange={(v) =>
@@ -319,42 +371,8 @@ export function ProductForm({
                   })
                 }
               />
-
-              <div>
-                <div className="text-sm font-medium">Custom message</div>
-
-                <div className="text-xs text-muted-foreground">
-                  {productMessage.label}
-                </div>
-              </div>
             </label>
           </div>
-        )}
-
-        {/* =================================================
-              VARIANTS
-          ================================================= */}
-
-        {schema.showVariants && (
-          <VariantsSection
-            combinationPricingSelected={combinationPricingSelected}
-            labels={labels}
-            f={f}
-            updateVariantOption={updateVariantOption}
-            setF={setF}
-            matrixUndoSnapshot={matrixUndoSnapshot}
-            undoGeneratePriceMatrix={undoGeneratePriceMatrix}
-            generatePriceMatrix={generatePriceMatrix}
-            updateVariantCombination={updateVariantCombination}
-          />
-        )}
-
-        {/* =================================================
-              ADDONS
-          ================================================= */}
-
-        {schema.showAddons && (
-          <AddonsSection labels={labels} f={f} updateAddon={updateAddon} />
         )}
 
         {/* =================================================
@@ -365,10 +383,10 @@ export function ProductForm({
           ================================================= */}
 
         {productLabel.enabled && (
-          <div>
-            <Label>{productLabel.title}</Label>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="text-sm font-medium">{productLabel.title}</div>
 
-            <div className="mt-2 flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {[
                 ...productLabel.options,
                 ...(productLabel.third ? [productLabel.third] : []),
@@ -394,7 +412,7 @@ export function ProductForm({
             </div>
 
             {productLabel.kind === "gender" && (
-              <p className="mt-1.5 text-xs text-muted-foreground">
+              <p className="w-full text-xs text-muted-foreground">
                 Choose who this item is for, or keep it Unisex to show it to
                 everyone.
               </p>
@@ -406,7 +424,9 @@ export function ProductForm({
               AVAILABLE
           ================================================= */}
 
-        <div className="flex items-center gap-3">
+        <label className="flex cursor-pointer items-center justify-between gap-3">
+          <div className="text-sm font-medium">{labels.availableLabel}</div>
+
           <Switch
             checked={f.available}
             onCheckedChange={(v) =>
@@ -416,9 +436,7 @@ export function ProductForm({
               })
             }
           />
-
-          <Label>{labels.availableLabel}</Label>
-        </div>
+        </label>
       </div>
     </Modal>
   );

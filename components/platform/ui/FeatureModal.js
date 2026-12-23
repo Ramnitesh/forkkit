@@ -84,6 +84,7 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
           : `Key: ${feature.key}`
       }
       onSave={() => handleSubmit()}
+      requireChanges={!isNew}
       saving={saving}
       saveLabel="Save Changes"
     >

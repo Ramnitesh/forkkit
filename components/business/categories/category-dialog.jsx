@@ -34,6 +34,7 @@ export default function CategoryDialog({
         </span>
       }
       onSave={save}
+      requireChanges={Boolean(editing)}
       saving={saving}
       saveLabel={editing ? labels.saveEdit : labels.saveNew}
       bodyClassName="space-y-5"

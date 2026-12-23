@@ -138,15 +138,6 @@ export function getVariantEditing({
 
   const schema = schemaFor(currentCat);
 
-  /*
-   * Cake message is never considered
-   * an extra for salon.
-   */
-  const anyExtra =
-    schema.showVariants ||
-    schema.showAddons ||
-    (!salonMode && schema.showCakeMessage);
-
   const existingImageCount = getExistingImageCount();
 
   const totalImageCount = existingImageCount + pendingImageFiles.length;
@@ -159,7 +150,6 @@ export function getVariantEditing({
     updateAddon,
     currentCat,
     schema,
-    anyExtra,
     existingImageCount,
     totalImageCount,
   };

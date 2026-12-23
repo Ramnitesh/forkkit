@@ -164,6 +164,7 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
           : "Create a new plan for Indocia businesses."
       }
       onSave={save}
+      requireChanges={Boolean(editing)}
       saving={saving}
       saveLabel={editing ? "Save Changes" : "Create Plan"}
     >

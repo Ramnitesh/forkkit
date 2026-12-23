@@ -564,6 +564,7 @@ export default function BusinessInventoryPage() {
           maxWidth="max-w-sm"
           title="Edit item"
           onSave={saveEdit}
+          requireChanges
           saving={savingEdit}
           saveLabel="Save Changes"
           bodyClassName="space-y-3"

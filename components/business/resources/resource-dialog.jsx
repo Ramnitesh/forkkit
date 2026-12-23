@@ -37,6 +37,7 @@ export function ResourceDialog({
       maxWidth="max-w-sm"
       title={editing ? "Edit resource" : "Add resource"}
       onSave={saveResource}
+      requireChanges={Boolean(editing)}
       saving={adding}
       saveLabel={editing ? "Save Changes" : "Add"}
       bodyClassName="space-y-3"

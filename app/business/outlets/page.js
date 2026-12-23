@@ -357,6 +357,7 @@ export default function BusinessOutletsPage() {
           maxWidth="max-w-sm"
           onClose={() => setEditing(null)}
           onSave={saveEdit}
+          requireChanges
           saving={savingEdit}
           saveLabel="Save"
         >

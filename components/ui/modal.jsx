@@ -22,6 +22,25 @@ const sheetWidth = (maxWidth = "") =>
     .map((name) => (name.includes(":") ? name : `sm:${name}`))
     .join(" ");
 
+/* A string that changes whenever a field's value, a toggle, or the set of rows changes. */
+function snapshotBody(root) {
+  const parts = [String(root.getElementsByTagName("*").length)];
+
+  root
+    .querySelectorAll('input,textarea,select,[role="switch"],[role="checkbox"],[role="radio"],[role="combobox"]')
+    .forEach((el) => {
+      if (el.type === "file") {
+        parts.push(Array.from(el.files || [], (file) => file.name).join(","));
+      } else if (el.matches("input,textarea,select")) {
+        parts.push(`${el.value}|${el.checked ? 1 : 0}`);
+      } else {
+        parts.push(`${el.getAttribute("aria-checked") || el.getAttribute("data-state") || ""}|${el.textContent}`);
+      }
+    });
+
+  return parts.join("\u0001");
+}
+
 export default function Modal({
   open = true,
   onClose,
@@ -48,6 +67,8 @@ export default function Modal({
   saveLabel = "Save Changes",
   cancelLabel = "Cancel",
   saveDisabled = false,
+  /* Edit forms: keep Save disabled until something in the body differs from how it opened. */
+  requireChanges = false,
   saveType = "button",
   formId,
 }) {
@@ -72,6 +93,51 @@ export default function Modal({
     },
     [closeDisabled, closeOnBackdrop, onClose],
   );
+
+  /* The body renders inside a portal after the first pass, so track the node in state. */
+  const [bodyNode, setBodyNode] = React.useState(null);
+  const [changed, setChanged] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!open || !requireChanges) {
+      setChanged(false);
+      return undefined;
+    }
+
+    const node = bodyNode;
+    if (!node) return undefined;
+
+    let baseline = null;
+    let frame = 0;
+
+    const check = () => {
+      frame = 0;
+      if (baseline === null) return;
+      setChanged(snapshotBody(node) !== baseline);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+
+    /* Let the form fill itself before taking the "unchanged" picture. */
+    const timer = setTimeout(() => {
+      baseline = snapshotBody(node);
+      setChanged(false);
+    }, 200);
+
+    const observer = new MutationObserver(schedule);
+    observer.observe(node, { subtree: true, childList: true, attributes: true, characterData: true });
+    node.addEventListener("input", schedule, true);
+    node.addEventListener("change", schedule, true);
+
+    return () => {
+      clearTimeout(timer);
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+      node.removeEventListener("input", schedule, true);
+      node.removeEventListener("change", schedule, true);
+    };
+  }, [open, requireChanges, bodyNode]);
 
   const savePendingRef = React.useRef(false);
   const [savePending, setSavePending] = React.useState(false);
@@ -144,7 +210,8 @@ export default function Modal({
         type={saveType}
         form={formId}
         onClick={handleSave}
-        disabled={isSaving || saveDisabled || (!onSave && saveType === "button")}
+        title={requireChanges && !changed ? "No changes to save" : undefined}
+        disabled={isSaving || saveDisabled || (requireChanges && !changed) || (!onSave && saveType === "button")}
         className="h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isSaving ? "Saving..." : saveLabel}
@@ -227,6 +294,7 @@ export default function Modal({
 
           {/* Scrollable body. */}
           <div
+            ref={setBodyNode}
             className={cn(
               "min-h-0 flex-auto overflow-y-auto overscroll-contain px-5 py-5 [-ms-overflow-style:none] [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden",
               bodyClassName,

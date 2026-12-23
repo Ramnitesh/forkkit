@@ -318,7 +318,6 @@ function ProductsInner() {
     updateAddon,
     currentCat,
     schema,
-    anyExtra,
     existingImageCount,
     totalImageCount,
   } = form;
@@ -326,6 +325,17 @@ function ProductsInner() {
   /* =========================================================
      RENDER
   ========================================================= */
+
+  const catalogActionProps = {
+    salonMode,
+    hasProductBarcode,
+    setPrintMenuOpen,
+    printMenuOpen,
+    openLabelCustomizer,
+    setLabelCustomizerOpen,
+    openBulkStock,
+    openImport: () => setImportOpen(true),
+  };
 
   return (
     <div className="w-full">
@@ -341,8 +351,12 @@ function ProductsInner() {
       />
 
       {salonMode ? (
-        <div className="mb-2 grid grid-cols-3 gap-2 sm:mb-3 sm:gap-3 lg:grid-cols-6">
-          <AddedStat countLabel={productCountLabel} itemsLabel={labels.items} />
+        /* Salon: the one stat card and the one Import button share a line. */
+        <div className="mb-4 flex items-stretch justify-between gap-3 sm:mb-5">
+          <div className="w-1/2 max-w-[11rem] sm:w-44">
+            <AddedStat countLabel={productCountLabel} itemsLabel={labels.items} />
+          </div>
+          <CatalogActions inline {...catalogActionProps} />
         </div>
       ) : (
         <StockStats
@@ -375,16 +389,7 @@ function ProductsInner() {
         />
       )}
 
-      <CatalogActions
-        salonMode={salonMode}
-        hasProductBarcode={hasProductBarcode}
-        setPrintMenuOpen={setPrintMenuOpen}
-        printMenuOpen={printMenuOpen}
-        openLabelCustomizer={openLabelCustomizer}
-        setLabelCustomizerOpen={setLabelCustomizerOpen}
-        openBulkStock={openBulkStock}
-        openImport={() => setImportOpen(true)}
-      />
+      {!salonMode && <CatalogActions {...catalogActionProps} />}
 
       <ImportDialog
         open={importOpen}
@@ -443,6 +448,7 @@ function ProductsInner() {
           loading={loading}
           t={t}
           labels={labels}
+          productLabel={productLabel}
           q={q}
           stockFilter={stockFilter}
           barcodeFilter={barcodeFilter}
@@ -538,7 +544,6 @@ function ProductsInner() {
         onCategoryChange={onCategoryChange}
         cats={cats}
         currentCat={currentCat}
-        anyExtra={anyExtra}
         setF={setF}
         stockMode={stockMode}
         schema={schema}

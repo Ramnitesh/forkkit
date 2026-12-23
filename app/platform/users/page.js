@@ -139,6 +139,7 @@ export default function PlatformUsersPage() {
           description={editing.tenantName ? `Store: ${editing.tenantName}` : "Platform account"}
           onClose={() => !saving && setEditing(null)}
           onSave={saveUser}
+          requireChanges
           saving={saving}
           saveLabel="Save"
         >

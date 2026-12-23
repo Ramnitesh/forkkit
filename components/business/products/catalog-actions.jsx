@@ -12,10 +12,11 @@ export function CatalogActions({
   setLabelCustomizerOpen,
   openBulkStock,
   openImport,
+  inline = false,
 }) {
   return (
-    <div className="mb-4 flex justify-end sm:mb-5">
-      <div className="relative flex w-full items-center gap-2 sm:static sm:w-auto sm:flex-wrap">
+    <div className={inline ? "flex items-center" : "mb-4 flex justify-end sm:mb-5"}>
+      <div className={`relative flex items-center gap-2 sm:static sm:flex-wrap ${inline ? "" : "w-full sm:w-auto"}`}>
         <Button
           type="button"
           variant="outline"

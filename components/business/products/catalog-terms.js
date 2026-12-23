@@ -37,10 +37,6 @@ export function getCatalogTerms({ salonMode, t, items }) {
 
         availableLabel: "Available for booking",
 
-        categoryTemplate: "Fields below come from the service category",
-
-        standardFields: "Only standard service fields are shown.",
-
         badgesPlaceholder: "Popular, New, Premium...",
 
         customMessage: "Customer message",
@@ -85,10 +81,6 @@ export function getCatalogTerms({ salonMode, t, items }) {
         descriptionPlaceholder: "Short mouth-watering description...",
 
         availableLabel: "Available for order",
-
-        categoryTemplate: "Fields below come from the category template",
-
-        standardFields: "Only standard fields are shown.",
 
         badgesPlaceholder: "Bestseller, New, Popular...",
 

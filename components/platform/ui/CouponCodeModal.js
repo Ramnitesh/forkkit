@@ -146,6 +146,7 @@ export default function CouponCodeModal({
           : "Details of this coupon code and how it has been used."
       }
       onSave={save}
+      requireChanges={Boolean(editing)}
       onCancel={() => (mode === "edit" ? onClose?.() : setEditing(false))}
       saving={saving}
       saveLabel="Save Changes"

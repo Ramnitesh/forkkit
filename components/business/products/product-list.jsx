@@ -18,6 +18,7 @@ export function ProductList({
   loading,
   t,
   labels,
+  productLabel,
   q,
   stockFilter,
   barcodeFilter,
@@ -66,8 +67,19 @@ export function ProductList({
     onDelete: del,
   };
 
+  /* Diet (food) or Gender (salon, clinic...) per the business's label setting. */
+  const labelOptions = productLabel?.enabled
+    ? [...productLabel.options, ...(productLabel.third ? [productLabel.third] : [])]
+    : [];
+  const labelOf = (product) => {
+    const fallback = productLabel?.kind === "gender" ? "unisex" : "veg";
+    const value = product.diet || fallback;
+    return labelOptions.find((o) => o.value === value)?.label || value;
+  };
+
   const columns = [
     { key: "product", header: salonMode ? "Service" : "Product", cell: (product) => <ProductIdentity product={product} {...identity} /> },
+    ...(productLabel?.enabled ? [{ key: "label", header: productLabel.title, cell: (product) => <span className="text-sm text-muted-foreground">{labelOf(product)}</span> }] : []),
     ...(stockMode ? [{ key: "stock", header: "Stock", cell: (product) => <ProductStock product={product} stockMode={stockMode} /> }] : []),
     { key: "price", header: "Price", className: "text-right", cell: (product) => <ProductPrice product={product} /> },
     { key: "actions", header: "Actions", className: "text-right" },
