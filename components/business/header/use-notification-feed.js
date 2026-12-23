@@ -11,6 +11,7 @@ import NotificationToast from "./notification-toast";
 import { isForAnotherUser, isOwnAction } from "@/lib/messaging/notification-actor";
 import { toastStyles } from "./toast-styles";
 import { usePushRefresh } from "@/components/common/use-push-refresh";
+import { createReconnector } from "@/lib/core/stream-reconnect";
 
 export default function useNotificationFeed({
   canViewNotifications,
@@ -222,8 +223,8 @@ export default function useNotificationFeed({
     if (!canViewNotifications) return undefined;
 
     const controller = new AbortController();
-    let retryTimer = null;
     let attempt = 0;
+    const reconnector = createReconnector(() => connect());
 
     const connect = async () => {
       const token = localStorage.getItem("indocia-token");
@@ -237,8 +238,11 @@ export default function useNotificationFeed({
           signal: controller.signal,
         });
 
+        // An expired or invalid session will not recover by retrying.
+        if (res.status === 401 || res.status === 403) return;
         if (!res.ok || !res.body) throw new Error("stream refused");
 
+        reconnector.reset();
         if (attempt > 0) loadRef.current();
         attempt = 1;
 
@@ -263,7 +267,7 @@ export default function useNotificationFeed({
 
       if (!controller.signal.aborted) {
         attempt = Math.max(attempt, 1);
-        retryTimer = setTimeout(connect, 5000);
+        reconnector.schedule();
       }
     };
 
@@ -271,7 +275,7 @@ export default function useNotificationFeed({
 
     return () => {
       controller.abort();
-      clearTimeout(retryTimer);
+      reconnector.cancel();
     };
   }, [canViewNotifications]);
 

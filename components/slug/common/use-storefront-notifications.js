@@ -9,6 +9,7 @@ import { customerAuthHeaders } from "@/lib/auth/customer-session";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getTenantUrl } from "@/lib/business/navigation";
 import { usePushRefresh } from "@/components/common/use-push-refresh";
+import { createReconnector } from "@/lib/core/stream-reconnect";
 
 function applicationServerKeyBytes(value) {
   const padded = value + "=".repeat((4 - (value.length % 4)) % 4);
@@ -208,8 +209,8 @@ export function useStorefrontNotifications({ slug, session }) {
     if (!session?.token) return undefined;
 
     const controller = new AbortController();
-    let retryTimer = null;
     let reconnected = false;
+    const reconnector = createReconnector(() => connect());
 
     const connect = async () => {
       try {
@@ -221,8 +222,11 @@ export function useStorefrontNotifications({ slug, session }) {
           signal: controller.signal,
         });
 
+        // An expired or invalid session will not recover by retrying.
+        if (res.status === 401 || res.status === 403) return;
         if (!res.ok || !res.body) throw new Error("stream refused");
 
+        reconnector.reset();
         if (reconnected) loadRef.current();
         reconnected = true;
 
@@ -247,7 +251,7 @@ export function useStorefrontNotifications({ slug, session }) {
 
       if (!controller.signal.aborted) {
         reconnected = true;
-        retryTimer = setTimeout(connect, 5000);
+        reconnector.schedule();
       }
     };
 
@@ -255,7 +259,7 @@ export function useStorefrontNotifications({ slug, session }) {
 
     return () => {
       controller.abort();
-      clearTimeout(retryTimer);
+      reconnector.cancel();
     };
   }, [session?.token, slug]);
 
