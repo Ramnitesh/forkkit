@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { INDUSTRY_POST_CONTENT } from "./content-industries.jsx";
+
 /*
  * Blog post bodies keyed by slug (see lib/marketing/blog/index.js for metadata).
  * Server components - plain Tailwind, no client JS required.
@@ -393,8 +395,8 @@ const QrCodesForShops = () => (
     </P>
     <P>
       Start with your{" "}
-      <Link href="/local-shop" className="font-semibold text-primary hover:text-primary/80">
-        local shop storefront
+      <Link href="/medical-shop" className="font-semibold text-primary hover:text-primary/80">
+        medical shop storefront
       </Link>
       .
     </P>
@@ -525,7 +527,144 @@ const PetGroomingBookingSystem = () => (
   </div>
 );
 
+const MedicalShopOnlineOrdering = () => (
+  <div className="space-y-4">
+    <P>
+      Walk past any neighbourhood chemist and you will see the same thing:
+      a phone buzzing with WhatsApp photos of prescriptions, voice notes
+      reading out medicine names, and a counter assistant typing "which
+      strength?" for the fifth time that hour. Customers already prefer
+      WhatsApp. What is missing is structure.
+    </P>
+    <H2>Give customers one link instead of a message maze</H2>
+    <P>
+      A storefront link lets a customer search your health and wellness
+      products, add them to a cart, enter their address and send the order
+      to your WhatsApp in one clean message. For items that need a
+      prescription, the customer can attach it to the order and your
+      pharmacist checks it before confirming.
+    </P>
+    <UL
+      items={[
+        "Everyday items first: vitamins, first aid, baby care, personal care and devices",
+        "Clear pack sizes and prices so nobody has to ask",
+        "A note on every prescription-only product that a valid prescription is required",
+        "Name, phone and delivery address captured with every order",
+      ]}
+    />
+    <H2>Stay inside the rules</H2>
+    <P>
+      Pharmacies work under licensing and prescription rules that differ by
+      state and country. An online ordering link does not change them: the
+      pharmacist still verifies prescriptions and decides what can be sold
+      and delivered. Check your local requirements, and use the link to
+      collect orders - not to bypass your own checks.
+    </P>
+    <H2>Confirm like a pharmacist, not a call centre</H2>
+    <P>
+      When an order arrives complete, your reply is short: availability,
+      total, delivery time. Substitutions and questions stay human - a
+      pharmacist suggesting an alternative is a service customers value.
+    </P>
+    <P>
+      Start with the{" "}
+      <Link href="/medical-shop" className="font-semibold text-primary hover:text-primary/80">
+        medical shop storefront
+      </Link>{" "}
+      and add your products in an afternoon.
+    </P>
+  </div>
+);
+
+const MedicalShopHomeDelivery = () => (
+  <div className="space-y-4">
+    <P>
+      For a medical shop, delivery is not a luxury. Elderly customers,
+      people with long-term conditions and new parents often cannot step
+      out, and they will stay loyal to the shop that makes it easy. You do
+      not need a delivery app to do this well.
+    </P>
+    <H2>Decide your delivery promise</H2>
+    <UL
+      items={[
+        "The areas or distance you cover, stated on your storefront",
+        "Delivery timings: for example same day for orders before 4 PM",
+        "A minimum order value or a small delivery fee",
+        "Who delivers - a staff member you trust, or a local rider",
+      ]}
+    />
+    <H2>Collect everything on the first order</H2>
+    <P>
+      Address, landmark, phone number and preferred time should be part of
+      the order itself. The second order from the same customer should not
+      ask for any of it again - saved customer details turn a repeat
+      delivery into a two-tap job.
+    </P>
+    <H2>Keep the human touch</H2>
+    <P>
+      A WhatsApp message when the order leaves the shop - "your order is on
+      the way, arriving in about 30 minutes" - does more for trust than any
+      app notification. Customers are often anxious when waiting for
+      medicines; clear updates calm that.
+    </P>
+    <H2>Handle sensitive items with care</H2>
+    <P>
+      Deliver in plain, sealed packaging, confirm the recipient on handover
+      and follow the rules for prescription items in your area. Customers
+      notice discretion.
+    </P>
+    <P>
+      The{" "}
+      <Link href="/whatsapp-ordering" className="font-semibold text-primary hover:text-primary/80">
+        WhatsApp ordering flow
+      </Link>{" "}
+      shows how an order reaches your phone ready to dispatch.
+    </P>
+  </div>
+);
+
+const MedicalShopRefillRemindersLoyalty = () => (
+  <div className="space-y-4">
+    <P>
+      A medical shop's best customer is the one who needs the same items
+      every month. Blood pressure strips, supplements, baby formula - a
+      regular customer is worth far more than a one-time visitor, and they
+      are easy to lose to a shop that simply remembers them.
+    </P>
+    <H2>Remember what regulars buy</H2>
+    <P>
+      When every order is stored against the customer, you can see what
+      they bought last time in seconds. Re-ordering becomes "same as last
+      month?" instead of starting from scratch.
+    </P>
+    <H2>Send refill nudges</H2>
+    <P>
+      If a customer bought a 30-day pack, a friendly WhatsApp message on
+      day 26 - "your monthly order is due, shall we send the same?" -
+      brings the order back before they think of shopping elsewhere. Keep
+      it a helpful reminder, never a push to buy more than they need.
+    </P>
+    <H2>Reward loyalty without discounting medicines</H2>
+    <UL
+      items={[
+        "Wallet credit or points on health and personal-care items, where margins allow",
+        "Referral rewards when a regular brings a neighbour",
+        "Free delivery for regular customers above a set order value",
+        "Birthday or festival greetings that cost nothing but build warmth",
+      ]}
+    />
+    <P>
+      Set up a{" "}
+      <Link href="/loyalty-wallet" className="font-semibold text-primary hover:text-primary/80">
+        loyalty wallet
+      </Link>{" "}
+      and let your regulars see their balance on your storefront.
+    </P>
+  </div>
+);
+
 export const POST_CONTENT = {
+  ...INDUSTRY_POST_CONTENT,
   "whatsapp-ordering-for-bakeries": WhatsAppOrderingForBakeries,
   "restaurant-online-ordering-guide": RestaurantOnlineOrderingGuide,
   "salon-appointment-booking-tips": SalonAppointmentBookingTips,
@@ -538,4 +677,7 @@ export const POST_CONTENT = {
   "loyalty-programs-for-local-businesses": LoyaltyProgramsForLocalBusinesses,
   "cloud-kitchen-direct-orders": CloudKitchenDirectOrders,
   "pet-grooming-booking-system": PetGroomingBookingSystem,
+  "medical-shop-online-ordering": MedicalShopOnlineOrdering,
+  "medical-shop-home-delivery": MedicalShopHomeDelivery,
+  "medical-shop-refill-reminders-loyalty": MedicalShopRefillRemindersLoyalty,
 };

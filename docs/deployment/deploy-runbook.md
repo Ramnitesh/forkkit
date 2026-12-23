@@ -28,7 +28,7 @@ Names and formats are in `.env.example`.
 | Cross-origin API use | `CORS_ORIGINS` | Cross-origin calls refused |
 | Slow-query log | `SLOW_QUERY_MS` (optional, default 1000, 0 off) | Default used |
 
-Never set `ALLOW_DEMO_SEED` in production.
+`npm run deploy:prepare` runs the migrations and then the demo seed, but the seed only runs when `ALLOW_DEMO_SEED=true`. Leave it `false` except for the deploy that needs to add demo data, then set it back. The seed adds only missing demo tenants, but it also creates `admin@indocia.in` and demo owners with the password `password123` if they are missing, so check those first.
 
 ## Deploy order
 

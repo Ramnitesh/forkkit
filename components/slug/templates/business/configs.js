@@ -74,6 +74,23 @@ export const BUSINESS_CONFIGS = {
     qualityText: "Professional beauty services to help you feel confident.",
   },
 
+  clinic: {
+    eyebrow: "Welcome to",
+    primaryAction: "Our Services",
+    primaryIcon: ArrowRight,
+    primaryPath: "/services",
+    secondaryAction: "Book Appointment",
+    secondaryIcon: CalendarDays,
+    secondaryPath: "/booking",
+    showcaseTitle: "Consultations",
+    showcaseSubtitle: "Caring for you and your family",
+    categoryTitle: "Our Services",
+    categorySubtitle: "Consultations and checkups",
+    bookingLabel: "Book a doctor appointment",
+    bookingText: "Choose a convenient time and our team will confirm it.",
+    qualityText: "Experienced doctors and a caring clinic team.",
+  },
+
   pet_grooming: {
     eyebrow: "Welcome to",
     primaryAction: "Our Services",

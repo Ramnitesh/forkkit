@@ -55,6 +55,15 @@ export const bookingConfigs = {
     showAddress: false,
   },
 
+  clinic: {
+    title: "Book a Doctor Appointment",
+    subtitle: "Choose a convenient time to see the doctor",
+    bookingType: "appointment",
+    guestsLabel: "People",
+    showGuests: false,
+    showAddress: false,
+  },
+
   pet_grooming: {
     title: "Book an Appointment",
     subtitle: "Choose a convenient time for your appointment",

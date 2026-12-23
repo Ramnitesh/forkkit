@@ -23,7 +23,7 @@
     "verify:closeout": "node scripts/verify/verify-closeout.mjs",
     "verify:live-gate": "node scripts/verify/verify-live-gate.mjs",
     "seed": "node lib/seed/seed.js",
-    "deploy:prepare": "npm run migrate -- up"
+    "deploy:prepare": "npm run migrate -- up && node lib/seed/seed.js --if-enabled"
   },
   "dependencies": {
     "@hexatech-dev/shared": "git+https://github.com/hexatech-dev/hexatech-shared.git#v0.10.0",

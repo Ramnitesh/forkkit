@@ -71,7 +71,7 @@ const KINDS = {
     },
   },
   beauty: {
-    types: ["salon", "spa", "pet_grooming"],
+    types: ["salon", "spa", "pet_grooming", "clinic"],
     keys: ["storefront", "catalog", "bookings", "pos"],
     copy: {
       catalog: ["Services", "Your service menu with prices"],

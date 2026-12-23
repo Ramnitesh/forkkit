@@ -58,6 +58,7 @@ const INDUSTRY_LAYOUTS = {
   florist: "retail",
   boutique: "retail",
   "local-shop": "retail",
+  "medical-shop": "retail",
   "gift-shop": "retail",
   "home-decor": "retail",
   stationery: "retail",
@@ -73,6 +74,7 @@ const INDUSTRY_LAYOUTS = {
   "pet-grooming": "salon",
   gym: "salon",
   pet_grooming: "salon",
+  clinic: "salon",
 
   /* Spaces & Accommodation */
   hotel: "hotel",
@@ -125,7 +127,7 @@ export function getStorefrontTemplate({ template, industry, premiumStorefront } 
     "ice_cream",
     "fresh_market",
   ];
-  const beautyTemplates = ["salon", "spa", "gym", "pet_grooming"];
+  const beautyTemplates = ["salon", "spa", "gym", "pet_grooming", "clinic"];
 
   if (premiumStorefront !== true) {
     return {
