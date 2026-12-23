@@ -318,6 +318,7 @@ export default function ClassicTemplate({
 
       {/* Search and filters */}
       <SearchFilters
+        accentColor={t.accentColor || primaryColor}
         q={q}
         setQ={setQ}
         activeCat={activeCat}

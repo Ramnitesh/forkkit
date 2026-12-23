@@ -56,12 +56,12 @@ export default function StorefrontCartBar({ slug, hidden = false }) {
            * margins beside the pill never swallow a tap on the page below;
            * the pill itself re-enables them.
            */
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-[45] px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-[45] px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 md:px-6"
         >
           <Link
             href={getTenantUrl(slug, "/cart")}
             aria-label={`View cart, ${count} ${count === 1 ? "item" : "items"}`}
-            className="pointer-events-auto mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl px-5 py-3 shadow-2xl transition active:scale-[0.99]"
+            className="pointer-events-auto mx-auto flex max-w-6xl items-center md:ml-auto md:mr-0 md:max-w-sm justify-between gap-3 rounded-2xl px-5 py-3 shadow-2xl transition active:scale-[0.99]"
             style={{ background: primary, color: foreground }}
           >
             <span className="flex items-center gap-2.5">

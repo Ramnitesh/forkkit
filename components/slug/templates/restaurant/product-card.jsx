@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { SquareDot } from "lucide-react";
+import { ChevronRight, SquareDot } from "lucide-react";
 import { getDiscountPercent, inr, useProductUrl } from "./restaurant-helpers";
 import ProductAction from "./product-action";
 
@@ -82,7 +82,7 @@ export default function RestaurantProductCard({
 
             {/* DIET */}
 
-            <span className="absolute left-2 top-2 rounded-lg bg-white/95 p-1 shadow-sm">
+            <span className="absolute left-2 top-2 flex rounded-md bg-white/95 p-0.5 shadow-sm">
               <SquareDot
                 className={`h-4 w-4 stroke-[4] ${diet === "nonveg" ? "text-red-500" : "text-green-500"}`}
               />
@@ -155,9 +155,10 @@ export default function RestaurantProductCard({
                 <Link href={productUrl(product, category.icon)}>
                   <Button
                     size="sm"
-                    className="h-8 shrink-0 rounded-lg px-3 text-[11px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    className="h-8 shrink-0 gap-0 rounded-lg px-3 text-[11px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     Customize
+                    <ChevronRight className="ml-1 h-3.5 w-3.5" />
                   </Button>
                 </Link>
               ) : (

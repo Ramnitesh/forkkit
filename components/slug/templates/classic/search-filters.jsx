@@ -23,6 +23,7 @@ export default function SearchFilters({
   isAccommodation,
   isSalon,
   primaryColor,
+  accentColor,
   readablePrimary,
   catalogCategories,
   categoryCounts,
@@ -105,8 +106,8 @@ export default function SearchFilters({
   return (
     <div
       ref={barRef}
-      className="sticky z-30 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur"
-      style={{ top: headerHeight }}
+      className="sticky z-30 border-b border-slate-200/80 shadow-sm"
+      style={{ top: headerHeight, backgroundColor: accentColor }}
     >
       <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2.5 sm:px-4">
         {/* The one search field */}
@@ -123,7 +124,7 @@ export default function SearchFilters({
                 ? "Search rooms, services and products..."
                 : "Search products and services..."
             }
-            className="h-10 rounded-xl border-slate-200 bg-slate-50 pl-9 pr-16 text-sm text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-slate-200"
+            className="h-10 rounded-xl border-slate-200 bg-white pl-9 pr-16 text-sm text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-slate-200"
           />
           {q && (
             <button

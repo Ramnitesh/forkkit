@@ -155,7 +155,7 @@ export default function CategorySections({
                             </span>
                           )}
                         {typeMode === "diet" && (
-                          <span className="absolute left-1.5 top-1.5 rounded-lg bg-white/95 p-1.5 shadow-sm">
+                          <span className="absolute left-1.5 top-1.5 flex rounded-md bg-white/95 p-0.5 shadow-sm">
                             <DietSymbol
                               diet={displayType}
                               title={
@@ -233,13 +233,13 @@ export default function CategorySections({
                             >
                               <Button
                                 size="sm"
-                                className="h-9 rounded-xl px-3 text-[11px] font-bold"
+                                className="h-9 gap-0 rounded-xl px-3 text-[11px] font-bold"
                                 style={{
                                   backgroundColor: primaryColor,
                                   color: readablePrimary,
                                 }}
                               >
-                                Customize{" "}
+                                Customize
                                 <ChevronRight className="ml-1 h-3.5 w-3.5" />
                               </Button>
                             </Link>
@@ -291,7 +291,7 @@ export default function CategorySections({
                               onClick={() =>
                                 quickAdd(product, category.icon)
                               }
-                              className="h-9 shrink-0 rounded-xl px-3 text-[11px] font-bold shadow-sm"
+                              className="h-9 shrink-0 gap-0 rounded-xl px-3 text-[11px] font-bold shadow-sm"
                               style={{
                                 backgroundColor: primaryColor,
                                 color: readablePrimary,

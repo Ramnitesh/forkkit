@@ -18,7 +18,9 @@ export default function MenuFilters({
   scrollToCat,
 }) {
   return (
-    <div className="sticky top-0 z-20 -mx-4 mb-6 border-y border-slate-200 bg-stone-50/95 px-4 py-3 backdrop-blur-md md:-mx-6 md:px-6">
+    <div className="sticky top-0 z-20 -mx-4 mb-6 border-y border-slate-200 px-4 py-3 md:-mx-6 md:px-6"
+      style={{ backgroundColor: t.accentColor || t.primaryColor }}
+    >
       <div className="flex items-center gap-2">
         {/* MOBILE CATEGORY */}
 

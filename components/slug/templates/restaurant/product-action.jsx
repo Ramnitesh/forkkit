@@ -64,7 +64,7 @@ export default function ProductAction({
   return (
     <Button
       size="sm"
-      className="h-8 shrink-0 rounded-lg px-3 text-[11px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+      className="h-8 shrink-0 gap-0 rounded-lg px-3 text-[11px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       onClick={() => quickAdd(product)}
       style={{
         backgroundColor: tenant.primaryColor,

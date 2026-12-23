@@ -236,15 +236,20 @@ export default function RestaurantTemplate({
 
         {/* SEARCH */}
 
-        <div className="mb-5 flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-          <Search className="ml-2 h-5 w-5 shrink-0 text-slate-400" />
+        <div
+          className="mb-5 flex items-center gap-2 rounded-2xl border border-slate-200 p-2 shadow-sm"
+          style={{ backgroundColor: t.accentColor || t.primaryColor }}
+        >
+          <div className="flex min-w-0 flex-1 items-center rounded-xl bg-white">
+            <Search className="ml-3 h-5 w-5 shrink-0 text-slate-400" />
 
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search dishes, drinks, desserts..."
-            className="border-0 shadow-none focus-visible:ring-0"
-          />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search dishes, drinks, desserts..."
+              className="border-0 bg-transparent shadow-none focus-visible:ring-0"
+            />
+          </div>
         </div>
 
         {/* FILTERS */}
