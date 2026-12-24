@@ -51,8 +51,9 @@ test("platform stores: search, sort, empty result and opening a store", async ({
   await page.goto("/platform/stores");
   await search.fill("no such store");
   await expect(page.getByRole("heading", { name: "No stores found" })).toBeVisible();
-  await search.fill("");
   await page.setViewportSize(PHONE);
+  /* Stores are listed newest first, ten to a page, and the other specs add stores of their own - so find this one by name. */
+  await search.fill("sunrise");
   await expect(page.getByRole("listitem").filter({ hasText: "Sunrise" })).toBeVisible();
 });
 
