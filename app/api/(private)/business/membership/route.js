@@ -524,6 +524,7 @@ export async function POST(request) {
         ).trim() || null;
 
       const paymentType = body.paymentType === "wallet" ? "wallet" : "manual";
+      const paymentMethod = String(body.paymentMethod || "");
 
       const groupId = body.groupId ? String(body.groupId) : null;
 
@@ -543,6 +544,7 @@ export async function POST(request) {
           customerId,
           planId,
           paymentType,
+          paymentMethod,
           amountPaid,
           createdBy: user.userId,
           groupId,
@@ -590,6 +592,7 @@ export async function POST(request) {
         membershipId: String(body.membershipId || ""),
         amount: body.amount,
         paymentType: body.paymentType === "wallet" ? "wallet" : "manual",
+        paymentMethod: String(body.paymentMethod || ""),
       });
 
       if (!result.ok) return err(result.error, 400);
@@ -846,6 +849,7 @@ export async function POST(request) {
         membershipId: String(body.membershipId || ""),
         amount: Math.max(0, Number(body.amount || 0)),
         paymentType: body.paymentType === "wallet" ? "wallet" : "manual",
+        paymentMethod: String(body.paymentMethod || ""),
         createdBy: user.userId,
       });
 

@@ -10,9 +10,9 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
-import { DATE_PRESETS, describeDateRange, dayStartIso, dayAfterEndIso } from "./date-range";
+import DateRangeFilter from "@/components/common/date-range-filter";
+import { DATE_PRESETS } from "./date-range";
 
 export function FilterToolbar({
   searchInput,
@@ -127,47 +127,11 @@ export function FilterToolbar({
           }
           contentClassName="max-h-[80vh] space-y-3 overflow-y-auto p-3"
         >
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Date range
-            </div>
-
-            <Select
-              value={dateCustomMode ? "custom" : activePreset}
-              onValueChange={(value) => {
-                if (value === "custom") {
-                  setDateCustomMode(true);
-                  setRangeDraft({
-                    from: dateFrom ? new Date(dateFrom) : undefined,
-                    to: dateTo ? new Date(dateTo) : undefined,
-                  });
-                } else {
-                  setDateCustomMode(false);
-                  setDatePreset(value);
-                }
-              }}
-            >
-              <SelectTrigger
-                className="h-10 w-full rounded-lg border-border bg-card text-sm"
-                aria-label="Date range"
-              >
-                <SelectValue />
-              </SelectTrigger>
-
-              <SelectContent>
-                {DATE_PRESETS.map((preset) => (
-                  <SelectItem key={preset.key} value={preset.key}>
-                    {preset.label}
-                  </SelectItem>
-                ))}
-                <SelectItem value="custom">Custom range</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <p className="text-[11px] text-muted-foreground">
-              {describeDateRange(dateFrom, dateTo)}
-            </p>
-          </div>
+          <DateRangeFilter
+            variant="select"
+            value={{ key: activePreset, from: dateFrom, to: dateTo }}
+            onChange={({ key, from, to }) => (key === "custom" ? setDateRange(from, to) : setDatePreset(key))}
+          />
 
           <div className="space-y-1.5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -194,32 +158,6 @@ export function FilterToolbar({
               </SelectContent>
             </Select>
           </div>
-
-          {(dateCustomMode || activePreset === "custom") && (
-            <div className="space-y-1.5 border-t pt-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Choose custom dates
-              </div>
-
-              <div className="overflow-auto">
-                <Calendar
-                  mode="range"
-                  numberOfMonths={1}
-                  selected={rangeDraft}
-                  onSelect={(range) => {
-                    setRangeDraft(range || {});
-
-                    if (range?.from && range?.to) {
-                      setDateRange(
-                        dayStartIso(range.from),
-                        dayAfterEndIso(range.to),
-                      );
-                    }
-                  }}
-                />
-              </div>
-            </div>
-          )}
 
           {hasActiveFilters && (
             <Button

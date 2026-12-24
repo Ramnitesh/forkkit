@@ -212,6 +212,28 @@ export function useCartActions({
     [resources, resourceAvailability, stageCart],
   );
 
+  /* Another line of the same item beside this one, so each can carry its own note, staff or price. */
+  const addNewLine = useCallback(
+    (id) => {
+      const current = cartRef.current || [];
+      const index = current.findIndex((item) => item.lineId === id);
+
+      if (index === -1 || current[index]._resource) return;
+
+      const source = current[index];
+      const copy = {
+        ...source,
+        lineId: `${String(source.lineId).split("~")[0]}~${Date.now().toString(36)}`,
+        qty: 1,
+        notes: "",
+        _editingNotes: false,
+      };
+
+      stageCart([...current.slice(0, index + 1), copy, ...current.slice(index + 1)]);
+    },
+    [stageCart],
+  );
+
   const changeProductQty = useCallback(
     (productId, qty) => {
       const line = (cartRef.current || []).find(
@@ -288,6 +310,7 @@ export function useCartActions({
   return {
     ensureDraft,
     changeQty,
+    addNewLine,
     changeProductQty,
     addProduct,
     addResource,

@@ -9,7 +9,7 @@ import { useClientPagination } from "@/components/common/use-client-pagination";
 import { formatMembershipDate, inr } from "../utils";
 
 const KIND = { enrol: "Paid on joining", due: "Due collected", topup: "Credit added", earlier: "Paid earlier" };
-const METHOD = { wallet: "Customer wallet", manual: "Cash / UPI" };
+const METHOD = { wallet: "Customer wallet", manual: "Cash / UPI", cash: "Cash", upi: "UPI", card: "Card" };
 const time = (value) => (value ? new Date(value).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "");
 
 export default function PaymentHistory({ usage }) {

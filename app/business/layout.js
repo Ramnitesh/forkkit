@@ -17,6 +17,7 @@ import {
   Users,
   Armchair,
   Boxes,
+  ChartColumn,
   Building2,
   Contact,
   UserRound,
@@ -98,7 +99,7 @@ function getBusinessPageName(pathname, tenant, user) {
     return isServiceTemplate(tenant?.template) ? "Appointments" : "Orders";
   }
   if (section === "team") {
-    return user?.role === "staff" ? "Attendance" : "Team & Staff";
+    return user?.role === "staff" ? "My earnings" : "Team & Staff";
   }
   if (section === "coupons") return "Referral Rewards";
   if (section === "customers" && nestedSegments.length > 0) {
@@ -796,7 +797,7 @@ export default function BusinessLayout({ children }) {
           {["owner", "manager", "staff", "super_admin"].includes(user?.role) &&
             hasModule("teams") && (
               <NavItem href="/business/team" icon={Users}>
-                {user?.role === "staff" ? "Attendance" : "Team & Staff"}
+                {user?.role === "staff" ? "My earnings" : "Team & Staff"}
               </NavItem>
             )}
           {/*
@@ -805,6 +806,11 @@ export default function BusinessLayout({ children }) {
            * too - billing is a destination, not a workflow step, so it
            * lives in the footer as its own banner right above Help.
            */}
+          {["owner", "manager", "super_admin"].includes(user?.role) && (
+            <NavItem href="/business/reports" icon={ChartColumn}>
+              Reports
+            </NavItem>
+          )}
           {/*
             Activity is deliberately NOT behind hasModule("customers").
             What the badge counts (logins, failed attempts, storefront

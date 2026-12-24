@@ -7,6 +7,9 @@ import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import { ATTENDANCE_OPTIONS, } from "@/components/business/team/constants";
 import { hoursBetween } from "@/components/business/team/helpers";
 
+import { useTenantStore } from "@/lib/business/tenant-store";
+import { shiftLabel } from "@/components/business/team/shift-label";
+
 export default function DailyLogCard({
   attendanceFor,
   member,
@@ -15,6 +18,7 @@ export default function DailyLogCard({
   markAttendance,
   openOverride,
 }) {
+  const businessHours = useTenantStore((state) => state.tenant?.businessHours);
   const a = attendanceFor(member.id);
 
   const todayShifts = shiftsFor(
@@ -51,13 +55,7 @@ export default function DailyLogCard({
 
             <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
               <Clock className="h-3 w-3" />
-              {todayShifts.length
-                ? todayShifts
-                    .map(
-                      (s) => `${s.startTime}–${s.endTime}`,
-                    )
-                    .join(", ")
-                : "No shift today"}
+              {shiftLabel(todayShifts, businessHours, new Date(`${date}T00:00:00`))}
             </div>
           </div>
         </div>

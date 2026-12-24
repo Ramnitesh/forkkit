@@ -56,7 +56,9 @@ export default function PaymentMethodGrid({
             <Link
               key={method.id}
               href={featureDetailsHref(help.featureKey)}
-              title={`See how ${help.label} helps`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`See how ${help.label} helps (opens in a new tab, your bill stays here)`}
               className="flex h-16 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-amber-300 bg-amber-50 text-[10px] font-semibold sm:text-[11px] text-amber-700 transition hover:border-amber-400 hover:bg-amber-100"
             >
               <span className="relative flex items-center justify-center">

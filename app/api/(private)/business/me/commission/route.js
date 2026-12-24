@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/core/mongodb";
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireAuth } from "@/api/_lib/auth";
+import { STAFF_LOGIN_ROLES } from "@/lib/auth/permissions";
 import { syncStaffOrders } from "@/lib/business/staff-commission";
 import { commissionBalance, commissionEntries } from "@/lib/business/staff-commission-ledger";
 import { loadMemberWork } from "@/lib/business/team-member-work";
@@ -9,12 +10,12 @@ import { teamWorkLabels } from "@/lib/business/team-member-details";
 /**
  * GET /api/business/me/commission
  *
- * The signed-in member's own commission: balance, rate and entries. Needs the
- * orders access the owner gave them on the Team page. The member is always the
- * one in the token; nothing in the request picks whose commission is read.
+ * The signed-in member's own commission: balance, rate and entries. Any team
+ * member can read their own earnings, with no page permission needed. The member is
+ * always the one in the token; nothing in the request picks whose is read.
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "orders", "read");
+  const { user, error } = await requireAuth(request, STAFF_LOGIN_ROLES);
   if (error) return error;
 
   try {

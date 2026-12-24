@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Wallet } from "lucide-react";
 
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
@@ -10,23 +9,25 @@ import Modal from "@/components/ui/modal";
 
 import { inr } from "../utils";
 import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
+import PaymentSourcePicker, { sourceFields } from "./payment-source-picker";
 
 /* Take a payment against what a member still owes on their plan. */
 export default function CollectDueDialog({ membership, busy, onCancel, onConfirm }) {
   const due = Number(membership?.due || 0);
   const [amount, setAmount] = useState(String(due));
   const walletEnabled = useWalletEnabled();
-  const [paymentType, setPaymentType] = useState("manual");
+  const [source, setSource] = useState("cash");
 
   const value = Number(amount);
-  const invalid = !Number.isFinite(value) || value <= 0 || value > due;
+  const invalid = !Number.isFinite(value) || value <= 0;
   const left = Math.max(0, due - (Number.isFinite(value) ? value : 0));
+  const extra = Math.max(0, (Number.isFinite(value) ? value : 0) - due);
   const name = membership?.customerName || membership?.customerPhone;
 
   async function submit(event) {
     event.preventDefault();
     if (invalid) return;
-    await onConfirm({ amount: value, paymentType: walletEnabled ? paymentType : "manual" });
+    await onConfirm({ amount: value, ...sourceFields(source, walletEnabled) });
   }
 
   return (
@@ -51,39 +52,18 @@ export default function CollectDueDialog({ membership, busy, onCancel, onConfirm
             id="collect-due-amount"
             type="number"
             min="0"
-            max={due}
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             className="mt-1"
           />
           {invalid ? (
-            <p className="mt-1 text-xs text-danger">Enter an amount up to {inr(due)}.</p>
+            <p className="mt-1 text-xs text-danger">Enter an amount greater than zero.</p>
           ) : (
-            <p className="mt-1 text-xs text-muted-foreground">{left > 0 ? `${inr(left)} will still be due` : "Clears the due"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{left > 0 ? `${inr(left)} will still be due` : extra > 0 ? `Clears the due, and ${inr(extra)} is added as extra credit` : "Clears the due"}</p>
           )}
         </div>
 
-{walletEnabled && (
-        <div>
-          <Label>Payment</Label>
-          <div className="mt-1 grid grid-cols-2 gap-2">
-            {[
-              ["manual", "Cash / UPI at counter"],
-              ["wallet", "From wallet"],
-            ].map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setPaymentType(key)}
-                className={`rounded-xl border px-3 py-2 text-sm font-medium ${paymentType === key ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
-              >
-                {key === "wallet" && <Wallet className="mr-1 inline h-3.5 w-3.5" />}
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-)}
+<PaymentSourcePicker value={source} onChange={setSource} />
       </AsyncSubmitForm>
     </Modal>
   );

@@ -13,6 +13,7 @@ export default function CartLine({
   item,
   messageLabel = "Message",
   onQtyChange,
+  onAddLine,
   onRemove,
   staffList = null,
   staffNames = null,
@@ -205,6 +206,20 @@ export default function CartLine({
                 disabled={disabled}
                 onChange={(staffId) => onNotes(item.lineId, { staffId })}
               />
+            )}
+
+            {onAddLine && !item._resource && (
+              <button
+                type="button"
+                onClick={() => onAddLine(item.lineId)}
+                disabled={disabled}
+                className="flex h-6 shrink-0 items-center gap-0.5 rounded-full border border-border bg-muted px-1.5 text-[10px] font-semibold text-muted-foreground transition hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Add as a new line"
+                title="Add as a new line"
+              >
+                <Plus className="h-3 w-3" />
+                Line
+              </button>
             )}
 
             <button

@@ -304,6 +304,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     draftRef,
     selectCustomer,
     clearCustomer,
+    customerChanged,
+    performNewOrder,
     deliveryAvailable,
     membershipTender,
     pricing,
@@ -313,6 +315,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     changeNotes,
     saveItemNote,
     changeQty,
+    addNewLine,
     changeProductQty,
     addProduct,
     addResource,
@@ -565,6 +568,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         billing={billing}
         setBilling={setBilling}
         changeQty={changeQty}
+        addNewLine={addNewLine}
         changeNotes={changeNotes}
         staffList={staffList}
         canAssignStaff={canAssignStaff}
@@ -573,6 +577,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         saveItemNote={saveItemNote}
         setCustomerOpen={setCustomerOpen}
         clearCustomer={clearCustomer}
+        customerChanged={customerChanged}
         setSplitPayments={setSplitPayments}
         setPaymentMode={setPaymentMode}
         setDiscountOpen={setDiscountOpen}
@@ -724,7 +729,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       <PaymentSuccessDialog
         open={successOpen}
-        onOpenChange={setSuccessOpen}
+        onOpenChange={(open) => {
+          setSuccessOpen(open);
+
+          /* Once the payment dialog is closed on a completed bill, the register is ready for the next one. */
+          if (!open && isCompletedDraft && !completedEditUnlocked) performNewOrder();
+        }}
         order={success}
         tenantSlug={tenant?.slug}
         invoiceMessage={resolvePaymentSettings(tenant).invoiceMessage}

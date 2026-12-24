@@ -194,7 +194,10 @@ export function useNewOrder({
   const handleNewOrder = useCallback(() => {
     if (charging) return;
 
-    if (cart.length || hasUnsavedChanges) {
+    /* A completed, locked bill has nothing left to lose: starting a new one never needs the warning. */
+    const settledAndLocked = isCompletedDraft && !completedEditUnlocked;
+
+    if (hasUnsavedChanges && !settledAndLocked) {
       setConfirmAction({
         title: "Leave without saving?",
         description:
@@ -210,7 +213,7 @@ export function useNewOrder({
     }
 
     beginNewPos();
-  }, [beginNewPos, cart.length, charging, hasUnsavedChanges]);
+  }, [beginNewPos, charging, hasUnsavedChanges, isCompletedDraft, completedEditUnlocked]);
 
   /*
    * Arriving via the header's "New POS" link: wait for bootstrap so the
@@ -224,6 +227,7 @@ export function useNewOrder({
 
   return {
     handleAssignStaff,
+    performNewOrder,
     assignedStaffName,
     scanBarcode,
     startNewPos,

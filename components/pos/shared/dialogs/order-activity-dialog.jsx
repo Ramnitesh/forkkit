@@ -3,17 +3,29 @@
 import { useEffect, useState } from "react";
 import { History, Loader2 } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { inr } from "@/components/pos/shared/pos-utils";
 import { formatDateTime } from "@/lib/utils";
 import { loadOrderEvents } from "@/lib/pos/api";
+import { useTenantStore } from "@/lib/business/tenant-store";
+import { recordCreatedLabel } from "@/lib/orders/record-labels";
+
+/* Older "Record created (pickup)" rows read as the record's own kind: an appointment for a service business. */
+function eventSummary(event, template) {
+  const legacy = /^Record created \((.+)\)/.exec(event.summary || "");
+
+  if (!legacy) return event.summary || "Order updated";
+
+  return event.summary.replace(legacy[0], recordCreatedLabel(template, legacy[1]));
+}
 
 export function OrderActivityDialog({ open, onOpenChange, orderId }) {
+  const template = useTenantStore((state) => state.tenant?.template);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -51,17 +63,17 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
   }, [open, orderId]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+        <SheetHeader className="shrink-0 border-b px-4 py-3 text-left">
+          <SheetTitle className="flex items-center gap-2">
             <History className="h-4 w-4" />
             Order activity
-          </DialogTitle>
-          <DialogDescription>
+          </SheetTitle>
+          <SheetDescription>
             Every recorded change on this order, newest first.
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
@@ -69,7 +81,7 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
             Loading activity…
           </div>
         ) : error ? (
-          <p className="rounded-lg border border-danger/20 bg-danger-surface px-3 py-2 text-xs text-danger">
+          <p className="m-4 rounded-lg border border-danger/20 bg-danger-surface px-3 py-2 text-xs text-danger">
             {error}
           </p>
         ) : events.length === 0 ? (
@@ -80,7 +92,7 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
             </p>
           </div>
         ) : (
-          <div className="max-h-[60vh] overflow-y-auto pr-1">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <ol className="relative ml-2 space-y-3 border-l border-border pl-4">
               {events.map((event) => {
                 const walletRefunded = Number(
@@ -108,7 +120,7 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
                     />
 
                     <p className="text-xs font-medium text-foreground">
-                      {event.summary || "Order updated"}
+                      {eventSummary(event, template)}
                     </p>
 
                     {event.eventType === "record_reset" &&
@@ -138,7 +150,7 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
             </ol>
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

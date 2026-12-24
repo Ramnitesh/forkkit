@@ -145,6 +145,7 @@ export default function useTeamMembers({ confirm }) {
       outletId: member.outletId || "",
       responsibility: member.responsibility || "",
       commissionRate: member.commissionRate ?? "",
+      managerCommissionRate: member.managerCommissionRate ?? "",
     });
 
     setEditPerms(
@@ -196,6 +197,9 @@ export default function useTeamMembers({ confirm }) {
           outletId: editForm.outletId || undefined,
           responsibility: editForm.responsibility.trim() || undefined,
           commissionRate: editForm.commissionRate === "" ? null : Number(editForm.commissionRate),
+          ...(editForm.role === "manager"
+            ? { managerCommissionRate: editForm.managerCommissionRate === "" ? null : Number(editForm.managerCommissionRate) }
+            : {}),
           permissions: editForm.role === "manager" ? [] : editPerms,
         }),
       });

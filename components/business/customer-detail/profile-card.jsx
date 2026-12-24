@@ -81,7 +81,7 @@ export function CustomerProfileCard({
             {customer.isActive === false ? "Inactive" : "Active"}
           </StatusBadge>
         }
-        actions={<RowActions actions={actions} showLabel />}
+        actions={<RowActions actions={actions} showLabel desktopAll />}
       />
     );
   }

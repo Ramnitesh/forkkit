@@ -15,7 +15,6 @@ import useAttendanceHistory from "@/components/business/team/use-attendance-hist
 import useSelfAttendance from "@/components/business/team/use-self-attendance";
 import useTeamSettings from "@/components/business/team/use-team-settings";
 import useNewMemberHeaderAction from "@/components/business/team/use-new-member-header-action";
-import { hasPermission } from "@/lib/auth/permissions";
 import CommissionTab from "@/components/business/team/commission-tab";
 import TeamTabs from "@/components/business/team/team-tabs";
 import MembersTab from "@/components/business/team/members-tab";
@@ -151,7 +150,7 @@ export default function BusinessTeamPage() {
 
         setTab(
           user.role === "staff"
-            ? "attendance"
+            ? "earnings"
             : ["owner", "super_admin"].includes(user.role)
               ? "members"
               : "shifts",
@@ -181,10 +180,10 @@ export default function BusinessTeamPage() {
       ? [{ id: "members", label: "Members & Roles", icon: Users }]
       : []),
     ...(isManager ? [{ id: "shifts", label: "Shifts", icon: Clock }] : []),
+    /* Everyone on the team can see their own earnings; it needs no page permission. Staff open on it. */
+    ...(role === "staff" ? [{ id: "earnings", label: "My earnings", icon: Percent }] : []),
     { id: "attendance", label: "Attendance", icon: UserCheck },
-    ...((role === "staff" || role === "manager") && hasPermission(me, "orders", "read")
-      ? [{ id: "earnings", label: "My earnings", icon: Percent }]
-      : []),
+    ...(role === "manager" ? [{ id: "earnings", label: "My earnings", icon: Percent }] : []),
     ...(isManager
       ? [{ id: "settings", label: "Settings", icon: Settings }]
       : []),

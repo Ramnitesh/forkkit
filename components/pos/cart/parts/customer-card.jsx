@@ -18,6 +18,7 @@ import { useState } from "react";
 import { inr } from "@/components/pos/shared/pos-utils";
 import { CustomerVisitsDialog } from "@/components/pos/shared/dialogs/customer-visits-dialog";
 import { formatSchedule } from "./cart-helpers";
+import { RenameCustomerDialog, WalletTopupDialog } from "./customer-quick-edit";
 
 const untilDate = (value) =>
   value
@@ -39,6 +40,7 @@ export default function CustomerCard({
   membershipFeatureEnabled = true,
   onPickCustomer,
   onClearCustomer,
+  onCustomerChanged,
   controlsDisabled,
 }) {
   /* Only what the customer actually has; the expand button shows only if there is any. */
@@ -48,8 +50,12 @@ export default function CustomerCard({
         (membershipFeatureEnabled && memberships.length > 0) ||
         Number(customer.outstandingAmount) > 0),
   );
-  const canExpand = hasCustomerDetails || hasAccountInfo;
+  /* A saved customer can always be topped up, even with an empty wallet. */
+  const canTopUp = Boolean(customer?.id && walletFeatureEnabled && onCustomerChanged);
+  const canExpand = hasCustomerDetails || hasAccountInfo || canTopUp;
   const [visitsOpen, setVisitsOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [topupOpen, setTopupOpen] = useState(false);
   const hasVisits = Boolean(customer?.id && Number(customer.visitsCount) > 0);
 
   return (
@@ -83,6 +89,19 @@ export default function CustomerCard({
                   {customer.name || "Customer"}
                 </p>
 
+                {customer.id && onCustomerChanged && (
+                  <button
+                    type="button"
+                    onClick={() => setRenameOpen(true)}
+                    disabled={controlsDisabled}
+                    className="shrink-0 text-muted-foreground transition hover:text-primary disabled:opacity-50"
+                    aria-label="Edit customer name"
+                    title="Edit customer name"
+                  >
+                    <PencilLine className="h-3 w-3" />
+                  </button>
+                )}
+
                 {customer.points !== undefined && (
                   <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
                     {Number(customer.points || 0)} pts
@@ -100,7 +119,10 @@ export default function CustomerCard({
             {canExpand && (
               <button
                 type="button"
-                onClick={() => setDetailsExpanded((prev) => !prev)}
+                onClick={() => {
+                  if (!detailsExpanded && canTopUp && !walletInfo) onCustomerChanged(customer.id);
+                  setDetailsExpanded((prev) => !prev);
+                }}
                 aria-label={
                   detailsExpanded ? "Hide details" : "Show details"
                 }
@@ -145,12 +167,20 @@ export default function CustomerCard({
 
         {canExpand && detailsExpanded && (
           <div className="mt-2 space-y-1.5 border-t border-primary/15 pt-2 text-[11px] leading-relaxed text-muted-foreground">
-            {customer.id && walletFeatureEnabled && Number(walletInfo?.balance) > 0 && (
+            {canTopUp && (
               <p className="flex items-center gap-2">
                 <Wallet className="h-3.5 w-3.5 shrink-0 text-primary" />
                 <span>
-                  Wallet <strong className="text-foreground">{inr(walletInfo.balance)}</strong>
+                  Wallet <strong className="text-foreground">{inr(walletInfo?.balance || 0)}</strong>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setTopupOpen(true)}
+                  disabled={controlsDisabled}
+                  className="ml-auto rounded-md border border-primary/30 px-1.5 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+                >
+                  + Add money
+                </button>
               </p>
             )}
 
@@ -202,6 +232,23 @@ export default function CustomerCard({
               </p>
             )}
           </div>
+        )}
+
+        {renameOpen && (
+          <RenameCustomerDialog
+            customer={customer}
+            onClose={() => setRenameOpen(false)}
+            onSaved={(patch) => onCustomerChanged(customer.id, patch)}
+          />
+        )}
+
+        {topupOpen && (
+          <WalletTopupDialog
+            customer={customer}
+            balance={walletInfo?.balance || 0}
+            onClose={() => setTopupOpen(false)}
+            onSaved={() => onCustomerChanged(customer.id, {}, { repick: true })}
+          />
         )}
 
         <CustomerVisitsDialog

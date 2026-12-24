@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { Loader2, History, } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import DateRangeFilter from "@/components/common/date-range-filter";
+import { customRange, rangeDays } from "@/components/business/orders/date-range";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
@@ -23,6 +26,7 @@ export default function AttendanceHistory({
   loadHistory,
   loadingHistory,
 }) {
+  const [rangeKey, setRangeKey] = useState("custom");
   const columns = [
     { key: "date", header: "Date", cell: (r) => r.date },
     {
@@ -57,23 +61,17 @@ export default function AttendanceHistory({
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
-        <FormField label="From">
-          <Input
-            type="date"
-            value={historyFrom}
-            onChange={(e) => setHistoryFrom(e.target.value)}
-            className="w-full sm:w-40"
-          />
-        </FormField>
+        <DateRangeFilter
+          presets={["today", "yesterday", "last7", "thisMonth", "lastMonth"]}
+          value={{ key: rangeKey, ...(customRange(historyFrom, historyTo) || {}) }}
+          onChange={({ key, from, to }) => {
+            const days = rangeDays(from, to);
 
-        <FormField label="To">
-          <Input
-            type="date"
-            value={historyTo}
-            onChange={(e) => setHistoryTo(e.target.value)}
-            className="w-full sm:w-40"
-          />
-        </FormField>
+            setRangeKey(key);
+            setHistoryFrom(days.from);
+            setHistoryTo(days.to);
+          }}
+        />
 
         <SelectField form label="Member" value={historyUser} onChange={(next) => setHistoryUser(next)} options={[["", "Everyone"], ...(staffData?.staff || []).map((m) => [m.id, m.name || m.phone])]} />
 

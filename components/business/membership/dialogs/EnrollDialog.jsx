@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { UserPlus, Wallet } from "lucide-react";
+import { UserPlus } from "lucide-react";
+import PaymentSourcePicker, { initialSource, sourceFields } from "./payment-source-picker";
 
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
@@ -29,7 +30,7 @@ export default function EnrollDialog({
 }) {
   const [planId, setPlanId] = useState(initialPlanId || renewing?.planId || "");
   const walletEnabled = useWalletEnabled();
-  const [payment, setPayment] = useState(renewing?.paymentType === "wallet" ? "wallet" : "manual");
+  const [source, setSource] = useState(initialSource(renewing?.paymentType));
   const [groupId, setGroupId] = useState(renewing?.groupId || "");
   const [paidNow, setPaidNow] = useState("");
   const [payFull, setPayFull] = useState(true);
@@ -62,7 +63,8 @@ export default function EnrollDialog({
   const plan = plans.find((item) => item.id === planId);
   const price = Number(plan?.price || 0);
   const paidValue = payFull || paidNow === "" ? price : Number(paidNow);
-  const overpaid = !payFull && paidNow !== "" && (!Number.isFinite(paidValue) || paidValue < 0 || paidValue > price);
+  const overpaid = !payFull && paidNow !== "" && (!Number.isFinite(paidValue) || paidValue < 0);
+  const extra = Math.max(0, (Number.isFinite(paidValue) ? paidValue : 0) - price);
   const due = Math.max(0, price - (Number.isFinite(paidValue) ? paidValue : 0));
 
   async function handleSubmit(event) {
@@ -71,7 +73,7 @@ export default function EnrollDialog({
     await onSubmit?.({
       planId,
       customerIds: selectedIds,
-      paymentType: walletEnabled ? payment : "manual",
+      ...sourceFields(source, walletEnabled),
       groupId,
       amountPaid: payFull || paidNow === "" ? undefined : paidValue,
     });
@@ -113,28 +115,7 @@ export default function EnrollDialog({
         >
           <SelectField form label="Plan" value={planId} onChange={setPlanId} options={[["", "Select a plan..."], ...plans.map((plan) => [plan.id, `${plan.name} - ${inr(plan.price)}`])]} />
 
-{walletEnabled && (
-          <div>
-            <Label>Payment</Label>
-            <div className="mt-1 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setPayment("manual")}
-                className={`rounded-xl border px-3 py-2 text-sm font-medium ${payment === "manual" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
-              >
-                Cash / UPI at counter
-              </button>
-              <button
-                type="button"
-                onClick={() => setPayment("wallet")}
-                className={`rounded-xl border px-3 py-2 text-sm font-medium ${payment === "wallet" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
-              >
-                <Wallet className="mr-1 inline h-3.5 w-3.5" />
-                From wallet
-              </button>
-            </div>
-          </div>
-)}
+<PaymentSourcePicker value={source} onChange={setSource} />
 
           {plan && price > 0 && (
             <div>
@@ -156,7 +137,6 @@ export default function EnrollDialog({
                 id="enroll-paid-now"
                 type="number"
                 min="0"
-                max={price}
                 value={payFull ? "" : paidNow}
                 disabled={payFull}
                 onChange={(event) => setPaidNow(event.target.value)}
@@ -164,10 +144,10 @@ export default function EnrollDialog({
                 className="mt-1"
               />
               {overpaid ? (
-                <p className="mt-1 text-xs text-danger">Enter an amount between 0 and {inr(price)}.</p>
+                <p className="mt-1 text-xs text-danger">Enter a valid amount.</p>
               ) : (
                 <p className={`mt-1 text-xs ${due > 0 ? "font-semibold text-danger" : "text-muted-foreground"}`}>
-                  {due > 0 ? `Due: ${inr(due)} of ${inr(price)}` : "Paid in full"}
+                  {due > 0 ? `Due: ${inr(due)} of ${inr(price)}` : extra > 0 ? `Paid in full + ${inr(extra)} extra credit` : "Paid in full"}
                 </p>
               )}
             </div>

@@ -72,7 +72,7 @@ const Arrow = () => <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0
 /* The action column of the table. With no actions it shows the column's own note, if it has one. */
 function TableActions({ column, row, actions, opens }) {
   const items = (actions || []).filter(Boolean);
-  const content = items.length ? <RowActions actions={items} showLabel /> : (column.cell?.(row) ?? null);
+  const content = items.length ? <RowActions actions={items} maxInline={3} /> : (column.cell?.(row) ?? null);
   if (!opens) return content;
   return (
     <div className="flex items-center justify-end gap-1">

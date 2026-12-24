@@ -48,7 +48,7 @@ export default function TeamMemberPage() {
   return (
     <div>
       <BackLink onClick={() => goBackInApp("/business/team")}>Team</BackLink>
-      <MemberDetails memberId={id} refreshKey={refreshKey} actions={<RowActions actions={actions} showLabel />} />
+      <MemberDetails memberId={id} refreshKey={refreshKey} actions={<RowActions actions={actions} showLabel desktopAll />} />
       {team.editFor && (
         <EditMemberDialog
           editFor={team.editFor}

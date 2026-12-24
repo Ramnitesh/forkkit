@@ -278,3 +278,13 @@ test("an older bill with no tags goes whole to whoever it lists", () => {
   assert.equal(row.total, 500);
   assert.equal(row.lines.length, 1);
 });
+
+test("a manager earns their rate on the paid part of the bill after discounts", async () => {
+  const { managerCommissionTarget } = await import("../../../../lib/business/staff-commission-math.js");
+  const order = { status: "completed", paymentStatus: "paid", manualDiscount: 100, items: [{ qty: 2, unitPrice: 500 }] };
+
+  assert.equal(managerCommissionTarget(order, 5, 1), 45);
+  assert.equal(managerCommissionTarget(order, 5, 0.5), 22.5);
+  assert.equal(managerCommissionTarget({ ...order, status: "cancelled" }, 5, 1), 0);
+  assert.equal(managerCommissionTarget(order, null, 1), 0);
+});

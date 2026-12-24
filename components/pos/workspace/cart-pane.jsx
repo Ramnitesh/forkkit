@@ -34,6 +34,7 @@ export function CartPane({
   billing,
   setBilling,
   changeQty,
+  addNewLine,
   changeNotes,
   staffList,
   canAssignStaff,
@@ -42,6 +43,7 @@ export function CartPane({
   saveItemNote,
   setCustomerOpen,
   clearCustomer,
+  customerChanged,
   setSplitPayments,
   setPaymentMode,
   setDiscountOpen,
@@ -107,6 +109,7 @@ export function CartPane({
         onBillingChange={setBilling}
         invoiced={draft?.invoiceStatus === "issued"}
         onQtyChange={changeQty}
+        onAddLine={addNewLine}
         onRemove={(id) => changeQty(id, 0)}
         onNotes={changeNotes}
         onSaveNotes={saveItemNote}
@@ -115,6 +118,7 @@ export function CartPane({
         defaultStaffId={assignedStaffId}
         onPickCustomer={() => setCustomerOpen(true)}
         onClearCustomer={clearCustomer}
+        onCustomerChanged={customerChanged}
         onToggleMembership={() => {
           setSplitPayments([]);
           setPaymentMode(membershipTender ? "cash" : "membership");

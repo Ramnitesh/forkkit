@@ -35,6 +35,8 @@ export default function DashboardHeader({
   canViewInventory,
   setShowStorefrontQR,
   setShowGoogleReview,
+  /* Staff get the greeting and the way to start work, not the business's sharing and catalogue tools. */
+  isStaff = false,
 }) {
   return (
     <Card className="mb-3 p-3 shadow-none">
@@ -52,7 +54,7 @@ export default function DashboardHeader({
               </span>
             )}
 
-            {overview.lastOrderAt && (
+            {!isStaff && overview.lastOrderAt && (
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5" />
                 Last order {formatShortDate(overview.lastOrderAt)}
@@ -65,6 +67,7 @@ export default function DashboardHeader({
             {firstName ? `, ${firstName}` : ""}
           </h1>
 
+          {!isStaff && (
           <p className="mt-0.5 max-w-2xl text-[10px] leading-snug text-muted-foreground">
             {dashboardLoading ? (
               "Loading your business numbers..."
@@ -80,9 +83,10 @@ export default function DashboardHeader({
               </>
             )}
           </p>
+          )}
 
           <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {tenant && storefrontUrl && (
+            {!isStaff && tenant && storefrontUrl && (
               <Button
                 variant="primary"
                 size="sm"
@@ -95,7 +99,7 @@ export default function DashboardHeader({
               </Button>
             )}
 
-            {canViewOrders && (
+            {!isStaff && canViewOrders && (
               <Link
                 href={withReturnTo("/business/orders?view=pos", "/business")}
                 className="flex-1 sm:flex-none"
@@ -111,7 +115,7 @@ export default function DashboardHeader({
               </Link>
             )}
 
-            {can("products") && (
+            {!isStaff && can("products") && (
               <Link href="/business/products" className="flex-1 sm:flex-none">
                 <Button
                   size="sm"
@@ -152,6 +156,7 @@ export default function DashboardHeader({
           </div>
         </div>
 
+        {!isStaff && (
         <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap lg:max-w-[320px] lg:justify-end">
           {tenant && (
             <Button
@@ -175,6 +180,7 @@ export default function DashboardHeader({
             Google reviews
           </Button>
         </div>
+        )}
       </div>
     </Card>
   );

@@ -30,6 +30,7 @@ import AttentionCard from "@/components/business/dashboard/attention-card";
 import ScheduleCard from "@/components/business/dashboard/schedule-card";
 import InventoryAlerts from "@/components/business/dashboard/inventory-alerts";
 import RecentOrders from "@/components/business/dashboard/recent-orders";
+import MyDayCard from "@/components/business/dashboard/my-day-card";
 
 export default function BusinessDashboard() {
   const params = useSearchParams();
@@ -115,6 +116,7 @@ export default function BusinessDashboard() {
     accessUser,
   );
 
+  const isStaff = currentUser?.role === "staff";
   const canViewOrders = can("orders");
   const canViewCustomers = hasModule("customers") && can("customers");
   const canViewWallet = hasModule("customerWallet") && can("wallet");
@@ -178,7 +180,8 @@ export default function BusinessDashboard() {
     canViewCustomers &&
     (overview.totalCustomers > 0 || overview.newCustomers > 0);
 
-  const showCatalogueCard = snapshotRows.length > 0 || showCustomersSnapshot;
+  /* Staff see their own work: no customers or catalogue figures on their dashboard. */
+  const showCatalogueCard = !isStaff && (snapshotRows.length > 0 || showCustomersSnapshot);
 
   /*
    * Empty dashboard cards are noise: hide the schedule card when there is
@@ -188,7 +191,8 @@ export default function BusinessDashboard() {
   const showScheduleCard =
     canViewOrders && (scheduleRecords.length > 0 || hasModule("bookings"));
 
-  const showAttentionCard = attentionItems.length > 0 || hasAnyActivity;
+  /* Staff see their own day: no business-wide attention list. */
+  const showAttentionCard = !isStaff && (attentionItems.length > 0 || hasAnyActivity);
 
   const now = clock;
 
@@ -280,10 +284,11 @@ export default function BusinessDashboard() {
         isService={isService}
         can={can}
         canViewOrders={canViewOrders}
-        canViewCustomers={canViewCustomers}
+        canViewCustomers={canViewCustomers && !isStaff}
         canViewInventory={canViewInventory}
         setShowStorefrontQR={setShowStorefrontQR}
         setShowGoogleReview={setShowGoogleReview}
+        isStaff={isStaff}
       />
 
       {/* =====================================================
@@ -323,7 +328,10 @@ export default function BusinessDashboard() {
           STATS
       ====================================================== */}
 
-      <RevenueOverview
+      {/* Staff see their own day and work, never the business's revenue. */}
+      {isStaff && <MyDayCard />}
+
+      {!isStaff && <RevenueOverview
         stats={stats}
         labels={labels}
         revenuePeriod={revenuePeriod}
@@ -332,7 +340,7 @@ export default function BusinessDashboard() {
         revenueComparison={revenueComparison}
         revenueMetrics={revenueMetrics}
         revenuePeriodLabel={revenuePeriodLabel}
-      />
+      />}
 
       {showCatalogueCard && (
         <CatalogueCard
@@ -386,7 +394,7 @@ export default function BusinessDashboard() {
           TREND
       ====================================================== */}
 
-      {(analytics?.days?.length || 0) > 0 && stats.orders > 0 && (
+      {!isStaff && (analytics?.days?.length || 0) > 0 && stats.orders > 0 && (
         <div className="mb-4">
           <DashboardCharts
             analytics={analytics}
@@ -401,9 +409,9 @@ export default function BusinessDashboard() {
           BOTTOM SECTION
       ====================================================== */}
 
-      {((analytics?.top?.length || 0) > 0 || recent.length > 0) && (
+      {!isStaff && ((analytics?.top?.length || 0) > 0 || recent.length > 0) && (
         <div className="grid items-start gap-3 lg:grid-cols-2">
-          {/* TOP PRODUCTS / SERVICES */}
+          {/* TOP PRODUCTS / SERVICES (a staff dashboard has neither this nor recent records) */}
 
           <DashboardCharts analytics={analytics} isService={isService} type="top" />
 

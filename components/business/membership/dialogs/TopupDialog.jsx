@@ -1,24 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Wallet } from "lucide-react";
 
 import { AsyncSubmitForm } from "@/components/ui/async-submit-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Modal from "@/components/ui/modal";
 import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
+import PaymentSourcePicker, { sourceFields } from "./payment-source-picker";
 
 export default function TopupDialog({ topup, onClose, saving, onSubmit }) {
   const [amount, setAmount] = useState("");
   const walletEnabled = useWalletEnabled();
-  const [payment, setPayment] = useState("manual");
+  const [source, setSource] = useState("cash");
 
   if (!topup) return null;
 
   async function handleSubmit(event) {
     event.preventDefault();
-    await onSubmit?.(amount, walletEnabled ? payment : "manual");
+    await onSubmit?.(amount, sourceFields(source, walletEnabled));
   }
 
   return (
@@ -50,28 +50,7 @@ export default function TopupDialog({ topup, onClose, saving, onSubmit }) {
             required
           />
         </div>
-{walletEnabled && (
-        <div>
-          <Label>Payment</Label>
-          <div className="mt-1 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setPayment("manual")}
-              className={`rounded-xl border px-3 py-2 text-sm font-medium ${payment === "manual" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
-            >
-              Cash / UPI at counter
-            </button>
-            <button
-              type="button"
-              onClick={() => setPayment("wallet")}
-              className={`rounded-xl border px-3 py-2 text-sm font-medium ${payment === "wallet" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50"}`}
-            >
-              <Wallet className="mr-1 inline h-3.5 w-3.5" />
-              From wallet
-            </button>
-          </div>
-        </div>
-)}
+<PaymentSourcePicker value={source} onChange={setSource} />
       </AsyncSubmitForm>
     </Modal>
   );

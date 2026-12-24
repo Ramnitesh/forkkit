@@ -73,6 +73,8 @@ export default function SharedGroupScreen({
         status={<TermStatus status={term.status} />}
         actions={
           <RowActions
+            showLabel
+            desktopAll
             actions={[
               { label: "Renew", icon: RefreshCw, onSelect: () => onRenew(group) },
               term.status === "active" && { label: "Cancel", icon: XCircle, onSelect: () => onAction({ type: "cancel-shared", group }) },

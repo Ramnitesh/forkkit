@@ -47,6 +47,7 @@ export function RegisterPanes({
   billing,
   setBilling,
   changeQty,
+  addNewLine,
   changeNotes,
   staffList,
   canAssignStaff,
@@ -55,6 +56,7 @@ export function RegisterPanes({
   saveItemNote,
   setCustomerOpen,
   clearCustomer,
+  customerChanged,
   setSplitPayments,
   setPaymentMode,
   setDiscountOpen,
@@ -141,6 +143,7 @@ export function RegisterPanes({
         billing={billing}
         setBilling={setBilling}
         changeQty={changeQty}
+        addNewLine={addNewLine}
         changeNotes={changeNotes}
         staffList={staffList}
         canAssignStaff={canAssignStaff}
@@ -149,6 +152,7 @@ export function RegisterPanes({
         saveItemNote={saveItemNote}
         setCustomerOpen={setCustomerOpen}
         clearCustomer={clearCustomer}
+        customerChanged={customerChanged}
         setSplitPayments={setSplitPayments}
         setPaymentMode={setPaymentMode}
         setDiscountOpen={setDiscountOpen}

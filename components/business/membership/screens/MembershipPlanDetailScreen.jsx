@@ -149,7 +149,7 @@ export default function MembershipPlanDetailScreen({
           ...(plan.description ? [{ text: plan.description }] : []),
         ]}
         status={<StatusBadge tone={plan.isActive ? "success" : "neutral"}>{plan.isActive ? "Active" : "Hidden"}</StatusBadge>}
-        actions={<RowActions actions={actions} />}
+        actions={<RowActions actions={actions} showLabel desktopAll />}
       />
       {infoOpen && <PlanInfoDialog plan={plan} products={products} categories={categories} onClose={() => setInfoOpen(false)} />}
 

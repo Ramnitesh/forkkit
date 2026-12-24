@@ -21,6 +21,7 @@ export default function FullScreenCart({
   onOpenProducts,
   controlsDisabled,
   onQtyChange,
+  onAddLine,
   onRemove,
   onNotes,
   onSaveNotes,
@@ -96,6 +97,7 @@ export default function FullScreenCart({
                 item={item}
                 messageLabel={resolveProductMessage(tenant || {}).label}
                 onQtyChange={onQtyChange}
+                onAddLine={onAddLine}
                 onRemove={onRemove}
                 onNotes={onNotes}
                 onSaveNotes={onSaveNotes}

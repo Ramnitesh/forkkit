@@ -383,9 +383,9 @@ export default function MembershipPanel({ embedded = false }) {
     );
   }
 
-  async function collectDue(membership, { amount, paymentType }) {
+  async function collectDue(membership, { amount, paymentType, paymentMethod }) {
     return post(
-      { action: "collect-due", membershipId: membership.id, amount, paymentType },
+      { action: "collect-due", membershipId: membership.id, amount, paymentType, paymentMethod },
       "Payment recorded",
     );
   }
@@ -434,7 +434,7 @@ export default function MembershipPanel({ embedded = false }) {
     setShowEnroll(true);
   }
 
-  async function enroll({ planId, customerIds, paymentType, groupId, amountPaid }) {
+  async function enroll({ planId, customerIds, paymentType, paymentMethod, groupId, amountPaid }) {
     if (!customerIds?.length) {
       setNotice({ type: "error", message: "Select at least one customer." });
       return;
@@ -450,6 +450,7 @@ export default function MembershipPanel({ embedded = false }) {
         planId,
         customerIds,
         paymentType,
+        paymentMethod,
         groupId: groupId || undefined,
         amountPaid,
         idempotencyKey,
@@ -563,7 +564,7 @@ export default function MembershipPanel({ embedded = false }) {
     setTopup(membership);
   }
 
-  async function saveTopup(amount, paymentType) {
+  async function saveTopup(amount, { paymentType, paymentMethod }) {
     const value = Math.max(0, Number(amount || 0));
 
     if (!topup || value <= 0) {
@@ -580,6 +581,7 @@ export default function MembershipPanel({ embedded = false }) {
         membershipId: topup.id,
         amount: value,
         paymentType,
+        paymentMethod,
       },
       "Contribution added",
     );

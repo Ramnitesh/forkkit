@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { apiJson } from "@/lib/pos/api";
 import { inr } from "@/components/pos/shared/pos-utils";
 
@@ -55,17 +55,17 @@ export function CustomerVisitsDialog({ open, onOpenChange, customer }) {
   }, [open, customer?.id]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Visit history</DialogTitle>
-          <DialogDescription>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+        <SheetHeader className="shrink-0 border-b px-4 py-3 text-left">
+          <SheetTitle>Visit history</SheetTitle>
+          <SheetDescription>
             {customer?.name || customer?.phone || "This customer"}
             {visits ? ` · ${visits.length} visit${visits.length === 1 ? "" : "s"}` : ""}
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
 
-        <div className="max-h-[60vh] space-y-1.5 overflow-y-auto">
+        <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-4">
           {failed ? (
             <p className="py-6 text-center text-xs text-danger">Could not load the visit history.</p>
           ) : visits === null ? (
@@ -100,7 +100,7 @@ export function CustomerVisitsDialog({ open, onOpenChange, customer }) {
             ))
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

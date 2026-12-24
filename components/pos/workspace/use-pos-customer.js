@@ -18,9 +18,13 @@ export function usePosCustomer({ setCustomer, setMembership, setMemberships, set
 
   const [accountsLoading, setAccountsLoading] = useState(false);
 
+  /* The customer whose payment source has been picked for them already: it is chosen once, so a cashier's own pick stays. */
+  const autoPickedFor = useRef(null);
+
   /* Picking a customer loads nothing: the payment screen asks when it opens. */
   const selectCustomer = useCallback((nextCustomer) => {
     customerRequest.current += 1;
+    autoPickedFor.current = null;
 
     setCustomer(nextCustomer);
     setMembership(null);
@@ -34,6 +38,17 @@ export function usePosCustomer({ setCustomer, setMembership, setMemberships, set
 
     const requestId = customerRequest.current;
     const current = () => requestId === customerRequest.current;
+    const found = { wallet: 0, membership: false };
+
+    /* Membership first, then wallet; otherwise the register's own default stays. */
+    const pickSource = () => {
+      if (!current() || autoPickedFor.current === customerId) return;
+
+      autoPickedFor.current = customerId;
+
+      if (found.membership) setPaymentMode("membership");
+      else if (found.wallet > 0) setPaymentMode("wallet");
+    };
 
     setAccountsLoading(true);
 
@@ -42,6 +57,7 @@ export function usePosCustomer({ setCustomer, setMembership, setMemberships, set
         if (!current()) return;
         const info = data.wallet || data;
         setWalletInfo(info);
+        found.wallet = Number(info.balance || 0);
         // The customer's outstanding, fresh: the next bill collects it too.
         setCustomer((previous) =>
           previous && previous.id === customerId
@@ -56,21 +72,38 @@ export function usePosCustomer({ setCustomer, setMembership, setMemberships, set
       .catch(() => {});
 
     const membership = modulesRef.current.includes("membership")
-      ? lookupMembership(customerId).then((result) => current() && setMemberships(result?.memberships || []))
+      ? lookupMembership(customerId).then((result) => {
+          if (!current()) return;
+          const list = result?.memberships || [];
+          setMemberships(list);
+          found.membership = list.some((plan) => Number(plan.remaining) > 0);
+        })
       : null;
 
     await Promise.all([wallet, membership]);
+    pickSource();
 
     if (current()) setAccountsLoading(false);
   }, []);
 
   const clearCustomer = useCallback(() => {
     customerRequest.current += 1;
+    autoPickedFor.current = null;
     setCustomer(null);
     setMembership(null);
     setWalletInfo(null);
     setPaymentMode("cash");
   }, []);
 
-  return { customerRequest, modulesRef, selectCustomer, clearCustomer, loadAccounts, accountsLoading };
+  /* The customer was edited or topped up from the register: show the change and re-read their accounts. */
+  const customerChanged = useCallback(
+    (customerId, patch = {}, { repick = false } = {}) => {
+      if (repick) autoPickedFor.current = null;
+      setCustomer((previous) => (previous && previous.id === customerId ? { ...previous, ...patch } : previous));
+      loadAccounts(customerId);
+    },
+    [loadAccounts],
+  );
+
+  return { customerRequest, modulesRef, selectCustomer, clearCustomer, customerChanged, loadAccounts, accountsLoading };
 }

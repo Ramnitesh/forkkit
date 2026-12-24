@@ -129,7 +129,7 @@ export default function MembershipUsageScreen({
             {membership.status}
           </StatusBadge>
         }
-        actions={<RowActions actions={actions} showLabel />}
+        actions={<RowActions actions={actions} showLabel desktopAll />}
       />
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">

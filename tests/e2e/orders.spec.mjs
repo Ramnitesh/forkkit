@@ -86,9 +86,8 @@ test("the Today filter keeps an order placed today", async ({ page, visitor }) =
   await signInBusiness(page);
   await page.goto("/business/orders", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Filters" }).click();
-  await page.getByRole("combobox").filter({ hasText: "All time" }).click();
   const filtered = page.waitForResponse((response) => /\/api\/.*orders.*from=/.test(response.url()));
-  await page.getByRole("option", { name: "Today" }).click();
+  await page.getByRole("combobox", { name: "Date range" }).selectOption("today");
   expect((await filtered).status()).toBe(200);
   await expect(page.getByRole("row", { name: /Tara Today/ })).toBeVisible();
 });

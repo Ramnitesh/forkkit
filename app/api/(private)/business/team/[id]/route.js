@@ -117,6 +117,18 @@ export async function PATCH(request, { params }) {
       values.push(rate);
     }
 
+    if (body.managerCommissionRate !== undefined) {
+      const raw = body.managerCommissionRate;
+      const rate = raw === null || raw === "" ? null : Number(raw);
+
+      if (rate !== null && (!Number.isFinite(rate) || rate < 0 || rate > 100)) {
+        return err("Manager commission must be between 0 and 100 percent", 400);
+      }
+
+      setParts.push(`"managerCommissionRate"=$${index++}`);
+      values.push(rate);
+    }
+
     if (body.phone !== undefined) {
       const phone = String(body.phone || "").trim();
 
@@ -191,7 +203,7 @@ export async function PATCH(request, { params }) {
           AND "tenantId" = $${values.length}
           AND role IN ('staff', 'manager')
         RETURNING id, name, email, phone, role, permissions, "isActive",
-                  "outletId", responsibility, "commissionRate"
+                  "outletId", responsibility, "commissionRate", "managerCommissionRate"
       `,
       values,
     );

@@ -33,7 +33,7 @@ export default function DetailHeaderCard({ label, title, titleAddon, lines = [],
             ))}
           </div>
           {status || actions ? (
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
               {status}
               {actions}
             </div>

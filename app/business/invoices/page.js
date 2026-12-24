@@ -18,7 +18,8 @@ import StatusBadge from "@/components/common/status-badge";
 import StatCard from "@/components/common/stat-card";
 import FilterPanel from "@/components/common/filter-panel";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { PERIOD_OPTIONS, periodRange } from "@/lib/orders/invoice-periods";
+import DateRangeFilter from "@/components/common/date-range-filter";
+import { rangeDays } from "@/components/business/orders/date-range";
 import GstSummaryPanel from "@/components/business/invoices/gst-summary-panel";
 import InvoiceActionDialog from "@/components/business/invoices/invoice-action-dialog";
 import { docTitle } from "@/components/invoice/gst-sections";
@@ -35,11 +36,12 @@ export default function BusinessInvoicesPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
   const [showMonthly, setShowMonthly] = useState(false);
-  const [period, setPeriod] = useState("");
+  const [range, setRange] = useState({ key: "all", from: null, to: null });
   const [dialog, setDialog] = useState(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const { from, to } = useMemo(() => periodRange(period), [period]);
+  /* The invoice API takes whole days (YYYY-MM-DD), both ends included. */
+  const { from, to } = useMemo(() => rangeDays(range.from, range.to), [range]);
   const term = useDebouncedValue(search);
   const [fetching, setFetching] = useState(false);
   const latest = useLatestRequest();
@@ -91,7 +93,7 @@ export default function BusinessInvoicesPage() {
 
   const exportCsv = async (report) => {
     if (!from || !to) {
-      toast.error("Choose a period in Filters to export");
+      toast.error("Choose a date range above to export");
       return;
     }
 
@@ -339,6 +341,14 @@ export default function BusinessInvoicesPage() {
         )}
       </div>
 
+      <DateRangeFilter
+        value={range}
+        onChange={(next) => {
+          setRange(next);
+          setPage(1);
+        }}
+      />
+
       {/* SEARCH, FILTERS AND REPORTS */}
       <div className="flex items-center gap-2">
         <SearchInput
@@ -357,7 +367,7 @@ export default function BusinessInvoicesPage() {
             setStatusFilter("");
             setTypeFilter("");
             setPaymentFilter("");
-            setPeriod("");
+            setRange({ key: "all", from: null, to: null });
             setPage(1);
           }}
           filters={[
@@ -390,16 +400,6 @@ export default function BusinessInvoicesPage() {
                 setPage(1);
               },
               options: [["", "All statuses"], ["issued", "Issued"], ["cancelled", "Cancelled"]],
-            },
-            {
-              id: "period",
-              label: "Period",
-              value: period,
-              onChange: (value) => {
-                setPeriod(value);
-                setPage(1);
-              },
-              options: PERIOD_OPTIONS,
             },
           ]}
         />

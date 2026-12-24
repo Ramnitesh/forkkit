@@ -10,9 +10,9 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
-import { DATE_PRESETS, dayStartIso, dayAfterEndIso } from "./date-range";
+import DateRangeFilter from "@/components/common/date-range-filter";
+import { DATE_PRESETS } from "./date-range";
 
 export function BookingFilters({
   resourceSearch,
@@ -55,56 +55,11 @@ export function BookingFilters({
           activeCount={resourceHasActiveFilters ? 1 : 0}
           contentClassName="max-h-[80vh] space-y-3 overflow-y-auto p-3"
         >
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Date range
-            </div>
-
-            <Select
-              value={
-                resourceDateCustomMode
-                  ? "custom"
-                  : resourceDateRange?.key || "all"
-              }
-              onValueChange={(value) => {
-                if (value === "custom") {
-                  setResourceDateCustomMode(true);
-                  setResourceRangeDraft({
-                    from: resourceDateRange?.from
-                      ? new Date(resourceDateRange.from)
-                      : undefined,
-                    to: resourceDateRange?.to
-                      ? new Date(resourceDateRange.to)
-                      : undefined,
-                  });
-                } else {
-                  setResourceDateCustomMode(false);
-                  setResourceDatePreset(value);
-                }
-              }}
-            >
-              <SelectTrigger
-                className="h-9 w-full rounded-lg border-border bg-card text-xs"
-                aria-label="Date range"
-              >
-                <SelectValue placeholder="All time" />
-              </SelectTrigger>
-
-              <SelectContent>
-                {DATE_PRESETS.map((preset) => (
-                  <SelectItem
-                    key={preset.key}
-                    value={preset.key}
-                  >
-                    {preset.label}
-                  </SelectItem>
-                ))}
-                <SelectItem value="custom">
-                  Custom range
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <DateRangeFilter
+            variant="select"
+            value={{ key: resourceDateRange?.key || "all", from: resourceDateRange?.from, to: resourceDateRange?.to }}
+            onChange={({ key, from, to }) => (key === "custom" ? setResourceCustomRange(from, to) : setResourceDatePreset(key))}
+          />
 
           <div className="space-y-1.5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -131,33 +86,6 @@ export function BookingFilters({
               </SelectContent>
             </Select>
           </div>
-
-          {(resourceDateCustomMode ||
-            resourceDateRange?.key === "custom") && (
-            <div className="space-y-1.5 border-t pt-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Choose custom dates
-              </div>
-
-              <div className="overflow-auto">
-                <Calendar
-                  mode="range"
-                  numberOfMonths={1}
-                  selected={resourceRangeDraft}
-                  onSelect={(range) => {
-                    setResourceRangeDraft(range || {});
-
-                    if (range?.from && range?.to) {
-                      setResourceCustomRange(
-                        dayStartIso(range.from),
-                        dayAfterEndIso(range.to),
-                      );
-                    }
-                  }}
-                />
-              </div>
-            </div>
-          )}
 
           {resourceHasActiveFilters && (
             <Button

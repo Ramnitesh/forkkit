@@ -59,10 +59,20 @@ export async function requireAuth(request, roles = null) {
     };
   }
 
+  let user = payload;
+
   if (roles && !roles.includes(payload.role)) {
-    return {
-      error: err("forbidden", 403),
-    };
+    /* A token keeps the role it was issued with, so a member promoted since sign-in is refused here until they
+       sign in again. Check the live role before saying no. */
+    const liveRole = await liveTeamRole(payload);
+
+    if (!liveRole || !roles.includes(liveRole)) {
+      return {
+        error: err("forbidden", 403),
+      };
+    }
+
+    user = { ...payload, role: liveRole };
   }
 
   if (payload.tenantId) {
@@ -74,8 +84,24 @@ export async function requireAuth(request, roles = null) {
   }
 
   return {
-    user: payload,
+    user,
   };
+}
+
+/* The current role of a staff or manager member, or null (other roles are never re-read). */
+async function liveTeamRole(payload) {
+  if (!payload.userId || !["staff", "manager"].includes(payload.role)) return null;
+
+  try {
+    const { rows } = await getDb().query(
+      `SELECT role FROM users WHERE id = $1 AND "tenantId" = $2 AND "isActive" = true LIMIT 1`,
+      [payload.userId, payload.tenantId],
+    );
+
+    return rows[0]?.role || null;
+  } catch {
+    return null;
+  }
 }
 
 /**

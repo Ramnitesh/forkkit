@@ -1,14 +1,13 @@
 "use client";
 
 import {
-  Loader2,
   Clock,
   UserCheck,
-  LogIn,
-  LogOut,
   History,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useTenantStore } from "@/lib/business/tenant-store";
+import AttendanceTiles from "@/components/business/team/attendance-tiles";
+import { shiftLabel } from "@/components/business/team/shift-label";
 import { Card } from "@/components/ui/card";
 import { today } from "@/components/business/team/constants";
 import { ATTENDANCE_TONES } from "@/components/business/team/helpers";
@@ -17,6 +16,8 @@ import StatusBadge from "@/components/common/status-badge";
 import ListSkeleton from "@/components/common/list-skeleton";
 
 export default function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
+  const businessHours = useTenantStore((state) => state.tenant?.businessHours);
+
   if (!self) {
     return (
       <ListSkeleton />
@@ -37,8 +38,6 @@ export default function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) 
 
   const todayRec = self.today;
   const hours = hoursBetween(todayRec?.checkIn, todayRec?.checkOut);
-  const checkedIn = Boolean(todayRec?.checkIn);
-  const checkedOut = Boolean(todayRec?.checkOut);
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -55,79 +54,24 @@ export default function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) 
 
         <div className="mt-4 flex items-center gap-1.5 text-sm">
           <Clock className="h-4 w-4 text-muted-foreground" />
-          {self.shiftsToday?.length ? (
-            <span className="font-medium">
-              {self.shiftsToday
-                .map((s) => `${s.startTime}–${s.endTime}`)
-                .join(", ")}
-            </span>
-          ) : (
-            <span className="text-muted-foreground">No shift today</span>
-          )}
+          <span className={self.shiftsToday?.length ? "font-medium" : "text-muted-foreground"}>
+            {shiftLabel(self.shiftsToday, businessHours, new Date())}
+          </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="rounded-xl bg-muted p-3 text-center">
-            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              Check in
-            </div>
-            <div className="mt-0.5 text-lg font-bold">
-              {todayRec?.checkIn || "-:-"}
-            </div>
-          </div>
+        <AttendanceTiles className="mt-4" today={todayRec} busy={selfBusy} onCheck={onCheck} readOnly={self.requireBiometric} />
 
-          <div className="rounded-xl bg-muted p-3 text-center">
-            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              Check out
-            </div>
-            <div className="mt-0.5 text-lg font-bold">
-              {todayRec?.checkOut || "-:-"}
-            </div>
-          </div>
+        {hours && (
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            Worked <strong className="text-foreground">{hours}</strong>
+          </p>
+        )}
 
-          <div className="rounded-xl bg-muted p-3 text-center">
-            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              Worked
-            </div>
-            <div className="mt-0.5 text-lg font-bold">{hours || "-"}</div>
-          </div>
-        </div>
-
-        {self.requireBiometric ? (
-          <p className="mt-5 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+        {self.requireBiometric && (
+          <p className="mt-4 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
             Attendance is marked on the fingerprint device. Place your finger
             on it when you arrive and when you leave.
           </p>
-        ) : (
-          <div className="mt-5 flex gap-2">
-            <Button
-              className="flex-1"
-              variant={checkedIn ? "secondary" : "primary"}
-              disabled={checkedIn || selfBusy === "checkIn"}
-              onClick={() => onCheck("checkIn")}
-            >
-              {selfBusy === "checkIn" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <LogIn className="mr-2 h-4 w-4" />
-              )}
-              {checkedIn ? "Checked in" : "Check in"}
-            </Button>
-
-            <Button
-              className="flex-1"
-              variant={!checkedIn || checkedOut ? "secondary" : "primary"}
-              disabled={!checkedIn || checkedOut || selfBusy === "checkOut"}
-              onClick={() => onCheck("checkOut")}
-            >
-              {selfBusy === "checkOut" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <LogOut className="mr-2 h-4 w-4" />
-              )}
-              {checkedOut ? "Checked out" : "Check out"}
-            </Button>
-          </div>
         )}
       </Card>
 

@@ -257,11 +257,13 @@ export function useRegisterState({ posConfig, loadOrderId, heldOrders, readOnlyO
 
   const cartDirty = cartSnapshot(cart) !== savedCartSnapshot;
 
+  /* A completed bill that is still locked cannot be edited, so leaving it never loses anything. */
   const hasUnsavedChanges =
-    cartDirty ||
-    currentEditSnapshot !== savedEditSnapshot ||
-    statusNoteDirty ||
-    statusDirty;
+    !(isCompletedDraft && !completedEditUnlocked) &&
+    (cartDirty ||
+      currentEditSnapshot !== savedEditSnapshot ||
+      statusNoteDirty ||
+      statusDirty);
 
   return {
     mode,

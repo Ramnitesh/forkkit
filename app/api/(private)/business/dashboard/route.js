@@ -537,9 +537,16 @@ export async function GET(request) {
       };
     }
 
-    const customers = customerStats.rows[0] || {};
-    const members = memberStats.rows[0] || {};
-    const topups = walletTopupStats.rows[0] || {};
+    /*
+     * Business-wide money and customer totals are for those allowed to see them: a staff
+     * account gets its own assigned work above, and these only with the matching grant.
+     */
+    const isStaff = user.role === "staff";
+    const canViewWallet = !isStaff || (enabledModules.includes("customerWallet") && hasPermission(user, "wallet", "read"));
+    const canViewMembers = !isStaff || (enabledModules.includes("membership") && hasPermission(user, "membership", "read"));
+    const customers = !isStaff || canViewCustomers ? customerStats.rows[0] || {} : {};
+    const members = canViewMembers ? memberStats.rows[0] || {} : {};
+    const topups = canViewWallet ? walletTopupStats.rows[0] || {} : {};
     const returns = returnStats.rows[0] || {};
 
     return json({
@@ -595,13 +602,13 @@ export async function GET(request) {
         },
         openOrders: Number(totals.open || 0),
         unpaidOrders: Number(totals.unpaid || 0),
-        unpaidAmount: Number(totals.unpaidAmount || 0),
+        unpaidAmount: isStaff ? 0 : Number(totals.unpaidAmount || 0),
         upcomingBookings: Number(totals.upcoming || 0),
         openOrderRecords: Number(totals.openOrderRecords || 0),
         lastOrderAt: totals.lastOrderAt || null,
-        totalCustomers: Number(customers.total || 0),
-        newCustomers: Number(customers.newThisMonth || 0),
-        walletBalance: Number(customers.walletBalance || 0),
+        totalCustomers: isStaff ? 0 : Number(customers.total || 0),
+        newCustomers: isStaff ? 0 : Number(customers.newThisMonth || 0),
+        walletBalance: canViewWallet ? Number(customers.walletBalance || 0) : 0,
         loyaltyPoints: Number(customers.points || 0),
         activeMembers: Number(members.members || 0),
         pendingTopups: Number(topups.pending || 0),
@@ -611,23 +618,26 @@ export async function GET(request) {
       upcoming: upcomingOrders.rows,
       openOrders: openOrderRows.rows,
       stats: {
-        products: Number(stats.products || 0),
-        categories: Number(stats.categories || 0),
-        resources: Number(resources.resources || 0),
+        /* The catalogue is not part of a staff member's dashboard. */
+        products: isStaff ? 0 : Number(stats.products || 0),
+        categories: isStaff ? 0 : Number(stats.categories || 0),
+        resources: isStaff ? 0 : Number(resources.resources || 0),
         orders: Number(totals.orders || 0),
-        revenue: {
-          today: Number(revenue.today || 0),
-          yesterday: Number(revenue.yesterday || 0),
-          week: Number(revenue.week || 0),
-          prevWeek: Number(revenue.prevWeek || 0),
-          month: Number(revenue.month || 0),
-          lastMonth: Number(revenue.lastMonth || 0),
-          all: Number(revenue.all || 0),
-        },
+        revenue: isStaff
+          ? { today: 0, yesterday: 0, week: 0, prevWeek: 0, month: 0, lastMonth: 0, all: 0 }
+          : {
+              today: Number(revenue.today || 0),
+              yesterday: Number(revenue.yesterday || 0),
+              week: Number(revenue.week || 0),
+              prevWeek: Number(revenue.prevWeek || 0),
+              month: Number(revenue.month || 0),
+              lastMonth: Number(revenue.lastMonth || 0),
+              all: Number(revenue.all || 0),
+            },
       },
       recentOrders: recentOrders.rows,
-      recentCustomers: canViewCustomers ? recentCustomers.rows : [],
-      analytics,
+      recentCustomers: canViewCustomers && !isStaff ? recentCustomers.rows : [],
+      analytics: isStaff ? { ...analytics, days: [], top: [] } : analytics,
       entitlements,
     });
   } catch (error) {

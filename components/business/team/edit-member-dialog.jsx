@@ -84,6 +84,26 @@ export default function EditMemberDialog({
               className="h-10"
             />
           </FormField>
+
+          {editForm.role === "manager" && (
+            <FormField
+              label="Outlet revenue commission (%)"
+              htmlFor="edit-manager-commission"
+              hint="Earned on the paid revenue of the outlet they are assigned to (all outlets if none is set)."
+            >
+              <Input
+                id="edit-manager-commission"
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                placeholder="e.g. 2 (optional)"
+                value={editForm.managerCommissionRate ?? ""}
+                onChange={(e) => setEditForm({ ...editForm, managerCommissionRate: e.target.value })}
+                className="h-10"
+              />
+            </FormField>
+          )}
         </div>
 
         {editForm.role === "staff" && (

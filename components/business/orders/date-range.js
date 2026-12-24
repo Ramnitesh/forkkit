@@ -93,6 +93,17 @@ export const DATE_PRESETS = [
     },
   },
   {
+    key: "lastMonth",
+    label: "Last month",
+    resolve: () => {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const end = new Date(now.getFullYear(), now.getMonth(), 1);
+
+      return { from: dayStartIso(start), to: end.toISOString() };
+    },
+  },
+  {
     key: "all",
     label: "All time",
     resolve: () => ({ from: null, to: null }),
@@ -143,3 +154,24 @@ export const describeDateRange = (from, to) => {
 
   return Number.isNaN(only.getTime()) ? "All time" : formatCalendarDate(only);
 };
+
+/* "YYYY-MM-DD" (a date box) as that local day. */
+export const parseDay = (value) => {
+  const [year, month, day] = String(value || "").split("-").map(Number);
+
+  return year && month && day ? new Date(year, month - 1, day) : null;
+};
+
+/** A custom range from two date boxes: the first day's start to the day after the last. */
+export const customRange = (fromDay, toDay) => {
+  const first = parseDay(fromDay);
+  const last = parseDay(toDay);
+
+  return first && last && first <= last ? { from: dayStartIso(first), to: dayAfterEndIso(last) } : null;
+};
+
+/** The two date boxes' values for a { from, to } window (the end is exclusive, so step back a day). */
+export const rangeDays = (from, to) => ({
+  from: from ? getDateKey(new Date(from)) : "",
+  to: to ? getDateKey(addDays(new Date(to), -1)) : "",
+});

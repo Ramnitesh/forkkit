@@ -68,6 +68,7 @@ export default function PosCart({
   onBillingChange,
   invoiced = false,
   onQtyChange,
+  onAddLine,
   onRemove,
   onNotes,
   onSaveNotes,
@@ -76,6 +77,7 @@ export default function PosCart({
   defaultStaffId,
   onPickCustomer,
   onClearCustomer,
+  onCustomerChanged,
   onToggleMembership,
   onOpenDiscount,
   onOpenProducts,
@@ -508,6 +510,7 @@ export default function PosCart({
         onOpenProducts={onOpenProducts}
         controlsDisabled={controlsDisabled}
         onQtyChange={onQtyChange}
+        onAddLine={onAddLine}
         onRemove={onRemove}
         onNotes={onNotes}
         onSaveNotes={onSaveNotes}
@@ -554,6 +557,7 @@ export default function PosCart({
             membershipFeatureEnabled={membershipFeatureEnabled}
             onPickCustomer={onPickCustomer}
             onClearCustomer={onClearCustomer}
+            onCustomerChanged={onCustomerChanged}
             controlsDisabled={controlsDisabled}
           />
         </div>
@@ -631,6 +635,7 @@ export default function PosCart({
                   item={item}
                   messageLabel={resolveProductMessage(tenant || {}).label}
                   onQtyChange={onQtyChange}
+                  onAddLine={onAddLine}
                   onRemove={onRemove}
                   onNotes={onNotes}
                   onSaveNotes={onSaveNotes}

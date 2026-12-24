@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, AlertTriangle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -34,8 +35,10 @@ export default function ConfirmDialog({
 
   if (!open) return null;
 
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+  /* Shown over an open modal: that modal blocks clicks and screen readers everywhere outside it, so this goes
+     straight under <body> (not hidden, as it appeared later) and takes clicks itself. */
+  return createPortal(
+    <div className="pointer-events-auto fixed inset-0 z-[9999] flex items-center justify-center p-4">
       {/* Overlay */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
@@ -100,6 +103,7 @@ export default function ConfirmDialog({
           </div>
         </div>
       </Card>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -33,7 +33,9 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const serviceTemplate = isServiceTemplate(tenant?.template);
   const page = getBusinessPageMeta(pathname || "");
   const PageIcon = page.icon;
-  const title = serviceTemplate && page.service ? page.service : page.name;
+  const isTeamPage = /^\/business\/team\/?$/.test(pathname || "");
+  /* A staff member opens the team page for their own earnings and attendance, not to manage a team. */
+  const title = isTeamPage && user?.role === "staff" ? "My earnings" : serviceTemplate && page.service ? page.service : page.name;
   const isDashboard = /^\/business\/?$/.test(pathname || "");
   const isOrdersPage = /^\/business\/orders\/?$/.test(pathname || "");
   const isSettingsPage = /^\/business\/settings(?:\/|$)/.test(pathname || "");
