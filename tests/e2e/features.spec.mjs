@@ -419,3 +419,23 @@ test("a member promoted to manager can use manager APIs without signing in again
   const devices = await page.request.get("/api/business/team/biometric/devices", { headers: asDashboard(page) });
   expect(devices.status(), "not refused for the role (a feature that is off answers 403 too)").not.toBe(401);
 });
+
+test("wallet page: the owner tops up a customer's wallet", async ({ page, db }) => {
+  await addCustomer(db, { id: "e2e-ft-topup", phone: "9812300809", name: "Tara Topup" });
+
+  await signInBusiness(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/business/wallet", { waitUntil: "networkidle" });
+  await page.getByRole("searchbox").first().fill("Tara Topup");
+  await page.getByRole("button", { name: "Adjust", exact: true }).first().click();
+
+  const dialog = page.getByRole("dialog").filter({ hasText: "Tara Topup" }).last();
+  await dialog.getByLabel("Amount (₹)").fill("500");
+  await dialog.getByRole("combobox", { name: "Reason" }).selectOption("Cash top-up at counter");
+  await dialog.getByRole("button", { name: "Review" }).click();
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByText("Customer updated")).toBeVisible();
+
+  const { rows } = await db.query(`SELECT "walletBalance" AS b FROM customers WHERE id = 'e2e-ft-topup'`);
+  expect(Number(rows[0].b)).toBe(500);
+});
