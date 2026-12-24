@@ -57,6 +57,16 @@ export default function BusinessTeamPage() {
     removeMember,
   } = useTeamMembers({ confirm });
   const {
+    history,
+    loadHistory,
+    historyUser,
+    setHistoryUser,
+    historyFrom,
+    setHistoryFrom,
+    historyTo,
+    setHistoryTo,
+  } = useAttendanceHistory();
+  const {
     staffData,
     date,
     setDate,
@@ -78,18 +88,7 @@ export default function BusinessTeamPage() {
     attendanceFor,
     shiftsFor,
     shiftCount,
-  } = useStaff();
-  const {
-    history,
-    historyUser,
-    setHistoryUser,
-    historyFrom,
-    setHistoryFrom,
-    historyTo,
-    setHistoryTo,
-    loadingHistory,
-    loadHistory,
-  } = useAttendanceHistory();
+  } = useStaff(loadHistory);
   const {
     self,
     selfBusy,
@@ -270,8 +269,6 @@ export default function BusinessTeamPage() {
               setHistoryTo={setHistoryTo}
               historyUser={historyUser}
               setHistoryUser={setHistoryUser}
-              loadHistory={loadHistory}
-              loadingHistory={loadingHistory}
             />
           )}
         </div>

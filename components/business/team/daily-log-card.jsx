@@ -8,6 +8,7 @@ import { ATTENDANCE_OPTIONS, } from "@/components/business/team/constants";
 import { hoursBetween } from "@/components/business/team/helpers";
 
 import { useTenantStore } from "@/lib/business/tenant-store";
+import { defaultTimes } from "@/components/business/team/default-times";
 import { shiftLabel } from "@/components/business/team/shift-label";
 
 export default function DailyLogCard({
@@ -87,7 +88,16 @@ export default function DailyLogCard({
                 key={option.value}
                 type="button"
                 onClick={() =>
-                  markAttendance(member, option.value)
+                  markAttendance(
+                    member,
+                    option.value,
+                    defaultTimes(
+                      option.value,
+                      todayShifts,
+                      businessHours,
+                      new Date(`${date}T00:00:00`),
+                    ),
+                  )
                 }
                 className={`min-w-[48px] rounded-lg border px-2 py-1.5 text-[9px] font-semibold transition sm:text-[10px] ${
                   active

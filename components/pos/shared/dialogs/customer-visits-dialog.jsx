@@ -9,6 +9,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import AppPagination from "@/components/ui/app-pagination";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import { apiJson } from "@/lib/pos/api";
 import { inr } from "@/components/pos/shared/pos-utils";
 
@@ -37,6 +39,7 @@ function itemsText(items = []) {
 export function CustomerVisitsDialog({ open, onOpenChange, customer }) {
   const [visits, setVisits] = useState(null);
   const [failed, setFailed] = useState(false);
+  const { pageRows, pagination } = useClientPagination(visits || [], customer?.id || "", 10);
 
   useEffect(() => {
     if (!open || !customer?.id) return undefined;
@@ -75,7 +78,7 @@ export function CustomerVisitsDialog({ open, onOpenChange, customer }) {
           ) : visits.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">No visits yet.</p>
           ) : (
-            visits.map((visit) => (
+            pageRows.map((visit) => (
               <div
                 key={visit.id}
                 className="rounded-xl border border-border px-3 py-2"
@@ -100,6 +103,18 @@ export function CustomerVisitsDialog({ open, onOpenChange, customer }) {
             ))
           )}
         </div>
+
+        {visits?.length > 0 && (
+          <AppPagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalItems={pagination.totalItems}
+            totalPages={pagination.totalPages}
+            onPageChange={pagination.onPageChange}
+            itemLabel="visits"
+            className="shrink-0 border-t border-border px-4 py-2"
+          />
+        )}
       </SheetContent>
     </Sheet>
   );

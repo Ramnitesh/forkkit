@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { today } from "@/components/business/team/constants";
 import { token } from "@/components/business/team/helpers";
 
-export default function useStaff() {
+export default function useStaff(onAttendanceSaved) {
   /* shifts + attendance */
   const [staffData, setStaffData] = useState(null);
   const [date, setDate] = useState(today());
@@ -83,12 +83,13 @@ export default function useStaff() {
       if (!res.ok) throw new Error(payload.error || "Failed");
 
       loadStaff(date);
+      onAttendanceSaved?.();
     } catch (error) {
       toast.error(error.message);
     }
   };
 
-  const markAttendance = async (member, status) => {
+  const markAttendance = async (member, status, times = {}) => {
     try {
       const res = await fetch("/api/business/staff/attendance", {
         method: "POST",
@@ -96,7 +97,7 @@ export default function useStaff() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token()}`,
         },
-        body: JSON.stringify({ userId: member.id, date, status }),
+        body: JSON.stringify({ userId: member.id, date, status, ...times }),
       });
 
       const payload = await res.json();
@@ -151,6 +152,7 @@ export default function useStaff() {
       toast.success("Attendance updated");
       setOverrideFor(null);
       loadStaff(date);
+      onAttendanceSaved?.();
     } catch (error) {
       toast.error(error.message);
     } finally {

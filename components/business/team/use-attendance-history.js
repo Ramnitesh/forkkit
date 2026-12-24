@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { today, daysAgo } from "@/components/business/team/constants";
+import { today } from "@/components/business/team/constants";
 import { token } from "@/components/business/team/helpers";
 
 export default function useAttendanceHistory() {
   /* attendance history */
   const [history, setHistory] = useState(null);
   const [historyUser, setHistoryUser] = useState("");
-  const [historyFrom, setHistoryFrom] = useState(daysAgo(30));
+  const [historyFrom, setHistoryFrom] = useState(today());
   const [historyTo, setHistoryTo] = useState(today());
   const [loadingHistory, setLoadingHistory] = useState(false);
 
@@ -39,6 +39,11 @@ export default function useAttendanceHistory() {
       setLoadingHistory(false);
     }
   }, [historyFrom, historyTo, historyUser]);
+
+  // Loads on page load and again whenever a filter changes.
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
 
   return {
     history,

@@ -25,8 +25,6 @@ export default function DailyAttendance({
   setHistoryTo,
   historyUser,
   setHistoryUser,
-  loadHistory,
-  loadingHistory,
 }) {
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -95,8 +93,6 @@ export default function DailyAttendance({
         historyUser={historyUser}
         setHistoryUser={setHistoryUser}
         staffData={staffData}
-        loadHistory={loadHistory}
-        loadingHistory={loadingHistory}
       />
     </div>
   );

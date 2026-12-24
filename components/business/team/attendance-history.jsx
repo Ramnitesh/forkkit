@@ -1,16 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, History, } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { History } from "lucide-react";
 import DateRangeFilter from "@/components/common/date-range-filter";
 import { customRange, rangeDays } from "@/components/business/orders/date-range";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import { hoursBetween, ATTENDANCE_TONES } from "@/components/business/team/helpers";
+import { FilterButton } from "@/components/common/filter-button";
 import SelectField from "@/components/common/select-field";
 import FormField from "@/components/common/form-field";
+import { useClientPagination } from "@/components/common/use-client-pagination";
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
 
@@ -23,10 +24,10 @@ export default function AttendanceHistory({
   historyUser,
   setHistoryUser,
   staffData,
-  loadHistory,
-  loadingHistory,
 }) {
-  const [rangeKey, setRangeKey] = useState("custom");
+  const [rangeKey, setRangeKey] = useState("today");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const { pageRows, pagination } = useClientPagination(history || [], `${historyFrom}|${historyTo}|${historyUser}`);
   const columns = [
     { key: "date", header: "Date", cell: (r) => r.date },
     {
@@ -51,41 +52,37 @@ export default function AttendanceHistory({
 
   return (
     <Card className="border-border p-3 shadow-sm sm:p-5">
-      <div className="mb-3 flex items-center gap-2 border-b border-border pb-3">
+      <div className="mb-3 flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted">
           <History className="h-3 w-3 text-muted-foreground" />
         </span>
         <h3 className="text-xs font-bold text-foreground">
           Attendance history
         </h3>
-      </div>
+        </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
-        <DateRangeFilter
-          presets={["today", "yesterday", "last7", "thisMonth", "lastMonth"]}
-          value={{ key: rangeKey, ...(customRange(historyFrom, historyTo) || {}) }}
-          onChange={({ key, from, to }) => {
-            const days = rangeDays(from, to);
-
-            setRangeKey(key);
-            setHistoryFrom(days.from);
-            setHistoryTo(days.to);
-          }}
-        />
-
-        <SelectField form label="Member" value={historyUser} onChange={(next) => setHistoryUser(next)} options={[["", "Everyone"], ...(staffData?.staff || []).map((m) => [m.id, m.name || m.phone])]} />
-
-        <Button
-          variant="secondary"
-          onClick={loadHistory}
-          disabled={loadingHistory}
-          className="col-span-2 w-full sm:col-span-1 sm:w-auto"
+        <FilterButton
+          open={filtersOpen}
+          onOpenChange={setFiltersOpen}
+          activeCount={[rangeKey !== "today", historyUser].filter(Boolean).length}
+          contentClassName="space-y-3"
         >
-          {loadingHistory && (
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-          )}
-          Load records
-        </Button>
+          <DateRangeFilter
+            variant="select"
+            presets={["today", "yesterday", "last7", "thisMonth", "lastMonth"]}
+            value={{ key: rangeKey, ...(customRange(historyFrom, historyTo) || {}) }}
+            onChange={({ key, from, to }) => {
+              const days = rangeDays(from, to);
+
+              setRangeKey(key);
+              setHistoryFrom(days.from);
+              setHistoryTo(days.to);
+            }}
+          />
+
+          <SelectField label="Member" value={historyUser} onChange={(next) => setHistoryUser(next)} options={[["", "Everyone"], ...(staffData?.staff || []).map((m) => [m.id, m.name || m.phone])]} />
+        </FilterButton>
       </div>
 
       {history && (
@@ -93,7 +90,8 @@ export default function AttendanceHistory({
           <DataList
             bare
             columns={columns}
-            rows={history}
+            rows={pageRows}
+            pagination={pagination}
             empty={{ icon: History, title: "No records in this range" }}
           />
         </div>
