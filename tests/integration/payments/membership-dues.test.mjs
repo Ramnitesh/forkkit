@@ -103,10 +103,12 @@ test("a part payment keeps the price and records only what was received", async 
   assert.equal(membership.due, 600);
 });
 
-test("an amount outside 0..price is held to the range", async () => {
-  const over = await (await setup()).enroll({ amountPaid: 5000 });
+test("paying more than the plan price keeps it all as the membership's credit; a negative amount is zero", async () => {
+  const { enroll } = await setup();
+  const over = await enroll({ amountPaid: 5000 });
   const under = await (await setup()).enroll({ amountPaid: -50 });
-  assert.equal(over.membership.amountPaid, 1000);
+  assert.deepEqual(await moneyOn(over.membership.id), { price: 5000, paid: 5000 });
+  assert.equal(over.membership.due, 0);
   assert.equal(under.membership.amountPaid, 0);
 });
 
@@ -132,8 +134,8 @@ test("the due can be collected in parts until nothing is left", async () => {
   const { membership } = await enroll({ amountPaid: 400 });
   const collect = (amount) => collectMembershipDue({ tenantId, membershipId: membership.id, amount });
 
-  assert.deepEqual(await collect(100), { ok: true, amountPaid: 500, due: 500 });
-  assert.deepEqual(await collect(500), { ok: true, amountPaid: 1000, due: 0 });
+  assert.deepEqual(await collect(100), { ok: true, amountPaid: 500, due: 500, extra: 0 });
+  assert.deepEqual(await collect(500), { ok: true, amountPaid: 1000, due: 0, extra: 0 });
   assert.equal((await collect(1)).ok, false);
   assert.deepEqual(await moneyOn(membership.id), { price: 1000, paid: 1000 });
 });
@@ -145,20 +147,30 @@ test("paise do not leave a phantom due behind", async () => {
 
   const result = await collectMembershipDue({ tenantId, membershipId: membership.id, amount: 0.2 });
 
-  assert.deepEqual(result, { ok: true, amountPaid: 100.3, due: 0 });
+  assert.deepEqual(result, { ok: true, amountPaid: 100.3, due: 0, extra: 0 });
   assert.deepEqual(await moneyOn(membership.id), { price: 100.3, paid: 100.3 });
 });
 
-test("bad amounts and overpayment change nothing", async () => {
+test("bad amounts change nothing", async () => {
   const { enroll, tenantId } = await setup();
   const { membership } = await enroll({ amountPaid: 400 });
 
-  for (const amount of [0, -10, Number.NaN, Number.POSITIVE_INFINITY, "abc", undefined, 0.001, 600.01]) {
+  for (const amount of [0, -10, Number.NaN, Number.POSITIVE_INFINITY, "abc", undefined, 0.001]) {
     const result = await collectMembershipDue({ tenantId, membershipId: membership.id, amount });
     assert.equal(result.ok, false, `amount ${amount} was accepted`);
   }
 
   assert.deepEqual(await moneyOn(membership.id), { price: 1000, paid: 400 });
+});
+
+test("more than the due clears it and the extra stays on the membership as credit", async () => {
+  const { enroll, tenantId } = await setup();
+  const { membership } = await enroll({ amountPaid: 400 });
+
+  const result = await collectMembershipDue({ tenantId, membershipId: membership.id, amount: 1100 });
+
+  assert.deepEqual(result, { ok: true, amountPaid: 1500, due: 0, extra: 500 });
+  assert.deepEqual(await moneyOn(membership.id), { price: 1500, paid: 1500 });
 });
 
 test("collecting from the wallet debits it, and fails without the balance", async () => {
