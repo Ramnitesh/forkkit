@@ -26,6 +26,7 @@ export function PaymentSuccessDialog({
   onOpenChange,
   order,
   onPrintSlip,
+  onOpenInvoice,
   printing,
   tenantSlug,
   invoiceMessage,
@@ -34,35 +35,18 @@ export function PaymentSuccessDialog({
   statusConfig,
   statusMode,
 }) {
-  const invoiceToken = order?.invoiceNumber || order?.invoiceId;
   const resolvedTenantSlug = tenantSlug || order?.tenantSlug || "";
-
-  const invoiceUrl =
-    resolvedTenantSlug && invoiceToken
-      ? `/t/${resolvedTenantSlug}/invoice/${encodeURIComponent(invoiceToken)}`
-      : invoiceToken
-        ? `/api/tenant/invoice/${encodeURIComponent(invoiceToken)}`
-        : null;
 
   const sharePath = buildInvoiceShareUrl(
     resolvedTenantSlug,
     order?.invoiceId,
-    order?.invoiceNumber || order?.invoiceId,
+    order?.invoiceNumber,
   );
   const invoiceHref =
     sharePath && typeof window !== "undefined"
       ? absoluteInvoiceUrl(sharePath, resolvedTenantSlug)
       : sharePath;
   const customerPhone = whatsappNumber(order?.customer?.phone);
-
-  const openInvoice = () => {
-    if (!invoiceToken) return;
-    const href =
-      invoiceUrl && resolvedTenantSlug
-        ? `${new URL(invoiceUrl, window.location.origin).href}?print=1`
-        : `${window.location.origin}/t/invoice/${encodeURIComponent(invoiceToken)}?print=1`;
-    window.open(href, "_blank", "noopener");
-  };
 
   const sendWhatsAppInvoice = () => {
     if (!invoiceHref) return;
@@ -163,11 +147,11 @@ export function PaymentSuccessDialog({
             type="button"
             variant="secondary"
             className="h-9 px-2 text-[11px]"
-            onClick={openInvoice}
-            disabled={!order?.invoiceId}
+            onClick={onOpenInvoice}
+            disabled={!onOpenInvoice}
           >
             <ReceiptText className="mr-1 h-3.5 w-3.5 shrink-0" />
-            View invoice
+            Print invoice
           </Button>
         </DialogFooter>
         <Button
@@ -175,6 +159,7 @@ export function PaymentSuccessDialog({
           className="mt-2 h-9 w-full bg-whatsapp text-whatsapp-foreground hover:bg-whatsapp/90 disabled:opacity-50"
           onClick={sendWhatsAppInvoice}
           disabled={!invoiceHref}
+          title={invoiceHref ? undefined : "The invoice link is ready once the order is completed"}
         >
           <MessageCircle className="mr-1.5 h-4 w-4" />
           {customerPhone

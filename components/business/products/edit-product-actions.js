@@ -3,6 +3,15 @@ import { normalizeProductValue } from "@/lib/catalog/product-types";
 import { resolveVariantPricingMode } from "@/lib/catalog/variant-combinations";
 import { BLANK } from "./blank-product";
 
+/* The GST fields of the product form: rate, HSN/SAC and the inclusive choice. */
+function gstFormFields(p) {
+  return {
+    gstRate: p.gstRate === null || p.gstRate === undefined ? "" : String(p.gstRate),
+    hsnSac: p.hsnSac || "",
+    taxInclusive: p.taxInclusive === true ? "yes" : p.taxInclusive === false ? "no" : "",
+  };
+}
+
 /* Editing or copying an item, and changing its category. */
 export function createEditProductActions({
   setMatrixUndoSnapshot,
@@ -75,6 +84,7 @@ export function createEditProductActions({
           : String(p.stockQty),
       barcode: p.barcode || "",
       sku: p.sku || "",
+      ...gstFormFields(p),
       manufacturingDate: p.manufacturingDate
         ? String(p.manufacturingDate).slice(0, 10)
         : "",
@@ -118,6 +128,8 @@ export function createEditProductActions({
       // Barcodes identify a physical item; a copied product should get its own.
       barcode: "",
       sku: "",
+      /* Tax follows the product, not the physical item: a copy keeps it. */
+      ...gstFormFields(p),
       manufacturingDate: p.manufacturingDate
         ? String(p.manufacturingDate).slice(0, 10)
         : "",

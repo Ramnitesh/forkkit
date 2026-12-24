@@ -44,6 +44,8 @@ export function RegisterPanes({
   deliveryAvailable,
   taxRate,
   setTaxRate,
+  billing,
+  setBilling,
   changeQty,
   changeNotes,
   staffList,
@@ -136,6 +138,8 @@ export function RegisterPanes({
         bookingRecord={bookingRecord}
         taxRate={taxRate}
         setTaxRate={setTaxRate}
+        billing={billing}
+        setBilling={setBilling}
         changeQty={changeQty}
         changeNotes={changeNotes}
         staffList={staffList}

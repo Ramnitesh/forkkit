@@ -34,6 +34,7 @@ implementation.
 - [API errors](backend/error-codes.md)
 - [Database architecture](backend/database-architecture.md)
 - [Fingerprint attendance](backend/biometric-attendance.md)
+- [GST invoicing](backend/gst-invoicing.md)
 - [API architecture](backend/api-architecture.md)
 - [Current folder structure](folder-structure/current-folder-structure.md)
 - [Optimized folder structure](folder-structure/optimized-folder-structure.md)

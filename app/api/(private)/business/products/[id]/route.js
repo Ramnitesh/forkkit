@@ -1,4 +1,5 @@
 import { getDb, ensureSchema } from "@/lib/core/mongodb";
+import { readProductGst } from "@/lib/catalog/product-gst";
 import { normalizeProductValue } from "@/lib/catalog/product-types";
 import { resolveProductLabel } from "@/lib/storefront/storefront-settings";
 import { normalizeBadges } from "@/lib/business/badges";
@@ -103,6 +104,12 @@ export async function PUT(request, { params }) {
       body.stockQty = parsed;
     }
   }
+
+  const gst = readProductGst(body);
+
+  if (gst.error) return err(gst.error, 400);
+
+  Object.assign(body, gst.values);
 
   if (Object.prototype.hasOwnProperty.call(body, "barcode")) {
     body.barcode = String(body.barcode || "").trim().slice(0, 64) || null;
@@ -284,6 +291,9 @@ export async function PUT(request, { params }) {
     "manufacturingDate",
     "expiryDate",
     "labelConfig",
+    "gstRate",
+    "hsnSac",
+    "taxInclusive",
   ];
 
   const { set, values } = buildUpdate(body, allowed);

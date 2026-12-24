@@ -1,4 +1,4 @@
-import { PERMISSION_ACTIONS } from "@/lib/auth/permissions";
+import { actionsFor } from "@/lib/auth/permissions";
 
 /* ------------------------------------------------------------------ */
 /* small helpers                                                       */
@@ -19,7 +19,7 @@ export function toggleGrant(perms, key, action) {
 
   if (cur.has(key)) {
     cur.delete(key);
-    PERMISSION_ACTIONS.forEach((a) => {
+    actionsFor(key).forEach((a) => {
       cur.add(`${key}:${a}`);
     });
   }

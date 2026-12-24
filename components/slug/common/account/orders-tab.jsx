@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getTenantUrl } from "@/lib/business/navigation";
-import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
+import { invoiceLinkToken, withInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import { getOrderStatusLabel } from "@/lib/orders/order-status";
 import { getOrderBill } from "@/lib/payments/order-bill";
 import { getStatusLabel, kindForMode, resolveOrderStatusSettings } from "@/lib/orders/order-status-config";
@@ -582,7 +582,7 @@ export function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                   getTenantUrl(
                     slug,
                     `/invoice/${encodeURIComponent(
-                      order.invoiceNumber || order.invoiceId,
+                      invoiceLinkToken(order.invoiceId, order.invoiceNumber),
                     )}`,
                   ),
                 )}

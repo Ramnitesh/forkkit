@@ -31,6 +31,8 @@ const INVOICE_JOIN = `
     FROM invoices i
     WHERE i."orderId" = orders.id
       AND i."tenantId" = orders."tenantId"
+      AND i."docType" <> 'credit_note'
+    ORDER BY (i.status = 'issued') DESC, i."issuedAt" DESC
     LIMIT 1
   ) inv ON TRUE
 `;
@@ -96,6 +98,7 @@ export async function GET(request) {
         LEFT JOIN invoices i
           ON i."orderId" = o.id
          AND i."tenantId" = o."tenantId"
+         AND i."docType" <> 'credit_note'
         WHERE o."tenantId" = $1
           AND (
             o."customerId" = $2

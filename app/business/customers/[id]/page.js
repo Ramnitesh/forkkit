@@ -52,7 +52,7 @@ export default function CustomerDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", email: "" });
+  const [form, setForm] = useState({ name: "", phone: "", email: "", gstin: "", legalName: "" });
   const [showCancelledMemberships, setShowCancelledMemberships] =
     useState(false);
   /* In the URL, so coming back to this page shows the same tab. */
@@ -75,6 +75,8 @@ export default function CustomerDetailsPage() {
         name: payload.customer.name || "",
         phone: payload.customer.phone || "",
         email: payload.customer.email || "",
+        gstin: payload.customer.gstin || "",
+        legalName: payload.customer.legalName || "",
       });
     } catch (error) {
       toast.error(error.message);
@@ -101,6 +103,8 @@ export default function CustomerDetailsPage() {
       name: customer.name || "",
       phone: customer.phone || "",
       email: customer.email || "",
+      gstin: customer.gstin || "",
+      legalName: customer.legalName || "",
     });
     setEditing(true);
   }

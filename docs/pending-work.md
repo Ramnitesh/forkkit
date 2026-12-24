@@ -9,11 +9,11 @@ live database or an external provider.
 
 ## Progress
 
-6 of 16 items done, 7 partly done, 3 open (14 Dec 2026).
+6 of 17 items done, 7 partly done, 4 open (23 Dec 2026).
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1 | Migrations applied on the live database | Open, needs database access |
+| 1 | Migrations applied on the live database | Open, needs database access (0018 must run before the GST invoicing code) |
 | 2 | Request limits on public actions | **Done** |
 | 3 | Move schema changes out of `ensureSchema()` | Partly: growth is blocked |
 | 4 | Database-backed tests | **Done** (4 bugs found and fixed) |
@@ -29,6 +29,7 @@ live database or an external provider.
 | 14 | Background jobs | Open |
 | 15 | Error tracking and data retention | Partly: errors recorded; new retention periods need approval |
 | 16 | Unbuilt module ideas | Open |
+| 17 | GST invoicing follow-ups | Open |
 
 ## Known bugs
 
@@ -94,8 +95,18 @@ Found by reading checkout:
 15. **Data retention.** Errors are now recorded (`npm run errors`, see the
     [runbook](deployment/deploy-runbook.md)). Approve the periods proposed in
     [data retention](security/data-retention.md); those tables keep rows for ever.
-16. Module ideas not yet built: emailed invoices, server-side invoice PDFs,
+16. Module ideas not yet built: emailed invoices,
     monthly coupon payout caps, email-match fraud checks.
+17. **GST invoicing follow-ups** (see [GST invoicing](backend/gst-invoicing.md)):
+    - The A4 PDF is built (`GET /api/business/invoices/:id/pdf` and the public
+      `/api/tenant/:slug/invoice/:id/pdf`). The rupee sign, Latin and Devanagari
+      print. Other Indic scripts (Tamil, Bengali ...) would need their Noto font
+      added the same way as `lib/printing/pdf-indic.js`. "Share Invoice PDF" on
+      the customer page shares the server PDF.
+    - Run `scripts/data/backfill-gst-invoices.mjs` on the live database after
+      the migration.
+    - Have an accountant check the rate hints in `lib/business/gst-presets.js` and
+      the printed layouts.
 
 ## Decisions
 
@@ -103,6 +114,9 @@ Found by reading checkout:
   2026).
 - **A partner cannot take a member from another team** (13 Dec 2026). There is
   no admin action to move one; add it if that is needed.
+- **Online store prices are final** (23 Dec 2026). Checkout and bookings never add
+  GST on top; the invoice backs it out of the price paid. See
+  [GST invoicing](backend/gst-invoicing.md).
 
 ## Done since the audit
 
@@ -176,4 +190,6 @@ this list:
   persistent server, so confirm where Indocia runs first.
 - **A launch checklist** of manual checks (real payment, each message template,
   restore from backup). jalkhata's also lists a GST tax invoice for plan
-  payments; whether Indocia issues one has not been checked.
+  payments; whether Indocia issues one has not been checked. (The new GST
+  invoicing is for a business's sales to its own customers, not for Indocia's
+  plan payments.)

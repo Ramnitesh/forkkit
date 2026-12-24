@@ -3,7 +3,8 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { printKitchenTicket, printOrderBill } from "@/lib/pos/print";
-import { absoluteInvoiceUrl, buildInvoiceShareUrl } from "@/lib/orders/invoice-share";
+import { openInvoiceForOrder, SLIP_INSTEAD_MESSAGE } from "@/lib/pos/open-invoice";
+import { absoluteInvoiceUrl, buildInvoiceShareUrl, invoiceLinkToken } from "@/lib/orders/invoice-share";
 import { canEditRecord } from "@/lib/orders/order-status";
 import { orderBalanceDue } from "@/lib/payments/order-payments";
 import { formatInvoiceWhatsAppMessage, resolvePaymentSettings } from "@/lib/payments/payment-settings";
@@ -93,13 +94,9 @@ export function useBillActions({
 
       const data = await res.json().catch(() => ({}));
 
-      return (
-        data.order?.invoiceNumber ||
-        data.invoiceNumber ||
-        data.invoice?.number ||
-        data.order?.invoiceId ||
-        data.invoiceId ||
-        data.invoice?.id
+      return invoiceLinkToken(
+        data.order?.invoiceId || data.invoiceId || data.invoice?.id,
+        data.order?.invoiceNumber || data.invoiceNumber || data.invoice?.number,
       );
     };
 
@@ -119,7 +116,7 @@ export function useBillActions({
 
       return (
         data.shareUrl ||
-        invoiceUrlForToken(data.invoice?.number || data.invoice?.id)
+        invoiceUrlForToken(invoiceLinkToken(data.invoice?.id, data.invoice?.number))
       );
     };
 
@@ -208,16 +205,37 @@ export function useBillActions({
     return url;
   }, [ensureDraft, draft, success, loadOrderId, tenant]);
 
+  /*
+   * Every Invoice button in the register ends here. It prints the way the
+   * business is set up (saved thermal printer, else the invoice page's print
+   * dialog) and never leaves the button dead: a paid order with no invoice yet
+   * gets its payment slip. See lib/pos/open-invoice.js.
+   */
   const handleOpenInvoice = useCallback(async () => {
     try {
-      const invoiceUrl = await resolveInvoiceSharePath();
-      const absolute = absoluteInvoiceUrl(invoiceUrl, tenant?.slug);
-      const href = `${absolute}${absolute.includes("?") ? "&" : "?"}print=1`;
-      window.open(href, "_blank", "noopener");
+      let order = success || draft || null;
+      let orderId = order?.id || success?.orderId || loadOrderId || null;
+
+      /* An unsaved bill has no id yet; the invoice needs a saved order. */
+      if (!orderId) {
+        order = await ensureDraft({ tokenize: true });
+        orderId = order?.id || null;
+      }
+
+      if (!orderId) throw new Error("No order to open");
+
+      const result = await openInvoiceForOrder({
+        orderId,
+        invoiceId: order?.invoiceId || draft?.invoiceId || success?.invoiceId || null,
+        order,
+        tenant,
+      });
+
+      if (result.kind === "slip") toast.info(SLIP_INSTEAD_MESSAGE);
     } catch (error) {
-      toast.error(error.message || "Could not open invoice");
+      if (error?.code !== "cancel") toast.error(error.message || "Could not open invoice");
     }
-  }, [resolveInvoiceSharePath]);
+  }, [ensureDraft, draft, success, loadOrderId, tenant]);
 
   const handleSendInvoice = useCallback(async () => {
     try {

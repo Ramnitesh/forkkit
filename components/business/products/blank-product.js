@@ -24,6 +24,10 @@ export const BLANK = {
   stockQty: "",
   barcode: "",
   sku: "",
+  /* GST: "" = business default. taxInclusive: "" | "yes" | "no". */
+  gstRate: "",
+  hsnSac: "",
+  taxInclusive: "",
   manufacturingDate: "",
   expiryDate: "",
   labelConfig: {

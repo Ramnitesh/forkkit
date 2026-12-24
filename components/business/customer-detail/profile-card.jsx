@@ -118,6 +118,27 @@ export function CustomerProfileCard({
               />
             </div>
             {/* Email input removed */}
+            <div>
+              <Label>GSTIN (optional)</Label>
+              <Input
+                value={form.gstin || ""}
+                maxLength={15}
+                onChange={(event) =>
+                  setForm({ ...form, gstin: event.target.value.toUpperCase() })
+                }
+                placeholder="For a business customer"
+              />
+            </div>
+            <div>
+              <Label>Business name (optional)</Label>
+              <Input
+                value={form.legalName || ""}
+                onChange={(event) =>
+                  setForm({ ...form, legalName: event.target.value })
+                }
+                placeholder="Printed on their tax invoice"
+              />
+            </div>
           </div>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             <Button
@@ -129,6 +150,8 @@ export function CustomerProfileCard({
                   name: customer.name || "",
                   phone: customer.phone || "",
                   email: customer.email || "",
+                  gstin: customer.gstin || "",
+                  legalName: customer.legalName || "",
                 });
               }}
             >

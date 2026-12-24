@@ -208,6 +208,10 @@ export function createProductSave({
 
       sku: (f.sku || "").trim(),
 
+      gstRate: f.gstRate === "" || f.gstRate === undefined ? null : Number(f.gstRate),
+      hsnSac: (f.hsnSac || "").trim() || null,
+      taxInclusive: f.taxInclusive === "yes" ? true : f.taxInclusive === "no" ? false : null,
+
       /* Every new product receives a real, unique EAN if staff leave the
          field blank; this prevents labels from sharing a placeholder code. */
       ...(hasProductBarcode && !salonMode

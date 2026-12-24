@@ -24,7 +24,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useTenantTheme } from "@/components/slug/common/tenant-theme-provider";
 import { getTenantUrl } from "@/lib/business/navigation";
-import { withInvoiceReturnTo } from "@/lib/orders/invoice-share";
+import { invoiceLinkToken, withInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import {
   getStoredCustomer,
   customerAuthHeaders,
@@ -687,9 +687,7 @@ export default function CustomerOrderDetailPage() {
               href={withInvoiceReturnTo(
                 getTenantUrl(
                   slug,
-                  `/invoice/${encodeURIComponent(
-                    order.invoiceNumber || order.invoiceId,
-                  )}`,
+                  `/invoice/${encodeURIComponent(invoiceLinkToken(order.invoiceId, order.invoiceNumber))}`,
                 ),
               )}
               className="flex items-center justify-between gap-2 border-t pt-3 text-xs font-medium text-primary hover:underline"

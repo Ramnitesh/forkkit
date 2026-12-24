@@ -23,9 +23,11 @@ export async function GET(request, { params }) {
 
     const { rows } = await db.query(
       `
-        SELECT i.*, t.slug AS "tenantSlug"
+        SELECT i.*, t.slug AS "tenantSlug", ref.number AS "refInvoiceNumber"
         FROM invoices i
          JOIN tenants t ON t.id = i."tenantId"
+         LEFT JOIN invoices ref
+           ON ref.id = i."refInvoiceId" AND ref."tenantId" = i."tenantId"
          WHERE (i.id = $1 OR i.number = $1) AND t.slug = $2
         LIMIT 1
       `,
@@ -173,6 +175,7 @@ export async function GET(request, { params }) {
                 WHERE visit."tenantId" = c."tenantId"
                   AND visit."customerId" = c.id
                   AND visit.status = 'issued'
+                  AND visit."docType" <> 'credit_note'
               ) AS "lifetimeVisits",
               (
                 SELECT MAX(visit."issuedAt")
@@ -180,6 +183,7 @@ export async function GET(request, { params }) {
                 WHERE visit."tenantId" = c."tenantId"
                   AND visit."customerId" = c.id
                   AND visit.status = 'issued'
+                  AND visit."docType" <> 'credit_note'
               ) AS "lastVisitAt"
             FROM customers c
             WHERE c.id = $1 AND c."tenantId" = $2
@@ -273,6 +277,18 @@ export async function GET(request, { params }) {
         mode: invoice.mode,
         issuedAt: invoice.issuedAt,
         cancelledAt: invoice.cancelledAt,
+        docType: invoice.docType,
+        seller: invoice.seller,
+        buyer: invoice.buyer,
+        placeOfSupply: invoice.placeOfSupply,
+        taxBreakup: invoice.taxBreakup,
+        taxableValue: invoice.taxableValue,
+        cgst: invoice.cgst,
+        sgst: invoice.sgst,
+        igst: invoice.igst,
+        roundOff: invoice.roundOff,
+        reason: invoice.reason,
+        refInvoiceNumber: invoice.refInvoiceNumber || null,
       },
       tenant: tenantRows[0] || null,
       settlement: {

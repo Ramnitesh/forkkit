@@ -10,6 +10,16 @@ import { Button } from "@/components/ui/button";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { safeInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import { billableItems } from "@/lib/orders/order-items";
+import {
+  BuyerIdentity,
+  CreditNoteReason,
+  GstSummary,
+  InvoiceFooterNotes,
+  SellerIdentity,
+  TotalInWords,
+  docTitle,
+} from "@/components/invoice/gst-sections";
+import { isLegacyTaxedInvoice } from "@/lib/orders/gst/doc-type";
 import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
 import UpiPayButton from "@/components/payment/upi-pay-button";
 
@@ -21,78 +31,6 @@ const formatDateTime = (value) =>
         timeStyle: "short",
       })
     : "-";
-
-async function makePdfFromRgb(rgbData, pixelWidth, pixelHeight) {
-  const compressedData =
-    typeof CompressionStream === "function"
-      ? new Uint8Array(
-          await new Response(
-            new Blob([rgbData])
-              .stream()
-              .pipeThrough(new CompressionStream("deflate")),
-          ).arrayBuffer(),
-        )
-      : null;
-  const imageData = compressedData || rgbData;
-  const pageWidth = (80 * 72) / 25.4;
-  const pageMargin = (6 * 72) / 25.4;
-  const imageWidth = pageWidth - pageMargin * 2;
-  const imageHeight = (imageWidth * pixelHeight) / pixelWidth;
-  const pageHeight = imageHeight + pageMargin * 2;
-  const content = `q\n${imageWidth} 0 0 ${imageHeight} ${pageMargin} ${pageMargin} cm\n/Receipt Do\nQ`;
-  const encoder = new TextEncoder();
-  const chunks = [];
-  let byteOffset = 0;
-  const objectOffsets = [0];
-
-  const append = (chunk) => {
-    chunks.push(chunk);
-    byteOffset += chunk.length;
-  };
-  const appendText = (text) => append(encoder.encode(text));
-  const appendObject = (objectNumber, body) => {
-    objectOffsets[objectNumber] = byteOffset;
-    appendText(`${objectNumber} 0 obj\n${body}\nendobj\n`);
-  };
-
-  appendText("%PDF-1.4\n");
-  appendObject(1, "<< /Type /Catalog /Pages 2 0 R >>");
-  appendObject(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  appendObject(
-    3,
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Receipt 4 0 R >> >> /Contents 5 0 R >>`,
-  );
-  objectOffsets[4] = byteOffset;
-  appendText(
-    `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8${compressedData ? " /Filter /FlateDecode" : ""} /Length ${imageData.length} >>\nstream\n`,
-  );
-  append(imageData);
-  appendText("\nendstream\nendobj\n");
-  appendObject(
-    5,
-    `<< /Length ${encoder.encode(content).length} >>\nstream\n${content}\nendstream`,
-  );
-
-  const crossReferenceOffset = byteOffset;
-  appendText("xref\n0 6\n0000000000 65535 f \n");
-  for (let objectNumber = 1; objectNumber <= 5; objectNumber += 1) {
-    appendText(
-      `${String(objectOffsets[objectNumber]).padStart(10, "0")} 00000 n \n`,
-    );
-  }
-  appendText(
-    `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${crossReferenceOffset}\n%%EOF`,
-  );
-
-  const pdf = new Uint8Array(byteOffset);
-  let cursor = 0;
-  for (const chunk of chunks) {
-    pdf.set(chunk, cursor);
-    cursor += chunk.length;
-  }
-
-  return new Blob([pdf], { type: "application/pdf" });
-}
 
 export default function CustomerInvoicePage() {
   const { slug, id } = useParams();
@@ -130,125 +68,19 @@ export default function CustomerInvoicePage() {
   ) : null;
 
   const shareInvoice = async () => {
-    const receipt = invoiceRef.current;
-    if (!receipt || sharingPdf) return;
+    if (sharingPdf) return;
 
     setSharingPdf(true);
 
     try {
-      await document.fonts.ready;
-      let imageData;
-      let imageWidth;
-      let imageHeight;
-      const receiptWidth = (80 * 96) / 25.4;
+      /* The same A4 PDF the Download link serves, built on the server. */
+      const res = await fetch(
+        `/api/tenant/${encodeURIComponent(slug)}/invoice/${encodeURIComponent(id)}/pdf`,
+      );
 
-      const validateCapture = (canvas) => {
-        const context = canvas.getContext("2d", {
-          willReadFrequently: true,
-        });
-        if (!context) {
-          throw new Error("Unable to verify the rendered invoice.");
-        }
-        const { data: pixels } = context.getImageData(
-          0,
-          0,
-          canvas.width,
-          canvas.height,
-        );
-        const rgb = new Uint8Array(canvas.width * canvas.height * 3);
-        let darkPixelCount = 0;
-        for (
-          let pixel = 0, source = 0, target = 0;
-          pixel < canvas.width * canvas.height;
-          pixel += 1, source += 4, target += 3
-        ) {
-          rgb[target] = pixels[source];
-          rgb[target + 1] = pixels[source + 1];
-          rgb[target + 2] = pixels[source + 2];
-          if (pixel % 16 !== 0) continue;
+      if (!res.ok) throw new Error("PDF request failed");
 
-          if (
-            pixels[source] < 80 &&
-            pixels[source + 1] < 80 &&
-            pixels[source + 2] < 80
-          ) {
-            darkPixelCount += 1;
-          }
-        }
-        if (darkPixelCount < 20) {
-          throw new Error("The rendered invoice appears blank.");
-        }
-
-        return {
-          rgb,
-          width: canvas.width,
-          height: canvas.height,
-        };
-      };
-
-      const { default: html2canvas } = await import("html2canvas");
-      const canvas = await html2canvas(receipt, {
-        backgroundColor: "#ffffff",
-        imageTimeout: 15000,
-        logging: false,
-        onclone: (clonedDocument) => {
-          const receiptClone = clonedDocument.querySelector(".invoice-sheet");
-          const pdfStyles = clonedDocument.createElement("style");
-          pdfStyles.textContent = `
-            .invoice-sheet {
-              box-sizing: border-box !important;
-              width: ${receiptWidth}px !important;
-              min-width: ${receiptWidth}px !important;
-              max-width: ${receiptWidth}px !important;
-              overflow: hidden !important;
-            }
-            .invoice-sheet * { box-sizing: border-box !important; }
-            .invoice-sheet .flex.justify-between {
-              width: 100% !important;
-              min-width: 0 !important;
-            }
-            .invoice-sheet .flex.justify-between > span:first-child,
-            .invoice-sheet .flex.justify-between > div:first-child {
-              flex: 1 1 0% !important;
-              min-width: 0 !important;
-              max-width: none !important;
-              overflow-wrap: anywhere !important;
-              word-break: break-word !important;
-              white-space: normal !important;
-            }
-            .invoice-sheet .flex.justify-between > span:last-child,
-            .invoice-sheet .flex.justify-between > div:last-child {
-              flex: 0 1 48% !important;
-              min-width: 0 !important;
-              max-width: 48% !important;
-              overflow-wrap: anywhere !important;
-              word-break: break-word !important;
-              white-space: normal !important;
-              text-align: right !important;
-            }
-            .invoice-sheet table {
-              width: 100% !important;
-              table-layout: fixed !important;
-            }
-            .invoice-sheet th,
-            .invoice-sheet td {
-              min-width: 0 !important;
-              overflow-wrap: anywhere !important;
-              word-break: break-word !important;
-            }
-          `;
-          receiptClone?.prepend(pdfStyles);
-        },
-        scale: 4,
-        useCORS: true,
-      });
-      ({
-        rgb: imageData,
-        width: imageWidth,
-        height: imageHeight,
-      } = validateCapture(canvas));
-
-      const pdf = await makePdfFromRgb(imageData, imageWidth, imageHeight);
+      const pdf = await res.blob();
       const invoiceNumber = String(data?.invoice?.number || "invoice").replace(
         /[^a-z0-9_-]/gi,
         "-",
@@ -469,6 +301,15 @@ export default function CustomerInvoicePage() {
           {sharingPdf ? "Preparing PDF…" : "Share Invoice PDF"}
         </Button>
       </div>
+      <p className="no-print mx-auto mb-2 max-w-[420px] text-center font-sans text-xs">
+        <a
+          href={`/api/tenant/${encodeURIComponent(slug)}/invoice/${encodeURIComponent(id)}/pdf`}
+          download
+          className="text-neutral-100 underline underline-offset-2 hover:text-white"
+        >
+          Download A4 PDF
+        </a>
+      </p>
       <p className="no-print mx-auto mb-3 max-w-[420px] text-center font-sans text-xs text-neutral-300">
         For a receipt printer, select the connected 80 mm printer in the print
         dialog.
@@ -503,12 +344,13 @@ export default function CustomerInvoicePage() {
               WhatsApp: {tenant.whatsappNumber}
             </p>
           )}
+          <SellerIdentity invoice={invoice} />
           {/* {tenant?.email && (
             <p className="text-[10px] text-neutral-700">{tenant.email}</p>
           }) */}
 
           <div className="invoice-tax-label mx-auto mt-2 table border-2 border-neutral-900 bg-neutral-50 px-3 py-0.5 text-center font-sans text-[10px] font-black uppercase tracking-widest">
-            Tax Invoice
+            {docTitle(invoice)}
           </div>
         </header>
 
@@ -561,6 +403,8 @@ export default function CustomerInvoicePage() {
               </span>
             </div>
           )}
+          <BuyerIdentity invoice={invoice} />
+          <CreditNoteReason invoice={invoice} />
           <div className="flex justify-between gap-3">
             <span className="text-neutral-600">ORDER TYPE:</span>
             <span className="text-right font-bold uppercase text-neutral-950">
@@ -632,13 +476,15 @@ export default function CustomerInvoicePage() {
               <span>{inr(invoice.manualDiscount)}</span>
             </div>
           )}
-          {Number(invoice.taxAmount) > 0 && (
+          {isLegacyTaxedInvoice(invoice) && (
             <div className="flex justify-between text-neutral-700">
               <span>GST ({Number(invoice.taxRate || 0)}%):</span>
               <span>{inr(invoice.taxAmount)}</span>
             </div>
           )}
         </section>
+
+        <GstSummary invoice={invoice} />
 
         <section className="mt-2.5 flex items-center justify-between border-y-2 border-neutral-950 bg-neutral-50 px-2 py-2.5">
           <div>
@@ -647,14 +493,15 @@ export default function CustomerInvoicePage() {
             </div>
             <div className="font-mono text-[9px] text-neutral-600">
               {invoice.status === "issued"
-                ? "INVOICE ISSUED"
-                : "INVOICE CANCELLED"}
+                ? `${docTitle(invoice).toUpperCase()} ISSUED`
+                : `${docTitle(invoice).toUpperCase()} CANCELLED`}
             </div>
           </div>
           <div className="text-right font-sans text-2xl font-black tracking-tight text-neutral-950">
             {inr(invoice.total)}
           </div>
         </section>
+        <TotalInWords invoice={invoice} />
 
         <section className="mt-2 space-y-1 border border-dashed border-neutral-400 bg-neutral-50/70 p-2 font-mono text-[9px]">
           <div className="border-b border-dashed border-neutral-400 pb-1 font-sans text-[10px] font-black uppercase tracking-wide text-neutral-950">
@@ -853,6 +700,8 @@ export default function CustomerInvoicePage() {
           )}
         </section>
 
+        <InvoiceFooterNotes invoice={invoice} />
+
         <footer className="mt-3 text-center font-mono text-[10px] text-neutral-700">
           <div className="mt-2 space-y-1 border-t-2 border-dashed border-neutral-900 pt-2">
             <p className="font-sans text-[10px] font-black uppercase tracking-wide text-neutral-950">
@@ -867,7 +716,7 @@ export default function CustomerInvoicePage() {
               Wallet balance is non-transferable &amp; non-refundable.
             </p>
             <p className="pt-1 text-[8px] leading-snug text-neutral-500">
-              *** COMPUTER GENERATED TAX INVOICE ***
+              *** COMPUTER GENERATED {docTitle(invoice).toUpperCase()} ***
               <br />
               NO PHYSICAL SIGNATURE REQUIRED
             </p>

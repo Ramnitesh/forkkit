@@ -16,6 +16,7 @@ import {
   checkStaffAndOutlet,
 } from "@/lib/orders/update/guards";
 import { previewEdit, applyPricing } from "@/lib/orders/update/pricing";
+import { applyBilling } from "@/lib/orders/update/billing";
 import { resolveEffectiveCustomer, applyCustomer } from "@/lib/orders/update/customer";
 import {
   applySchedule,
@@ -345,6 +346,9 @@ export async function PATCH(request, { params }) {
 
   const schedule = await applySchedule(edit);
   if (schedule.error) return err(schedule.error, schedule.status);
+
+  const billing = applyBilling(edit);
+  if (billing.error) return err(billing.error, billing.status);
 
   const status = await applyStatus({ ...edit, nextMode, hardResetRequested });
   if (status.error) return err(status.error, status.status);

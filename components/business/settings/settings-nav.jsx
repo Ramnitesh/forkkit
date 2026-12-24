@@ -47,8 +47,8 @@ export const SECTION_DETAILS = {
     icon: CreditCard,
   },
   tax: {
-    label: "GST & invoicing",
-    description: "Tax, registration and signature (coming soon)",
+    label: "Tax & invoices",
+    description: "GST, invoice numbering, signature and stamp",
     icon: ReceiptText,
   },
   messages: {

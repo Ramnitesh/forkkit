@@ -9,6 +9,7 @@ import { applyResourcePricing } from "@/lib/bookings/bookings";
 import { applyMembershipDiscount } from "@/lib/growth/membership";
 import { getTenantEnabledModules } from "@/lib/growth/wallet";
 import { computeOrderPricing } from "@/lib/orders/order-pricing";
+import { loadGstContext } from "@/lib/orders/gst/order-gst";
 import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
 
 export async function POST(request) {
@@ -162,6 +163,7 @@ export async function POST(request) {
       membershipDiscount,
       manualDiscount: body.manualDiscount,
       taxRate: body.taxRate,
+      gst: await loadGstContext({ db, tenantId: user.tenantId, items, customerId }),
     });
 
     return json({

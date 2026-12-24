@@ -241,6 +241,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     setManualDiscount,
     taxRate,
     setTaxRate,
+    billing,
+    setBilling,
     paymentMode,
     setPaymentMode,
     tender,
@@ -560,6 +562,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         deliveryAvailable={deliveryAvailable}
         taxRate={taxRate}
         setTaxRate={setTaxRate}
+        billing={billing}
+        setBilling={setBilling}
         changeQty={changeQty}
         changeNotes={changeNotes}
         staffList={staffList}
@@ -726,6 +730,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         invoiceMessage={resolvePaymentSettings(tenant).invoiceMessage}
         printing={printing}
         onPrintSlip={handlePrintPaymentSlip}
+        onOpenInvoice={handleOpenInvoice}
         showUpiProof={successHasUpi || Boolean(success?.paymentScreenshot)}
         onProofUploaded={handleProofUploaded}
         statusConfig={statusConfig}

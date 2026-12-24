@@ -4,6 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { tenantHasInvoices, buildInvoiceShareUrl } from "@/lib/orders/invoices";
 import { normalizeOrderItems } from "@/lib/orders/order-items";
+import { cancelInvoiceById, convertToTaxInvoice } from "@/lib/orders/invoice-actions";
 
 /**
  * GET /api/business/invoices/:id
@@ -22,17 +23,15 @@ export async function GET(request, { params }) {
 
     const hasInvoices = await tenantHasInvoices(user.tenantId);
 
-    if (!hasInvoices) {
-      return err("Upgrade your plan to use invoices", 403);
-    }
-
     const { id } = await params;
 
     const { rows } = await db.query(
       `
-        SELECT *
-        FROM invoices
-        WHERE id = $1 AND "tenantId" = $2
+        SELECT i.*, ref.number AS "refInvoiceNumber"
+        FROM invoices i
+        LEFT JOIN invoices ref
+          ON ref.id = i."refInvoiceId" AND ref."tenantId" = i."tenantId"
+        WHERE i.id = $1 AND i."tenantId" = $2
         LIMIT 1
       `,
       [id, user.tenantId],
@@ -42,6 +41,11 @@ export async function GET(request, { params }) {
 
     if (!invoice) {
       return err("Invoice not found", 404);
+    }
+
+    /* Receipts are free; the GST documents need the Invoices feature. */
+    if (!hasInvoices && invoice.docType !== "receipt") {
+      return err("Upgrade your plan to use invoices", 403);
     }
 
     const { rows: tenantRows } = await db.query(
@@ -72,5 +76,49 @@ export async function GET(request, { params }) {
   } catch (e) {
     console.error("Invoice detail error:", e);
     return err("Failed to load invoice", 500);
+  }
+}
+
+/**
+ * POST /api/business/invoices/:id
+ *
+ * { action: "cancel", reason }        void a document (a Tax Invoice also gets a Credit Note)
+ * { action: "convert", buyerGstin }   replace a receipt or bill of supply with a Tax Invoice
+ */
+export async function POST(request, { params }) {
+  const { user, error } = await requirePermission(request, "invoices", "edit");
+
+  if (error) return error;
+
+  let body;
+
+  try {
+    body = await request.json();
+  } catch {
+    return err("Invalid request body", 400);
+  }
+
+  try {
+    if (!(await tenantHasInvoices(user.tenantId))) {
+      return err("Upgrade your plan to use invoices", 403);
+    }
+
+    const { id } = await params;
+    const reason = String(body?.reason || "").trim().slice(0, 200);
+
+    let result;
+
+    if (body?.action === "cancel") {
+      result = await cancelInvoiceById(user.tenantId, id, reason);
+    } else if (body?.action === "convert") {
+      result = await convertToTaxInvoice(user.tenantId, id, { buyerGstin: body.buyerGstin });
+    } else {
+      return err("Unknown action", 400);
+    }
+
+    return result.ok ? json(result) : err(result.error, result.status);
+  } catch (e) {
+    console.error("Invoice action error:", e);
+    return err("Could not update the invoice", 500);
   }
 }

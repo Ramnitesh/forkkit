@@ -131,26 +131,52 @@ export function useCartPricing({
       ? Number(draft.membershipDiscount || 0)
       : 0;
 
-  const pricing = useMemo(
-    () => ({
-      ...computeCartPricing({
-        cart,
-        deliveryFee,
-        membershipDiscount: membershipTender
-          ? Number(quote?.membershipDiscount || 0)
-          : settledDiscount,
-        manualDiscount,
-        taxRate,
-      }),
+  const pricing = useMemo(() => {
+    const local = computeCartPricing({
+      cart,
+      deliveryFee,
+      membershipDiscount: membershipTender
+        ? Number(quote?.membershipDiscount || 0)
+        : settledDiscount,
+      manualDiscount,
+      taxRate,
+    });
+
+    /*
+     * A GST-registered business is taxed per item on the server, so the
+     * server's figures win - but only while they describe this cart: a
+     * quote still in flight for an older cart must not size the bill.
+     */
+    const server =
+      quote?.gstApplied &&
+      !settledDiscount &&
+      Math.abs(Number(quote.subtotal) - local.subtotal) < 0.005 &&
+      Math.abs(Number(quote.manualDiscount) - local.manualDiscount) < 0.005 &&
+      Math.abs(Number(quote.deliveryFee) - local.deliveryFee) < 0.005
+        ? {
+            taxRate: quote.taxRate,
+            taxable: quote.taxable,
+            taxAmount: quote.taxAmount,
+            total: quote.total,
+            gstApplied: true,
+            gstRates: quote.gstRates || [],
+            gstIncluded: Number(quote.gstIncluded || 0),
+          }
+        : {};
+
+    return {
+      ...local,
+      ...server,
       /* Points redeemed on this record: off what is charged, not off total. */
       pointsValue: pointsValueOf(draft),
-    }),
+    };
+  },
     [
       draft,
       cart,
       deliveryFee,
       membershipTender,
-      quote?.membershipDiscount,
+      quote,
       settledDiscount,
       manualDiscount,
       taxRate,

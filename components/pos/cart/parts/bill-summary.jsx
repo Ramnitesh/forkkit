@@ -2,12 +2,33 @@
 
 import { ChevronDown } from "lucide-react";
 import { inr } from "@/components/pos/shared/pos-utils";
+import BillAs from "./bill-as";
+
+/* Which GST rate(s) the figure is made of, and any tax already inside the prices. */
+function GstDetail({ pricing }) {
+  const rates = pricing.gstRates || [];
+  const included = Number(pricing.gstIncluded || 0);
+
+  if (!rates.length && !included) return null;
+
+  const detail = rates.length === 1 ? `@ ${rates[0].rate}%` : rates.map((entry) => `${entry.rate}% ${inr(entry.tax)}`).join(" · ");
+
+  return (
+    <span className="text-[9px] font-semibold text-muted-foreground">
+      {detail}
+      {included > 0 ? `${detail ? " · " : ""}${inr(included)} incl. in prices` : ""}
+    </span>
+  );
+}
 
 /* Subtotal, GST and total. Discounts are applied in the collect-payment screen. */
 export default function BillSummary({
   pricing,
   taxRate,
   onTaxRateChange,
+  billing,
+  onBillingChange,
+  invoiced,
   controlsDisabled,
   collectedAmount,
   alreadyPaid,
@@ -38,6 +59,9 @@ export default function BillSummary({
           <span className="font-medium text-muted-foreground">
             {inr(pricing.taxAmount)}
           </span>
+          {pricing.gstApplied ? (
+            <GstDetail pricing={pricing} />
+          ) : (
           <span className="relative inline-flex h-4 items-center">
             <select
               value={taxRate}
@@ -56,8 +80,15 @@ export default function BillSummary({
             </select>
             <ChevronDown className="pointer-events-none absolute right-0.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 text-muted-foreground/60" />
           </span>
+          )}
         </span>
       </div>
+
+      <BillAs
+        billing={billing}
+        onChange={onBillingChange}
+        disabled={controlsDisabled || invoiced}
+      />
 
       <div className="mt-0.5 flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1">
         <div className="flex min-w-0 items-center gap-2.5 text-[9px]">

@@ -75,7 +75,7 @@ test("business dialogs and tabs", async ({ page, db }) => {
 
   await page.goto("/business/settings", { waitUntil: "networkidle" });
   const sections = page.getByRole("navigation", { name: "Settings sections" });
-  for (const section of ["Business details", "Storefront look", "Orders & delivery", "Cart & checkout", "Opening hours", "Payments", "GST & invoicing", "Messages", "Order statuses", "My profile"]) {
+  for (const section of ["Business details", "Storefront look", "Orders & delivery", "Cart & checkout", "Opening hours", "Payments", "Tax & invoices", "Messages", "Order statuses", "My profile"]) {
     await sections.getByRole("button", { name: new RegExp(`^${section}`) }).click();
     await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
     await page.waitForLoadState("networkidle");

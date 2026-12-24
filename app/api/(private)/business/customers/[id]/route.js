@@ -1,4 +1,5 @@
 import { amountDueSql, creditLeftSql, groupDueSql, overdrawnSql, runFundedSql, runLeftSql, runUsedSql } from "@/lib/growth/membership-balance";
+import { gstinStateCode, isValidGstin, normalizeGstin } from "@/lib/orders/gst/gstin";
 import { getDb } from "@/lib/core/mongodb";
 import { normalizePhone, phoneLookupValues } from "@/lib/core/phone";
 
@@ -47,7 +48,7 @@ export async function GET(request, { params }) {
       `
         SELECT
           c.id, c.phone, c.name, c.email, c.source, c."walletBalance", c."outstandingAmount",
-          c.points, c."lifetimeSpend", c."isActive", c."createdAt", c."lastSeenAt",
+          c.points, c."lifetimeSpend", c."isActive", c."createdAt", c."lastSeenAt", c.gstin, c."legalName",
           mp.name AS "membershipName",
           cm."expiresAt" AS "membershipExpiresAt"
         FROM customers c
@@ -285,6 +286,22 @@ export async function PATCH(request, { params }) {
 
       setParts.push(`phone=$${index++}`);
       values.push(phone);
+    }
+
+    if (body.gstin !== undefined) {
+      const gstin = normalizeGstin(body.gstin);
+
+      if (gstin && !isValidGstin(gstin)) return err("This GSTIN is not valid", 400);
+
+      setParts.push(`gstin=$${index++}`);
+      values.push(gstin || null);
+      setParts.push(`"stateCode"=$${index++}`);
+      values.push(gstinStateCode(gstin) || null);
+    }
+
+    if (body.legalName !== undefined) {
+      setParts.push(`"legalName"=$${index++}`);
+      values.push(String(body.legalName || "").trim().slice(0, 120) || null);
     }
 
     if (body.isActive !== undefined) {

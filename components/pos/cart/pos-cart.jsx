@@ -64,6 +64,9 @@ export default function PosCart({
   bookingRecord = false,
   taxRate,
   onTaxRateChange,
+  billing,
+  onBillingChange,
+  invoiced = false,
   onQtyChange,
   onRemove,
   onNotes,
@@ -649,6 +652,9 @@ export default function PosCart({
               pricing={pricing}
               taxRate={taxRate}
               onTaxRateChange={onTaxRateChange}
+              billing={billing}
+              onBillingChange={onBillingChange}
+              invoiced={invoiced}
               controlsDisabled={controlsDisabled}
               collectedAmount={collectedAmount}
               alreadyPaid={alreadyPaid}

@@ -17,6 +17,7 @@ import { BarcodeSection } from "./barcode-section";
 import { PhotosSection } from "./photos-section";
 import { VariantsSection } from "./variants-section";
 import { AddonsSection } from "./addons-section";
+import { GstSection } from "./gst-section";
 
 export function ProductForm({
   open,
@@ -283,6 +284,8 @@ export function ProductForm({
             </p>
           </div>
         )}
+
+        <GstSection f={f} setF={setF} />
 
         {schema.showExpiryDates && (
           <ExpiryDates

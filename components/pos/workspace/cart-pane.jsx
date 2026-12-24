@@ -31,6 +31,8 @@ export function CartPane({
   bookingRecord,
   taxRate,
   setTaxRate,
+  billing,
+  setBilling,
   changeQty,
   changeNotes,
   staffList,
@@ -101,6 +103,9 @@ export function CartPane({
         bookingRecord={bookingRecord}
         taxRate={taxRate}
         onTaxRateChange={setTaxRate}
+        billing={billing}
+        onBillingChange={setBilling}
+        invoiced={draft?.invoiceStatus === "issued"}
         onQtyChange={changeQty}
         onRemove={(id) => changeQty(id, 0)}
         onNotes={changeNotes}

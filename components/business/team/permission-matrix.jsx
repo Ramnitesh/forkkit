@@ -18,8 +18,9 @@ import {
   Crown,
   Boxes,
   Gift,
+  Download,
 } from "lucide-react";
-import { PERMISSION_ACTIONS } from "@/lib/auth/permissions";
+import { actionsFor } from "@/lib/auth/permissions";
 import { GRANTABLE } from "@/components/business/team/constants";
 import { hasGrant } from "@/components/business/team/helpers";
 import { availablePermissions } from "@/lib/auth/permission-features";
@@ -61,6 +62,11 @@ export default function PermissionMatrix({ perms, onToggle, compact = false }) {
       label: "Delete",
       description: "Remove records",
       icon: Trash2,
+    },
+    export: {
+      label: "Export",
+      description: "Download the sales register and GST reports",
+      icon: Download,
     },
   };
 
@@ -119,17 +125,21 @@ export default function PermissionMatrix({ perms, onToggle, compact = false }) {
 
               <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold text-muted-foreground">
                 {
-                  PERMISSION_ACTIONS.filter((action) =>
+                  actionsFor(mod.key).filter((action) =>
                     hasGrant(perms, mod.key, action),
                   ).length
                 }
-                /4
+                /{actionsFor(mod.key).length}
               </span>
             </div>
 
             {/* Four compact horizontal permission buttons */}
-            <div className="grid w-[176px] shrink-0 grid-cols-4 gap-1 sm:w-[240px] sm:gap-1.5">
-              {PERMISSION_ACTIONS.map((action) => {
+            <div
+              className={`grid w-[176px] shrink-0 gap-1 sm:w-[240px] sm:gap-1.5 ${
+                actionsFor(mod.key).length > 4 ? "grid-cols-5" : "grid-cols-4"
+              }`}
+            >
+              {actionsFor(mod.key).map((action) => {
                 const checked = hasGrant(perms, mod.key, action);
                 const config = actionConfig[action];
                 const Icon = config?.icon || Check;
@@ -176,7 +186,9 @@ export default function PermissionMatrix({ perms, onToggle, compact = false }) {
       {/* Permission legend */}
       <div className="border-t border-border bg-muted/30 px-3 py-2 sm:px-4">
         <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
-          {Object.entries(actionConfig).map(([action, config]) => {
+          {Object.entries(actionConfig)
+            .filter(([action]) => features.some((mod) => actionsFor(mod.key).includes(action)))
+            .map(([action, config]) => {
             const Icon = config.icon;
 
             return (

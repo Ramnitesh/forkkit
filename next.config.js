@@ -25,7 +25,7 @@ const nextConfig = {
     webpackMemoryOptimizations: true,
   },
   // Renamed from experimental.serverComponentsExternalPackages in Next 15
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "fontkit"],
   webpack(config, { dev }) {
     if (dev) {
       // Reduce CPU/memory from file watching

@@ -2,6 +2,7 @@ import crypto from "crypto";
 
 import { ensureSchema, getDb } from "@/lib/core/mongodb";
 
+import { readProductGst } from "@/lib/catalog/product-gst";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/growth/wallet";
@@ -155,7 +156,10 @@ export async function GET(request) {
                 sku,
                 "manufacturingDate",
                 "expiryDate",
-                "labelConfig"
+                "labelConfig",
+                "gstRate",
+                "hsnSac",
+                "taxInclusive"
               FROM products
               WHERE ${whereSql}
               ORDER BY name
@@ -193,7 +197,10 @@ export async function GET(request) {
                 sku,
                 "manufacturingDate",
                 "expiryDate",
-                "labelConfig"
+                "labelConfig",
+                "gstRate",
+                "hsnSac",
+                "taxInclusive"
               FROM products
               WHERE ${whereSql}
               ORDER BY name
@@ -382,6 +389,10 @@ export async function POST(request) {
       );
     }
 
+    const gst = readProductGst(body);
+
+    if (gst.error) return json({ error: gst.error }, 400);
+
     const barcode = String(body.barcode || "").trim().slice(0, 64);
     const sku = String(body.sku || "").trim().slice(0, 64);
 
@@ -496,9 +507,12 @@ export async function POST(request) {
           sku,
           "manufacturingDate",
           "expiryDate",
-          "labelConfig"
+          "labelConfig",
+          "gstRate",
+          "hsnSac",
+          "taxInclusive"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, NULL, $11::jsonb, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18::jsonb, $19, $20, $21, $22::date, $23::date, $24::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, NULL, $11::jsonb, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18::jsonb, $19, $20, $21, $22::date, $23::date, $24::jsonb, $25, $26, $27)
         RETURNING
           id,
           "tenantId",
@@ -524,7 +538,10 @@ export async function POST(request) {
           sku,
           "manufacturingDate",
           "expiryDate",
-          "labelConfig"
+          "labelConfig",
+          "gstRate",
+          "hsnSac",
+          "taxInclusive"
       `,
       [
         productId,
@@ -551,6 +568,9 @@ export async function POST(request) {
         manufacturingDate,
         expiryDate,
         labelConfig ? JSON.stringify(labelConfig) : null,
+        gst.values.gstRate ?? null,
+        gst.values.hsnSac ?? null,
+        gst.values.taxInclusive ?? null,
       ],
     );
 

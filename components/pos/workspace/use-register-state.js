@@ -32,6 +32,12 @@ export function useRegisterState({ posConfig, loadOrderId, heldOrders, readOnlyO
 
   const [taxRate, setTaxRate] = useState(DEFAULT_TAX_RATE);
 
+  /*
+   * Which document to issue ("" = decide from the business's GST settings) and
+   * the buyer's GSTIN. Follows the open record, and starts blank on a new bill.
+   */
+  const [billing, setBilling] = useState({ docType: "", buyerGstin: "" });
+
   const [paymentMode, setPaymentMode] = useState("upi");
 
   const [tender, setTender] = useState("");
@@ -39,6 +45,13 @@ export function useRegisterState({ posConfig, loadOrderId, heldOrders, readOnlyO
   const [splitPayments, setSplitPayments] = useState([]);
 
   const [draft, setDraft] = useState(null);
+
+  useEffect(() => {
+    setBilling({
+      docType: draft?.docTypeOverride || "",
+      buyerGstin: draft?.buyerGstin || "",
+    });
+  }, [draft?.id]);
 
   /*
    * A record runs the workflow its own mode belongs to: pickup/delivery/
@@ -270,6 +283,8 @@ export function useRegisterState({ posConfig, loadOrderId, heldOrders, readOnlyO
     setManualDiscount,
     taxRate,
     setTaxRate,
+    billing,
+    setBilling,
     paymentMode,
     setPaymentMode,
     tender,
