@@ -420,14 +420,15 @@ test("a member promoted to manager can use manager APIs without signing in again
   expect(devices.status(), "not refused for the role (a feature that is off answers 403 too)").not.toBe(401);
 });
 
-test("wallet page: the owner tops up a customer's wallet", async ({ page, db }) => {
+test("wallet page: + Wallet in the header picks a customer and tops up their wallet", async ({ page, db }) => {
   await addCustomer(db, { id: "e2e-ft-topup", phone: "9812300809", name: "Tara Topup" });
 
   await signInBusiness(page);
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/business/wallet", { waitUntil: "networkidle" });
-  await page.getByRole("searchbox").first().fill("Tara Topup");
-  await page.getByRole("button", { name: "Adjust", exact: true }).first().click();
+  await page.getByRole("button", { name: "Wallet", exact: true }).first().click();
+  const picker = page.getByRole("dialog").filter({ hasText: "Choose the customer to top up" });
+  await picker.getByRole("searchbox", { name: "Search customers" }).fill("Tara");
+  await picker.getByRole("button", { name: /Tara Topup/ }).click();
 
   const dialog = page.getByRole("dialog").filter({ hasText: "Tara Topup" }).last();
   await dialog.getByLabel("Amount (₹)").fill("500");

@@ -12,6 +12,8 @@ import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 import ListSkeleton from "@/components/common/list-skeleton";
 import StatusBadge from "@/components/common/status-badge";
 import { AdjustWalletModal } from "./adjust-wallet-modal";
+import { PickCustomerModal } from "./pick-customer-modal";
+import useAddWalletHeaderAction from "./use-add-wallet-header-action";
 import { WalletCustomers } from "./wallet-customers";
 import { WalletLoyalty } from "./wallet-loyalty";
 import { WalletStats } from "./wallet-stats";
@@ -35,6 +37,7 @@ export default function WalletPanel({ embedded = false }) {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("customers");
   const [adjustCustomer, setAdjustCustomer] = useState(null);
+  const [picking, setPicking] = useState(false);
 
   const [transactions, setTransactions] = useState([]);
   const [transactionsLoading, setTransactionsLoading] = useState(true);
@@ -97,6 +100,9 @@ export default function WalletPanel({ embedded = false }) {
       toast.error(error.message);
     }
   };
+
+  /* Only on the page itself (the feature page embeds this panel) and only once the store has a wallet. */
+  useAddWalletHeaderAction(!embedded && Boolean(data?.hasWallet), () => setPicking(true));
 
   if (loading) return <ListSkeleton />;
 
@@ -163,6 +169,17 @@ export default function WalletPanel({ embedded = false }) {
           <WalletLoyalty loyalty={data?.loyalty} />
         </TabsContent>
       </Tabs>
+
+      {picking && (
+        <PickCustomerModal
+          loaded={customers}
+          onClose={() => setPicking(false)}
+          onPick={(customer) => {
+            setPicking(false);
+            setAdjustCustomer(customer);
+          }}
+        />
+      )}
 
       {adjustCustomer && (
         <AdjustWalletModal
