@@ -13,6 +13,7 @@ import ListSkeleton from "@/components/common/list-skeleton";
 import StatusBadge from "@/components/common/status-badge";
 import { AdjustWalletModal } from "./adjust-wallet-modal";
 import { PickCustomerModal } from "./pick-customer-modal";
+import useHeaderRefresh from "@/components/business/header/use-header-refresh";
 import useAddWalletHeaderAction from "./use-add-wallet-header-action";
 import { WalletCustomers } from "./wallet-customers";
 import { WalletLoyalty } from "./wallet-loyalty";
@@ -74,10 +75,7 @@ export default function WalletPanel({ embedded = false }) {
     }
   }, []);
 
-  const refresh = useCallback(() => {
-    load();
-    loadTransactions();
-  }, [load, loadTransactions]);
+  const refresh = useCallback(() => Promise.all([load(), loadTransactions()]), [load, loadTransactions]);
 
   useEffect(() => {
     refresh();
@@ -102,6 +100,7 @@ export default function WalletPanel({ embedded = false }) {
   };
 
   /* Only on the page itself (the feature page embeds this panel) and only once the store has a wallet. */
+  useHeaderRefresh(refresh, !embedded);
   useAddWalletHeaderAction(!embedded && Boolean(data?.hasWallet), () => setPicking(true));
 
   if (loading) return <ListSkeleton />;

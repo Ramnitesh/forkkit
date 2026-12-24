@@ -1,5 +1,6 @@
 "use client";
 
+import useHeaderRefresh from "@/components/business/header/use-header-refresh";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Contact, Crown, HandCoins, ImportIcon, UserRound, Wallet } from "lucide-react";
@@ -209,6 +210,8 @@ export default function BusinessCustomersPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useHeaderRefresh(load);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);

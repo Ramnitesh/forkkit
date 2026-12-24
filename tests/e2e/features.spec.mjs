@@ -160,6 +160,12 @@ test("a manager earns a cut of the outlet's paid revenue, and Reports shows the 
     )
     .toBeGreaterThan(0);
 
+  /* The manager's page shows the outlet's revenue and their cut of it; a manager with no outlet rate would not. */
+  await page.goto("/business/team/e2e-ft-manager", { waitUntil: "networkidle" });
+  await expect(page.getByText("Outlet revenue", { exact: true })).toBeVisible();
+  await expect(page.getByText("Outlet commission", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^₹0 · 10%$/)).toHaveCount(0);
+
   await page.goto("/business/reports", { waitUntil: "networkidle" });
   for (const tab of ["Sales", "Payments", "Staff", "GST"]) await expect(page.getByRole("tab", { name: tab })).toBeVisible();
   for (const preset of ["Today", "Yesterday", "This month", "Last month", "All time"]) {

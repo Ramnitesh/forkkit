@@ -10,6 +10,7 @@ import { privateBodies } from "@/lib/core/private-body-schemas.mjs";
  *
  * Wallet dashboard payload: customers with balances, pending top-up
  * requests, loyalty settings and whether the module is enabled.
+ * Optional ?q= searches every customer by name, phone or email (not just the first 200).
  */
 export async function GET(request) {
   const { user, error } = await requireModule(request, "customerWallet", "wallet", "read");
@@ -21,6 +22,15 @@ export async function GET(request) {
 
     const hasWallet = await tenantHasWallet(user.tenantId);
 
+    const q = String(new URL(request.url).searchParams.get("q") || "").trim().slice(0, 100);
+    const customerParams = [user.tenantId];
+    let searchSql = "";
+
+    if (q) {
+      customerParams.push(`%${q.replace(/[\\%_]/g, "\\$&")}%`);
+      searchSql = `AND (c.name ILIKE $2 OR c.phone ILIKE $2 OR c.email ILIKE $2)`;
+    }
+
     const [customers, topups, loyalty] = await Promise.all([
       db.query(
         `
@@ -29,11 +39,11 @@ export async function GET(request) {
                  c."createdAt", t.name AS "tierName"
           FROM customers c
           LEFT JOIN membership_tiers t ON t.id = c."membershipTierId"
-          WHERE c."tenantId" = $1
-          ORDER BY c."createdAt" DESC
+          WHERE c."tenantId" = $1 ${searchSql}
+          ORDER BY (c."walletBalance" > 0) DESC, c."createdAt" DESC
           LIMIT 200
         `,
-        [user.tenantId],
+        customerParams,
       ),
       db.query(
         `

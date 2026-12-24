@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Banknote, Briefcase, CalendarCheck, CalendarDays, Clock, Percent, ReceiptText, Wallet } from "lucide-react";
+import { Banknote, Briefcase, Building2, CalendarCheck, CalendarDays, Clock, Percent, ReceiptText, Wallet } from "lucide-react";
 import Link from "next/link";
 import DetailHeaderCard from "@/components/common/detail-header-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -219,6 +219,16 @@ export default function MemberDetails({ memberId, actions = null, refreshKey = 0
               value={work.commissionEarned === null ? "Not set" : `${inr(work.commissionEarned)} · ${work.commissionRate}%`}
             />
           </div>
+
+          {data.outlet && (
+            <div className="mt-3">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Outlet · {data.outlet.outletName}</p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <StatCard icon={Building2} label="Outlet revenue" value={inr(data.outlet.revenue)} hint={`${data.outlet.orders} ${labels.records.toLowerCase()}`} />
+                <StatCard icon={Percent} label="Outlet commission" value={`${inr(data.outlet.commissionEarned)} · ${data.outlet.rate}%`} />
+              </div>
+            </div>
+          )}
 
           <Tabs defaultValue="work" className="mt-6">
             <TabsList aria-label="Team member sections" className="flex h-auto w-full sm:inline-flex sm:w-auto">

@@ -1,5 +1,6 @@
 "use client";
 
+import useHeaderRefresh from "@/components/business/header/use-header-refresh";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -180,6 +181,8 @@ export default function MembershipPanel({ embedded = false }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useHeaderRefresh(load, !embedded);
 
   // Screens are URL-driven: `?planId=` opens a plan and `?membershipId=`
   // opens its usage screen. This keeps the current screen on refresh and

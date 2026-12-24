@@ -45,7 +45,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     canAccess(user?.permissions, "customers", "read");
 
   const push = usePushNotifications({ user, canViewNotifications, onLogout });
-  const { subtitle, posActions, headerAction } = useHeaderSlots();
+  const { subtitle, posActions, headerAction, refreshAction } = useHeaderSlots();
 
   /*
    * POS permissions.
@@ -147,6 +147,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <HeaderActions
             headerAction={headerAction}
+            refreshAction={refreshAction}
             posActions={posActions}
             canUsePos={canUsePos}
             isOrdersPage={isOrdersPage}

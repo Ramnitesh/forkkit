@@ -53,5 +53,20 @@ export default function useHeaderSlots() {
       window.removeEventListener("forkkit:header-action", onHeaderAction);
   }, []);
 
-  return { subtitle, posActions, headerAction };
+  /*
+   * Header refresh button.
+   */
+  const [refreshAction, setRefreshAction] = useState(null);
+
+  useEffect(() => {
+    setRefreshAction(window.__forkkitHeaderRefresh || null);
+
+    const onRefresh = (event) => setRefreshAction(event.detail || null);
+
+    window.addEventListener("forkkit:header-refresh", onRefresh);
+
+    return () => window.removeEventListener("forkkit:header-refresh", onRefresh);
+  }, []);
+
+  return { subtitle, posActions, headerAction, refreshAction };
 }

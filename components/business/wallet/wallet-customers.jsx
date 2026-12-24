@@ -2,7 +2,7 @@
 
 /* Every customer's wallet: search, filter, sort, and adjust. */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Crown, SlidersHorizontal, Users } from "lucide-react";
 import DataList from "@/components/common/data-list";
 import FilterPanel from "@/components/common/filter-panel";
@@ -11,7 +11,7 @@ import StatusBadge from "@/components/common/status-badge";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import { ProfileCircle } from "@/components/business/shared/ProfileCircle";
 import { normalizePhone } from "@/lib/core/phone";
-import { inr, LOW_BALANCE } from "./wallet-format";
+import { authHeaders, inr, LOW_BALANCE } from "./wallet-format";
 
 const SORTS = {
   "": () => 0,
@@ -25,10 +25,39 @@ export function WalletCustomers({ customers, onAdjust }) {
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState("");
 
-  const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+  /* The page loads only the first 200 customers; a search asks the server so any customer is found. */
+  const [found, setFound] = useState(null);
+  const term = search.trim();
 
-    return customers
+  useEffect(() => {
+    if (!term) {
+      setFound(null);
+      return undefined;
+    }
+
+    let stale = false;
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/business/wallet?q=${encodeURIComponent(term)}`, { headers: authHeaders() });
+        const payload = await res.json();
+
+        if (res.ok && !stale) setFound(payload.customers || []);
+      } catch {
+        if (!stale) setFound(null);
+      }
+    }, 250);
+
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [term, customers]);
+
+  const rows = useMemo(() => {
+    const q = term.toLowerCase();
+
+    return (term && found ? found : customers)
       .filter((c) => {
         const balance = Number(c.walletBalance || 0);
 
@@ -40,7 +69,7 @@ export function WalletCustomers({ customers, onAdjust }) {
         return String(c.name || "").toLowerCase().includes(q) || String(c.phone || "").includes(q);
       })
       .sort(SORTS[sort]);
-  }, [customers, search, filter, sort]);
+  }, [customers, found, term, filter, sort]);
 
   const { pageRows, pagination } = useClientPagination(rows, `${search}|${filter}|${sort}`);
 

@@ -4,6 +4,7 @@ import { requireModule } from "@/api/_lib/auth";
 import { indiaDate } from "@/lib/core/india-time.mjs";
 import { syncStaffOrders } from "@/lib/business/staff-commission";
 import { loadMemberWork } from "@/lib/business/team-member-work";
+import { loadManagerOutletStats } from "@/lib/business/manager-outlet-stats";
 import {
   summariseAttendance,
   teamWorkLabels,
@@ -32,7 +33,7 @@ export async function GET(request, { params }) {
 
     const { rows: members } = await db.query(
       `SELECT id, name, email, phone, role, permissions, "isActive", "outletId",
-              responsibility, "commissionRate", "createdAt"
+              responsibility, "commissionRate", "managerCommissionRate", "createdAt"
        FROM users WHERE id = $1 AND "tenantId" = $2 LIMIT 1`,
       [id, user.tenantId],
     );
@@ -59,6 +60,7 @@ export async function GET(request, { params }) {
 
     const template = tenant.rows[0]?.template || "";
     const outletName = outlets.rows[0]?.name || null;
+    const outletStats = await loadManagerOutletStats(db, { tenantId: user.tenantId, member, outletName, since });
     return json({
       today: indiaDate(),
       days,
@@ -67,6 +69,7 @@ export async function GET(request, { params }) {
       outletName,
       member,
       work: memberWork.work,
+      outlet: outletStats,
       records: memberWork.records,
       shifts: shifts.rows,
       attendance: { summary: summariseAttendance(attendance.rows), rows: attendance.rows.slice(0, 31) },

@@ -14,6 +14,7 @@ import useStaff from "@/components/business/team/use-staff";
 import useAttendanceHistory from "@/components/business/team/use-attendance-history";
 import useSelfAttendance from "@/components/business/team/use-self-attendance";
 import useTeamSettings from "@/components/business/team/use-team-settings";
+import useHeaderRefresh from "@/components/business/header/use-header-refresh";
 import useNewMemberHeaderAction from "@/components/business/team/use-new-member-header-action";
 import CommissionTab from "@/components/business/team/commission-tab";
 import TeamTabs from "@/components/business/team/team-tabs";
@@ -173,6 +174,17 @@ export default function BusinessTeamPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
+
+  /* The header refresh button: reload what this role can see, for the date being viewed. */
+  useHeaderRefresh(() => {
+    const jobs = [];
+
+    if (isOwner) jobs.push(loadMembers());
+    if (isManager) jobs.push(loadStaff(date), loadHistory());
+    if (me?.role === "staff") jobs.push(loadSelf());
+
+    return Promise.all(jobs);
+  }, ready);
 
   const tabs = [
     ...(isOwner
