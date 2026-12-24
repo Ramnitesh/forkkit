@@ -9,10 +9,11 @@ import {
 } from "@/lib/orders/gst/tax-settings";
 import { gstPresetFor } from "@/lib/business/gst-presets";
 import { isStoreImage } from "@/lib/core/media-paths.mjs";
+import { resolvePaymentSettings } from "@/lib/payments/payment-settings";
 
 async function loadTenant(db, tenantId) {
   const { rows } = await db.query(
-    `SELECT "taxSettings", template, industry FROM tenants WHERE id = $1 LIMIT 1`,
+    `SELECT "taxSettings", "paymentSettings", template, industry FROM tenants WHERE id = $1 LIMIT 1`,
     [tenantId],
   );
 
@@ -36,6 +37,8 @@ export async function GET(request) {
   return json({
     tenantId: user.tenantId,
     settings: normalizeTaxSettings(tenant.taxSettings),
+    /* Read-only: the UPI QR on invoices uses the UPI ID saved under Settings, Payments. */
+    upiId: resolvePaymentSettings(tenant).upi.id || "",
     preset: gstPresetFor(tenant.template, tenant.industry),
     gstAvailable: await tenantHasInvoices(user.tenantId),
   });
@@ -67,7 +70,7 @@ export async function PUT(request) {
     return json({ error: "Check the highlighted fields", errors }, 400);
   }
 
-  for (const field of ["signatureUrl", "stampUrl"]) {
+  for (const field of ["signatureUrl", "stampUrl", "logoUrl"]) {
     if (settings[field] && !isStoreImage(settings[field], user.tenantId)) {
       return err("Upload the image from this page; it must be stored with your business", 400);
     }

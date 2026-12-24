@@ -76,7 +76,7 @@ one.
 Use a test store on a plan that includes Invoices. A valid test GSTIN can be
 made with `withCheckChar` in `lib/orders/gst/gstin.js`.
 
-- [ ] Free plan: complete an order, then Invoices (menu) lists the receipt with an upgrade banner and no type filter or exports; its PDF and share link work; a tax invoice id from another plan answers 403.
+- [ ] Free plan: the Invoices menu is hidden and `/business/invoices` shows the upgrade card; the register's Invoice button still prints the receipt; a tax invoice id from another plan answers 403.
 - [ ] Settings, Tax: upload a signature and a stamp, save; a new invoice shows them on the page and in the A4 PDF; Remove clears them for the next invoice.
 - [ ] Settings, Tax: turn GST on with a bad GSTIN (refused), then a valid one;
       the state fills in. Reload: values are kept.
@@ -97,6 +97,11 @@ made with `withCheckChar` in `lib/orders/gst/gstin.js`.
       print): nothing is cut off.
 - [ ] A store with GST off still gets plain receipts, with no GST wording.
 - [ ] An invoice from before the change still prints its old GST line.
+- [ ] Payment terms: set 7 days in Settings, Tax & invoices; a new invoice gets a due date 7 days out. Put a bill on the customer's account (Outstanding), then Invoices shows it On account with the amount, and "To collect" includes it. Change its due date to yesterday: it shows overdue, the Overdue card appears and the Overdue filter lists it.
+- [ ] Send reminder opens WhatsApp with the amount, due date and link. Record payment (on account) takes money off the customer's outstanding and the invoice turns Paid; paying only part leaves the rest due on it.
+- [ ] Invoice look: upload a logo, pick an accent colour, add bank details and turn on the UPI QR (UPI ID set under Settings, Payments). The A4 PDF and the invoice page show them; an unpaid invoice shows "Balance due" and a QR for that amount (scan it with a UPI app); a paid one shows the bank details but no QR.
+- [ ] Default print: A4 PDF opens the PDF in a new tab from the Invoices page and the register; Invoice page opens the print dialog in a new tab; Thermal prints to the printer; Automatic behaves as before.
+- [ ] Monthly GST: pick a month with a tax invoice, a B2B invoice (buyer GSTIN) and a credit note. The totals match the sales register; remove an HSN from a product and the warning appears. Download the GSTR-1 file and import it into the GST offline tool; download the Accountant ZIP and open the PDFs.
 
 ## Afterwards
 

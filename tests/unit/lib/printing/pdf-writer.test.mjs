@@ -180,3 +180,63 @@ test("images are embedded in the PDF as JPEG streams", () => {
   assert.equal((text.match(/\/Subtype \/Image/g) || []).length, 1);
   assert.ok(text.includes("/Im1 Do"));
 });
+
+const { upiPayUri, qrRows } = await import("../../../../lib/printing/upi-qr.js");
+
+test("UPI links carry the id, name and amount", () => {
+  assert.equal(upiPayUri({ upiId: "" }), "");
+
+  const link = upiPayUri({ upiId: "shop@okbank", name: "Acme Bakers", amount: 249.9, note: "INV/26-27/0001" });
+
+  assert.ok(link.startsWith("upi://pay?pa=shop%40okbank"));
+  assert.ok(link.includes("am=249.90"));
+  assert.ok(link.includes("cu=INR"));
+});
+
+test("a QR is a square of modules", () => {
+  const rows = qrRows("upi://pay?pa=shop@okbank&am=10.00");
+
+  assert.ok(rows.length >= 21);
+  assert.ok(rows.every((row) => row.length === rows.length));
+  assert.equal(qrRows(""), null);
+});
+
+const designed = {
+  ...sample,
+  payment: { status: "on_account", due: 590, paid: 0, overdue: true, daysOverdue: 3, dueDate: "2026-12-22" },
+  seller: {
+    ...sample.seller,
+    accentColor: "#1d4ed8",
+    upiId: "acme@okbank",
+    showUpiQr: true,
+    tradeName: "Acme",
+    bank: { accountName: "Acme Bakers", accountNumber: "123456789012", ifsc: "HDFC0001234", bankName: "HDFC Bank" },
+  },
+};
+
+test("the PDF shows the balance due, bank details and a UPI QR, in the accent colour", async () => {
+  const bytes = buildInvoicePdf({ invoice: designed, tenant: {} });
+  const { text, pages } = await textOf(bytes);
+
+  assert.ok(text.includes("Balance due: ₹590.00"));
+  assert.ok(text.includes("3 days overdue"));
+  assert.ok(text.includes("HDFC0001234"));
+  assert.ok(text.includes("SCAN TO PAY"));
+  assert.ok(asText(bytes).includes(" rg"));
+  assert.equal(pages, 1);
+});
+
+test("nothing to pay: no balance line and no QR, but the bank details stay", async () => {
+  const paid = { ...designed, payment: { status: "paid", due: 0, paid: 590, overdue: false, daysOverdue: 0 } };
+  const { text } = await textOf(buildInvoicePdf({ invoice: paid, tenant: {} }));
+
+  assert.ok(!text.includes("Balance due"));
+  assert.ok(!text.includes("SCAN TO PAY"));
+  assert.ok(text.includes("123456789012"));
+});
+
+test("a PDF without design settings is unchanged: black and white", () => {
+  const bytes = buildInvoicePdf({ invoice: sample, tenant: {} });
+
+  assert.ok(!asText(bytes).includes(" rg"));
+});

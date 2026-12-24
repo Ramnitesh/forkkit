@@ -19,6 +19,7 @@ import {
   TotalInWords,
   docTitle,
 } from "@/components/invoice/gst-sections";
+import { InvoiceLogo, InvoicePayBlock } from "@/components/invoice/pay-section";
 import { isLegacyTaxedInvoice } from "@/lib/orders/gst/doc-type";
 import { getUpiPaymentForOrder } from "@/lib/payments/payment-settings";
 import UpiPayButton from "@/components/payment/upi-pay-button";
@@ -321,6 +322,7 @@ export default function CustomerInvoicePage() {
         className="invoice-sheet mx-auto w-full max-w-[80mm] border-x border-neutral-300 bg-white px-4 py-5 text-[11px] leading-relaxed shadow-2xl print:shadow-none"
       >
         <header className="border-b-2 border-dashed border-neutral-900 pb-3 pt-1 text-center">
+          <InvoiceLogo invoice={invoice} />
           <h1 className="font-sans text-base font-black uppercase tracking-tight text-neutral-950">
             {tenant?.name || "Invoice"}
           </h1>
@@ -699,6 +701,8 @@ export default function CustomerInvoicePage() {
             </div>
           )}
         </section>
+
+        <InvoicePayBlock invoice={invoice} />
 
         <InvoiceFooterNotes invoice={invoice} />
 

@@ -109,3 +109,17 @@ export function TaxImages({ form, set, tenantId }) {
     </>
   );
 }
+
+/* The business logo printed at the top of the A4 PDF and the invoice page. */
+export function TaxLogo({ form, set, tenantId }) {
+  return (
+    <TaxImage
+      label="Logo"
+      hint="Optional. A square or wide logo on a plain background."
+      type="logo"
+      value={form.logoUrl}
+      tenantId={tenantId}
+      onChange={(url) => set({ logoUrl: url })}
+    />
+  );
+}

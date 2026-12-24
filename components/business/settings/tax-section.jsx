@@ -13,7 +13,9 @@ import FormField from "@/components/common/form-field";
 import SelectField from "@/components/common/select-field";
 import { SettingsCard } from "./settings-card";
 import { TaxImages } from "./tax-images";
+import { TaxDesign } from "./tax-design";
 import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
+import { resetTaxSettingsCache } from "@/lib/pos/seller-tax";
 import { resetTaxProfile } from "@/components/business/products/gst-section";
 import { STATE_OPTIONS } from "@/lib/orders/gst/state-codes";
 import { GST_RATES } from "@/lib/orders/gst/gst-calc";
@@ -33,6 +35,7 @@ export function TaxSection() {
   const [preset, setPreset] = useState(null);
   const [gstAvailable, setGstAvailable] = useState(true);
   const [tenantId, setTenantId] = useState("");
+  const [upiId, setUpiId] = useState("");
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -51,6 +54,7 @@ export function TaxSection() {
         setPreset(payload.preset);
         setGstAvailable(payload.gstAvailable);
         setTenantId(payload.tenantId || "");
+        setUpiId(payload.upiId || "");
       })
       .catch((error) => toast.error(error.message));
 
@@ -93,6 +97,7 @@ export function TaxSection() {
       setForm(payload.settings);
       setSaved(JSON.stringify(payload.settings));
       resetTaxProfile();
+      resetTaxSettingsCache();
       toast.success("Tax settings saved");
     } catch (error) {
       toast.error(error.message);
@@ -228,6 +233,8 @@ export function TaxSection() {
           </FormField>
         </div>
       </SettingsCard>
+
+      <TaxDesign form={form} set={set} tenantId={tenantId} errors={errors} upiId={upiId} />
 
       {dirty && (
         <div className="sticky bottom-4 flex items-center justify-between gap-2 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">

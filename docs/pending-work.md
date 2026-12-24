@@ -105,8 +105,10 @@ Found by reading checkout:
       the customer page shares the server PDF.
     - Run `scripts/data/backfill-gst-invoices.mjs` on the live database after
       the migration.
-    - Have an accountant check the rate hints in `lib/business/gst-presets.js` and
-      the printed layouts.
+    - Have an accountant check the rate hints in `lib/business/gst-presets.js`, the
+      printed layouts and the GSTR-1 JSON (import one month into the offline tool).
+    - Not built yet: quotations/estimates, recurring invoices, emailed invoices,
+      e-invoicing (IRN), period lock after filing, a GSTIN and number series per outlet.
 
 ## Decisions
 

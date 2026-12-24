@@ -4,7 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { tenantHasInvoices, buildInvoiceShareUrl } from "@/lib/orders/invoices";
 import { normalizeOrderItems } from "@/lib/orders/order-items";
-import { cancelInvoiceById, convertToTaxInvoice } from "@/lib/orders/invoice-actions";
+import { cancelInvoiceById, convertToTaxInvoice, setInvoiceDueDate } from "@/lib/orders/invoice-actions";
 
 /**
  * GET /api/business/invoices/:id
@@ -84,6 +84,7 @@ export async function GET(request, { params }) {
  *
  * { action: "cancel", reason }        void a document (a Tax Invoice also gets a Credit Note)
  * { action: "convert", buyerGstin }   replace a receipt or bill of supply with a Tax Invoice
+ * { action: "dueDate", dueDate }       set the due date (YYYY-MM-DD), or null to clear it
  */
 export async function POST(request, { params }) {
   const { user, error } = await requirePermission(request, "invoices", "edit");
@@ -112,6 +113,8 @@ export async function POST(request, { params }) {
       result = await cancelInvoiceById(user.tenantId, id, reason);
     } else if (body?.action === "convert") {
       result = await convertToTaxInvoice(user.tenantId, id, { buyerGstin: body.buyerGstin });
+    } else if (body?.action === "dueDate") {
+      result = await setInvoiceDueDate(user.tenantId, id, body.dueDate);
     } else {
       return err("Unknown action", 400);
     }

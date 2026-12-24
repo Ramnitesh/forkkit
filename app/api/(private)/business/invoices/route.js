@@ -5,6 +5,7 @@ import { requirePermission } from "@/api/_lib/auth";
 import { tokenHasPermission } from "@/lib/auth/permissions";
 import { tenantHasInvoices } from "@/lib/orders/invoices";
 import { isDocType } from "@/lib/orders/gst/doc-type";
+import { loadReceivables, stateFor } from "@/lib/orders/invoice-receivables";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -12,7 +13,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
  * GET /api/business/invoices
  *
  * Invoice list for the dashboard. Supports ?q= (number or customer
- * phone), ?status=, ?limit= (default 50, max 200).
+ * phone), ?status=, ?payment=open|overdue, ?limit= (default 50, max 200).
  *
  * A business without the Invoices feature still sees its Receipts (they are
  * issued on every plan); the GST documents, filters and totals need the feature.
@@ -79,6 +80,15 @@ export async function GET(request) {
       where += ` AND "issuedAt" <= $${params.length}`;
     }
 
+    /* Payment filter: invoices with money still to collect ("open"), or past their due date. */
+    const receivables = await loadReceivables(db, user.tenantId);
+    const payment = String(url.searchParams.get("payment") || "").trim();
+
+    if (payment === "open" || payment === "overdue") {
+      params.push(receivables.open.filter((state) => payment === "open" || state.overdue).map((state) => state.id));
+      where += ` AND id = ANY($${params.length}::text[])`;
+    }
+
     if (status) {
       params.push(status);
       where += ` AND status = $${params.length}`;
@@ -105,6 +115,8 @@ export async function GET(request) {
           sgst,
           igst,
           "refInvoiceId",
+          "customerId",
+          "dueDate",
           buyer
         FROM invoices
         WHERE ${where}
@@ -138,7 +150,7 @@ export async function GET(request) {
     return json({
       hasInvoices,
       canExport: hasInvoices && tokenHasPermission(user, "invoices", "export"),
-      invoices: rows,
+      invoices: rows.map((row) => ({ ...row, payment: stateFor(receivables, row) })),
       total,
       page,
       limit,
@@ -148,6 +160,9 @@ export async function GET(request) {
         amount: Number(totals[0]?.amount || 0),
         gst: Number(totals[0]?.gst || 0),
         taxable: Number(totals[0]?.taxable || 0),
+        outstanding: receivables.outstanding,
+        overdueCount: receivables.overdueCount,
+        overdueAmount: receivables.overdueAmount,
       },
     });
   } catch (e) {

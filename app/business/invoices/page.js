@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ReceiptText, RefreshCcw, MessageCircle, ExternalLink, XCircle, Crown, Printer, Download, Ban, FileCheck } from "lucide-react";
+import { ReceiptText, RefreshCcw, MessageCircle, ExternalLink, XCircle, Crown, Printer, Download, Ban, FileCheck, BellRing, Wallet, CalendarClock, Calculator } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
 import StatCard from "@/components/common/stat-card";
 import { Input } from "@/components/ui/input";
+import GstSummaryPanel from "@/components/business/invoices/gst-summary-panel";
 import InvoiceActionDialog from "@/components/business/invoices/invoice-action-dialog";
 import { docTitle } from "@/components/invoice/gst-sections";
 import { DOC_TYPE_LABELS } from "@/lib/orders/gst/doc-type";
@@ -31,6 +32,8 @@ export default function BusinessInvoicesPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("");
+  const [showMonthly, setShowMonthly] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [dialog, setDialog] = useState(null);
@@ -52,6 +55,7 @@ export default function BusinessInvoicesPage() {
         if (q) params.set("q", q);
         if (status) params.set("status", status);
         if (filters.docType) params.set("docType", filters.docType);
+        if (filters.payment) params.set("payment", filters.payment);
         if (filters.from) params.set("from", filters.from);
         if (filters.to) params.set("to", filters.to);
         params.set("page", String(nextPage));
@@ -79,10 +83,10 @@ export default function BusinessInvoicesPage() {
   );
 
   useEffect(() => {
-    load(term, statusFilter, page, pageSize, { docType: typeFilter, from, to });
-  }, [load, term, statusFilter, page, pageSize, typeFilter, from, to]);
+    load(term, statusFilter, page, pageSize, { docType: typeFilter, payment: paymentFilter, from, to });
+  }, [load, term, statusFilter, page, pageSize, typeFilter, paymentFilter, from, to]);
 
-  const reload = () => load(search, statusFilter, page, pageSize, { docType: typeFilter, from, to });
+  const reload = () => load(search, statusFilter, page, pageSize, { docType: typeFilter, payment: paymentFilter, from, to });
 
   const exportCsv = async (report) => {
     if (!from || !to) {
@@ -193,6 +197,30 @@ export default function BusinessInvoicesPage() {
     }
   };
 
+  /* A WhatsApp reminder with the amount still due, the due date and the invoice link. */
+  const remindCustomer = async (invoice) => {
+    try {
+      const { url, tenant } = await resolveShareUrl(invoice);
+      const due = invoice.payment?.due || 0;
+      const dueDate = invoice.payment?.dueDate;
+      const message = [
+        `Hello ${invoice.customer?.name || ""},`.trim(),
+        ``,
+        `A friendly reminder from ${tenant?.name || "us"}: ${inr(due)} is pending on invoice ${invoice.number}${
+          dueDate ? ` (due ${new Date(`${dueDate}T00:00:00`).toLocaleDateString("en-IN", { dateStyle: "medium" })})` : ""
+        }.`,
+        ``,
+        `View the invoice: ${url}`,
+        ``,
+        `Thank you!`,
+      ].join("\n");
+
+      window.open(buildWhatsAppUrl(invoice.customer?.phone, message), "_blank", "noopener,noreferrer");
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
   /* Opens in a new tab; the tab is opened from the click so pop-up blockers allow it. */
   const openInvoice = async (invoice) => {
     const tab = window.open("", "_blank");
@@ -211,6 +239,9 @@ export default function BusinessInvoicesPage() {
       toast.error(error.message);
     }
   };
+
+  const PAYMENT_STATUS_LABELS = { paid: "Paid", part: "Part paid", unpaid: "Unpaid", on_account: "On account" };
+  const paymentTone = { paid: "success", part: "warning", unpaid: "danger", on_account: "warning" };
 
   const columns = [
     {
@@ -266,6 +297,30 @@ export default function BusinessInvoicesPage() {
         </>
       ),
     },
+    {
+      key: "payment",
+      header: "Payment",
+      cell: (invoice) => {
+        const pay = invoice.payment;
+
+        if (!pay || pay.status === "none") return <span className="text-xs text-muted-foreground">-</span>;
+
+        return (
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusBadge tone={paymentTone[pay.status] || "neutral"}>{PAYMENT_STATUS_LABELS[pay.status]}</StatusBadge>
+              {pay.overdue && <StatusBadge tone="danger">{pay.daysOverdue}d overdue</StatusBadge>}
+            </div>
+            {pay.due > 0 && <div className="text-xs font-semibold text-danger">{inr(pay.due)} due</div>}
+            {pay.dueDate && pay.due > 0 && !pay.overdue && (
+              <div className="text-[10px] text-muted-foreground">
+                by {new Date(`${pay.dueDate}T00:00:00`).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
     { key: "actions", header: "Actions", className: "text-right" },
   ];
 
@@ -278,6 +333,10 @@ export default function BusinessInvoicesPage() {
           <StatCard label="Total billed" value={inr(data?.summary?.amount)} />
           <StatCard label="Taxable value" value={inr(data?.summary?.taxable)} />
           <StatCard label="GST collected" value={inr(data?.summary?.gst)} />
+          <StatCard label="To collect" value={inr(data?.summary?.outstanding)} />
+          {Number(data?.summary?.overdueCount) > 0 && (
+            <StatCard label="Overdue" value={`${data.summary.overdueCount} · ${inr(data.summary.overdueAmount)}`} />
+          )}
         </div>
 
         <Button variant="outline" size="sm" onClick={reload}>
@@ -292,7 +351,7 @@ export default function BusinessInvoicesPage() {
         className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          load(search, statusFilter, 1, pageSize, { docType: typeFilter, from, to });
+          load(search, statusFilter, 1, pageSize, { docType: typeFilter, payment: paymentFilter, from, to });
         }}
       >
         <SearchInput
@@ -327,6 +386,16 @@ export default function BusinessInvoicesPage() {
           options={[["", "All types"], ...Object.entries(DOC_TYPE_LABELS)]}
         />
 
+        <SelectField
+          ariaLabel="Filter by payment"
+          value={paymentFilter}
+          onChange={(value) => {
+            setPaymentFilter(value);
+            setPage(1);
+          }}
+          options={[["", "All payments"], ["open", "Money to collect"], ["overdue", "Overdue"]]}
+        />
+
         <Input type="date" aria-label="From date" className="w-auto" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
         <Input type="date" aria-label="To date" className="w-auto" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
 
@@ -338,6 +407,7 @@ export default function BusinessInvoicesPage() {
             setSearch("");
             setStatusFilter("");
             setTypeFilter("");
+            setPaymentFilter("");
             setFrom("");
             setTo("");
             setPage(1);
@@ -354,11 +424,17 @@ export default function BusinessInvoicesPage() {
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={() => exportCsv("rates")}>
               <Download className="mr-2 h-4 w-4" />
-              GST summary
+              Rate summary
+            </Button>
+            <Button type="button" size="sm" variant={showMonthly ? "secondary" : "outline"} aria-pressed={showMonthly} onClick={() => setShowMonthly((open) => !open)}>
+              <Calculator className="mr-2 h-4 w-4" />
+              Monthly GST
             </Button>
           </>
         )}
       </form>
+
+      {showMonthly && <GstSummaryPanel />}
 
       {/* LIST */}
       <DataList
@@ -369,6 +445,17 @@ export default function BusinessInvoicesPage() {
           { label: "Print", icon: Printer, onSelect: () => printInvoice(invoice.id) },
           { label: "Download PDF", icon: Download, onSelect: () => downloadPdf(invoice) },
           { label: "Open invoice", icon: ExternalLink, onSelect: () => openInvoice(invoice) },
+          ...(invoice.payment?.due > 0
+            ? [
+                { label: "Send reminder", icon: BellRing, onSelect: () => remindCustomer(invoice) },
+                ...(invoice.payment.status === "on_account" && invoice.customerId
+                  ? [{ label: "Record payment", icon: Wallet, onSelect: () => setDialog({ action: "collect", invoice }) }]
+                  : []),
+              ]
+            : []),
+          ...(invoice.status === "issued" && invoice.docType !== "credit_note"
+            ? [{ label: "Set due date", icon: CalendarClock, onSelect: () => setDialog({ action: "dueDate", invoice }) }]
+            : []),
           ...(invoice.status === "issued" && (invoice.docType === "receipt" || invoice.docType === "bill_of_supply")
             ? [{ label: "Issue tax invoice", icon: FileCheck, onSelect: () => setDialog({ action: "convert", invoice }) }]
             : []),

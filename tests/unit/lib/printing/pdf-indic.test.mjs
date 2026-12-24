@@ -104,7 +104,7 @@ test("an invoice with Hindi names renders on one page", async () => {
 });
 
 test("invoicePdfResponse turns the shaper on by itself", async () => {
-  const response = await invoicePdfResponse({ ...sample, id: "x", tenantId: "t" }, { name: "Test" });
+  const response = await invoicePdfResponse({ ...sample, id: "x", tenantId: "t" }, { name: "Test" }, { withPayment: false });
   const bytes = new Uint8Array(await response.arrayBuffer());
 
   assert.equal(response.status, 200);

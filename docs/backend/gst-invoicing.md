@@ -110,8 +110,9 @@ receipts that print their old single "GST (x%)" line and heading
 
 ## Deploying
 
-1. Run `npm run migrate` **before** the new code goes live. Completing an order
-   writes to `invoice_sequences` and the new invoice columns.
+1. Run `npm run migrate` **before** the new code goes live (0018 and 0019).
+   Completing an order writes to `invoice_sequences` and the new invoice columns,
+   and the Invoices list and invoice pages read `invoices."dueDate"` (0019).
 2. Run `node --env-file=.env scripts/data/backfill-gst-invoices.mjs` to see what
    needs fixing, then again with `--apply`. It fills financial years and repairs
    numbering counters, and lists documents that need a human look. It never
@@ -140,11 +141,61 @@ a legacy plain `invoices` grant still means everything, export included.
 ## Free plan
 
 Receipts are issued on every plan. Without the `invoices` feature the Invoices
-page (and `GET /api/business/invoices`, the detail and the PDF) show Receipts
-only, with an upgrade banner; the type filter, taxable/GST totals, CSV export,
-cancel and "issue tax invoice" need the feature. Team members can only be given
-the Invoices permission when the feature is on (`lib/auth/permission-features.js`),
-so on the free plan the page is for the owner and managers.
+menu is hidden and the page shows an upgrade card (`GET /api/business/invoices`
+answers `hasInvoices: false` with no rows). The register can still print a
+receipt: `GET /api/business/invoices/:id` and the PDF stay open for receipts.
+Team members can only be given the Invoices permission when the feature is on
+(`lib/auth/permission-features.js`).
+
+## Payment tracking
+
+An invoice's payment state is worked out, not stored (`lib/orders/invoice-payment.js`,
+database side in `invoice-receivables.js`): **Paid**, **Part paid**, **Unpaid**
+or **On account** (put on the customer's account with the Outstanding payment
+method). A customer's dues are one figure (`customers."outstandingAmount"`), so
+it is laid over their on-account invoices newest first: their payments clear the
+oldest bills first. The only new stored field is `invoices."dueDate"`
+(`YYYY-MM-DD`, null = never overdue).
+
+- **Terms** (`taxSettings.paymentTermsDays`, Settings, Tax & invoices) set the due
+  date when an invoice is issued; "Set due date" changes one invoice.
+- The Invoices page shows a Payment column, "To collect" and "Overdue" totals,
+  a payment filter (`?payment=open|overdue`), **Send reminder** (WhatsApp, with
+  the amount, due date and invoice link) and **Record payment**. Record payment
+  uses the existing customer collection route and is offered for on-account
+  invoices; a bill that is simply unpaid is collected where it is edited.
+- The A4 PDF and the invoice page show the balance due and the due date.
+
+## Look and payment details
+
+`taxSettings` also holds logo, accent colour, bank details, "print a UPI QR" and
+the default print format. They are read from the **current** settings every time
+an invoice is shown (`lib/orders/invoice-design.js`), not from the snapshot, so a
+new bank account reaches bills still waiting to be paid. The UPI ID is the one in
+Settings, Payments. The QR (`lib/printing/upi-qr.js`) carries the amount still
+due, so it is only printed while something is due.
+
+**Default print** (`auto`, `thermal`, `a4`, `page`, `lib/printing/print-invoice.js`)
+decides what the Print and Invoice buttons do; "auto" keeps the earlier behaviour
+(thermal printer if one is connected, else the print page).
+
+## Monthly GST and the accountant's pack
+
+`GET /api/business/invoices/gst-summary?month=YYYY-MM` feeds the Monthly GST
+panel: tax by rate, B2B and consumer sales, credit notes, and warnings (no GSTIN,
+lines without an HSN/SAC). On the export route (`invoices:export`):
+
+- `?report=gstr1&month=` the JSON the GST offline tool imports for GSTR-1
+  (`lib/orders/gst/gstr1.js`): `b2b`, `b2cl` (inter-state to unregistered, over
+  Rs 2.5 lakh), `b2cs`, `cdnr`, `cdnur`, `hsn`, `doc_issue`. Credit notes against
+  consumers take off `b2cs`. Aggregate turnover (`gt`, `cur_gt`) is left at 0.
+  Bills of supply and receipts are not in it.
+- `?report=accountant&month=` a ZIP (`lib/orders/accountant-pack.js`) with
+  README, sales register, rate summary, the GSTR-1 file and every document as a
+  PDF (PDFs are left out above 500 documents a month).
+
+The field names follow the offline tool's JSON from memory of its schema: import
+one file into the tool and let the accountant check it before the first filing.
 
 ## Signature and stamp
 

@@ -5,6 +5,8 @@ import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { normalizeOrderItems } from "@/lib/orders/order-items";
 import { getOrderPaymentState } from "@/lib/payments/order-payment-state";
 import { outstandingRowsTotal } from "@/lib/payments/customer-outstanding";
+import { sellerWithDesign } from "@/lib/orders/invoice-design";
+import { loadInvoicePaymentSafe } from "@/lib/orders/invoice-receivables";
 
 /**
  * GET /api/tenant/:slug/invoice/:id
@@ -59,7 +61,8 @@ export async function GET(request, { params }) {
           template,
           industry,
           "storefrontSettings",
-          "paymentSettings"
+          "paymentSettings",
+          "taxSettings"
         FROM tenants
         WHERE id = $1
         LIMIT 1
@@ -278,7 +281,9 @@ export async function GET(request, { params }) {
         issuedAt: invoice.issuedAt,
         cancelledAt: invoice.cancelledAt,
         docType: invoice.docType,
-        seller: invoice.seller,
+        seller: sellerWithDesign(invoice.seller, tenantRows[0]?.taxSettings, tenantRows[0]?.paymentSettings),
+        dueDate: invoice.dueDate || null,
+        payment: await loadInvoicePaymentSafe(db, invoice.tenantId, invoice),
         buyer: invoice.buyer,
         placeOfSupply: invoice.placeOfSupply,
         taxBreakup: invoice.taxBreakup,
@@ -290,7 +295,7 @@ export async function GET(request, { params }) {
         reason: invoice.reason,
         refInvoiceNumber: invoice.refInvoiceNumber || null,
       },
-      tenant: tenantRows[0] || null,
+      tenant: tenantRows[0] ? { ...tenantRows[0], taxSettings: undefined } : null,
       settlement: {
         wallet: {
           previousBalance:
