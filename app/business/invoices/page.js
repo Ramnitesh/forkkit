@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ReceiptText, RefreshCcw, MessageCircle, ExternalLink, XCircle, Crown, Printer, Download, Ban, FileCheck, BellRing, Wallet, CalendarClock, Calculator } from "lucide-react";
 import { toast } from "sonner";
@@ -13,11 +13,12 @@ import { featureUpgradeHref } from "@/lib/growth/feature-upgrade";
 import { buildWhatsAppUrl } from "@/lib/core/phone";
 import ListSkeleton from "@/components/common/list-skeleton";
 import SearchInput from "@/components/common/search-input";
-import SelectField from "@/components/common/select-field";
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
 import StatCard from "@/components/common/stat-card";
-import { Input } from "@/components/ui/input";
+import FilterPanel from "@/components/common/filter-panel";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PERIOD_OPTIONS, periodRange } from "@/lib/orders/invoice-periods";
 import GstSummaryPanel from "@/components/business/invoices/gst-summary-panel";
 import InvoiceActionDialog from "@/components/business/invoices/invoice-action-dialog";
 import { docTitle } from "@/components/invoice/gst-sections";
@@ -34,11 +35,11 @@ export default function BusinessInvoicesPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
   const [showMonthly, setShowMonthly] = useState(false);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [period, setPeriod] = useState("");
   const [dialog, setDialog] = useState(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const { from, to } = useMemo(() => periodRange(period), [period]);
   const term = useDebouncedValue(search);
   const [fetching, setFetching] = useState(false);
   const latest = useLatestRequest();
@@ -90,7 +91,7 @@ export default function BusinessInvoicesPage() {
 
   const exportCsv = async (report) => {
     if (!from || !to) {
-      toast.error("Choose a from and to date to export");
+      toast.error("Choose a period in Filters to export");
       return;
     }
 
@@ -327,33 +328,19 @@ export default function BusinessInvoicesPage() {
   return (
     <div className="space-y-6">
       {/* HEADER */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid flex-1 grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard icon={ReceiptText} label="Documents issued" value={data?.summary?.count || 0} />
-          <StatCard label="Total billed" value={inr(data?.summary?.amount)} />
-          <StatCard label="Taxable value" value={inr(data?.summary?.taxable)} />
-          <StatCard label="GST collected" value={inr(data?.summary?.gst)} />
-          <StatCard label="To collect" value={inr(data?.summary?.outstanding)} />
-          {Number(data?.summary?.overdueCount) > 0 && (
-            <StatCard label="Overdue" value={`${data.summary.overdueCount} · ${inr(data.summary.overdueAmount)}`} />
-          )}
-        </div>
-
-        <Button variant="outline" size="sm" onClick={reload}>
-          <RefreshCcw className="mr-2 h-4 w-4" />
-          Refresh
-        </Button>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <StatCard icon={ReceiptText} label="Documents issued" value={data?.summary?.count || 0} />
+        <StatCard label="Total billed" value={inr(data?.summary?.amount)} />
+        <StatCard label="Taxable value" value={inr(data?.summary?.taxable)} />
+        <StatCard label="GST collected" value={inr(data?.summary?.gst)} />
+        <StatCard label="To collect" value={inr(data?.summary?.outstanding)} />
+        {Number(data?.summary?.overdueCount) > 0 && (
+          <StatCard label="Overdue" value={`${data.summary.overdueCount} · ${inr(data.summary.overdueAmount)}`} />
+        )}
       </div>
 
-
-      {/* FILTERS */}
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          load(search, statusFilter, 1, pageSize, { docType: typeFilter, payment: paymentFilter, from, to });
-        }}
-      >
+      {/* SEARCH, FILTERS AND REPORTS */}
+      <div className="flex items-center gap-2">
         <SearchInput
           busy={fetching || search !== term}
           value={search}
@@ -363,76 +350,89 @@ export default function BusinessInvoicesPage() {
           }}
           placeholder="Number or phone"
           label="Search invoices"
-          className="max-w-xs"
         />
 
-        <SelectField
-          ariaLabel="Filter by status"
-          value={statusFilter}
-          onChange={(value) => {
-            setStatusFilter(value);
-            setPage(1);
-          }}
-          options={[["", "All statuses"], ["issued", "Issued"], ["cancelled", "Cancelled"]]}
-        />
-
-        <SelectField
-          ariaLabel="Filter by type"
-          value={typeFilter}
-          onChange={(value) => {
-            setTypeFilter(value);
-            setPage(1);
-          }}
-          options={[["", "All types"], ...Object.entries(DOC_TYPE_LABELS)]}
-        />
-
-        <SelectField
-          ariaLabel="Filter by payment"
-          value={paymentFilter}
-          onChange={(value) => {
-            setPaymentFilter(value);
-            setPage(1);
-          }}
-          options={[["", "All payments"], ["open", "Money to collect"], ["overdue", "Overdue"]]}
-        />
-
-        <Input type="date" aria-label="From date" className="w-auto" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
-        <Input type="date" aria-label="To date" className="w-auto" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
-
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setSearch("");
+        <FilterPanel
+          onClear={() => {
             setStatusFilter("");
             setTypeFilter("");
             setPaymentFilter("");
-            setFrom("");
-            setTo("");
+            setPeriod("");
             setPage(1);
           }}
-        >
-          Clear
+          filters={[
+            {
+              id: "type",
+              label: "Type",
+              value: typeFilter,
+              onChange: (value) => {
+                setTypeFilter(value);
+                setPage(1);
+              },
+              options: [["", "All types"], ...Object.entries(DOC_TYPE_LABELS)],
+            },
+            {
+              id: "payment",
+              label: "Payment",
+              value: paymentFilter,
+              onChange: (value) => {
+                setPaymentFilter(value);
+                setPage(1);
+              },
+              options: [["", "All payments"], ["open", "Money to collect"], ["overdue", "Overdue"]],
+            },
+            {
+              id: "status",
+              label: "Status",
+              value: statusFilter,
+              onChange: (value) => {
+                setStatusFilter(value);
+                setPage(1);
+              },
+              options: [["", "All statuses"], ["issued", "Issued"], ["cancelled", "Cancelled"]],
+            },
+            {
+              id: "period",
+              label: "Period",
+              value: period,
+              onChange: (value) => {
+                setPeriod(value);
+                setPage(1);
+              },
+              options: PERIOD_OPTIONS,
+            },
+          ]}
+        />
+
+        <Button type="button" variant="outline" size="icon" className="shrink-0" onClick={reload} disabled={fetching} aria-label="Refresh invoices" title="Refresh">
+          <RefreshCcw className={`h-4 w-4 ${fetching ? "animate-spin" : ""}`} />
         </Button>
 
         {data?.canExport && (
-          <>
-            <Button type="button" size="sm" variant="outline" onClick={() => exportCsv("register")}>
-              <Download className="mr-2 h-4 w-4" />
-              Sales register
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => exportCsv("rates")}>
-              <Download className="mr-2 h-4 w-4" />
-              Rate summary
-            </Button>
-            <Button type="button" size="sm" variant={showMonthly ? "secondary" : "outline"} aria-pressed={showMonthly} onClick={() => setShowMonthly((open) => !open)}>
-              <Calculator className="mr-2 h-4 w-4" />
-              Monthly GST
-            </Button>
-          </>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" className="shrink-0">
+                <Download className="mr-2 h-4 w-4" />
+                Reports
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setShowMonthly((open) => !open)}>
+                <Calculator className="mr-2 h-4 w-4" />
+                {showMonthly ? "Hide monthly GST" : "Monthly GST"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => exportCsv("register")}>
+                <Download className="mr-2 h-4 w-4" />
+                Sales register (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => exportCsv("rates")}>
+                <Download className="mr-2 h-4 w-4" />
+                Rate summary (CSV)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
-      </form>
+      </div>
 
       {showMonthly && <GstSummaryPanel />}
 

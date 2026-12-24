@@ -1,14 +1,12 @@
 "use client";
 
-import { BackLink } from "@/components/common/back-link";
 import { useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Loader2, Printer, Share2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
-import { safeInvoiceReturnTo } from "@/lib/orders/invoice-share";
 import { billableItems } from "@/lib/orders/order-items";
 import {
   BuyerIdentity,
@@ -35,38 +33,13 @@ const formatDateTime = (value) =>
 
 export default function CustomerInvoicePage() {
   const { slug, id } = useParams();
-  const router = useRouter();
 
-  const [returnTo, setReturnTo] = useState(null);
-  const [hasReturnParam, setHasReturnParam] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const printTriggered = useRef(false);
   const invoiceRef = useRef(null);
   const [sharingPdf, setSharingPdf] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const explicit = params.get("returnTo");
-    setHasReturnParam(Boolean(explicit));
-    setReturnTo(safeInvoiceReturnTo(explicit || document.referrer));
-  }, []);
-
-  const handleBack = () => {
-    if (hasReturnParam || window.history.length > 1) {
-      router.back();
-      return;
-    }
-
-    if (returnTo) router.push(returnTo);
-  };
-
-  const backButton = returnTo ? (
-    <div className="no-print mx-auto w-full max-w-[420px]">
-      <BackLink onClick={handleBack}>Back</BackLink>
-    </div>
-  ) : null;
 
   const shareInvoice = async () => {
     if (sharingPdf) return;
@@ -176,7 +149,6 @@ export default function CustomerInvoicePage() {
   if (loading) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-neutral-100 p-4">
-        {backButton}
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </main>
     );
@@ -185,7 +157,6 @@ export default function CustomerInvoicePage() {
   if (error || !data) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-neutral-100 p-4">
-        {backButton}
         <div className="rounded-2xl bg-white p-8 text-center shadow">
           <XCircle className="mx-auto h-10 w-10 text-red-400" />
           <p className="mt-3 text-sm font-medium">
@@ -267,7 +238,6 @@ export default function CustomerInvoicePage() {
         }
       `}</style>
 
-      {backButton}
       {upiPayment && (
         <div className="no-print mx-auto mb-3 w-full max-w-[420px]">
           <UpiPayButton
