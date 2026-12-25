@@ -15,7 +15,7 @@ export function CurrentOrderBar({ setMobilePane, cartItemCount, pricing }) {
           Current order
         </span>
         <span className="block text-xs font-bold text-foreground">
-          {cartItemCount} items · {inr(pricing.total)}
+          {cartItemCount} items · {inr(pricing.subtotal)} + GST
         </span>
       </span>
       <span className="flex items-center gap-1 text-xs font-bold text-primary">

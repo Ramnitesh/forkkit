@@ -8,6 +8,7 @@
 
 import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import { percentOf } from "./cart-helpers";
+import GstRateSelect from "./gst-rate-select";
 
 const round = (value) => Math.round(Number(value || 0) * 100) / 100;
 
@@ -60,27 +61,38 @@ export function paymentSources({
   return [{ key: paymentMode, label: paymentLabel(paymentMode || "upi"), amount: round(chargeAmount) }];
 }
 
-/* One line on top: the bill before any discount, GST included. */
-export function BillLine({ pricing }) {
-  const gross =
-    Number(pricing.total || 0) + Number(pricing.membershipDiscount || 0) + Number(pricing.manualDiscount || 0);
+/* GST rate label: "5%", or "5% + 18%" when the bill mixes rates. */
+function gstHintOf(pricing) {
+  const rates = pricing.gstRates || [];
+  if (rates.length > 1) return rates.map((entry) => `${entry.rate}%`).join(" + ");
+  return `${rates.length === 1 ? rates[0].rate : Number(pricing.taxRate || 0)}%`;
+}
 
+/* On top: the subtotal only. GST sits at the bottom, next to the total it is charged on. */
+export function BillLine({ pricing }) {
   return (
-    <div className="flex items-baseline justify-between rounded-xl bg-muted px-4 py-2.5 text-sm">
-      <span className="text-muted-foreground">
-        Bill before discount <span className="text-xs">(incl. GST {inr(pricing.taxAmount)})</span>
-      </span>
-      <span className="font-bold tabular-nums text-foreground">{inr(gross)}</span>
+    <div className="rounded-xl bg-muted px-4 py-2.5 text-sm">
+      <Row label="Subtotal" value={inr(pricing.subtotal)} tone="font-semibold text-foreground" />
     </div>
   );
 }
 
 /* At the bottom: what was taken off, then what is left to pay. */
-export function PayTotal({ pricing, chargeAmount, collectedAmount = 0, isTopUp, onOpenDiscount, disabled, membershipPercent = 0 }) {
+export function PayTotal({ pricing, chargeAmount, collectedAmount = 0, isTopUp, onOpenDiscount, disabled, membershipPercent = 0, taxRate = 0, onTaxRateChange }) {
+  const memberOff = Number(pricing.membershipDiscount || 0);
+  const manualOff = Number(pricing.manualDiscount || 0);
+  /* What GST is charged on: the bill after every discount. */
+  const netAmount = round(Number(pricing.subtotal || 0) + Number(pricing.deliveryFee || 0) - memberOff - manualOff);
+
   return (
     <div className="space-y-1">
-      {pricing.membershipDiscount > 0 && (
-        <Row label="Membership discount" hint={Number(membershipPercent) > 0 ? `${Number(membershipPercent)}%` : percentOf(pricing.membershipDiscount, pricing.subtotal)} value={`-${inr(pricing.membershipDiscount)}`} tone="text-success" />
+      {memberOff > 0 && (
+        <Row
+          label="Membership discount"
+          hint={Number(membershipPercent) > 0 ? `${Number(membershipPercent)}%` : percentOf(memberOff, pricing.subtotal)}
+          value={`-${inr(memberOff)}`}
+          tone="text-success"
+        />
       )}
       {(pricing.manualDiscount > 0 || onOpenDiscount) && (
         <div className="flex items-baseline justify-between gap-3">
@@ -106,7 +118,21 @@ export function PayTotal({ pricing, chargeAmount, collectedAmount = 0, isTopUp, 
           )}
         </div>
       )}
+      {memberOff + manualOff > 0 && <Row label="Net amount" value={inr(netAmount)} tone="font-semibold text-foreground" />}
+      {onTaxRateChange && !pricing.gstApplied && !isTopUp ? (
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            GST <GstRateSelect value={taxRate} onChange={onTaxRateChange} disabled={disabled} />
+          </span>
+          <span className="font-semibold tabular-nums text-foreground">{inr(pricing.taxAmount)}</span>
+        </div>
+      ) : (
+        <Row label="GST" hint={`(@ ${gstHintOf(pricing)})`} value={inr(pricing.taxAmount)} tone="font-semibold text-foreground" />
+      )}
       {pricing.pointsValue > 0 && <Row label="Points" value={`-${inr(pricing.pointsValue)}`} tone="text-success" />}
+      {isTopUp && Number(collectedAmount) > 0.01 && (
+        <Row label="Final amount" value={inr(pricing.total)} tone="font-semibold text-foreground" />
+      )}
       {isTopUp && Number(collectedAmount) > 0.01 && (
         <Row label="Already paid" value={`-${inr(collectedAmount)}`} tone="text-success" />
       )}

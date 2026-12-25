@@ -24,11 +24,14 @@ import GstSummaryPanel from "@/components/business/invoices/gst-summary-panel";
 import InvoiceActionDialog from "@/components/business/invoices/invoice-action-dialog";
 import { docTitle } from "@/components/invoice/gst-sections";
 import { DOC_TYPE_LABELS } from "@/lib/orders/gst/doc-type";
+import { useTenantStore } from "@/lib/business/tenant-store";
 import { useDebouncedValue, useLatestRequest } from "@/hooks/use-search";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 export default function BusinessInvoicesPage() {
+  /* A salon or other service business has no pickup or delivery to show. */
+  const isServiceBusiness = useTenantStore((state) => state.isSalon);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -296,7 +299,9 @@ export default function BusinessInvoicesPage() {
               GST {inr(Number(invoice.cgst) + Number(invoice.sgst) + Number(invoice.igst))}
             </div>
           )}
-          <div className="text-[10px] capitalize text-muted-foreground">{invoice.mode || "order"}</div>
+          {!isServiceBusiness && (
+            <div className="text-[10px] capitalize text-muted-foreground">{invoice.mode || "order"}</div>
+          )}
         </>
       ),
     },

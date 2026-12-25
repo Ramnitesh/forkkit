@@ -476,7 +476,7 @@ export default function PosCart({
         disabled={lockEdits || busy || charging}
         onClick={openPayment}
       >
-        {isTopUp ? `Collect ${inr(chargeAmount)} for new items` : `Collect ${inr(chargeAmount)}`}
+        {isTopUp ? `Collect for new items` : `Collect · ${inr(Math.max(0, Number(pricing.subtotal || 0)))} + GST`}
       </Button>
   );
 
@@ -655,8 +655,6 @@ export default function PosCart({
           <div className="shrink-0 border-t border-border bg-card sm:max-h-none sm:overflow-visible">
             <BillSummary
               pricing={pricing}
-              taxRate={taxRate}
-              onTaxRateChange={onTaxRateChange}
               billing={billing}
               onBillingChange={onBillingChange}
               invoiced={invoiced}
@@ -664,7 +662,6 @@ export default function PosCart({
               collectedAmount={collectedAmount}
               alreadyPaid={alreadyPaid}
               isTopUp={isTopUp}
-              topUpDue={topUpDue}
             />
 
             <div
@@ -729,6 +726,8 @@ export default function PosCart({
         customerName={customer?.name || customer?.phone}
         itemCount={itemCount}
         pricing={pricing}
+        taxRate={taxRate}
+        onTaxRateChange={onTaxRateChange}
         collectedAmount={collectedAmount}
         onOpenDiscount={onOpenDiscount}
         loading={accountsLoading}

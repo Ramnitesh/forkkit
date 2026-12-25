@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { withReturnTo } from "@/lib/orders/invoice-share";
 import { date, inr, onAccountKind, orderStatusTone, paymentSourceLabel } from "./format";
 import DataList from "@/components/common/data-list";
+import { useTenantStore } from "@/lib/business/tenant-store";
 import StatusBadge from "@/components/common/status-badge";
 
 const paymentTone = (order) =>
@@ -39,6 +40,8 @@ export function CustomerOrders({
   setPageSize,
 }) {
   const router = useRouter();
+  /* A salon or other service business has no pickup or delivery to show. */
+  const isServiceBusiness = useTenantStore((state) => state.isSalon);
   const orderHref = (order) =>
     withReturnTo(
       `/business/orders?view=pos&orderId=${encodeURIComponent(order.id)}`,
@@ -47,7 +50,9 @@ export function CustomerOrders({
   const columns = [
     { key: "id", header: "Order", cell: (o) => <span className="font-bold text-foreground">#{String(o.id).slice(0, 8)}</span> },
     { key: "date", header: "Date", cell: (o) => <span className="text-muted-foreground">{date(o.createdAt)}</span> },
-    { key: "mode", header: "Type", cell: (o) => <span className="capitalize">{o.mode || "order"}</span> },
+    ...(isServiceBusiness
+      ? []
+      : [{ key: "mode", header: "Type", cell: (o) => <span className="capitalize">{o.mode || "order"}</span> }]),
     { key: "items", header: "Items", cell: (o) => <span className="text-muted-foreground">{itemsSummary(o)}</span> },
     {
       key: "status",
@@ -98,8 +103,12 @@ export function CustomerOrders({
                 </StatusBadge>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                <span className="capitalize">{order.mode || "order"}</span>
-                {" · "}
+                {!isServiceBusiness && (
+                  <>
+                    <span className="capitalize">{order.mode || "order"}</span>
+                    {" · "}
+                  </>
+                )}
                 {date(order.createdAt)}
                 {order.scheduledAt && ` · Scheduled ${date(order.scheduledAt)}`}
               </p>

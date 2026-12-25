@@ -50,7 +50,7 @@ export async function GET(request, { params }) {
 
     const { rows: tenantRows } = await db.query(
       `
-        SELECT slug, name, address, phone, email, logo, "primaryColor"
+        SELECT slug, name, template, address, phone, email, logo, "primaryColor"
         FROM tenants
         WHERE id = $1
         LIMIT 1

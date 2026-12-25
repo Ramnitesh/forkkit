@@ -42,7 +42,7 @@ export async function GET(request, { params }) {
     }
 
     const { rows: tenantRows } = await db.query(
-      `SELECT name, address, phone, email, "taxSettings", "paymentSettings" FROM tenants WHERE id = $1 LIMIT 1`,
+      `SELECT name, template, address, phone, email, "taxSettings", "paymentSettings" FROM tenants WHERE id = $1 LIMIT 1`,
       [user.tenantId],
     );
 

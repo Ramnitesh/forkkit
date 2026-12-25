@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { billableItems } from "@/lib/orders/order-items";
+import { isServiceTemplate } from "@/lib/catalog/product-types";
 import {
   BuyerIdentity,
   CreditNoteReason,
@@ -377,12 +378,15 @@ export default function CustomerInvoicePage() {
           )}
           <BuyerIdentity invoice={invoice} />
           <CreditNoteReason invoice={invoice} />
-          <div className="flex justify-between gap-3">
-            <span className="text-neutral-600">ORDER TYPE:</span>
-            <span className="text-right font-bold uppercase text-neutral-950">
-              {String(invoice.mode || "Order").replaceAll("_", " ")}
-            </span>
-          </div>
+          {/* A salon or other service business has no pickup or delivery: its bills carry no order type. */}
+          {!isServiceTemplate(tenant?.template) && (
+            <div className="flex justify-between gap-3">
+              <span className="text-neutral-600">ORDER TYPE:</span>
+              <span className="text-right font-bold uppercase text-neutral-950">
+                {String(invoice.mode || "Order").replaceAll("_", " ")}
+              </span>
+            </div>
+          )}
         </section>
 
         <table className="mt-2 w-full table-fixed border-collapse font-mono text-[10px]">

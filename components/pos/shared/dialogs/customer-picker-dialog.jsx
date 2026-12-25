@@ -199,11 +199,10 @@ export function CustomerPickerDialog({
                     ? "Search name, phone or email, or scan a QR"
                     : "Search name, phone or email"
                 }
-                className="h-10 pl-9"
+                className={`h-10 pl-9 ${qrEnabled ? "pr-24" : ""}`}
               />
+              {qrEnabled && <CustomerQrScanner compact onCode={pickScannedCode} />}
             </div>
-
-            {qrEnabled && <CustomerQrScanner onCode={pickScannedCode} />}
 
             <div className="max-h-[280px] space-y-1 overflow-y-auto">
               {loading ? (

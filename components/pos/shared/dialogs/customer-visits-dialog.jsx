@@ -12,6 +12,7 @@ import {
 import AppPagination from "@/components/ui/app-pagination";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import { apiJson } from "@/lib/pos/api";
+import { useTenantStore } from "@/lib/business/tenant-store";
 import { inr } from "@/components/pos/shared/pos-utils";
 
 const when = (value) =>
@@ -37,6 +38,8 @@ function itemsText(items = []) {
 
 /* A customer's past bills here, newest first. */
 export function CustomerVisitsDialog({ open, onOpenChange, customer }) {
+  /* A salon or other service business has no pickup or delivery to show. */
+  const isServiceBusiness = useTenantStore((state) => state.isSalon);
   const [visits, setVisits] = useState(null);
   const [failed, setFailed] = useState(false);
   const { pageRows, pagination } = useClientPagination(visits || [], customer?.id || "", 10);
@@ -92,9 +95,9 @@ export function CustomerVisitsDialog({ open, onOpenChange, customer }) {
                   </p>
                 </div>
                 <p className="mt-0.5 text-[11px] capitalize text-muted-foreground">
-                  {visit.token ? `#${visit.token} · ` : ""}
-                  {visit.mode || "order"}
-                  {visit.paymentType ? ` · ${visit.paymentType}` : ""}
+                  {[visit.token ? `#${visit.token}` : "", isServiceBusiness ? "" : visit.mode || "order", visit.paymentType || ""]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
                 {itemsText(visit.items) && (
                   <p className="mt-1 text-[11px] text-muted-foreground">{itemsText(visit.items)}</p>

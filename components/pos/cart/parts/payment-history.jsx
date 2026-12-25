@@ -21,6 +21,7 @@ export default function PaymentHistory({ lines, due, pricing = {}, membership = 
   const delivery = Number(pricing.deliveryFee || 0);
   const planPercent = Number(membership?.discountPercent || 0);
   const memberPercent = planPercent > 0 ? `${planPercent}%` : percentOf(memberDiscount, subtotal);
+  const net = Math.round((subtotal + delivery - memberDiscount - manualDiscount) * 100) / 100;
 
   const rows = [
     ["subtotal", "Subtotal", inr(subtotal), ""],
@@ -32,22 +33,14 @@ export default function PaymentHistory({ lines, due, pricing = {}, membership = 
       `-${inr(manualDiscount)}`,
       "text-success",
     ],
+    memberDiscount + manualDiscount > 0 && ["net", "Total amount", inr(net), ""],
     ["gst", "GST", inr(pricing.taxAmount || 0), ""],
-    ["total", "Total", inr(pricing.total || 0), "font-bold"],
+    ["total", "Final amount", inr(pricing.total || 0), "font-bold"],
   ].filter(Boolean);
 
   return (
     <div className="max-h-48 overflow-y-auto border-t border-border px-3 py-1.5">
       <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Payment history</p>
-      {memberDiscount > 0 && membership && (
-        <p className="mt-0.5 text-[11px] font-semibold text-foreground">
-          Membership used: {membership.planName}
-          <span className="font-normal text-muted-foreground">
-            {` · ${membership.isShared ? `Shared${membership.groupName ? ` · ${membership.groupName}` : ""}` : "Individual"}`}
-            {planPercent > 0 ? ` · ${planPercent}% off` : ""}
-          </span>
-        </p>
-      )}
       <ul className="mt-0.5 space-y-0.5 text-[11px]">
         {rows.map(([key, label, value, tone]) => (
           <li key={key} className="flex items-baseline justify-between gap-2">

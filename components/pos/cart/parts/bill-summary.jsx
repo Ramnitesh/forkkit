@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { inr } from "@/components/pos/shared/pos-utils";
 import BillAs from "./bill-as";
 
@@ -24,8 +23,6 @@ function GstDetail({ pricing }) {
 /* Subtotal, GST and total. Discounts are applied in the collect-payment screen. */
 export default function BillSummary({
   pricing,
-  taxRate,
-  onTaxRateChange,
   billing,
   onBillingChange,
   invoiced,
@@ -33,56 +30,31 @@ export default function BillSummary({
   collectedAmount,
   alreadyPaid,
   isTopUp,
-  topUpDue,
 }) {
+  /* GST and discounts are worked out when the bill is collected; a bill already paid shows them. */
+  const showGst = alreadyPaid && !isTopUp;
+  const shownTotal = showGst
+    ? pricing.total
+    : Number(pricing.subtotal || 0) + Number(pricing.deliveryFee || 0);
+
   return (
     <div className="max-h-[56vh] overflow-y-auto overscroll-contain bg-muted/60 px-3 pb-1 pt-1 sm:max-h-none sm:overflow-visible sm:pb-1.5 sm:pt-1.5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-none sm:text-[11px]">
-        <span className="inline-flex items-center gap-1">
-          <span className="text-muted-foreground">Subtotal</span>
-          <span className="font-semibold text-foreground">
-            {inr(pricing.subtotal)}
-          </span>
-        </span>
+      {pricing.deliveryFee > 0 && (
+        <div className="flex items-center justify-between text-[10px] leading-none sm:text-[11px]">
+          <span className="text-muted-foreground">Delivery</span>
+          <span className="font-semibold text-foreground">{inr(pricing.deliveryFee)}</span>
+        </div>
+      )}
 
-        {pricing.deliveryFee > 0 && (
+      {showGst && (
+        <div className="flex items-center justify-between gap-2 text-[10px] leading-none sm:text-[11px]">
           <span className="inline-flex items-center gap-1">
-            <span className="text-muted-foreground">Delivery</span>
-            <span className="font-semibold text-foreground">
-              {inr(pricing.deliveryFee)}
-            </span>
-          </span>
-        )}
-
-        <span className="inline-flex items-center gap-1">
-          <span className="text-muted-foreground">GST</span>
-          <span className="font-medium text-muted-foreground">
-            {inr(pricing.taxAmount)}
-          </span>
-          {pricing.gstApplied ? (
+            <span className="text-muted-foreground">GST</span>
             <GstDetail pricing={pricing} />
-          ) : (
-          <span className="relative inline-flex h-4 items-center">
-            <select
-              value={taxRate}
-              disabled={controlsDisabled}
-              onChange={(event) =>
-                onTaxRateChange(Number(event.target.value))
-              }
-              className="h-5 min-h-0 appearance-none rounded border border-border bg-card pl-1 pr-3 text-[9px] font-semibold leading-none text-muted-foreground outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
-              aria-label="GST rate"
-            >
-              {[0, 5, 12, 18, 28].map((rate) => (
-                <option key={rate} value={rate}>
-                  {rate}%
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-0.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 text-muted-foreground/60" />
           </span>
-          )}
-        </span>
-      </div>
+          <span className="font-semibold tabular-nums text-foreground">{inr(pricing.taxAmount)}</span>
+        </div>
+      )}
 
       <BillAs
         billing={billing}
@@ -93,28 +65,22 @@ export default function BillSummary({
       <div className="mt-0.5 flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1">
         <div className="flex min-w-0 items-center gap-2.5 text-[9px]">
           <span className="shrink-0 font-bold uppercase tracking-wide text-muted-foreground">
-            Total
+            {showGst ? "Total" : "Subtotal"}
           </span>
 
           {Number(collectedAmount || 0) > 0 && (
             <span className="shrink-0 text-success">
-              Paid{" "}
-              <span className="font-bold">{inr(collectedAmount)}</span>
+              Paid <span className="font-bold">{inr(collectedAmount)}</span>
             </span>
           )}
 
-          <span className="shrink-0 text-primary">
-            New payment{" "}
-            <span className="font-bold">
-              {inr(
-                isTopUp ? topUpDue : alreadyPaid ? 0 : Math.max(0, pricing.total - (pricing.pointsValue || 0)),
-              )}
-            </span>
-          </span>
+          {!alreadyPaid || isTopUp ? (
+            <span className="shrink-0 text-muted-foreground">GST and discounts at payment</span>
+          ) : null}
         </div>
 
         <span className="shrink-0 text-sm font-bold leading-5 tracking-tight text-foreground">
-          {inr(pricing.total)}
+          {inr(shownTotal)}
         </span>
       </div>
     </div>

@@ -20,6 +20,8 @@ export default function PaymentScreen({
   customerName,
   itemCount,
   pricing,
+  taxRate,
+  onTaxRateChange,
   collectedAmount,
   onOpenDiscount,
   loading,
@@ -136,6 +138,8 @@ export default function PaymentScreen({
 
           <PayTotal
             pricing={pricing}
+            taxRate={taxRate}
+            onTaxRateChange={onTaxRateChange}
             onOpenDiscount={onOpenDiscount}
             membershipPercent={panel.membership?.discountPercent}
             disabled={panel.controlsDisabled}
