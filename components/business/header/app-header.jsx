@@ -13,6 +13,7 @@ import useHeaderSlots from "@/components/business/header/use-header-slots";
 import useRingtone from "@/components/business/header/use-ringtone";
 import useNotificationFeed from "@/components/business/header/use-notification-feed";
 import HeaderActions from "@/components/business/header/header-actions";
+import RefreshButton from "@/components/business/header/refresh-button";
 import NotificationBell from "@/components/business/header/notification-bell";
 import ProfileMenu from "@/components/business/header/profile-menu";
 import PushPromptDialog from "@/components/business/header/push-prompt-dialog";
@@ -142,12 +143,13 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
               </p>
             )}
           </span>
+
+          <RefreshButton refreshAction={refreshAction} />
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <HeaderActions
             headerAction={headerAction}
-            refreshAction={refreshAction}
             posActions={posActions}
             canUsePos={canUsePos}
             isOrdersPage={isOrdersPage}

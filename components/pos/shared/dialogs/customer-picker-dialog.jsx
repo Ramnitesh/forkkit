@@ -171,8 +171,7 @@ export function CustomerPickerDialog({
         <DialogHeader>
           <DialogTitle>Add customer</DialogTitle>
           <DialogDescription>
-            Search the directory or enter a new name and phone. A customer
-            record is created automatically when the bill is saved.
+            A customer record is created automatically when the bill is saved.
           </DialogDescription>
         </DialogHeader>
 

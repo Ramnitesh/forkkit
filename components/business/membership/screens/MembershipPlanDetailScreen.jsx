@@ -7,7 +7,7 @@ import {
   BadgeIndianRupee,
   CalendarDays,
   Crown,
-  Info,
+  ListChecks,
   ImportIcon,
   LayoutGrid,
   Pencil,
@@ -109,7 +109,6 @@ export default function MembershipPlanDetailScreen({
     { label: "Enroll as individuals", icon: User, onSelect: () => onEnroll?.(plan.id) },
     { label: "Enroll in sharing", icon: Users, onSelect: () => onEnrollShared?.(plan.id) },
     { label: "Import members", icon: ImportIcon, onSelect: () => onImport?.(plan) },
-    { label: "View plan details", icon: Info, onSelect: () => setInfoOpen(true) },
     onDelete && { label: "Delete plan", icon: Trash2, onSelect: () => onDelete(plan), destructive: true },
   ];
 
@@ -145,7 +144,15 @@ export default function MembershipPlanDetailScreen({
         title={plan.name}
         lines={[
           { icon: Crown, text: `${plan.price > 0 ? inr(plan.price) : "Free"} · ${plan.discountPercent}% off` },
-          { icon: Info, text: [scope, ...limits].join(" · ") },
+          {
+            icon: ListChecks,
+            /* The plan's scope and limits open the full details. */
+            text: (
+              <button type="button" onClick={() => setInfoOpen(true)} className="text-left underline-offset-2 hover:underline">
+                {[scope, ...limits].join(" · ")}
+              </button>
+            ),
+          },
           ...(plan.description ? [{ text: plan.description }] : []),
         ]}
         status={<StatusBadge tone={plan.isActive ? "success" : "neutral"}>{plan.isActive ? "Active" : "Hidden"}</StatusBadge>}

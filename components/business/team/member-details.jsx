@@ -27,17 +27,34 @@ const PERIODS = [
 const PAY_TONES = { paid: "success", unpaid: "danger" };
 const when = (v) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "-");
 
-function Header({ member, outletName, actions }) {
+function Header({ member, outletName, actions, onEditAccess }) {
   const roleName = member.role === "manager" ? "Manager" : "Staff member";
   /* The job title when there is one, else the role: each is said once. */
-  const access = member.role === "manager" ? "Full access" : `${(member.permissions || []).length} permissions`;
+  const accessText = member.role === "manager" ? "Full access" : `${(member.permissions || []).length} permissions`;
+  /* The permission count opens the edit popup, where the permissions are changed. */
+  const access =
+    onEditAccess && member.role !== "manager" ? (
+      <button type="button" onClick={onEditAccess} className="font-semibold underline-offset-2 hover:underline">
+        {accessText}
+      </button>
+    ) : (
+      accessText
+    );
   const meta = [outletName, normalizePhone(member.phone), member.email].filter(Boolean);
   return (
     <DetailHeaderCard
       label={member.responsibility || roleName}
       title={member.name || "Unnamed"}
       lines={[
-        { icon: Briefcase, text: [member.responsibility ? roleName : "", access].filter(Boolean).join(" · ") },
+        {
+          icon: Briefcase,
+          text: (
+            <>
+              {member.responsibility ? `${roleName} · ` : ""}
+              {access}
+            </>
+          ),
+        },
         { icon: CalendarDays, text: [`Joined ${when(member.createdAt)}`, ...meta].join(" · ") },
       ]}
       status={
@@ -157,7 +174,7 @@ function Records({ data }) {
   );
 }
 
-export default function MemberDetails({ memberId, actions = null, refreshKey = 0 }) {
+export default function MemberDetails({ memberId, actions = null, refreshKey = 0, onEditAccess = null }) {
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -190,7 +207,7 @@ export default function MemberDetails({ memberId, actions = null, refreshKey = 0
       {!data && !error && <ListSkeleton />}
       {data && (
         <>
-          <Header member={data.member} outletName={data.outletName} actions={actions} />
+          <Header member={data.member} outletName={data.outletName} actions={actions} onEditAccess={onEditAccess} />
 
           <div className="mt-6 flex items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{days === 1 ? "Today" : `Last ${days} days`}</p>

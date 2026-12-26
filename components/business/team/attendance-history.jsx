@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { History } from "lucide-react";
+import { ChevronDown, History } from "lucide-react";
 import DateRangeFilter from "@/components/common/date-range-filter";
 import { customRange, rangeDays } from "@/components/business/orders/date-range";
 import { Input } from "@/components/ui/input";
@@ -50,43 +50,86 @@ export default function AttendanceHistory({
     { key: "hours", header: "Hours", cell: (r) => hoursBetween(r.checkIn, r.checkOut) || "-" },
   ];
 
+  const rangeFilter = (variant) => (
+    <DateRangeFilter
+      variant={variant}
+      presets={["today", "yesterday", "last7", "thisMonth", "lastMonth"]}
+      label="Date range"
+      value={{ key: rangeKey, ...(customRange(historyFrom, historyTo) || {}) }}
+      onChange={({ key, from, to }) => {
+        const days = rangeDays(from, to);
+
+        setRangeKey(key);
+        setHistoryFrom(days.from);
+        setHistoryTo(days.to);
+      }}
+    />
+  );
+
+  const memberFilter = (
+    <SelectField
+      label="Member"
+      value={historyUser}
+      onChange={(next) => setHistoryUser(next)}
+      options={[["", "Everyone"], ...(staffData?.staff || []).map((m) => [m.id, m.name || m.phone])]}
+    />
+  );
+
+  /* The desktop member dropdown is shaped like the date chips beside it. */
+  const memberChip = (
+    <span className="relative inline-block">
+      <select
+        aria-label="Member"
+        value={historyUser}
+        onChange={(event) => setHistoryUser(event.target.value)}
+        /* Fit the chosen name, not the longest one in the list. */
+        style={{ fieldSizing: "content" }}
+        className={`appearance-none rounded-full border py-1.5 pl-3.5 pr-7 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          historyUser ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:bg-muted"
+        }`}
+      >
+        <option value="">Everyone</option>
+        {(staffData?.staff || []).map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name || m.phone}
+          </option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+    </span>
+  );
+
   return (
-    <Card className="border-border p-3 shadow-sm sm:p-5">
-      <div className="mb-3 flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
+    <Card className="border-border p-3 shadow-sm sm:px-5 sm:py-3">
+      <div className="mb-1 flex flex-col gap-2 border-b border-border pb-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted">
-          <History className="h-3 w-3 text-muted-foreground" />
-        </span>
-        <h3 className="text-xs font-bold text-foreground">
-          Attendance history
-        </h3>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted">
+            <History className="h-3.5 w-3.5 text-muted-foreground" />
+          </span>
+          <h3 className="text-sm font-semibold text-foreground">Attendance history</h3>
         </div>
 
-        <FilterButton
-          open={filtersOpen}
-          onOpenChange={setFiltersOpen}
-          activeCount={[rangeKey !== "today", historyUser].filter(Boolean).length}
-          contentClassName="space-y-3"
-        >
-          <DateRangeFilter
-            variant="select"
-            presets={["today", "yesterday", "last7", "thisMonth", "lastMonth"]}
-            value={{ key: rangeKey, ...(customRange(historyFrom, historyTo) || {}) }}
-            onChange={({ key, from, to }) => {
-              const days = rangeDays(from, to);
+        {/* Desktop spreads the choices out as chips with no titles; a phone keeps them behind the Filters button. */}
+        <div className="hidden flex-wrap items-center gap-3 sm:flex">
+          {rangeFilter("chips")}
+          {memberChip}
+        </div>
 
-              setRangeKey(key);
-              setHistoryFrom(days.from);
-              setHistoryTo(days.to);
-            }}
-          />
-
-          <SelectField label="Member" value={historyUser} onChange={(next) => setHistoryUser(next)} options={[["", "Everyone"], ...(staffData?.staff || []).map((m) => [m.id, m.name || m.phone])]} />
-        </FilterButton>
+        <div className="sm:hidden">
+          <FilterButton
+            open={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            activeCount={[rangeKey !== "today", historyUser].filter(Boolean).length}
+            contentClassName="space-y-3"
+          >
+            {rangeFilter("select")}
+            {memberFilter}
+          </FilterButton>
+        </div>
       </div>
 
       {history && (
-        <div className="mt-4">
+        <div className="mt-2">
           <DataList
             bare
             columns={columns}

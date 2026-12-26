@@ -1,6 +1,6 @@
 "use client";
 
-import { UserCheck, CalendarDays } from "lucide-react";
+import { UserCheck, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,6 +9,13 @@ import { today } from "@/components/business/team/constants";
 import DailyLogCard from "@/components/business/team/daily-log-card";
 import AttendanceHistory from "@/components/business/team/attendance-history";
 import EmptyState from "@/components/common/empty-state";
+
+/* The day before or after a YYYY-MM-DD date. */
+function shiftDate(value, days) {
+  const [year, month, day] = String(value).split("-").map(Number);
+
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
 
 export default function DailyAttendance({
   history,
@@ -36,6 +43,17 @@ export default function DailyAttendance({
           Date
         </Label>
 
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-label="Previous day"
+          onClick={() => setDate(shiftDate(date, -1))}
+          className="h-8 w-8 shrink-0 p-0"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+
         <div className="relative">
           <CalendarDays className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -46,6 +64,18 @@ export default function DailyAttendance({
             className="h-8 w-[8.75rem] border-0 bg-muted pl-8 pr-1 text-[11px] font-semibold shadow-none focus-visible:ring-0 sm:w-40"
           />
         </div>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-label="Next day"
+          disabled={date >= today()}
+          onClick={() => setDate(shiftDate(date, 1))}
+          className="h-8 w-8 shrink-0 p-0"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </Button>
 
         <Button
           type="button"

@@ -185,17 +185,18 @@ export default function PermissionMatrix({ perms, onToggle, compact = false }) {
 
       {/* Permission legend */}
       <div className="border-t border-border bg-muted/30 px-3 py-2 sm:px-4">
-        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           {Object.entries(actionConfig)
             .filter(([action]) => features.some((mod) => actionsFor(mod.key).includes(action)))
             .map(([action, config]) => {
             const Icon = config.icon;
 
             return (
-              <div key={action} className="flex min-w-0 items-center gap-1">
+              <div key={action} className="flex items-center gap-1 whitespace-nowrap">
                 <Icon className="h-3 w-3 shrink-0 text-muted-foreground" />
-                <span className="truncate text-[9px] text-muted-foreground sm:text-[10px]">
+                <span className="text-[9px] text-muted-foreground sm:text-[10px]">
                   {config.label}
+                  {action === "export" && " (Invoices only)"}
                 </span>
               </div>
             );

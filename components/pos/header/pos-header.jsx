@@ -161,10 +161,6 @@ export default function PosHeader({
           <div className="flex shrink-0 items-center gap-1">{quickActions}</div>
         )}
 
-        <div className="mr-0.5 hidden items-center rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[9px] font-semibold text-success sm:flex">
-          Online
-        </div>
-
         {activityEnabled && (
           <Button
             type="button"
@@ -180,19 +176,22 @@ export default function PosHeader({
           </Button>
         )}
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px] disabled:opacity-50"
-          onClick={onClear}
-          disabled={!onClear || clearDisabled}
-          aria-label="Clear bill"
-          title="Remove every item from this bill"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span>Clear</span>
-        </Button>
+        {/* A completed order has nothing left to clear. */}
+        {!isCompleted && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px] disabled:opacity-50"
+            onClick={onClear}
+            disabled={!onClear || clearDisabled}
+            aria-label="Clear bill"
+            title="Remove every item from this bill"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Clear</span>
+          </Button>
+        )}
 
         {(isCompleted || invoiceAvailable) && onOpenInvoice && (
           <Button

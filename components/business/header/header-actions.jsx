@@ -4,11 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import useHeldCount from "@/components/business/header/use-held-count";
 import HeldItemsModal from "@/components/business/header/held-items-modal";
-import { Expand, MonitorSmartphone, PauseCircle, Plus, RefreshCw, Shrink } from "lucide-react";
+import { Expand, MonitorSmartphone, PauseCircle, Plus, Shrink } from "lucide-react";
 
 export default function HeaderActions({
   headerAction,
-  refreshAction,
   posActions,
   canUsePos,
   isOrdersPage,
@@ -17,17 +16,6 @@ export default function HeaderActions({
 }) {
   const [heldOpen, setHeldOpen] = useState(false);
   const heldCount = useHeldCount(tenantId);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const refresh = async () => {
-    setRefreshing(true);
-
-    try {
-      await refreshAction.onClick();
-    } finally {
-      setRefreshing(false);
-    }
-  };
   /* On the POS screen the POS publishes its own held button; elsewhere it shows once something is held. */
   const showHeldHere = canUsePos && !posActions && heldCount > 0;
 
@@ -48,19 +36,6 @@ export default function HeaderActions({
         </button>
       )}
       <HeldItemsModal open={heldOpen} onOpenChange={setHeldOpen} tenant={tenant} tenantId={tenantId} />
-
-      {refreshAction && (
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={refreshing}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-60"
-          title="Refresh"
-          aria-label="Refresh"
-        >
-          <RefreshCw className={`h-[17px] w-[17px] ${refreshing ? "animate-spin" : ""}`} />
-        </button>
-      )}
 
       {/* Primary create action */}
       {headerAction && (

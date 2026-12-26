@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Users, Clock, UserCheck, Settings, Percent } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -30,7 +31,15 @@ export default function BusinessTeamPage() {
   const [confirm, confirmDialog] = useConfirm();
 
   const [me, setMe] = useState(null);
-  const [tab, setTab] = useState("members");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [tab, setTabState] = useState("members");
+
+  /* Kept in the URL, so a refresh opens the same tab. */
+  const setTab = (next) => {
+    setTabState(next);
+    router.replace(`/business/team?tab=${encodeURIComponent(next)}`, { scroll: false });
+  };
   const [ready, setReady] = useState(false);
 
   const {
@@ -148,13 +157,15 @@ export default function BusinessTeamPage() {
 
         if (cancelled) return;
 
-        setTab(
+        const allowed =
           user.role === "staff"
-            ? "earnings"
+            ? ["earnings", "attendance"]
             : ["owner", "super_admin"].includes(user.role)
-              ? "members"
-              : "shifts",
-        );
+              ? ["members", "shifts", "attendance", "settings"]
+              : ["shifts", "attendance", "earnings", "settings"];
+        const wanted = searchParams.get("tab");
+
+        setTabState(wanted && allowed.includes(wanted) ? wanted : allowed[0]);
       } catch (error) {
         if (!cancelled) toast.error(error.message);
       } finally {

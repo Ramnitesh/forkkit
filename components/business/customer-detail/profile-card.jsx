@@ -51,9 +51,9 @@ export function CustomerProfileCard({
   if (!editing) {
     const digits = phone.replace(/\D/g, "");
     const actions = [
+      { label: "Edit", icon: Edit3, onSelect: startEditing },
       { label: "Call", icon: Phone, onSelect: () => (window.location.href = `tel:${phone}`) },
       { label: "WhatsApp", icon: MessageCircle, onSelect: () => window.open(`https://web.whatsapp.com/send?phone=${digits}`, "_blank", "noopener,noreferrer") },
-      { label: "Edit", icon: Edit3, onSelect: startEditing },
       onShowQr && { label: "QR", icon: QrCode, onSelect: onShowQr },
       {
         label: customer.isActive === false ? "Activate" : "Deactivate",
