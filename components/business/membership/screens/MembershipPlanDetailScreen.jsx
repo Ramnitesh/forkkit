@@ -1,6 +1,6 @@
 "use client";
 
-import { BackLink } from "@/components/common/back-link";
+import { BackBar } from "@/components/common/back-link";
 import StatCard from "@/components/common/stat-card";
 import { useState } from "react";
 import {
@@ -46,6 +46,7 @@ export default function MembershipPlanDetailScreen({
   groups = [],
   orderDetailsHref,
   onBack,
+  onRefresh,
   onAllPlans,
   onOpenUsage,
   onAction,
@@ -126,7 +127,7 @@ export default function MembershipPlanDetailScreen({
   return (
     <div className="mb-8 w-full min-w-0">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <BackLink onClick={onBack} className="mb-0">Back</BackLink>
+        <BackBar onClick={onBack} onRefresh={onRefresh} className="mb-0">Back</BackBar>
         <Button
           type="button"
           variant="outline"

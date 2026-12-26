@@ -46,6 +46,7 @@ export async function POST(request, { params }) {
       staffId: id,
       amount: body?.amount,
       note: body?.note,
+      method: body?.method,
       userId: user.userId,
     });
 

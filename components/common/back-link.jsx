@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, RefreshCw } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -78,5 +78,46 @@ export function BackLink({ href, onClick, children, className = "" }) {
     <button type="button" onClick={onClick} className={cn(style, className)}>
       {content}
     </button>
+  );
+}
+
+/* A refresh button for a detail screen; it spins until the reload settles. */
+export function RefreshIconButton({ onRefresh, className = "" }) {
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = async () => {
+    setRefreshing(true);
+
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={refresh}
+      disabled={refreshing}
+      title="Refresh"
+      aria-label="Refresh"
+      className={cn(
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60",
+        className,
+      )}
+    >
+      <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
+    </button>
+  );
+}
+
+/* The back control with a refresh button at its right, for a detail screen's top row. */
+export function BackBar({ onRefresh, className = "mb-4", ...back }) {
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      <BackLink {...back} className="mb-0" />
+      {onRefresh && <RefreshIconButton onRefresh={onRefresh} />}
+    </div>
   );
 }

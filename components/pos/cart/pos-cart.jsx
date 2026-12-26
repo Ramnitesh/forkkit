@@ -8,7 +8,8 @@ import {
   History,
   LayoutGrid,
   Maximize2,
-  PencilLine,
+  Lock,
+  LockOpen,
   ReceiptText,
   RotateCcw,
   ShoppingBag,
@@ -527,7 +528,8 @@ export default function PosCart({
         <div className="space-y-1 pb-1 sm:space-y-2 sm:pb-2.5">
           {lockEdits && canUnlockEdit && onUnlockEdit ? (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-warning/20 bg-warning-surface px-2 py-1.5">
-              <p className="text-[10px] font-semibold text-warning-foreground">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold text-warning-foreground">
+                <Lock className="h-3.5 w-3.5 shrink-0" />
                 This order is locked. Unlock it to make changes.
               </p>
               <Button
@@ -537,7 +539,7 @@ export default function PosCart({
                 className="h-7 rounded-lg px-2 text-[10px] font-semibold"
                 onClick={onUnlockEdit}
               >
-                <PencilLine className="mr-1 h-3 w-3" />
+                <LockOpen className="mr-1 h-3 w-3" />
                 Unlock
               </Button>
             </div>

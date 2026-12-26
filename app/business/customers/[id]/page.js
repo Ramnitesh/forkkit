@@ -1,6 +1,6 @@
 "use client";
 
-import { BackLink } from "@/components/common/back-link";
+import { BackBar, BackLink } from "@/components/common/back-link";
 import { Crown, HandCoins, ReceiptText, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -198,7 +198,7 @@ export default function CustomerDetailsPage() {
 
   return (
     <div className="w-full min-w-0">
-      <BackLink href="/business/customers">Customers</BackLink>
+      <BackBar href="/business/customers" onRefresh={load}>Customers</BackBar>
 
       <CustomerProfileCard
         customer={customer}

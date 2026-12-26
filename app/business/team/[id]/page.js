@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { BackLink } from "@/components/common/back-link";
+import { BackBar } from "@/components/common/back-link";
 import RowActions from "@/components/common/row-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { goBackInApp } from "@/lib/business/navigation";
@@ -47,7 +47,7 @@ export default function TeamMemberPage() {
 
   return (
     <div>
-      <BackLink onClick={() => goBackInApp("/business/team")}>Team</BackLink>
+      <BackBar onClick={() => goBackInApp("/business/team")} onRefresh={async () => refresh()}>Team</BackBar>
       <MemberDetails
         memberId={id}
         refreshKey={refreshKey}

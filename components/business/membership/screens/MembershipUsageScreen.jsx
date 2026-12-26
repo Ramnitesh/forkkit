@@ -1,6 +1,6 @@
 "use client";
 
-import { BackLink } from "@/components/common/back-link";
+import { BackBar } from "@/components/common/back-link";
 import {
   BadgeCheck,
   CalendarDays,
@@ -26,10 +26,10 @@ import ListSkeleton from "@/components/common/list-skeleton";
 import StatusBadge from "@/components/common/status-badge";
 import { useWalletEnabled } from "@/lib/business/use-wallet-enabled";
 
-function UsageActions({ onClose, onAllPlans }) {
+function UsageActions({ onClose, onAllPlans, onRefresh }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <BackLink onClick={onClose} className="mb-0">Back</BackLink>
+      <BackBar onClick={onClose} onRefresh={onRefresh} className="mb-0">Back</BackBar>
       <Button
         size="sm"
         variant="outline"
@@ -51,6 +51,7 @@ export default function MembershipUsageScreen({
   orderDetailsHref,
   onAction,
   onTopup,
+  onRefresh,
 }) {
   const walletEnabled = useWalletEnabled();
 
@@ -58,7 +59,7 @@ export default function MembershipUsageScreen({
     return (
       <div className="w-full min-w-0">
         <div className="mb-4">
-          <UsageActions onClose={onClose} onAllPlans={onAllPlans} />
+          <UsageActions onClose={onClose} onAllPlans={onAllPlans} onRefresh={onRefresh} />
         </div>
         <ListSkeleton />
       </div>
@@ -112,7 +113,7 @@ export default function MembershipUsageScreen({
   return (
     <div className="w-full min-w-0">
       <div className="mb-4">
-        <UsageActions onClose={onClose} onAllPlans={onAllPlans} />
+        <UsageActions onClose={onClose} onAllPlans={onAllPlans} onRefresh={onRefresh} />
       </div>
       <DetailHeaderCard
         label="Membership details"

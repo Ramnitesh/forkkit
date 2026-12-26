@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Users, Clock, UserCheck, Settings, Percent } from "lucide-react";
+import { Users, Clock, UserCheck, Settings, Percent, Target } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { resolveTeamSettings } from "@/lib/business/team-settings";
@@ -18,6 +18,7 @@ import useTeamSettings from "@/components/business/team/use-team-settings";
 import useHeaderRefresh from "@/components/business/header/use-header-refresh";
 import useNewMemberHeaderAction from "@/components/business/team/use-new-member-header-action";
 import CommissionTab from "@/components/business/team/commission-tab";
+import IncentiveTab from "@/components/business/team/incentive-tab";
 import TeamTabs from "@/components/business/team/team-tabs";
 import MembersTab from "@/components/business/team/members-tab";
 import SettingsTab from "@/components/business/team/settings-tab";
@@ -159,10 +160,10 @@ export default function BusinessTeamPage() {
 
         const allowed =
           user.role === "staff"
-            ? ["earnings", "attendance"]
+            ? ["earnings", "incentive", "attendance"]
             : ["owner", "super_admin"].includes(user.role)
               ? ["members", "shifts", "attendance", "settings"]
-              : ["shifts", "attendance", "earnings", "settings"];
+              : ["shifts", "attendance", "earnings", "incentive", "settings"];
         const wanted = searchParams.get("tab");
 
         setTabState(wanted && allowed.includes(wanted) ? wanted : allowed[0]);
@@ -203,9 +204,19 @@ export default function BusinessTeamPage() {
       : []),
     ...(isManager ? [{ id: "shifts", label: "Shifts", icon: Clock }] : []),
     /* Everyone on the team can see their own earnings; it needs no page permission. Staff open on it. */
-    ...(role === "staff" ? [{ id: "earnings", label: "My earnings", icon: Percent }] : []),
+    ...(role === "staff"
+      ? [
+          { id: "earnings", label: "My earnings", icon: Percent },
+          { id: "incentive", label: "My incentive", icon: Target },
+        ]
+      : []),
     { id: "attendance", label: "Attendance", icon: UserCheck },
-    ...(role === "manager" ? [{ id: "earnings", label: "My earnings", icon: Percent }] : []),
+    ...(role === "manager"
+      ? [
+          { id: "earnings", label: "My earnings", icon: Percent },
+          { id: "incentive", label: "My incentive", icon: Target },
+        ]
+      : []),
     ...(isManager
       ? [{ id: "settings", label: "Settings", icon: Settings }]
       : []),
@@ -263,6 +274,13 @@ export default function BusinessTeamPage() {
       {tab === "earnings" && (
         <div className="mx-auto max-w-6xl">
           <CommissionTab self />
+        </div>
+      )}
+
+      {/* ============ MY INCENTIVE ============ */}
+      {tab === "incentive" && (
+        <div className="mx-auto max-w-6xl">
+          <IncentiveTab self />
         </div>
       )}
 

@@ -80,7 +80,7 @@ export function LineStaffPicker({
         title={`Staff on this service: ${label}`}
         aria-label={`Staff on this service: ${label}`}
       >
-        <Avatar label={label} />
+        <Avatar label={effective?.name} />
       </span>
     ) : null;
   }
@@ -105,7 +105,7 @@ export function LineStaffPicker({
           title={label ? `Staff: ${label}` : "Tag staff"}
           aria-label={label ? `Staff: ${label}. Change` : "Tag staff"}
         >
-          <Avatar label={label} />
+          <Avatar label={effective?.name} />
         </button>
       </PopoverTrigger>
 

@@ -2,6 +2,7 @@ import { getDb } from "@/lib/core/mongodb";
 import { json, err, refuseBody } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { deleteOrderReturningStock } from "@/lib/orders/inventory";
+import { captureOrderEarnings, settleDeletedOrderEarnings } from "@/lib/business/order-delete-earnings";
 import { normalizeOrderItems } from "@/lib/orders/order-items";
 import {
   getStaffRecordScope,
@@ -204,6 +205,9 @@ export async function DELETE(request, { params }) {
    * Paid/completed warnings are handled by the frontend confirmation
    * dialog. They do not automatically block deletion here.
    */
+  /* Read what the team earned on it now, while the order still exists. */
+  const earnings = await captureOrderEarnings(db, { tenantId: user.tenantId, orderId }).catch(() => null);
+
   const client = await db.connect();
 
   try {
@@ -233,6 +237,9 @@ export async function DELETE(request, { params }) {
   } finally {
     client.release();
   }
+
+  /* The sale is gone: take back its commission and recalculate the incentives it counted toward. */
+  await settleDeletedOrderEarnings(db, { tenantId: user.tenantId, orderId, userId: user.userId, captured: earnings });
 
   return json({ success: true }, 200);
 }

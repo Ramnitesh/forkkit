@@ -1,6 +1,6 @@
 "use client";
 
-import { BackLink } from "@/components/common/back-link";
+import { BackBar } from "@/components/common/back-link";
 import { BadgeIndianRupee, CalendarDays, CircleDollarSign, Crown, Receipt, RefreshCw, Trash2, CreditCard, XCircle } from "lucide-react";
 import StatCard from "@/components/common/stat-card";
 
@@ -35,6 +35,7 @@ export default function SharedGroupScreen({
   onAction,
   onRenew,
   onTopup,
+  onRefresh,
 }) {
   const term = group.current;
   const stats = [
@@ -61,7 +62,7 @@ export default function SharedGroupScreen({
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      <BackLink onClick={onBack}>Back</BackLink>
+      <BackBar onClick={onBack} onRefresh={onRefresh} className="mb-0">Back</BackBar>
 
       <DetailHeaderCard
         label="Shared membership details"

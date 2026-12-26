@@ -184,6 +184,12 @@ export default function MembershipPanel({ embedded = false }) {
 
   useHeaderRefresh(load, !embedded);
 
+  /* The refresh on a details screen reloads the panel, and the membership usage it may be showing. */
+  const refreshScreen = async () => {
+    setUsageVersion((version) => version + 1);
+    await load();
+  };
+
   // Screens are URL-driven: `?planId=` opens a plan and `?membershipId=`
   // opens its usage screen. This keeps the current screen on refresh and
   // makes the back / all-plans buttons deterministic.
@@ -645,6 +651,7 @@ export default function MembershipPanel({ embedded = false }) {
           orderDetailsHref={orderDetailsHref}
           onAction={handleAction}
           onTopup={openTopup}
+          onRefresh={refreshScreen}
         />
       ) : selectedGroup ? (
         <SharedGroupScreen
@@ -656,6 +663,7 @@ export default function MembershipPanel({ embedded = false }) {
           onAction={handleAction}
           onRenew={renewShared}
           onTopup={openTopup}
+          onRefresh={refreshScreen}
         />
       ) : selectedPlan ? (
         <MembershipPlanDetailScreen
@@ -664,6 +672,7 @@ export default function MembershipPanel({ embedded = false }) {
           groups={groups}
           orderDetailsHref={orderDetailsHref}
           onBack={closePlanDetail}
+          onRefresh={refreshScreen}
           onAllPlans={goToAllPlans}
           onOpenUsage={openUsage}
           onAction={handleAction}

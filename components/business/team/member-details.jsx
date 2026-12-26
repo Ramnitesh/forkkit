@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Banknote, Briefcase, Building2, CalendarCheck, CalendarDays, Clock, Percent, ReceiptText, Wallet } from "lucide-react";
+import { Banknote, Briefcase, Building2, CalendarCheck, CalendarDays, Clock, Percent, ReceiptText, Target, Wallet } from "lucide-react";
 import Link from "next/link";
 import DetailHeaderCard from "@/components/common/detail-header-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,6 +16,7 @@ import { normalizePhone } from "@/lib/core/phone";
 import { DAY_LABELS } from "@/components/business/team/constants";
 import { token } from "@/components/business/team/helpers";
 import CommissionTab from "@/components/business/team/commission-tab";
+import IncentiveTab from "@/components/business/team/incentive-tab";
 
 const PERIODS = [
   [1, "Today"],
@@ -257,6 +258,10 @@ export default function MemberDetails({ memberId, actions = null, refreshKey = 0
                 <Percent className="hidden h-4 w-4 sm:block" />
                 <span className="truncate">Commission</span>
               </TabsTrigger>
+              <TabsTrigger value="incentive" className={trigger}>
+                <Target className="hidden h-4 w-4 sm:block" />
+                <span className="truncate">Incentive</span>
+              </TabsTrigger>
               <TabsTrigger value="attendance" className={trigger}>
                 <CalendarCheck className="hidden h-4 w-4 sm:block" />
                 <span className="truncate">Attendance</span>
@@ -271,6 +276,9 @@ export default function MemberDetails({ memberId, actions = null, refreshKey = 0
             </TabsContent>
             <TabsContent value="commission" className="mt-3">
               <CommissionTab memberId={memberId} refreshKey={refreshKey} />
+            </TabsContent>
+            <TabsContent value="incentive" className="mt-3">
+              <IncentiveTab memberId={memberId} refreshKey={refreshKey} />
             </TabsContent>
             <TabsContent value="attendance" className="mt-3">
               <AttendanceTab att={att} />

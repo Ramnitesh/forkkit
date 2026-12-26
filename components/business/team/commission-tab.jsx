@@ -11,24 +11,28 @@ import DataList from "@/components/common/data-list";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import StatusBadge from "@/components/common/status-badge";
 import ErrorAlert from "@/components/common/error-alert";
+import ListSkeleton from "@/components/common/list-skeleton";
 import { inr } from "@/components/pos/shared/pos-utils";
+import { PAYOUT_METHODS, payoutParts } from "@/lib/business/payout-methods";
 import { token } from "@/components/business/team/helpers";
 
-const KIND_LABELS = { earned: "Earned", reversal: "Reversed", payout: "Paid out" };
-const when = (value) =>
+export const KIND_LABELS = { earned: "Earned", reversal: "Reversed", payout: "Paid out", incentive_payout: "Paid out" };
+export const when = (value) =>
   value
     ? new Date(value).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })
     : "-";
 const orderRef = (id) => `#${String(id || "").slice(0, 8).toUpperCase()}`;
 
-function PayOutDialog({ open, onClose, memberId, due, onDone }) {
+export function PayOutDialog({ open, onClose, memberId, due, onDone, path = "commission", title = "Pay out commission" }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [method, setMethod] = useState("Cash");
 
   useEffect(() => {
     if (open) {
       setAmount(String(due));
       setNote("");
+      setMethod("Cash");
     }
   }, [open, due]);
 
@@ -42,15 +46,15 @@ function PayOutDialog({ open, onClose, memberId, due, onDone }) {
     }
 
     try {
-      const response = await fetch(`/api/business/team/${memberId}/commission`, {
+      const response = await fetch(`/api/business/team/${memberId}/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` },
-        body: JSON.stringify({ amount: value, note: note.trim() || undefined }),
+        body: JSON.stringify({ amount: value, method, note: note.trim() || undefined }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Could not record the payout");
 
-      toast.success(`${inr(value)} paid out`);
+      toast.success(`${inr(value)} paid out by ${method}`);
       onClose();
       onDone?.();
     } catch (error) {
@@ -62,15 +66,30 @@ function PayOutDialog({ open, onClose, memberId, due, onDone }) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Pay out commission"
+      title={title}
       description={`${inr(due)} is due.`}
       maxWidth="max-w-md"
       placement="center"
       onSave={save}
-      saveLabel="Record payout"
+      saveLabel="Pay out"
       saveDisabled={invalid}
     >
       <div className="space-y-3">
+        <div>
+          <p className="text-xs font-semibold text-foreground">Paid by</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {PAYOUT_METHODS.map((entry) => (
+              <button
+                key={entry}
+                type="button"
+                onClick={() => setMethod(entry)}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium ${method === entry ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/70"}`}
+              >
+                {entry}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="block text-xs font-semibold text-foreground">
           Amount
           <Input
@@ -111,11 +130,12 @@ const columns = [
           {e.services}
         </span>
       ) : (
-        <span className="text-sm text-muted-foreground">{e.note || "-"}</span>
+        <span className="text-sm text-muted-foreground">{payoutParts(e.note).text || "-"}</span>
       ),
   },
   { key: "customer", header: "Customer", cell: (e) => <span className="text-sm text-muted-foreground">{e.customerName || "-"}</span> },
   { key: "bill", header: "Bill", cell: (e) => <span className="text-sm text-muted-foreground">{e.token || "-"}</span> },
+  { key: "method", header: "Paid by", cell: (e) => <span className="text-sm text-muted-foreground">{e.kind === "payout" ? payoutParts(e.note).method || "-" : "-"}</span> },
   {
     key: "type",
     header: "Type",
@@ -153,7 +173,7 @@ function EntryCard({ e }) {
           <p className="truncate font-semibold text-foreground">{KIND_LABELS[e.kind] || e.kind}</p>
         )}
         <p className="text-xs text-muted-foreground">
-          {[when(e.createdAt), KIND_LABELS[e.kind], e.customerName, e.token ? `Bill ${e.token}` : "", e.note]
+          {[when(e.createdAt), KIND_LABELS[e.kind], e.customerName, e.token ? `Bill ${e.token}` : "", e.kind === "payout" ? `Paid by ${payoutParts(e.note).method || "-"}` : "", payoutParts(e.note).text]
             .filter(Boolean)
             .join(" · ")}
         </p>
@@ -208,7 +228,7 @@ export default function CommissionTab({ memberId, refreshKey = 0, self = false }
   useEffect(load, [load, refreshKey]);
 
   if (error) return <ErrorAlert>{error}</ErrorAlert>;
-  if (!data) return null;
+  if (!data) return <ListSkeleton rows={4} />;
 
   const work = data.work;
 

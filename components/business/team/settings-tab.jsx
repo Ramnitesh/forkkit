@@ -8,6 +8,7 @@ import { useTenantStore } from "@/lib/business/tenant-store";
 import { BIOMETRIC_ATTENDANCE_KEY } from "@/lib/business/modules";
 import { FEATURE_DETAILS_PARAM } from "@/lib/growth/feature-upgrade";
 import BiometricCard from "@/components/business/team/biometric-card";
+import IncentiveCard from "@/components/business/team/incentive-card";
 
 export default function SettingsTab({
   teamSettings,
@@ -49,6 +50,20 @@ export default function SettingsTab({
           order details page.
         </p>
       </Card>
+
+      <IncentiveCard
+        role="staff"
+        teamSettings={teamSettings}
+        savingTeamSettings={savingTeamSettings}
+        saveTeamSettings={saveTeamSettings}
+      />
+
+      <IncentiveCard
+        role="manager"
+        teamSettings={teamSettings}
+        savingTeamSettings={savingTeamSettings}
+        saveTeamSettings={saveTeamSettings}
+      />
 
       {hasBiometric ? (
         <BiometricCard

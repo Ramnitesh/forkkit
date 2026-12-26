@@ -14,6 +14,7 @@ import FormField from "@/components/common/form-field";
 import { useClientPagination } from "@/components/common/use-client-pagination";
 import DataList from "@/components/common/data-list";
 import StatusBadge from "@/components/common/status-badge";
+import ListSkeleton from "@/components/common/list-skeleton";
 
 export default function AttendanceHistory({
   history,
@@ -128,8 +129,8 @@ export default function AttendanceHistory({
         </div>
       </div>
 
-      {history && (
-        <div className="mt-2">
+      <div className="mt-2">
+        {history ? (
           <DataList
             bare
             columns={columns}
@@ -137,8 +138,10 @@ export default function AttendanceHistory({
             pagination={pagination}
             empty={{ icon: History, title: "No records in this range" }}
           />
-        </div>
-      )}
+        ) : (
+          <ListSkeleton rows={3} />
+        )}
+      </div>
     </Card>
   );
 }

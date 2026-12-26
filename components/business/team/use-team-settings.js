@@ -34,7 +34,7 @@ export default function useTeamSettings() {
       if (!res.ok) throw new Error(payload.error || "Failed to save setting");
 
       setTeamSettings(resolveTeamSettings(payload.tenant || next));
-      toast.success("Storefront team preference saved");
+      toast.success("Saved");
     } catch (error) {
       setTeamSettings(previous);
       toast.error(error.message);
