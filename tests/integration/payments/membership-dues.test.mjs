@@ -136,8 +136,8 @@ test("the due can be collected in parts until nothing is left", async () => {
 
   assert.deepEqual(await collect(100), { ok: true, amountPaid: 500, due: 500, extra: 0 });
   assert.deepEqual(await collect(500), { ok: true, amountPaid: 1000, due: 0, extra: 0 });
-  assert.equal((await collect(1)).ok, false);
   assert.deepEqual(await moneyOn(membership.id), { price: 1000, paid: 1000 });
+  assert.deepEqual(await collect(1), { ok: true, amountPaid: 1001, due: 0, extra: 1 });
 });
 
 test("paise do not leave a phantom due behind", async () => {
@@ -192,7 +192,7 @@ test("another store cannot collect on a membership", async () => {
   assert.deepEqual(await moneyOn(membership.id), { price: 1000, paid: 400 });
 });
 
-test("two collections at once cannot take more than is due", async () => {
+test("two collections at once cannot take more from the wallet than it holds", async () => {
   const { enroll, tenantId, customerId } = await setup({ wallet: 2000 });
   const { membership } = await enroll({ amountPaid: 400 });
   await Promise.all(Array.from({ length: 10 }, () => db.query("SELECT pg_sleep(0.02)")));
@@ -201,9 +201,10 @@ test("two collections at once cannot take more than is due", async () => {
     Array.from({ length: 5 }, () => collectMembershipDue({ tenantId, membershipId: membership.id, amount: 600, paymentType: "wallet" })),
   );
 
-  assert.equal(results.filter((result) => result.ok).length, 1);
-  assert.equal(await balanceOf(customerId), 1400);
-  assert.deepEqual(await moneyOn(membership.id), { price: 1000, paid: 1000 });
+  /* Over-collection is allowed (it becomes credit), so the wallet balance is the limit: 3 x 600 fits in 2000, a 4th does not. */
+  assert.equal(results.filter((result) => result.ok).length, 3);
+  assert.equal(await balanceOf(customerId), 200);
+  assert.deepEqual(await moneyOn(membership.id), { price: 2200, paid: 2200 });
 });
 
 /* ---------- refunds ---------- */
