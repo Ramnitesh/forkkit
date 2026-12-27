@@ -14,7 +14,7 @@ import PaymentSourcePicker, { sourceFields } from "./payment-source-picker";
 /* Take a payment against what a member still owes on their plan. */
 export default function CollectDueDialog({ membership, busy, onCancel, onConfirm }) {
   const due = Number(membership?.due || 0);
-  const [amount, setAmount] = useState(String(due));
+  const [amount, setAmount] = useState(due > 0 ? String(due) : "");
   const walletEnabled = useWalletEnabled();
   const [source, setSource] = useState("cash");
 
@@ -35,7 +35,7 @@ export default function CollectDueDialog({ membership, busy, onCancel, onConfirm
       open
       onClose={onCancel}
       maxWidth="max-w-md"
-      title="Collect due"
+      title={due > 0 ? "Collect due" : "Collect more"}
       saveType="submit"
       formId="membership-collect-due-form"
       saving={busy}
@@ -43,7 +43,11 @@ export default function CollectDueDialog({ membership, busy, onCancel, onConfirm
     >
       <AsyncSubmitForm id="membership-collect-due-form" onSubmit={submit} className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          {name} owes <span className="font-semibold text-danger">{inr(due)}</span> on {membership?.planName}.
+          {due > 0 ? (
+            <>{name} owes <span className="font-semibold text-danger">{inr(due)}</span> on {membership?.planName}.</>
+          ) : (
+            <>{name} has nothing due on {membership?.planName}. Any amount you collect is added as extra credit.</>
+          )}
         </p>
 
         <div>
@@ -59,7 +63,7 @@ export default function CollectDueDialog({ membership, busy, onCancel, onConfirm
           {invalid ? (
             <p className="mt-1 text-xs text-danger">Enter an amount greater than zero.</p>
           ) : (
-            <p className="mt-1 text-xs text-muted-foreground">{left > 0 ? `${inr(left)} will still be due` : extra > 0 ? `Clears the due, and ${inr(extra)} is added as extra credit` : "Clears the due"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{left > 0 ? `${inr(left)} will still be due` : due <= 0 ? `${inr(extra)} is added as extra credit` : extra > 0 ? `Clears the due, and ${inr(extra)} is added as extra credit` : "Clears the due"}</p>
           )}
         </div>
 

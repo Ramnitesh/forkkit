@@ -24,8 +24,8 @@ export function memberActions({ membership, shared, onAction, onTopup, groupDue 
 
   return [
     active && { label: "Renew", icon: RefreshCw, onSelect: () => onAction?.({ type: "renew", membership }) },
-    Number(membership.due) > 0 && {
-      label: "Collect due",
+    (Number(membership.due) > 0 || active) && {
+      label: Number(membership.due) > 0 ? "Collect due" : "Collect more",
       icon: IndianRupee,
       onSelect: () => onAction?.({ type: "collect-due", membership }),
     },
