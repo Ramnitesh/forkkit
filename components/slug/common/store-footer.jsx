@@ -62,6 +62,32 @@ function GoogleRating({ t, primaryColor }) {
   );
 }
 
+/* GSTIN, legal name, registered address and licences from the business's tax settings. */
+function LegalInfo({ info }) {
+  if (!info) return null;
+
+  const items = [
+    info.gstin && ["GSTIN", info.gstin],
+    ...info.licences.map((item) => [item.label, item.number]),
+  ].filter(Boolean);
+
+  return (
+    <div className="mt-6 border-t border-slate-100 pt-4 text-[11px] leading-5 text-slate-500">
+      {info.legalName && <p className="font-semibold text-slate-700">{info.legalName}</p>}
+      {info.registeredAddress && <p>{info.registeredAddress}</p>}
+      {items.length > 0 && (
+        <p className="mt-1 flex flex-wrap gap-x-4">
+          {items.map(([label, value]) => (
+            <span key={`${label}-${value}`}>
+              {label}: <span className="font-medium text-slate-700">{value}</span>
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /*
  * Store introduction, contact details, opening hours, social links and the
  * Google rating. Shared by every storefront template; each prop falls back to
@@ -274,6 +300,7 @@ export default function StoreFooter({
           )}
         </div>
 
+        <LegalInfo info={t.legalInfo} />
       </div>
       <IndociaFooter primaryColor={primaryColor} />
     </footer>

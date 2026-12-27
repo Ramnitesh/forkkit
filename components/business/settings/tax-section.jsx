@@ -213,6 +213,14 @@ export function TaxSection() {
           <Button type="button" variant="outline" size="sm" disabled={licences.length >= 6} onClick={() => set({ licences: [...licences, { label: "", number: "" }] })}>
             Add another
           </Button>
+
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+            <div>
+              <p className="text-sm font-medium">Show on storefront</p>
+              <p className="text-xs text-muted-foreground">Show the legal name, address, GSTIN and licences in your store's footer.</p>
+            </div>
+            <Switch checked={form.showOnStorefront} onCheckedChange={(value) => set({ showOnStorefront: value })} aria-label="Show registration details on the storefront" />
+          </div>
         </div>
       </SettingsCard>
 

@@ -3,6 +3,7 @@
  * routes. (Previously duplicated across app/api/[[...path]]/route.js,
  * business/me and business/dashboard.)
  */
+import { withPublicLegalInfo } from "@/lib/storefront/public-legal";
 
 export async function getTenantById(db, tenantId) {
   const { rows } = await db.query(
@@ -98,7 +99,8 @@ export async function getPublicTenantBySlug(db, slug) {
       t."paymentSettings",
       t."returnSettings",
       t."orderStatusSettings",
-      t."deliverySettings"
+      t."deliverySettings",
+      t."taxSettings"
 
     FROM tenants t
     WHERE t.slug = $1
@@ -106,5 +108,5 @@ export async function getPublicTenantBySlug(db, slug) {
     [slug],
   );
 
-  return rows[0] || null;
+  return withPublicLegalInfo(rows[0] || null);
 }
