@@ -334,3 +334,47 @@ export async function PATCH(request, { params }) {
     return err("Failed to update customer", 500);
   }
 }
+
+/**
+ * DELETE /api/business/customers/:id - permanently remove a customer.
+ * Needs the "customers:delete" grant.
+ *
+ * The customer's memberships, wallet history, coupons and outstanding
+ * entries go with them (ON DELETE CASCADE). Orders are kept, but lose the
+ * link to the customer. A customer who still owes money cannot be deleted,
+ * because the due would vanish with them.
+ */
+export async function DELETE(request, { params }) {
+  const { user, error } = await requireModule(
+    request,
+    "customers",
+    "customers",
+    "delete",
+  );
+
+  if (error) return error;
+
+  try {
+    const db = getDb();
+
+    const { id } = await params;
+
+    const { rows } = await db.query(
+      `SELECT "outstandingAmount" FROM customers WHERE id = $1 AND "tenantId" = $2 LIMIT 1`,
+      [id, user.tenantId],
+    );
+
+    if (!rows[0]) return err("Customer not found", 404);
+
+    if (Number(rows[0].outstandingAmount) > 0) {
+      return err("This customer still has an outstanding amount. Collect or clear it before deleting.", 409);
+    }
+
+    await db.query(`DELETE FROM customers WHERE id = $1 AND "tenantId" = $2`, [id, user.tenantId]);
+
+    return json({ success: true });
+  } catch (e) {
+    console.error("Customer delete error:", e);
+    return err("Failed to delete customer", 500);
+  }
+}

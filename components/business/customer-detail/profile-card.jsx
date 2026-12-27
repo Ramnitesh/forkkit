@@ -2,7 +2,7 @@
 
 /* The customer's name, contact details and actions, or the edit form. */
 
-import { CalendarDays, Crown, Edit3, Loader2, MessageCircle, Phone, QrCode, ShieldCheck, ShieldOff } from "lucide-react";
+import { CalendarDays, Crown, Edit3, Loader2, MessageCircle, Phone, QrCode, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
 import DetailHeaderCard from "@/components/common/detail-header-card";
 import RowActions from "@/components/common/row-actions";
 import StatusBadge from "@/components/common/status-badge";
@@ -27,6 +27,7 @@ export function CustomerProfileCard({
   save,
   startEditing,
   toggleActive,
+  onDelete = null,
   onShowQr = null,
 }) {
   /* The crown shows in every mode while the customer holds a plan. */
@@ -61,6 +62,7 @@ export function CustomerProfileCard({
         onSelect: toggleActive,
         destructive: customer.isActive !== false,
       },
+      onDelete && { label: "Delete", icon: Trash2, onSelect: onDelete, destructive: true },
     ];
     return (
       <DetailHeaderCard

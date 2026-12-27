@@ -19,6 +19,7 @@ import { WalletHistory } from "@/components/business/customer-detail/wallet-hist
 import { statusOf } from "@/components/business/customer-detail/format";
 import { CustomerQrModal } from "@/components/common/customer-qr-modal";
 import ListSkeleton from "@/components/common/list-skeleton";
+import { useConfirm } from "@/components/ui/use-confirm";
 
 export default function CustomerDetailsPage() {
   const { id } = useParams();
@@ -44,6 +45,7 @@ export default function CustomerDetailsPage() {
     : true;
 
   const qrEnabled = enabledModules?.includes("customerQr") === true;
+  const [confirm, confirmDialog] = useConfirm();
   const [qrOpen, setQrOpen] = useState(false);
   const [collectOpen, setCollectOpen] = useState(false);
   const business = useTenantStore((state) => state.tenant);
@@ -165,6 +167,28 @@ export default function CustomerDetailsPage() {
     }
   }
 
+  async function deleteCustomer() {
+    const c = detail.customer;
+    const lost = [];
+    if (Number(c.walletBalance) > 0) lost.push(`wallet balance of ₹${Number(c.walletBalance)}`);
+    if ((detail.memberships || []).some((m) => statusOf(m) === "active")) lost.push("their active membership");
+    const warning = `This permanently deletes ${c.name || c.phone} along with their wallet history, memberships, coupons and outstanding records${lost.length ? ` (including ${lost.join(" and ")})` : ""}. Past orders are kept but will no longer be linked to this customer. This cannot be undone.`;
+    if (!(await confirm({ title: "Delete this customer?", message: warning, confirmText: "Delete customer" }))) return;
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const res = await fetch(`/api/business/customers/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Unable to delete customer");
+      toast.success("Customer deleted");
+      router.replace("/business/customers");
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }
+
   if (loading)
     return (
       <ListSkeleton />
@@ -214,6 +238,7 @@ export default function CustomerDetailsPage() {
         save={save}
         startEditing={startEditing}
         toggleActive={toggleActive}
+        onDelete={deleteCustomer}
         onShowQr={qrEnabled ? () => setQrOpen(true) : null}
       />
 
@@ -303,6 +328,7 @@ export default function CustomerDetailsPage() {
           </Tabs>
         );
       })()}
+      {confirmDialog}
     </div>
   );
 }
