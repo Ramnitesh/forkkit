@@ -98,6 +98,8 @@ test("document type resolution", () => {
   assert.equal(resolveDocType({ registered: false }), "receipt");
   assert.equal(resolveDocType({ registered: true }), "tax_invoice");
   assert.equal(resolveDocType({ registered: true, hasTaxableLines: false }), "bill_of_supply");
+  assert.equal(resolveDocType({ registered: true, hasTaxableLines: false, defaultDocType: "receipt" }), "receipt");
+  assert.equal(resolveDocType({ registered: true, hasTaxableLines: false, defaultDocType: "tax_invoice" }), "bill_of_supply");
   assert.equal(resolveDocType({ registered: true, composition: true }), "bill_of_supply");
   assert.equal(resolveDocType({ registered: true, override: "receipt" }), "receipt");
   assert.equal(resolveDocType({ registered: true, override: "credit_note" }), "tax_invoice");
